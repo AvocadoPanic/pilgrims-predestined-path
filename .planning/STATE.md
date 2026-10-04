@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 03
 current_phase_name: Honest Copy on a Tested Engine
 status: executing
-stopped_at: Completed 03-03-PLAN.md
-last_updated: "2026-10-04T21:11:50.849Z"
+stopped_at: Completed 03-04-PLAN.md
+last_updated: "2026-10-04T21:25:52.923Z"
 last_activity: 2026-10-04
 last_activity_desc: Phase 03 execution started
-state_head: 226e1897cd4e492ac4ecefa5a990d94d48f5957c
+state_head: f616698d03d23b14cded1fe38fdaa17a2f7b2759
 progress:
   total_phases: 7
   completed_phases: 2
   total_plans: 20
-  completed_plans: 15
+  completed_plans: 16
   percent: 29
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-10-04)
 ## Current Position
 
 Phase: 03 (Honest Copy on a Tested Engine) — EXECUTING
-Plan: 4 of 8
+Plan: 5 of 8
 Status: Ready to execute
 Last activity: 2026-10-04 — Phase 03 execution started
 
@@ -74,6 +74,7 @@ Progress: [███░░░░░░░] 29%
 | Phase 03 P01 | 8 min | 2 tasks | 4 files |
 | Phase 03 P02 | 10min | 2 tasks | 7 files |
 | Phase 03 P03 | 7 min | 2 tasks | 6 files |
+| Phase 03 P04 | 13 min | 3 tasks | 9 files |
 
 ## Accumulated Context
 
@@ -109,6 +110,8 @@ Recent decisions affecting current work:
 - [Phase 03]: 03-01: tracer game is seed 39597 (2 pilgrims) because seed 7921 never traps a pilgrim; characterization fixture is never re-recorded, wording changes go through INTENTIONAL_COPY_CHANGES
 - [Phase 03]: 03-02: deck seed created in begin(); reshuffle continues the seeded mulberry32 stream; deck code is 6 chars base-30 (frozen)
 - [Phase 03]: 03-03: deck, state and reducer share src/game/engine.js; board structure in board.js; App rebuilds legacy wording from structured events via narrate
+- [Phase 03]: 03-04: begin(n, code = replaySeed) keeps one-argument start-flow calls; only the mount effect passes a handoff seed, which also becomes replaySeed so Play Again clears it — Keeps Phase 2 call shapes and tests untouched while carrying the seed
+- [Phase 03]: 03-04: offline probe counts the four precache-missing EB Garamond woff2 requests separately; fonts offline are Phase 7 — Pre-existing, documented in docs/PWA.md rule 6; not an app error
 
 ### Pending Todos
 
@@ -133,6 +136,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-10-04T21:11:50.673Z
-Stopped at: Completed 03-03-PLAN.md
+Last session: 2026-10-04T21:25:52.728Z
+Stopped at: Completed 03-04-PLAN.md
 Resume file: None
