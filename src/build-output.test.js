@@ -141,7 +141,9 @@ describe('PWA build output', () => {
     expect(sw).toContain('precacheAndRoute');
     expect(sw).toContain('cleanupOutdatedCaches');
     expect(sw).not.toContain('registration.unregister');
-    // The prompt-mode worker legitimately carries a SKIP_WAITING message handler, so only the claim call is asserted absent.
+    // Prompt mode: the worker legitimately carries a SKIP_WAITING message handler, which is the only place skipWaiting should appear.
+    expect(sw, 'prompt-mode SKIP_WAITING handler').toMatch(/"SKIP_WAITING"\s*===\s*\w+\.data\.type/);
+    expect(sw, 'unconditional skipWaiting is forbidden').not.toMatch(/(^|[;,{}])\s*self\.skipWaiting\(\)/);
     expect(sw, 'worker takeover is forbidden (docs/PWA.md rule 4)').not.toContain('clientsClaim');
     const js = walk(join(out, 'assets'))
       .filter((f) => f.endsWith('.js'))
