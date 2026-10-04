@@ -335,11 +335,13 @@ export default function App(){
           <h3 style={{color:"#daa520",fontSize:"12px",letterSpacing:"2px",textTransform:"uppercase",margin:"0 0 8px"}}>{SETUP.howToPlay}</h3>
           <p style={{color:"#9a8a7a",fontSize:"11px",lineHeight:1.6,margin:"0 0 6px"}}>{rich(SETUP.rules[0])}</p>
           <p style={{color:"#9a8a7a",fontSize:"11px",lineHeight:1.6,margin:"0 0 6px"}}>{rich(SETUP.rules[1])}</p>
+          <p style={{color:"#9a8a7a",fontSize:"11px",lineHeight:1.6,margin:"0 0 6px"}}>{SETUP.overshoot}</p>
           <p style={{color:"#7a6a5a",fontSize:"10px",lineHeight:1.6,margin:0,fontStyle:"italic"}}>{SETUP.note}</p>
         </div>
         <div style={{background:"rgba(255,255,255,0.03)",borderRadius:"10px",border:"1px solid rgba(255,255,255,0.06)",padding:"10px 14px",marginBottom:"14px",textAlign:"left"}}>
+          <h3 style={{color:"#daa520",fontSize:"12px",letterSpacing:"2px",textTransform:"uppercase",margin:"0 0 8px"}}>{SETUP.tulipLabel}</h3>
           <p style={{color:"#7a6a5a",fontSize:"10px",lineHeight:1.8,margin:0}}>
-            {SETUP.tulip.map((t,i)=><Fragment key={t.letter}>{i>0&&<br/>}<b style={{color:"#9a8a7a"}}>{t.letter}</b>{t.rest}</Fragment>)}
+            {SETUP.tulip.map((t,i)=><Fragment key={t.letter}>{i>0&&<br/>}<b style={{color:"#9a8a7a"}}>{t.letter}</b>{` ${t.name}: ${t.gloss}`}</Fragment>)}
           </p>
         </div>
         <div style={{display:"flex",alignItems:"center",justifyContent:"center",gap:"10px",marginBottom:"14px"}}>

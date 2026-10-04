@@ -13,6 +13,16 @@ export const BANNED_PHRASES = [
   'merely discover',
   'always ordained',
   'book of life',
+  'the deck chose you',
+  'you cannot choose your path',
+  'not every pilgrim reaches glory',
+  'the elect cannot fall away',
+  'when drawn forward, you must go',
+  'those providence favors',
+  "calvin's five points",
+  'iii.21.5',
+  'god preordained',
+  'a part of the human race',
 ];
 
 // The player names the game shipped with. No name in the copy module may return to one of these.

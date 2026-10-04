@@ -56,6 +56,18 @@ export const INTENTIONAL_COPY_CHANGES = [
   { id: 'end-lines', where: 'screen', legacy: /^(This was determined before the first card was drawn\.|The others were never going to arrive\.)$/, current: new RegExp('^(' + END.lines.map(escapeRe).join('|') + ')$') },
   { id: 'end-play-again', where: 'screen', legacy: /^Play Again \(as if you had a choice\)$/, current: exact(END.playAgain) },
   { id: 'play-log-title', where: 'screen', legacy: /^Book of Life$/, current: exact(PLAY.logTitle) },
+  // ACC-04, D-15, D-17, D-02: the epigraph, the shortcut sentence, the TULIP rows, and two additions.
+  { id: 'setup-epigraph-quote', where: 'screen', legacy: /^"God preordained,/, current: exact(SETUP.epigraph.quote) },
+  { id: 'setup-epigraph-attribution', where: 'screen', legacy: /^\u2014 Calvin, Institutes III\.21\.5$/, current: exact(SETUP.epigraph.attribution) },
+  { id: 'setup-rules-shortcuts', where: 'screen', legacy: /^ and you're trapped until you draw its color\. Two shortcuts exist for those Providence favors\.$/, current: exact(SETUP.rules[1][2]) },
+  {
+    id: 'setup-tulip-rows',
+    where: 'screen',
+    legacy: /^ \u2014 (Total Depravity|Unconditional Election|Limited Atonement|Irresistible Grace|Perseverance): /,
+    current: new RegExp('^(' + SETUP.tulip.map((r) => escapeRe(' ' + r.name + ': ' + r.gloss)).join('|') + ')$'),
+  },
+  { id: 'setup-tulip-label', where: 'screen', legacy: null, current: exact(SETUP.tulipLabel) },
+  { id: 'setup-overshoot', where: 'screen', legacy: null, current: exact(SETUP.overshoot) },
 ];
 
 const FIXTURE_URL = new URL('./__fixtures__/legacy-trace.json', import.meta.url);

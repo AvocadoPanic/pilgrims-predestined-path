@@ -3,7 +3,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { COLORS, NAMED_IDX, DOT_IDX, SHORTCUT_IDX, LANDMARK_IDX } from '../game/board.js';
 import * as copy from './copy.js';
-import { PLAYER_NAMES, SPACE_TEXT, FLAVORS, CARD, BOARD, SETUP, UPDATE, INSTALL, PLAY, END, ANCHORS, narrate, cardLabel } from './copy.js';
+import { PLAYER_NAMES, SPACE_TEXT, FLAVORS, CARD, BOARD, SETUP, UPDATE, INSTALL, PLAY, END, ANCHORS, EPIGRAPH_SOURCE, narrate, cardLabel } from './copy.js';
 import { BANNED_PHRASES, OLD_PLAYER_NAMES, STATUS_WORDS, normalize } from '../test-utils/bannedPhrases.js';
 
 const read = (rel) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');
@@ -121,6 +121,8 @@ describe('copy shape', () => {
     expect(BOARD.glorification).toBe('GLORIFICATION');
     expect(SETUP.titleLines).toHaveLength(2);
     expect(SETUP.tulip).toHaveLength(5);
+    expect(typeof SETUP.tulipLabel).toBe('string');
+    expect(typeof SETUP.overshoot).toBe('string');
     expect(SETUP.replaying('ABC234')).toBe('Replaying deck ABC234');
     expect(typeof PLAY.header).toBe('string');
     expect(typeof PLAY.next).toBe('string');
@@ -294,5 +296,129 @@ describe('ACC-06: no player is labeled', () => {
   it('the status pattern matches status words and not "election" (Edge ACC-06 encoding)', () => {
     ['The Elect', 'the elect', 'SAINTS', 'chosen', 'passed over'].forEach((s) => expect(STATUS_WORDS.test(s), s).toBe(true));
     ['election', 'Path of Election', 'Unconditional Election'].forEach((s) => expect(STATUS_WORDS.test(s), s).toBe(false));
+  });
+});
+
+// ─── Epigraph, TULIP, rules and anchors ───
+
+const EPIGRAPH_SENTENCE = 'Christ, then, is the mirror in which we ought, and in which, without deception, we may contemplate our election.';
+
+describe('epigraph (ACC-04)', () => {
+  it('is the verified Beveridge sentence in straight quotes', () => {
+    expect(SETUP.epigraph.quote.replace(/^"|"$/g, '')).toBe(EPIGRAPH_SENTENCE);
+    expect(SETUP.epigraph.quote.startsWith('"') && SETUP.epigraph.quote.endsWith('"')).toBe(true);
+  });
+
+  it('names the work, the section and the translation', () => {
+    const a = SETUP.epigraph.attribution;
+    expect(a).toContain('III.24.5');
+    expect(a).toContain('Beveridge');
+    expect(a).toContain('1845');
+    expect(a).toBe('Calvin, Institutes III.24.5, trans. Henry Beveridge (1845)');
+  });
+
+  it('EPIGRAPH_SOURCE records the edition, the URLs, the date and the match', () => {
+    expect(Object.keys(EPIGRAPH_SOURCE).sort()).toEqual(
+      ['dateChecked', 'location', 'match', 'readerUrl', 'rights', 'textUrl', 'translation', 'work'].sort()
+    );
+    Object.values(EPIGRAPH_SOURCE).forEach((v) => expect(v.length).toBeGreaterThan(0));
+    expect(EPIGRAPH_SOURCE.dateChecked).toBe('2026-10-04');
+    expect(EPIGRAPH_SOURCE.translation).toContain('Beveridge');
+    expect(EPIGRAPH_SOURCE.textUrl).toMatch(/^https:\/\/www\.ccel\.org\//);
+    expect(EPIGRAPH_SOURCE.readerUrl).toMatch(/^https:\/\/www\.ccel\.org\//);
+  });
+});
+
+describe('TULIP (D-17)', () => {
+  it('has five rows in order, each with a name and a gloss', () => {
+    expect(SETUP.tulip.map((r) => r.letter).join('')).toBe('TULIP');
+    SETUP.tulip.forEach((r) => {
+      expect(r.name.length).toBeGreaterThan(0);
+      expect(r.gloss.length).toBeGreaterThan(0);
+      expect(r.name[0]).toBe(r.letter);
+    });
+  });
+
+  it('is labeled as a summary of the Canons of Dort, not as Calvin', () => {
+    expect(SETUP.tulipLabel).toContain('Canons of Dort');
+    expect(SETUP.tulipLabel).not.toMatch(/calvin/i);
+  });
+});
+
+describe('anchors stay off screen (user decision 3)', () => {
+  const IDS = [
+    'names', 'deal.msg', 'deal.log', 'turn.msg', 'setup.note', 'end.lines', 'end.playAgain', 'play.logTitle',
+    'epigraph', 'tulip.label', 'tulip.T', 'tulip.U', 'tulip.L', 'tulip.I', 'tulip.P', 'rules.shortcuts', 'rules.overshoot',
+  ];
+
+  it.each(IDS)('ANCHORS has an entry for %s', (id) => {
+    const a = ANCHORS[id];
+    expect(a, id).toBeTruthy();
+    expect(typeof a.why).toBe('string');
+    expect(a.why.length).toBeGreaterThan(0);
+    expect(Array.isArray(a.anchors)).toBe(true);
+    expect(a.anchors.length > 0 || a.why.startsWith('plain'), id).toBe(true);
+  });
+
+  it('no rendered copy string carries an anchor citation or a confession citation', () => {
+    const strings = flattenCopy();
+    expect(strings.length).toBeGreaterThanOrEqual(100);
+    const citations = Object.values(ANCHORS).flatMap((a) => a.anchors);
+    expect(citations.length).toBeGreaterThan(0);
+    const hits = [];
+    for (const s of strings) {
+      if (/\b(WCF|Dort)\s+[0-9IVX]/.test(s)) hits.push(s);
+      for (const c of citations) if (s.includes(c)) hits.push(s);
+    }
+    expect(hits).toEqual([]);
+  });
+
+  it('the epigraph attribution is the only on-screen citation', () => {
+    const citing = flattenCopy().filter((s) => /\bInstitutes\b|\b[IVX]+\.\d+\.\d+\b/.test(s));
+    expect(citing).toEqual([SETUP.epigraph.attribution]);
+  });
+});
+
+describe('typography of new and rewritten lines', () => {
+  const BAD = /[\u2014\u2013\u2018\u2019\u201C\u201D]/;
+  const rewritten = () => {
+    const out = [
+      narrate({ type: 'deal', player: 0 }, PLAYER_NAMES).msg,
+      narrate({ type: 'deal', player: 0 }, PLAYER_NAMES).log.text,
+      // The legacy stuck suffix on a turn message is legacy text, so the turn is checked with no color needed.
+      narrate({ type: 'turn', player: 0, need: null }, PLAYER_NAMES).msg,
+      SETUP.note,
+      SETUP.overshoot,
+      SETUP.tulipLabel,
+      SETUP.epigraph.quote,
+      SETUP.epigraph.attribution,
+      SETUP.rules[1].map((g) => (typeof g === 'string' ? g : g.strong)).join(''),
+      PLAY.logTitle,
+      END.playAgain,
+      ...END.lines,
+      ...PLAYER_NAMES,
+      ...SETUP.tulip.flatMap((r) => [r.name, r.gloss]),
+    ];
+    Object.values(ANCHORS).forEach((a) => out.push(a.why, ...a.anchors));
+    return out;
+  };
+
+  it('has no em-dash, en-dash or curly quote', () => {
+    const strings = rewritten();
+    expect(strings.length).toBeGreaterThan(20);
+    expect(strings.filter((s) => BAD.test(s))).toEqual([]);
+  });
+
+  it('keeps the Submit to Providence button and draw prompt (D-09)', () => {
+    expect(SETUP.start).toBe('Submit to Providence');
+    expect(CARD.submit).toBe('Submit to Providence');
+    expect(narrate({ type: 'deal', player: 0 }, PLAYER_NAMES).msg).toContain('submit to Providence');
+  });
+
+  it('keeps the dot-space sentence byte for byte and drops the favored-pilgrims claim', () => {
+    const r = SETUP.rules[1];
+    expect(r[0]).toBe('Land on a ');
+    expect(r[1]).toEqual({ strong: '● dot space' });
+    expect(r[2].startsWith(" and you're trapped until you draw its color. ")).toBe(true);
   });
 });
