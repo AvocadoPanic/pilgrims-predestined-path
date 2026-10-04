@@ -38,7 +38,7 @@ covered_files:
   - src/pwa/store.js
   - src/pwa/updates.js
   - vite.config.js
-covered_digest: "v1:sha256:dbc4b5f723d91694adb13324ea49feb17be67ee14d042b51320a38f60210b327"
+covered_digest: "v1:sha256:c74c6cab9d96094009751b1887ea366ab4cdf6e06b51a1f48da4e578b6d22b68"
 behavior_unverified: 0
 overrides_applied: 0
 re_verification:
@@ -158,3 +158,7 @@ No gaps. The phase goal is achieved: the game installs on Android, desktop Chrom
 
 _Verified: 2026-10-04T16:30:00Z_
 _Verifier: Claude (gsd-verifier)_
+
+## Post-Verification Addendum 2026-10-04
+
+After this report was written, `/gsd-validate-phase 02` added two assertions to `src/build-output.test.js:144-146` (commit cfa8f8b): the prompt-mode SKIP_WAITING handler must be present and no unconditional `self.skipWaiting()` may appear in `dist/sw.js` (review WR-01). Test-only change; no implementation file changed. Setting `workbox.skipWaiting: true` was confirmed to fail the test, and `npx vitest run src/build-output.test.js` passes (10/10). `covered_digest` was recomputed with `verification.fingerprint` to cover this change; status is unchanged.
