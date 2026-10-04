@@ -26,20 +26,36 @@ vi.mock('./game/rng.js', async (importOriginal) => {
 });
 
 import App from './App.jsx';
+import { PLAYER_NAMES, END, PLAY, SETUP, narrate } from './content/copy.js';
 
 // Characterization of the legacy App (commit 04ee760). The recorder only runs while src/App.jsx
 // is the untouched legacy file, so the fixture can never be re-recorded from refactored code.
 export const LEGACY_APP_SHA256 = 'e2de869a81afc3e1600abab6ab9f7eb7a7564df878961c0127aaaf288614930b';
 export const LEGACY_NAMES = ['The Elect', 'The Pilgrim', 'The Saint', 'The Vessel'];
-// Plan 03-06 points this at the copy module's names.
-export const CURRENT_NAMES = ['The Elect', 'The Pilgrim', 'The Saint', 'The Vessel'];
+export const CURRENT_NAMES = PLAYER_NAMES;
 
 // Wording changes the later plans are allowed to make. Entries may be ADDED; the fixture is never re-recorded.
 // Entry shape: { id: string, where: 'trace' | 'screen', legacy: RegExp | null, current: RegExp | null }
 //   trace:  a legacy msg/log/card string matching `legacy` is exempt from equality (the current string must be non-empty)
 //   screen: legacy text runs matching `legacy` and current text runs matching `current` are dropped before comparing
+// The legacy side is a literal RegExp (legacy text belongs in this test file). The current side is built from
+// the copy module, so a wording edit at sign-off needs no new regex.
+const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const exact = (s) => new RegExp('^' + escapeRe(s) + '$');
+const dealNarration = narrate({ type: 'deal', player: 0 }, PLAYER_NAMES);
+
 export const INTENTIONAL_COPY_CHANGES = [
   { id: 'deck-code-end', where: 'screen', legacy: null, current: /^Deck [23456789ABCDEFGHJKMNPQRSTVWXYZ]{6}$/ },
+  // D-09: the start and turn lines no longer present the outcome as the point.
+  { id: 'deal-msg', where: 'trace', legacy: /^The deck is shuffled\. The outcome is fixed\. .+, submit to Providence\.$/, current: exact(dealNarration.msg) },
+  { id: 'deal-log', where: 'trace', legacy: /^⸭ The decree is sealed\. ⸭$/, current: exact(dealNarration.log.text) },
+  { id: 'deal-log-screen', where: 'screen', legacy: /^⸭ The decree is sealed\. ⸭$/, current: exact(dealNarration.log.text) },
+  { id: 'turn-msg', where: 'trace', legacy: /^.+, the decree awaits\./, current: /^.+, the road awaits\./ },
+  // D-09, D-10, D-14: the rules note, the end screen, Play Again and the log title.
+  { id: 'setup-note', where: 'screen', legacy: /^There are no decisions\./, current: exact(SETUP.note) },
+  { id: 'end-lines', where: 'screen', legacy: /^(This was determined before the first card was drawn\.|The others were never going to arrive\.)$/, current: new RegExp('^(' + END.lines.map(escapeRe).join('|') + ')$') },
+  { id: 'end-play-again', where: 'screen', legacy: /^Play Again \(as if you had a choice\)$/, current: exact(END.playAgain) },
+  { id: 'play-log-title', where: 'screen', legacy: /^Book of Life$/, current: exact(PLAY.logTitle) },
 ];
 
 const FIXTURE_URL = new URL('./__fixtures__/legacy-trace.json', import.meta.url);

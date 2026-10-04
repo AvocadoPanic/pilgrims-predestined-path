@@ -1,9 +1,9 @@
 // Every player-facing string lives in this file. Game modules never import it, and it imports nothing:
 // no React, no engine, no board. The view merges this text with the board structure by space index.
-// Anchors for rewritten lines will live in an unrendered export added by a later plan. Do not quote
-// retired lines in comments, because the source scan would flag them.
+// ANCHORS and EPIGRAPH_SOURCE (below) are data for the Phase 4 verification pipeline and are never
+// rendered. Do not quote retired lines in comments, because the source scan would flag them.
 
-export const PLAYER_NAMES = ['The Elect', 'The Pilgrim', 'The Saint', 'The Vessel'];
+export const PLAYER_NAMES = ['Christian', 'Faithful', 'Hopeful', 'Christiana'];
 
 // Text for the special spaces, keyed by space index. The structure lives in game/board.js.
 export const SPACE_TEXT = {
@@ -58,7 +58,7 @@ export function narrate(e, names) {
   const n = names[e.player];
   switch (e.type) {
     case 'deal':
-      return { msg: `The deck is shuffled. The outcome is fixed. ${n}, submit to Providence.`, log: { text: '⸭ The decree is sealed. ⸭', type: 'system' } };
+      return { msg: `The deck is shuffled. ${n}, submit to Providence, and then actually draw.`, log: { text: '⸭ The pilgrims set out. ⸭', type: 'system' } };
     case 'stillTrapped':
       return { msg: `${n} draws ${cardLabel(e.card)} — needs ${e.need}. Still trapped.`, log: { text: `${n}: ${cardLabel(e.card)} — stuck (need ${e.need})`, type: 'stuck' } };
     case 'freed':
@@ -83,7 +83,7 @@ export function narrate(e, names) {
     case 'reshuffle':
       return { msg: null, log: { text: '⸭ Deck reshuffled. ⸭', type: 'system' } };
     case 'turn':
-      return { msg: `${names[e.player]}, the decree awaits.${e.need ? ` (stuck — need ${e.need})` : ''}`, log: null };
+      return { msg: `${names[e.player]}, the road awaits.${e.need ? ` (stuck — need ${e.need})` : ''}`, log: null };
     default:
       return { msg: null, log: null };
   }
@@ -115,7 +115,7 @@ export const SETUP = {
     ['Draw a card. Move to the next space of that color. Double cards skip to the ', { em: 'second' }, ' next. Character cards teleport you — forward ', { em: 'or backward' }, '.'],
     ['Land on a ', { strong: '● dot space' }, " and you're trapped until you draw its color. Two shortcuts exist for those Providence favors."],
   ],
-  note: 'There are no decisions. The deck was shuffled before you sat down. You merely discover what was always ordained.',
+  note: 'The deck was shuffled before you sat down, but you are not a pawn. Grace does not treat people like blocks of wood; the pawns are the little wooden ones.',
   tulip: [
     { letter: 'T', rest: ' — Total Depravity: You cannot choose your path.' },
     { letter: 'U', rest: ' — Unconditional Election: The deck chose you.' },
@@ -144,14 +144,28 @@ export const INSTALL = {
 export const PLAY = {
   header: "✠ The Pilgrim's Predestined Path ✠",
   next: 'Next Pilgrim →',
-  logTitle: 'Book of Life',
+  logTitle: "The Pilgrim's Journal",
 };
 
 // End screen. `lines` render one under the other.
 export const END = {
   title: 'SOLI DEO GLORIA',
   winner: (name) => `${name} has reached Glorification.`,
-  lines: ['This was determined before the first card was drawn.', 'The others were never going to arrive.'],
-  playAgain: 'Play Again (as if you had a choice)',
+  lines: ["A pilgrim's progress is not a race. (It is, however, a board game, and someone has to win.)"],
+  playAgain: 'Play Again (God ordains the means; you are the means)',
   deck: (code) => 'Deck ' + code,
+};
+
+// Doctrinal anchors for every rewritten or added line, keyed by line id. Never rendered: an on-screen
+// citation needs a Phase 4 verification record. Phase 4 reads this table. Anchor wording follows the
+// Schaff, Creeds of Christendom vol. 3 text recorded in the Phase 3 research notes.
+export const ANCHORS = {
+  names: { anchors: [], why: 'plain: the four pilgrims of Bunyan, so no player is labeled with a status word.' },
+  'deal.msg': { anchors: ['WCF 5.3'], why: 'God uses means. The start line tells players to submit to Providence and then actually draw.' },
+  'deal.log': { anchors: [], why: 'plain: the log line says the pilgrims set out and nothing about the outcome.' },
+  'turn.msg': { anchors: [], why: 'plain: the road awaits; no verdict on the player.' },
+  'setup.note': { anchors: ['WCF 3.1', 'WCF 9.1', 'Dort III/IV.16'], why: 'Creatures are not pawns: the will is not forced, and grace does not treat people as senseless blocks. Paraphrase only, no quotation on screen.' },
+  'end.lines': { anchors: [], why: 'plain: speaks about the road, not about the other players. The joke is aimed at the game being a race.' },
+  'end.playAgain': { anchors: ['WCF 3.6'], why: 'God ordains the means as well as the end. Sign-off alternative: Play Again (the means are still available).' },
+  'play.logTitle': { anchors: [], why: 'plain: a neutral title, so the log is no longer named after the heavenly register.' },
 };
