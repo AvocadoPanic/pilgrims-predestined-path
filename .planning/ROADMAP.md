@@ -14,7 +14,7 @@ The game exists today as one 481-line React component that has never run in prod
 Decimal phases appear between their surrounding integers in numeric order.
 
 - [x] **Phase 1: Live on GitHub Pages** - The existing game builds, tests and deploys on every push to `main` (completed 2026-09-30)
-- [ ] **Phase 2: Installable, With Safe Updates** - Install the game on Android, desktop Chromium or iPhone; new versions are offered between games, never mid-game
+- [x] **Phase 2: Installable, With Safe Updates** - Install the game on Android, desktop Chromium or iPhone; new versions are offered between games, never mid-game (completed 2026-10-04)
 - [ ] **Phase 3: Honest Copy on a Tested Engine** - Same race, pinned by tests and replayable from a seed, with rules and jokes that no longer teach fatalism
 - [ ] **Phase 4: Hard Questions on the Special Spaces** - The 18 named, trap, shortcut and landmark spaces each ask and answer a verified question
 - [ ] **Phase 5: A Question Every Third Draw** - New question spaces deal from a verified pool, with an optional quiz and a small bonus
@@ -78,7 +78,7 @@ Plans:
   4. A game in progress never reloads: if a new version arrives mid-game, play continues to the end screen, where the update is offered.
   5. The live manifest, service worker and icons load from under `/pilgrims-predestined-path/`, and a build test fails if the manifest's `scope`, `start_url` or `id` leaves that path, or if the 192, 512 or separate maskable icon or the 180x180 apple-touch-icon is missing.
 
-**Plans:** 7/7 plans executed (2 gap-closure plans pending)
+**Plans:** 7/7 plans complete
 
 Plans:
 **Wave 1**
@@ -245,7 +245,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Live on GitHub Pages | 5/5 | Complete    | 2026-09-30 |
-| 2. Installable, With Safe Updates | 7/7 | In Progress|  |
+| 2. Installable, With Safe Updates | 7/7 | Complete    | 2026-10-04 |
 | 3. Honest Copy on a Tested Engine | 0/TBD | Not started | - |
 | 4. Hard Questions on the Special Spaces | 0/TBD | Not started | - |
 | 5. A Question Every Third Draw | 0/TBD | Not started | - |

@@ -1,45 +1,44 @@
 ---
 gsd_state_version: "1.0"
-current_phase: 02
-current_phase_name: Installable, With Safe Updates
-status: executing
-stopped_at: Completed 02-07-PLAN.md
-last_updated: "2026-10-02T13:25:43.555Z"
-last_activity: 2026-10-02
-last_activity_desc: Phase 02 execution started
-state_head: c49673fd2abdc4c89b7762614d6cff7006c1b072
+current_phase: 3
+current_phase_name: Honest Copy on a Tested Engine
+status: planning
+stopped_at: Phase 02 complete, ready to plan Phase 3
+last_updated: "2026-10-04T15:45:13.922Z"
+last_activity: 2026-10-04
+last_activity_desc: Phase 02 complete, transitioned to Phase 3
+state_head: fef8ce6532169b5f5397db8612776633bc27c8af
 progress:
   total_phases: 7
-  completed_phases: 1
+  completed_phases: 2
   total_plans: 12
   completed_plans: 12
-  percent: 14
+  percent: 29
 ---
 
 # Project State
 
 ## Project Reference
 
-See: .planning/PROJECT.md (updated 2026-09-30)
+See: .planning/PROJECT.md (updated 2026-10-04)
 
 **Core value:** Every hard question the game raises gets an answer that is both funny and correct, with Scripture and confession citations anyone can check.
-**Current focus:** Phase 02 — Installable, With Safe Updates
-**Current focus:** Phase 01 — Live on GitHub Pages
+**Current focus:** Phase 3: Honest Copy on a Tested Engine
 
 ## Current Position
 
-Phase: 02 (Installable, With Safe Updates) — EXECUTING
-Plan: 3 of 7
-Status: Ready to execute
-Last activity: 2026-10-02 — Phase 02 execution started
+Phase: 3 — Honest Copy on a Tested Engine
+Plan: Not started
+Status: Ready to plan
+Last activity: 2026-10-04 — Phase 02 complete, transitioned to Phase 3
 
-Progress: [█░░░░░░░░░] 14%
+Progress: [███░░░░░░░] 29%
 
 ## Performance Metrics
 
 **Velocity:**
 
-- Total plans completed: 5
+- Total plans completed: 12
 - Average duration: -
 - Total execution time: 0 hours
 
@@ -48,6 +47,7 @@ Progress: [█░░░░░░░░░] 14%
 | Phase | Plans | Total | Avg/Plan |
 |-------|-------|-------|----------|
 | 01 | 5 | - | - |
+| 02 | 7 | - | - |
 
 **Recent Trend:**
 
@@ -102,6 +102,7 @@ Recent decisions affecting current work:
 - [Phase 02]: 02-06: no storage fallback when sessionStorage is blocked; the handoff is skipped (D-01, D-07)
 - [Phase 02]: 02-06: Start fallback timer is armed before updates.apply(); pilgrim buttons lock while applying so the count cannot drift
 - [Phase 02]: 02-07: build test asserts no clientsClaim in sw.js and opaque 192/512/maskable icons; skipWaiting deliberately not asserted — Prompt-mode worker carries a SKIP_WAITING message handler; both guards proven by caught mutations
+- [Phase 02]: validate-phase (2026-10-04): build test now also asserts the prompt-mode SKIP_WAITING handler is present and no unconditional self.skipWaiting() exists (review WR-01; supersedes the 02-07 "not asserted" note); App start-flow wiring left manual-only by user choice (no jsdom dependency)
 
 ### Pending Todos
 
@@ -109,9 +110,10 @@ Recent decisions affecting current work:
 
 ### Blockers/Concerns
 
-- [Phase 1]: Code review warnings open: WR-01 (no test proves the fonts are bundled) and WR-02 (`cancel-in-progress: true` can cancel a deploy mid-run); see 01-REVIEW.md, fix with `/gsd-code-review 01 --fix`.
+- [Phase 1]: Code review warning open: WR-01 (no test proves the fonts are bundled); see 01-REVIEW.md. WR-02 (`cancel-in-progress`) was closed in Phase 2 (D-18).
 - [Phase 1]: "A failing test stops the deploy" is verified by step order only, not by a live failing run; 4 of 6 UAT checks were waived by the user at phase close (01-UAT.md).
 - [Phase 1]: `.planning/codebase/` map predates Phase 1 (drift gate advisory); refresh with `/gsd-map-codebase` before planning leans on it.
+- [Phase 2]: App start-flow wiring (disabled buttons, "Loading the new version...", unmount cancel) has no automated test (02-REVIEW IN-01); covered by the manual two-deploy check in docs/PWA.md. Review info items IN-02 to IN-05 remain optional.
 - [Phase 4]: Public-domain Heidelberg Catechism and Luther (Cole) texts not yet located; WCF references must be re-checked against the 1646/1647 original.
 - [Phase 7]: ESV ships on our reading of Crossway's "commentary" clause; revisit if Crossway objects.
 
@@ -125,6 +127,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-10-02T13:25:43.342Z
-Stopped at: Completed 02-07-PLAN.md
+Last session: 2026-10-04
+Stopped at: Phase 02 complete, ready to plan Phase 3
 Resume file: None

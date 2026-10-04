@@ -24,13 +24,14 @@ Every hard question the game raises gets an answer that is both funny and correc
 - ✓ Turn rotation, deck rebuild when low, "Book of Life" event log, victory at space 133 (existing)
 - ✓ The game builds with Vite and loads without errors (component moved to `src/App.jsx`, React plugin added; shipped on React 19 with `createRoot` in `StrictMode` and Vite 8 rather than React 18), Phase 1
 - ✓ The game is live at https://avocadopanic.github.io/pilgrims-predestined-path/, deployed by a working GitHub Actions workflow on push to `main` (tests gate the deploy; fonts self-hosted, no Google requests), Phase 1
+- ✓ Installable as an app (Install button on Chromium, Share then Add to Home Screen instructions on iPhone and iPad, gold cross icons) with new versions applied only when a game starts, never mid-game (PWA-01, PWA-02, PWA-04; confirmed on real devices), Phase 2
 
 ### Active
 
 <!-- Current scope. Hypotheses until shipped. -->
 
 **Get it running**
-- [ ] The game is a PWA: installable to a phone or desktop home screen and fully playable offline after the first visit (Bible text and content bundled), with players getting the new version after a deploy rather than a stale cached build
+- [ ] The game is fully playable offline after the first visit (Bible text and content bundled) (PWA-03, Phase 7; install and safe updates shipped in Phase 2)
 - [ ] Layout works on a phone in portrait (one device passed around) and on a laptop or projector (readable from across a room)
 
 **Hard questions**
@@ -59,7 +60,8 @@ Every hard question the game raises gets an answer that is both funny and correc
 ## Context
 
 - **Codebase (after Phase 1):** one 479-line React component, `src/App.jsx` (moved unchanged from `pilgrims-predestined-path.jsx` apart from dropping the Google Fonts links), holding all state, logic, SVG rendering and inline styles. `src/main.jsx` mounts it with `createRoot` inside `StrictMode`; `src/fonts.css` self-hosts EB Garamond from `@fontsource/eb-garamond`. React ^19.3.0, Vite ^8.3.1 with `@vitejs/plugin-react`, Vitest ^5.0.2 (smoke test plus a build-output gate), committed `package-lock.json` installed with `npm ci`, `.gitattributes` forcing LF. No linting yet. The map in `.planning/codebase/` predates some of this (the drift gate flags it).
-- **Deployment (after Phase 1):** GitHub Pages source is GitHub Actions (`build_type: workflow`, switched 2026-09-30). `.github/workflows/deploy.yml` runs on push to `main` and manual dispatch: `npm ci`, `npm test`, `npm run build`, then SHA-pinned official Pages actions and a live smoke check. A failing test stops the deploy by step order (verified structurally, not yet by a live failing run).
+- **PWA (after Phase 2):** `vite-plugin-pwa` in prompt mode (generateSW, no takeover) with `src/pwa/` holding the install store, update controller, start-with-update helper and sessionStorage start handoff. A waiting update applies only when Start is pressed on the setup screen. Standing rules and the two-key kill switch (`KILL_SWITCH` plus `EXPECT_KILL_SWITCH`) are in `docs/PWA.md`; `src/build-output.test.js` guards manifest identity, worker scope, takeover flags and icon opacity.
+- **Deployment (after Phase 1):** GitHub Pages source is GitHub Actions (`build_type: workflow`, switched 2026-09-30). `.github/workflows/deploy.yml` runs on push to `main` and manual dispatch: `npm ci`, `npm test`, `npm run build`, then SHA-pinned official Pages actions and a live smoke check. A failing test stops the deploy by step order (verified structurally, not yet by a live failing run). Since Phase 2, docs-only pushes skip the deploy, deploys queue instead of cancelling, and a second smoke step checks the live PWA files.
 - **Known UI issue:** on desktop the game is very small and hard to read (user feedback 2026-09-30); logged in the Game-feel UI pass todo and covered by the layout requirement.
 - **Mechanics that shape question placement:** named character spaces are colored pink and can only be reached by the 6 character cards; color cards never land on them. Trap spaces take the color they require, so color cards can land on them. With the current layout a player hits roughly 3 special spaces per game.
 - **Theology anchor for the headline question:** Westminster Confession 3.1 (the decree does no "violence ... to the will of the creatures", nor takes away "the liberty or contingency of second causes") and 5.2-5.3 (God ordinarily works through means) are the Reformed answer to "why pray?": God ordains the means along with the ends. This is also why the fatalist jokes are inaccurate.
@@ -92,12 +94,15 @@ Every hard question the game raises gets an answer that is both funny and correc
 | No family filter; heavy topics included with warm wording | User's choice | Pending |
 | Ship ESV on our reading of the "commentary" clause | User's choice; ESV notice and verse limits still enforced by tests | ⚠️ Revisit if Crossway objects |
 | Quote the original 1646/1647 Westminster Confession | User's choice; research verified refs against the American text, so section numbers need re-checking | Pending |
-| Ship as a PWA (installable, offline) | User requirement added 2026-09-29; suits phones passed around in rooms with poor Wi-Fi | Pending |
+| Ship as a PWA (installable, offline) | User requirement added 2026-09-29; suits phones passed around in rooms with poor Wi-Fi | ◐ Install and safe updates shipped Phase 2; offline pending (Phase 7) |
 | Switch GitHub Pages source from legacy branch to GitHub Actions | Legacy mode serves unbuilt source; repo setting change needs user go-ahead when executed | ✓ Switched 2026-09-30 on the user's "flip-now"; legacy build had kept serving raw source even after a green Actions deploy |
 | React 19 + Vite 8 instead of React 18 (D-01) | Current majors; pins vetted at a package-legitimacy gate before the first install | ✓ Phase 1; Windows lockfile works under Linux `npm ci` |
 | Self-host EB Garamond via @fontsource | Removes the per-visitor request to Google and suits offline play later | ✓ Phase 1 |
 | Commit phase work directly on `main` (`git.allow_default_branch_commits: true`) | User's choice when the executor's protected-branch guard halted; deploys come from pushing `main` | ✓ Phase 1 |
-| Release pushes behind an explicit go-ahead | User consent gates (STOP 1 push, STOP 2 Pages switch) worked as planned | ✓ Phase 1; keep for future pushes |
+| Release pushes behind an explicit go-ahead | User consent gates (STOP 1 push, STOP 2 Pages switch) worked as planned | ✓ Phase 1; held for releases A and B in Phase 2 |
+| Apply a waiting update only on the setup screen's Start press; nothing reloads mid-game (D-01, D-04) | An update must never end a game in progress | ✓ Phase 2; two-deploy live check and device UAT passed |
+| Kill switch is the plugin's self-destroying mode behind two keys (D-15) | One key alone must fail CI so an accidental flip cannot ship | ✓ Phase 2; rehearsed locally, documented in `docs/PWA.md` |
+| Docs-only pushes skip the deploy; deploys queue rather than cancel (D-17, D-18) | Avoid needless worker churn and half-finished deploys | ✓ Phase 2 |
 
 ## Evolution
 
@@ -117,4 +122,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-09-30 after Phase 1*
+*Last updated: 2026-10-04 after Phase 2*
