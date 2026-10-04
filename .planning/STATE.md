@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 03
 current_phase_name: Honest Copy on a Tested Engine
 status: executing
-stopped_at: Completed 03-04-PLAN.md
-last_updated: "2026-10-04T21:25:52.923Z"
+stopped_at: Completed 03-05-PLAN.md
+last_updated: "2026-10-04T21:32:36.480Z"
 last_activity: 2026-10-04
 last_activity_desc: Phase 03 execution started
-state_head: f616698d03d23b14cded1fe38fdaa17a2f7b2759
+state_head: f8c29af1104213f9934fe7d72e107572b3cdb273
 progress:
   total_phases: 7
   completed_phases: 2
   total_plans: 20
-  completed_plans: 16
+  completed_plans: 17
   percent: 29
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-10-04)
 ## Current Position
 
 Phase: 03 (Honest Copy on a Tested Engine) — EXECUTING
-Plan: 5 of 8
+Plan: 6 of 8
 Status: Ready to execute
 Last activity: 2026-10-04 — Phase 03 execution started
 
@@ -75,6 +75,7 @@ Progress: [███░░░░░░░] 29%
 | Phase 03 P02 | 10min | 2 tasks | 7 files |
 | Phase 03 P03 | 7 min | 2 tasks | 6 files |
 | Phase 03 P04 | 13 min | 3 tasks | 9 files |
+| Phase 3 P05 | 8 min | 2 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -112,6 +113,7 @@ Recent decisions affecting current work:
 - [Phase 03]: 03-03: deck, state and reducer share src/game/engine.js; board structure in board.js; App rebuilds legacy wording from structured events via narrate
 - [Phase 03]: 03-04: begin(n, code = replaySeed) keeps one-argument start-flow calls; only the mount effect passes a handoff seed, which also becomes replaySeed so Play Again clears it — Keeps Phase 2 call shapes and tests untouched while carrying the seed
 - [Phase 03]: 03-04: offline probe counts the four precache-missing EB Garamond woff2 requests separately; fonts offline are Phase 7 — Pre-existing, documented in docs/PWA.md rule 6; not an app error
+- [Phase 3]: 03-05: rich() is a plain function, not a component, so harness text runs stay flat; ornament glyphs stay in App markup — Hook harness never calls function components; ornaments are decoration, not words
 
 ### Pending Todos
 
@@ -136,6 +138,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-10-04T21:25:52.728Z
-Stopped at: Completed 03-04-PLAN.md
+Last session: 2026-10-04T21:32:36.257Z
+Stopped at: Completed 03-05-PLAN.md
 Resume file: None
