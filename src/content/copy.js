@@ -88,3 +88,70 @@ export function narrate(e, names) {
       return { msg: null, log: null };
   }
 }
+
+// Card face and draw button.
+export const CARD = {
+  draw: 'Draw Card',
+  submit: 'Submit to Providence',
+  needToEscape: (color) => `Need ${color} to escape`,
+  goTo: (name) => `Go to ${name}`,
+  nextColor: (card) => (card.type === 'double' ? '2nd next ' + card.color : 'Next ' + card.color),
+};
+
+// Labels on the board itself.
+export const BOARD = { start: 'START', glorification: 'GLORIFICATION' };
+
+// Setup screen. A Segment is a plain string or a one-key object, { em } or { strong }; the view renders
+// the objects as elements, so this file holds no markup.
+export const SETUP = {
+  titleLines: ["The Pilgrim's", 'Predestined Path'],
+  tagline: 'A Game of Reformed Theology',
+  epigraph: {
+    quote: '"God preordained, for his own glory and the display of His attributes of mercy and justice, a part of the human race, without any merit of their own, to eternal salvation, and another part, in just punishment of their sin, to eternal damnation."',
+    attribution: '— Calvin, Institutes III.21.5',
+  },
+  howToPlay: 'How to Play',
+  rules: [
+    ['Draw a card. Move to the next space of that color. Double cards skip to the ', { em: 'second' }, ' next. Character cards teleport you — forward ', { em: 'or backward' }, '.'],
+    ['Land on a ', { strong: '● dot space' }, " and you're trapped until you draw its color. Two shortcuts exist for those Providence favors."],
+  ],
+  note: 'There are no decisions. The deck was shuffled before you sat down. You merely discover what was always ordained.',
+  tulip: [
+    { letter: 'T', rest: ' — Total Depravity: You cannot choose your path.' },
+    { letter: 'U', rest: ' — Unconditional Election: The deck chose you.' },
+    { letter: 'L', rest: ' — Limited Atonement: Not every pilgrim reaches Glory.' },
+    { letter: 'I', rest: ' — Irresistible Grace: When drawn forward, you must go.' },
+    { letter: 'P', rest: ' — Perseverance: The elect cannot fall away.' },
+  ],
+  pilgrims: 'Pilgrims:',
+  start: 'Submit to Providence',
+  replaying: (code) => 'Replaying deck ' + code,
+};
+
+// Update lines (Phase 2, D-12): plain instructions, exact wording.
+export const UPDATE = {
+  waiting: 'A new version will load when you start.',
+  loading: 'Loading the new version...',
+};
+
+// Install lines (Phase 2, D-12): plain instructions, exact wording.
+export const INSTALL = {
+  button: 'Install this game',
+  ios: 'On iPhone or iPad: tap Share, then Add to Home Screen',
+};
+
+// Play screen.
+export const PLAY = {
+  header: "✠ The Pilgrim's Predestined Path ✠",
+  next: 'Next Pilgrim →',
+  logTitle: 'Book of Life',
+};
+
+// End screen. `lines` render one under the other.
+export const END = {
+  title: 'SOLI DEO GLORIA',
+  winner: (name) => `${name} has reached Glorification.`,
+  lines: ['This was determined before the first card was drawn.', 'The others were never going to arrive.'],
+  playAgain: 'Play Again (as if you had a choice)',
+  deck: (code) => 'Deck ' + code,
+};

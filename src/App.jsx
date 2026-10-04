@@ -1,10 +1,10 @@
-import { useState, useEffect, useRef, useCallback, useMemo, useReducer, useSyncExternalStore } from "react";
+import { Fragment, useState, useEffect, useRef, useCallback, useMemo, useReducer, useSyncExternalStore } from "react";
 import { updates, installs } from "./pwa/store.js";
 import { saveStartHandoff, consumeStartHandoff, clearStartHandoff } from "./pwa/startHandoff.js";
 import { createStartWithUpdate } from "./pwa/startWithUpdate.js";
 import { SPACES } from "./game/board.js";
 import { reducer, initialState } from "./game/engine.js";
-import { PLAYER_NAMES, SPACE_TEXT, FLAVORS, cardLabel, narrate } from "./content/copy.js";
+import { PLAYER_NAMES, SPACE_TEXT, FLAVORS, cardLabel, narrate, CARD, BOARD, SETUP, UPDATE, INSTALL, PLAY, END } from "./content/copy.js";
 import { freshSeed, encodeSeed, decodeSeed, readSeedParam, withoutSeedParam } from "./game/seedCode.js";
 
 /* ═══════════════════ CONSTANTS ═══════════════════ */
@@ -188,7 +188,7 @@ function SVGBoard({spaces,players,cur,pts}){
           {sp.type==="dot"&&<circle cx={p[0]} cy={p[1]} r={3} fill="#fff"/>}
 
           {/* Start label */}
-          {i===0&&<text x={p[0]} y={p[1]-16} textAnchor="middle" fontSize="10" fontWeight="700" fill="#c0392b" fontFamily="'EB Garamond',Georgia,serif">START</text>}
+          {i===0&&<text x={p[0]} y={p[1]-16} textAnchor="middle" fontSize="10" fontWeight="700" fill="#c0392b" fontFamily="'EB Garamond',Georgia,serif">{BOARD.start}</text>}
 
           {/* Final */}
           {sp.type==="final"&&<text x={p[0]} y={p[1]+4} textAnchor="middle" fontSize="12" fill="#3a2a00">✠</text>}
@@ -242,7 +242,7 @@ function SVGBoard({spaces,players,cur,pts}){
       })}
 
       {/* Title at top */}
-      <text x="460" y="78" textAnchor="middle" fontSize="10" letterSpacing="3" fill="#daa520" fontFamily="'EB Garamond',Georgia,serif" opacity="0.7">GLORIFICATION</text>
+      <text x="460" y="78" textAnchor="middle" fontSize="10" letterSpacing="3" fill="#daa520" fontFamily="'EB Garamond',Georgia,serif" opacity="0.7">{BOARD.glorification}</text>
     </svg>
   );
 }
@@ -253,9 +253,9 @@ function CardView({card,drawn,onDraw,stuckColor}){
     <button onClick={onDraw} style={{width:"100%",maxWidth:"190px",minHeight:"150px",background:"linear-gradient(135deg,#1a0a1a,#2a1a2a)",border:"2px solid #4a3a42",borderRadius:"12px",cursor:"pointer",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",gap:"6px",boxShadow:"0 4px 12px rgba(0,0,0,0.5)",fontFamily:"'EB Garamond',Georgia,serif",position:"relative",overflow:"hidden"}}>
       <div style={{position:"absolute",inset:0,opacity:0.05,background:"repeating-linear-gradient(45deg,transparent,transparent 8px,rgba(218,165,32,0.3) 8px,rgba(218,165,32,0.3) 9px)"}}/>
       <span style={{fontSize:"26px",color:"#daa520"}}>✠</span>
-      <span style={{fontSize:"11px",color:"#8a7a6a",letterSpacing:"2px",textTransform:"uppercase"}}>Draw Card</span>
-      <span style={{fontSize:"9px",color:"#5a4a3a",fontStyle:"italic"}}>Submit to Providence</span>
-      {stuckColor&&<span style={{fontSize:"10px",color:CHX[stuckColor],fontWeight:600}}>Need {stuckColor} to escape</span>}
+      <span style={{fontSize:"11px",color:"#8a7a6a",letterSpacing:"2px",textTransform:"uppercase"}}>{CARD.draw}</span>
+      <span style={{fontSize:"9px",color:"#5a4a3a",fontStyle:"italic"}}>{CARD.submit}</span>
+      {stuckColor&&<span style={{fontSize:"10px",color:CHX[stuckColor],fontWeight:600}}>{CARD.needToEscape(stuckColor)}</span>}
     </button>
   );
   const bg=card.type==="location"?CHX.pink:CHX[card.color]||"#555";
@@ -263,9 +263,9 @@ function CardView({card,drawn,onDraw,stuckColor}){
     <div style={{width:"100%",maxWidth:"190px",minHeight:"150px",background:`linear-gradient(160deg,${bg}33,#0a0a0a,${bg}22)`,border:`2px solid ${bg}aa`,borderRadius:"12px",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",padding:"14px 10px",gap:"6px",boxShadow:`0 4px 12px ${bg}33`,fontFamily:"'EB Garamond',Georgia,serif",position:"relative",overflow:"hidden"}}>
       <div style={{position:"absolute",inset:0,opacity:0.04,background:"repeating-linear-gradient(45deg,transparent,transparent 8px,rgba(218,165,32,0.3) 8px,rgba(218,165,32,0.3) 9px)"}}/>
       {card.type==="location"?(
-        <><span style={{fontSize:"24px"}}>{card.icon}</span><span style={{fontSize:"14px",fontWeight:700,color:"#f0e6d3",textAlign:"center"}}>{card.name}</span><span style={{fontSize:"10px",color:"#9a8a7a",fontStyle:"italic"}}>Go to {card.name}</span></>
+        <><span style={{fontSize:"24px"}}>{card.icon}</span><span style={{fontSize:"14px",fontWeight:700,color:"#f0e6d3",textAlign:"center"}}>{card.name}</span><span style={{fontSize:"10px",color:"#9a8a7a",fontStyle:"italic"}}>{CARD.goTo(card.name)}</span></>
       ):(
-        <><div style={{display:"flex",gap:"5px"}}><div style={{width:"24px",height:"24px",borderRadius:"4px",background:bg,border:"2px solid rgba(255,255,255,0.3)"}}/>{card.type==="double"&&<div style={{width:"24px",height:"24px",borderRadius:"4px",background:bg,border:"2px solid rgba(255,255,255,0.3)"}}/>}</div><span style={{fontSize:"14px",fontWeight:700,color:"#f0e6d3"}}>{cardLabel(card)}</span><span style={{fontSize:"10px",color:"#9a8a7a",fontStyle:"italic",textAlign:"center"}}>{FLAVORS[card.color]}</span><span style={{fontSize:"10px",color:"#bbb"}}>{card.type==="double"?"2nd next "+card.color:"Next "+card.color}</span></>
+        <><div style={{display:"flex",gap:"5px"}}><div style={{width:"24px",height:"24px",borderRadius:"4px",background:bg,border:"2px solid rgba(255,255,255,0.3)"}}/>{card.type==="double"&&<div style={{width:"24px",height:"24px",borderRadius:"4px",background:bg,border:"2px solid rgba(255,255,255,0.3)"}}/>}</div><span style={{fontSize:"14px",fontWeight:700,color:"#f0e6d3"}}>{cardLabel(card)}</span><span style={{fontSize:"10px",color:"#9a8a7a",fontStyle:"italic",textAlign:"center"}}>{FLAVORS[card.color]}</span><span style={{fontSize:"10px",color:"#bbb"}}>{CARD.nextColor(card)}</span></>
       )}
     </div>
   );
@@ -273,6 +273,9 @@ function CardView({card,drawn,onDraw,stuckColor}){
 
 /* ═══════════════════ MAIN GAME ═══════════════════ */
 const PC=["#c0392b","#2874a6","#1e8449","#b7950b"];
+
+/* Renders a copy segment array: a string is text, {em} and {strong} become elements. Called as a function so the runs stay plain children. */
+function rich(segs){return segs.map((g,i)=>typeof g==="string"?g:g.em!==undefined?<em key={i}>{g.em}</em>:<strong key={i}>{g.strong}</strong>);}
 const COLORED=["stillTrapped","freed","jump","move"];
 
 export default function App(){
@@ -322,38 +325,34 @@ export default function App(){
     <div style={{minHeight:"100vh",background:"linear-gradient(170deg,#0a0608,#1a0e16,#0a0a12)",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",padding:"24px 16px",fontFamily:"'EB Garamond',Georgia,serif"}}>
       <div style={{textAlign:"center",maxWidth:"500px",width:"100%"}}>
         <div style={{fontSize:"42px",color:"#daa520",marginBottom:"4px"}}>✠</div>
-        <h1 style={{fontSize:"clamp(24px,5vw,36px)",color:"#f0e6d3",fontWeight:700,lineHeight:1.1,margin:"0 0 4px"}}>The Pilgrim's<br/>Predestined Path</h1>
-        <p style={{fontSize:"12px",color:"#daa520",letterSpacing:"3px",textTransform:"uppercase",margin:"0 0 18px"}}>A Game of Reformed Theology</p>
+        <h1 style={{fontSize:"clamp(24px,5vw,36px)",color:"#f0e6d3",fontWeight:700,lineHeight:1.1,margin:"0 0 4px"}}>{SETUP.titleLines[0]}<br/>{SETUP.titleLines[1]}</h1>
+        <p style={{fontSize:"12px",color:"#daa520",letterSpacing:"3px",textTransform:"uppercase",margin:"0 0 18px"}}>{SETUP.tagline}</p>
         <div style={{background:"rgba(255,255,255,0.03)",borderRadius:"10px",border:"1px solid rgba(218,165,32,0.15)",padding:"16px",marginBottom:"14px",textAlign:"left"}}>
-          <p style={{color:"#c4a85a",fontSize:"13px",fontStyle:"italic",lineHeight:1.6,margin:"0 0 6px"}}>"God preordained, for his own glory and the display of His attributes of mercy and justice, a part of the human race, without any merit of their own, to eternal salvation, and another part, in just punishment of their sin, to eternal damnation."</p>
-          <p style={{color:"#6a5a4a",fontSize:"10px",margin:0,textAlign:"right"}}>— Calvin, Institutes III.21.5</p>
+          <p style={{color:"#c4a85a",fontSize:"13px",fontStyle:"italic",lineHeight:1.6,margin:"0 0 6px"}}>{SETUP.epigraph.quote}</p>
+          <p style={{color:"#6a5a4a",fontSize:"10px",margin:0,textAlign:"right"}}>{SETUP.epigraph.attribution}</p>
         </div>
         <div style={{background:"rgba(255,255,255,0.03)",borderRadius:"10px",border:"1px solid rgba(255,255,255,0.06)",padding:"14px",marginBottom:"14px",textAlign:"left"}}>
-          <h3 style={{color:"#daa520",fontSize:"12px",letterSpacing:"2px",textTransform:"uppercase",margin:"0 0 8px"}}>How to Play</h3>
-          <p style={{color:"#9a8a7a",fontSize:"11px",lineHeight:1.6,margin:"0 0 6px"}}>Draw a card. Move to the next space of that color. Double cards skip to the <em>second</em> next. Character cards teleport you — forward <em>or backward</em>.</p>
-          <p style={{color:"#9a8a7a",fontSize:"11px",lineHeight:1.6,margin:"0 0 6px"}}>Land on a <strong>● dot space</strong> and you're trapped until you draw its color. Two shortcuts exist for those Providence favors.</p>
-          <p style={{color:"#7a6a5a",fontSize:"10px",lineHeight:1.6,margin:0,fontStyle:"italic"}}>There are no decisions. The deck was shuffled before you sat down. You merely discover what was always ordained.</p>
+          <h3 style={{color:"#daa520",fontSize:"12px",letterSpacing:"2px",textTransform:"uppercase",margin:"0 0 8px"}}>{SETUP.howToPlay}</h3>
+          <p style={{color:"#9a8a7a",fontSize:"11px",lineHeight:1.6,margin:"0 0 6px"}}>{rich(SETUP.rules[0])}</p>
+          <p style={{color:"#9a8a7a",fontSize:"11px",lineHeight:1.6,margin:"0 0 6px"}}>{rich(SETUP.rules[1])}</p>
+          <p style={{color:"#7a6a5a",fontSize:"10px",lineHeight:1.6,margin:0,fontStyle:"italic"}}>{SETUP.note}</p>
         </div>
         <div style={{background:"rgba(255,255,255,0.03)",borderRadius:"10px",border:"1px solid rgba(255,255,255,0.06)",padding:"10px 14px",marginBottom:"14px",textAlign:"left"}}>
           <p style={{color:"#7a6a5a",fontSize:"10px",lineHeight:1.8,margin:0}}>
-            <b style={{color:"#9a8a7a"}}>T</b> — Total Depravity: You cannot choose your path.<br/>
-            <b style={{color:"#9a8a7a"}}>U</b> — Unconditional Election: The deck chose you.<br/>
-            <b style={{color:"#9a8a7a"}}>L</b> — Limited Atonement: Not every pilgrim reaches Glory.<br/>
-            <b style={{color:"#9a8a7a"}}>I</b> — Irresistible Grace: When drawn forward, you must go.<br/>
-            <b style={{color:"#9a8a7a"}}>P</b> — Perseverance: The elect cannot fall away.
+            {SETUP.tulip.map((t,i)=><Fragment key={t.letter}>{i>0&&<br/>}<b style={{color:"#9a8a7a"}}>{t.letter}</b>{t.rest}</Fragment>)}
           </p>
         </div>
         <div style={{display:"flex",alignItems:"center",justifyContent:"center",gap:"10px",marginBottom:"14px"}}>
-          <span style={{color:"#9a8a7a",fontSize:"12px"}}>Pilgrims:</span>
+          <span style={{color:"#9a8a7a",fontSize:"12px"}}>{SETUP.pilgrims}</span>
           {[2,3,4].map(n=>(
             <button key={n} disabled={applying} onClick={()=>setNumP(n)} style={{width:"38px",height:"38px",borderRadius:"50%",background:numP===n?"rgba(218,165,32,0.2)":"rgba(255,255,255,0.03)",border:numP===n?"2px solid #daa520":"1px solid rgba(255,255,255,0.1)",color:numP===n?"#daa520":"#6a5a4a",fontSize:"15px",fontFamily:"'EB Garamond',Georgia,serif",cursor:applying?"default":"pointer",fontWeight:600}}>{n}</button>
           ))}
         </div>
-        <button onClick={onStart} disabled={applying} style={{padding:"11px 32px",borderRadius:"8px",background:"linear-gradient(135deg,#daa520,#c49520)",border:"none",cursor:applying?"wait":"pointer",opacity:applying?0.6:1,fontFamily:"'EB Garamond',Georgia,serif",fontSize:"14px",fontWeight:700,color:"#1a0a0a",letterSpacing:"2px",textTransform:"uppercase",boxShadow:"0 4px 12px rgba(218,165,32,0.3)"}}>Submit to Providence</button>
-        {updateWaiting&&<p style={{color:"#9a8a7a",fontSize:"11px",fontStyle:"italic",margin:"10px 0 0"}}>{applying?"Loading the new version...":"A new version will load when you start."}</p>}
-        {installMode==="prompt"&&<button onClick={installs.promptInstall} style={{marginTop:"12px",padding:"7px 20px",borderRadius:"6px",background:"rgba(218,165,32,0.15)",border:"1px solid rgba(218,165,32,0.3)",cursor:"pointer",fontFamily:"'EB Garamond',Georgia,serif",fontSize:"12px",color:"#daa520",letterSpacing:"1px"}}>Install this game</button>}
-        {installMode==="ios"&&<p style={{color:"#9a8a7a",fontSize:"11px",margin:"12px 0 0"}}>On iPhone or iPad: tap Share, then Add to Home Screen</p>}
-        {replaySeed&&<p style={{color:"#6a5a4a",fontSize:"10px",margin:"18px 0 0"}}>{"Replaying deck "+replaySeed}</p>}
+        <button onClick={onStart} disabled={applying} style={{padding:"11px 32px",borderRadius:"8px",background:"linear-gradient(135deg,#daa520,#c49520)",border:"none",cursor:applying?"wait":"pointer",opacity:applying?0.6:1,fontFamily:"'EB Garamond',Georgia,serif",fontSize:"14px",fontWeight:700,color:"#1a0a0a",letterSpacing:"2px",textTransform:"uppercase",boxShadow:"0 4px 12px rgba(218,165,32,0.3)"}}>{SETUP.start}</button>
+        {updateWaiting&&<p style={{color:"#9a8a7a",fontSize:"11px",fontStyle:"italic",margin:"10px 0 0"}}>{applying?UPDATE.loading:UPDATE.waiting}</p>}
+        {installMode==="prompt"&&<button onClick={installs.promptInstall} style={{marginTop:"12px",padding:"7px 20px",borderRadius:"6px",background:"rgba(218,165,32,0.15)",border:"1px solid rgba(218,165,32,0.3)",cursor:"pointer",fontFamily:"'EB Garamond',Georgia,serif",fontSize:"12px",color:"#daa520",letterSpacing:"1px"}}>{INSTALL.button}</button>}
+        {installMode==="ios"&&<p style={{color:"#9a8a7a",fontSize:"11px",margin:"12px 0 0"}}>{INSTALL.ios}</p>}
+        {replaySeed&&<p style={{color:"#6a5a4a",fontSize:"10px",margin:"18px 0 0"}}>{SETUP.replaying(replaySeed)}</p>}
         <p style={{color:"#6a5a4a",fontSize:"10px",margin:"18px 0 0"}}>{__BUILD_ID__}</p>
       </div>
     </div>
@@ -363,7 +362,7 @@ export default function App(){
   return(
     <div style={{minHeight:"100vh",background:"linear-gradient(170deg,#0a0608,#1a0e16,#0a0a12)",fontFamily:"'EB Garamond',Georgia,serif",padding:"8px",display:"flex",flexDirection:"column",gap:"6px"}}>
       <div style={{textAlign:"center"}}>
-        <h1 style={{fontSize:"15px",color:"#f0e6d3",margin:0}}>✠ The Pilgrim's Predestined Path ✠</h1>
+        <h1 style={{fontSize:"15px",color:"#f0e6d3",margin:0}}>{PLAY.header}</h1>
       </div>
       <div style={{display:"flex",justifyContent:"center",gap:"6px",flexWrap:"wrap"}}>
         {players.map(p=>(
@@ -390,22 +389,22 @@ export default function App(){
 
           {phase==="play"&&<>
             <CardView card={card} drawn={!!card} onDraw={ts==="draw"?draw:undefined} stuckColor={stuck[cur]||null}/>
-            {ts==="next"&&<button onClick={next} style={{padding:"7px 20px",borderRadius:"6px",background:"rgba(218,165,32,0.15)",border:"1px solid rgba(218,165,32,0.3)",cursor:"pointer",fontFamily:"'EB Garamond',Georgia,serif",fontSize:"11px",color:"#daa520",letterSpacing:"1px"}}>Next Pilgrim →</button>}
+            {ts==="next"&&<button onClick={next} style={{padding:"7px 20px",borderRadius:"6px",background:"rgba(218,165,32,0.15)",border:"1px solid rgba(218,165,32,0.3)",cursor:"pointer",fontFamily:"'EB Garamond',Georgia,serif",fontSize:"11px",color:"#daa520",letterSpacing:"1px"}}>{PLAY.next}</button>}
           </>}
 
           {phase==="end"&&winner&&(
             <div style={{textAlign:"center"}}>
               <div style={{fontSize:"30px",color:"#daa520",marginBottom:"4px"}}>✦</div>
-              <p style={{color:"#daa520",fontSize:"15px",fontWeight:700,margin:"0 0 4px"}}>SOLI DEO GLORIA</p>
-              <p style={{color:"#9a8a7a",fontSize:"11px",fontStyle:"italic",margin:"0 0 3px"}}>{winner.name} has reached Glorification.</p>
-              <p style={{color:"#6a5a4a",fontSize:"10px",margin:"0 0 10px"}}>This was determined before the first card was drawn.<br/>The others were never going to arrive.</p>
-              <button onClick={playAgain} style={{padding:"8px 18px",borderRadius:"6px",background:"linear-gradient(135deg,#daa520,#c49520)",border:"none",cursor:"pointer",fontFamily:"'EB Garamond',Georgia,serif",fontSize:"11px",fontWeight:700,color:"#1a0a0a",letterSpacing:"1px"}}>Play Again (as if you had a choice)</button>
-              <p style={{color:"#6a5a4a",fontSize:"10px",margin:"18px 0 0"}}>{"Deck "+encodeSeed(g.seed)}</p>
+              <p style={{color:"#daa520",fontSize:"15px",fontWeight:700,margin:"0 0 4px"}}>{END.title}</p>
+              <p style={{color:"#9a8a7a",fontSize:"11px",fontStyle:"italic",margin:"0 0 3px"}}>{END.winner(winner.name)}</p>
+              <p style={{color:"#6a5a4a",fontSize:"10px",margin:"0 0 10px"}}>{END.lines.map((l,i)=><Fragment key={i}>{i>0&&<br/>}{l}</Fragment>)}</p>
+              <button onClick={playAgain} style={{padding:"8px 18px",borderRadius:"6px",background:"linear-gradient(135deg,#daa520,#c49520)",border:"none",cursor:"pointer",fontFamily:"'EB Garamond',Georgia,serif",fontSize:"11px",fontWeight:700,color:"#1a0a0a",letterSpacing:"1px"}}>{END.playAgain}</button>
+              <p style={{color:"#6a5a4a",fontSize:"10px",margin:"18px 0 0"}}>{END.deck(encodeSeed(g.seed))}</p>
             </div>
           )}
 
           <div ref={lr} style={{width:"100%",flex:1,minHeight:"80px",maxHeight:"150px",background:"rgba(0,0,0,0.3)",borderRadius:"8px",border:"1px solid rgba(255,255,255,0.05)",padding:"5px",overflowY:"auto",boxSizing:"border-box"}}>
-            <div style={{fontSize:"8px",color:"#4a3a2a",letterSpacing:"2px",textTransform:"uppercase",marginBottom:"3px"}}>Book of Life</div>
+            <div style={{fontSize:"8px",color:"#4a3a2a",letterSpacing:"2px",textTransform:"uppercase",marginBottom:"3px"}}>{PLAY.logTitle}</div>
             {log.map((e,i)=>(
               <div key={i} style={{fontSize:"9px",lineHeight:1.4,color:e.type==="victory"?"#daa520":e.type==="system"?"#6a5a4a":e.type==="setback"?"#c0392b":e.type==="stuck"?"#8a6a4a":e.type==="shortcut"?"#daa520":e.color?`${e.color}cc`:"#7a6a5a",fontStyle:e.type==="system"?"italic":"normal"}}>{e.text}</div>
             ))}
