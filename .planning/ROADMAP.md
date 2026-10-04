@@ -134,12 +134,12 @@ Plans:
   4. The setup-screen epigraph is a quotation a player can find at its cited place in a named edition, replacing the line misattributed to Institutes III.21.5.
   5. No screen calls any player elect, reprobate or passed over; the end screen no longer says the others "were never going to arrive".
 
-**Plans:** 8 plans
+**Plans:** 1/8 plans executed
 
 Plans:
 **Wave 1**
 
-- [ ] 03-01-PLAN.md - Characterization first: no-DOM hook harness drives the untouched App through 180 seeded games; golden fixture, coverage manifest, pinned quirks, screen text
+- [x] 03-01-PLAN.md - Characterization first: no-DOM hook harness drives the untouched App through 180 seeded games; golden fixture, coverage manifest, pinned quirks, screen text
 
 **Wave 2** *(blocked on Wave 1 completion)*
 
@@ -168,6 +168,7 @@ Plans:
 **Wave 8** *(blocked on Wave 7 completion)*
 
 - [ ] 03-08-PLAN.md - STOP go-ahead, push the release and run the live two-deploy check with a seeded replay
+
 **UI hint**: yes
 
 **Notes:**
@@ -279,7 +280,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7
 |-------|----------------|--------|-----------|
 | 1. Live on GitHub Pages | 5/5 | Complete    | 2026-09-30 |
 | 2. Installable, With Safe Updates | 7/7 | Complete    | 2026-10-04 |
-| 3. Honest Copy on a Tested Engine | 0/TBD | Not started | - |
+| 3. Honest Copy on a Tested Engine | 1/8 | In Progress|  |
 | 4. Hard Questions on the Special Spaces | 0/TBD | Not started | - |
 | 5. A Question Every Third Draw | 0/TBD | Not started | - |
 | 6. Phone and Projector Play | 0/TBD | Not started | - |
