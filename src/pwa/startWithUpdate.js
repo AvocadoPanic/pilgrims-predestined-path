@@ -43,7 +43,8 @@ export function createStartWithUpdate({
       getNumP = args.getNumP;
       onApplyingChange(true);
       try {
-        save({ numP: getNumP() });
+        const seed = typeof args.getSeed === 'function' ? args.getSeed() : null;
+        save(seed ? { numP: getNumP(), seed } : { numP: getNumP() });
       } catch {
         // a failed save must not wedge Start: the update still applies and the new page opens on setup
       }
