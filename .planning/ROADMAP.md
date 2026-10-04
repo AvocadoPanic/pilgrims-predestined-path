@@ -134,7 +134,40 @@ Plans:
   4. The setup-screen epigraph is a quotation a player can find at its cited place in a named edition, replacing the line misattributed to Institutes III.21.5.
   5. No screen calls any player elect, reprobate or passed over; the end screen no longer says the others "were never going to arrive".
 
-**Plans:** TBD
+**Plans:** 8 plans
+
+Plans:
+**Wave 1**
+
+- [ ] 03-01-PLAN.md - Characterization first: no-DOM hook harness drives the untouched App through 180 seeded games; golden fixture, coverage manifest, pinned quirks, screen text
+
+**Wave 2** *(blocked on Wave 1 completion)*
+
+- [ ] 03-02-PLAN.md - Seeded deck: mulberry32 on explicit state, 6-character deck codes, end-screen "Deck CODE", known-answer tests, no Math.random
+
+**Wave 3** *(blocked on Wave 2 completion)*
+
+- [ ] 03-03-PLAN.md - Pure engine: board.js and engine.js with a reducer and structured events; App on useReducer; freeze vectors, scripted quirks, engine-only replay
+
+**Wave 4** *(blocked on Wave 3 completion)*
+
+- [ ] 03-04-PLAN.md - Replay a shared deck: ?seed= link, setup line, Play Again strips it, seed carried through the update-on-Start handoff; Edge rehearsal online, offline and across two builds
+
+**Wave 5** *(blocked on Wave 4 completion)*
+
+- [ ] 03-05-PLAN.md - One copy module: every player-facing string moved verbatim into src/content/copy.js, proven by the unchanged fixture
+
+**Wave 6** *(blocked on Wave 5 completion)*
+
+- [ ] 03-06-PLAN.md - Honest copy: Bunyan's pilgrims, rewritten start, turn, rules, TULIP, end screen and log title, Beveridge epigraph, off-screen anchors, three-layer phrase guard
+
+**Wave 7** *(blocked on Wave 6 completion)*
+
+- [ ] 03-07-PLAN.md - D-13 copy sign-off: old versus new with anchors, blocking approval, edits applied exactly
+
+**Wave 8** *(blocked on Wave 7 completion)*
+
+- [ ] 03-08-PLAN.md - STOP go-ahead, push the release and run the live two-deploy check with a seeded replay
 **UI hint**: yes
 
 **Notes:**

@@ -40,7 +40,22 @@ created: "2026-10-04"
 
 | Task ID | Plan | Wave | Requirement | Threat Ref | Secure Behavior | Test Type | Automated Command | File Exists | Status |
 |---------|------|------|-------------|------------|-----------------|-----------|-------------------|-------------|--------|
-| (filled by planner/executor from 03-RESEARCH.md "Phase Requirements -> Test Map") | | | ENG-01, ENG-02, ACC-04, ACC-05, ACC-06 | | | | | ❌ W0 | ⬜ pending |
+| 03-01-T1 | 03-01 | 1 | ENG-01 | T-03-01, T-03-02 | Recorder refuses unless App.jsx hashes to the legacy value | characterization | `npx vitest run src/App.characterization.test.jsx` | ❌ W0 | ⬜ pending |
+| 03-01-T2 | 03-01 | 1 | ENG-01 | T-03-01 | 180 games, coverage manifest, pinned quirks, screens | characterization | `npx vitest run src/App.characterization.test.jsx` | ❌ W0 | ⬜ pending |
+| 03-02-T1 | 03-02 | 2 | ENG-02, ENG-01 | T-03-03, T-03-05 | Seeded deal and reshuffle; fixture unchanged | characterization + KAT one-liner | `npx vitest run src/App.characterization.test.jsx src/App.smoke.test.jsx` | ❌ W0 | ⬜ pending |
+| 03-02-T2 | 03-02 | 2 | ENG-02 | T-03-03 | KATs for nextFloat, codes, freshSeed; no Math.random in src | unit | `npx vitest run src/game` | ❌ W0 | ⬜ pending |
+| 03-03-T1 | 03-03 | 3 | ENG-01, ENG-02 | T-03-06, T-03-08 | Pure reducer; characterization untouched and green | characterization | `npx vitest run src/App.characterization.test.jsx src/App.smoke.test.jsx src/game` | ❌ W0 | ⬜ pending |
+| 03-03-T2 | 03-03 | 3 | ENG-01, ENG-02 | T-03-06, T-03-07 | Freeze vectors, scripted quirks, guards, purity, engine replay | unit | `npx vitest run src/game` | ❌ W0 | ⬜ pending |
+| 03-04-T1 | 03-04 | 4 | ENG-02 | T-03-09, T-03-10, T-03-12, T-03-13 | Invalid or oversized seeds ignored; canonical code rendered as text | flow + unit | `npx vitest run src/game/seedCode.test.js src/App.flow.test.jsx` | ❌ W0 | ⬜ pending |
+| 03-04-T2 | 03-04 | 4 | ENG-02 | T-03-11 | Handoff seed validated on read; Phase 2 call shapes unchanged | unit | `npx vitest run src/pwa` | extends existing | ⬜ pending |
+| 03-04-T3 | 03-04 | 4 | ENG-02 | T-03-SC, T-03-13 | Seeded URL online and offline; seed survives the update reload | flow + Edge probe | `npx vitest run src/App.flow.test.jsx` and `node "$SCRATCHPAD/ppp-pwacheck/seed.mjs" carry` | ❌ W0 | ⬜ pending |
+| 03-05-T1 | 03-05 | 5 | ACC-05, ENG-01 | T-03-14 | Verbatim narration move, no exemptions | characterization | `npx vitest run src/App.characterization.test.jsx` | ✅ | ⬜ pending |
+| 03-05-T2 | 03-05 | 5 | ACC-05, ENG-01 | T-03-14, T-03-15 | App holds no copy; import rule; D-12 lines unchanged | unit + characterization | `npx vitest run src/content src/App.characterization.test.jsx` | ❌ W0 | ⬜ pending |
+| 03-06-T1 | 03-06 | 6 | ACC-05, ACC-06 | T-03-16, T-03-18 | Guard layer 1; status-word check on names and messages | unit | `npx vitest run src/content` | ✅ | ⬜ pending |
+| 03-06-T2 | 03-06 | 6 | ACC-04, ACC-05 | T-03-17, T-03-19 | Exact epigraph, record, TULIP shape, anchors off screen | unit + smoke | `npx vitest run src/content src/App.smoke.test.jsx` | ✅ | ⬜ pending |
+| 03-06-T3 | 03-06 | 6 | ACC-05 | T-03-16, T-03-18 | Source and built-bundle phrase scans | unit + build | `npx vitest run src/content/sourceScan.test.js src/build-output.test.js` | extends existing | ⬜ pending |
+| 03-07-T1..T3 | 03-07 | 7 | ACC-04, ACC-05, ACC-06 | T-03-20, T-03-21 | Blocking D-13 sign-off recorded verbatim | manual gate + `npm test` | `npm test` | n/a | ⬜ pending |
+| 03-08-T1..T2 | 03-08 | 8 | all | T-03-22 to T-03-25, T-03-SC | Push only on explicit go-ahead; live two-deploy check | manual gate + live probe | `node "$SCRATCHPAD/ppp-pwacheck/live-update3.mjs" <A7> <B7>` | n/a | ⬜ pending |
 
 *Status: ⬜ pending · ✅ green · ❌ red · ⚠️ flaky*
 
