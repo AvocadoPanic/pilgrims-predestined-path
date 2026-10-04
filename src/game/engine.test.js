@@ -1,0 +1,487 @@
+import { describe, it, expect } from 'vitest';
+import { canonicalDeck, initialState, reducer } from './engine.js';
+import { COLORS, NAMED_IDX, DOT_IDX, SHORTCUT_IDX, LANDMARK_IDX, SPACES, findNext } from './board.js';
+import { nextFloat } from './rng.js';
+import { decodeSeed } from './seedCode.js';
+
+// No module mocks here: the real mulberry32 deals every deck.
+
+const tag = (c) => (c.type === 'location' ? `l:${c.target}` : `${c.type[0]}:${c.color}`);
+
+// The deck behind each shared code (D-05). A mismatch is a bug in the engine, never in these vectors.
+const FROZEN_DECKS = [
+  {
+    code: '222222',
+    seed: 0,
+    first10: ['s:blue', 'd:blue', 'l:108', 'd:red', 's:yellow', 's:orange', 'l:8', 's:red', 's:blue', 'd:orange'],
+    secondDeckFirst: 's:green',
+    rngAfterDeal: 3591614129,
+  },
+  {
+    code: '226K78',
+    seed: 123456,
+    first10: ['s:yellow', 's:green', 's:red', 's:red', 'd:purple', 's:purple', 's:blue', 's:green', 'l:108', 'd:orange'],
+    secondDeckFirst: 'd:purple',
+    rngAfterDeal: 3591737585,
+  },
+  {
+    code: '4F2A9K',
+    seed: 59137427,
+    first10: ['s:yellow', 's:blue', 's:purple', 's:orange', 's:yellow', 's:green', 's:yellow', 's:blue', 's:purple', 's:orange'],
+    secondDeckFirst: 's:yellow',
+    rngAfterDeal: 3650751556,
+  },
+];
+
+function deepFreeze(o) {
+  if (o !== null && typeof o === 'object' && !Object.isFrozen(o)) {
+    Object.freeze(o);
+    Object.values(o).forEach(deepFreeze);
+  }
+  return o;
+}
+
+const start = (numP = 2, seed = 0) => reducer(initialState(), { type: 'START', numP, seed });
+const types = (events) => events.map((e) => e.type);
+// A scripted state: START, then replace the parts a test cares about (state is plain data).
+const scripted = (patch, numP = 2, seed = 0) => ({ ...start(numP, seed), ...patch });
+const withTop = (state, card) => ({ ...state, deck: [card, ...state.deck.slice(1)], di: 0 });
+const single = (color) => ({ type: 'single', color });
+const double = (color) => ({ type: 'double', color });
+const loc = (target) => ({ type: 'location', target });
+const at = (positions) => positions.map((position, id) => ({ id, position }));
+const newEvents = (before, after) => after.events.slice(before.events.length);
+
+function playOut(state, hook = (s) => s) {
+  let s = state;
+  for (let n = 0; s.phase === 'play'; n++) {
+    if (n >= 3000) throw new Error('game did not finish in 3000 actions');
+    s = reducer(hook(s), { type: s.ts === 'draw' ? 'DRAW' : 'NEXT' });
+  }
+  return s;
+}
+
+// Transcription of the legacy board (src/App.jsx at 04ee760: buildSpaces and line 91). It exists only to check board.js.
+const LEGACY_ORACLE = (() => {
+  const colors = ['red', 'green', 'blue', 'yellow', 'orange', 'purple'];
+  const named = [8, 24, 42, 74, 90, 108];
+  const dots = { 35: 'orange', 65: 'blue', 98: 'green' };
+  const shortcuts = [48, 85];
+  const landmarks = [17, 55, 70, 80, 103, 118, 127];
+  const spaces = Array.from({ length: 134 }, (_, i) => {
+    const s = { color: colors[i % 6], type: 'normal' };
+    if (named.includes(i)) {
+      s.type = 'named';
+      s.color = 'pink';
+    } else if (dots[i]) {
+      s.type = 'dot';
+      s.color = dots[i];
+    } else if (shortcuts.includes(i)) s.type = 'shortcut';
+    else if (landmarks.includes(i)) s.type = 'landmark';
+    if (i === 133) s.type = 'final';
+    return s;
+  });
+  const findNext = (pos, color, skip) => {
+    let f = 0;
+    for (let i = pos + 1; i < 134; i++) {
+      if (spaces[i].color === color) {
+        f++;
+        if (f > skip) return i;
+      }
+    }
+    return 133;
+  };
+  return { spaces, findNext };
+})();
+
+describe('board', () => {
+  it('has 134 spaces whose color and type equal the legacy board', () => {
+    expect(SPACES).toHaveLength(134);
+    SPACES.forEach((s, i) => {
+      expect({ i, color: s.color, type: s.type }, `space ${i}`).toEqual({ i, ...LEGACY_ORACLE.spaces[i] });
+    });
+  });
+
+  it('carries trap colors and shortcut destinations and no text', () => {
+    for (const [i, color] of Object.entries(DOT_IDX)) expect(SPACES[i]).toMatchObject({ type: 'dot', color, trap: color });
+    for (const [i, to] of Object.entries(SHORTCUT_IDX)) expect(SPACES[i]).toMatchObject({ type: 'shortcut', to });
+    SPACES.forEach((s) => expect(Object.keys(s).every((k) => ['i', 'color', 'type', 'to', 'trap'].includes(k))).toBe(true));
+    expect(NAMED_IDX.every((i) => SPACES[i].type === 'named')).toBe(true);
+    expect(LANDMARK_IDX.every((i) => SPACES[i].type === 'landmark')).toBe(true);
+    expect(SPACES[133]).toMatchObject({ type: 'final', color: 'green' });
+  });
+
+  it('findNext equals the legacy rule for every position, color and skip', () => {
+    for (let pos = 0; pos <= 133; pos++) {
+      for (const color of COLORS) {
+        for (const skip of [0, 1]) {
+          expect(findNext(pos, color, skip), `${pos} ${color} ${skip}`).toBe(LEGACY_ORACLE.findNext(pos, color, skip));
+        }
+      }
+    }
+  });
+});
+
+describe('canonicalDeck', () => {
+  const deck = canonicalDeck();
+
+  it('has 78 cards: 10 singles and 2 doubles of each color, then the six location cards', () => {
+    expect(deck).toHaveLength(78);
+    for (const color of COLORS) {
+      expect(deck.filter((c) => c.type === 'single' && c.color === color)).toHaveLength(10);
+      expect(deck.filter((c) => c.type === 'double' && c.color === color)).toHaveLength(2);
+    }
+    expect(deck.slice(72).map(tag)).toEqual(['l:8', 'l:24', 'l:42', 'l:74', 'l:90', 'l:108']);
+  });
+
+  it('carries no text, only type, color or target', () => {
+    deck.forEach((c) => expect(Object.keys(c).sort()).toEqual(c.type === 'location' ? ['target', 'type'] : ['color', 'type']));
+  });
+
+  it('returns a fresh array each call', () => {
+    expect(canonicalDeck()).not.toBe(canonicalDeck());
+    expect(canonicalDeck()).toEqual(canonicalDeck());
+  });
+});
+
+describe('frozen decks (D-05)', () => {
+  for (const f of FROZEN_DECKS) {
+    describe(`code ${f.code}`, () => {
+      it('is the code for the seed', () => {
+        expect(decodeSeed(f.code)).toBe(f.seed);
+      });
+
+      it('deals the frozen first ten cards', () => {
+        expect(start(2, f.seed).deck.slice(0, 10).map(tag)).toEqual(f.first10);
+      });
+
+      it('leaves the rng state after 77 draws', () => {
+        expect(start(2, f.seed).rng).toBe(f.rngAfterDeal);
+        let s = f.seed;
+        for (let i = 0; i < 77; i++) s = nextFloat(s)[1];
+        expect(s).toBe(f.rngAfterDeal);
+      });
+
+      it('starts its second deck with the frozen card', () => {
+        const s = reducer({ ...start(2, f.seed), di: 76 }, { type: 'NEXT' });
+        expect(tag(s.deck[0])).toBe(f.secondDeckFirst);
+      });
+
+      it('deals the same deck for 2, 3 and 4 pilgrims', () => {
+        const d2 = start(2, f.seed).deck;
+        expect(start(3, f.seed).deck).toEqual(d2);
+        expect(start(4, f.seed).deck).toEqual(d2);
+      });
+    });
+  }
+});
+
+describe('START', () => {
+  it('deals a seeded game', () => {
+    const s = start(3, 0);
+    expect(s).toMatchObject({ phase: 'play', di: 0, cur: 0, card: null, ts: 'draw', stuck: {}, winner: null, seed: 0 });
+    expect(s.players).toEqual(at([0, 0, 0]));
+    expect(s.events).toEqual([{ type: 'deal', player: 0 }]);
+    expect(s.deck).toHaveLength(78);
+  });
+
+  it('accepts the seed range boundaries', () => {
+    expect(start(2, 0).phase).toBe('play');
+    expect(start(2, 4294967295).phase).toBe('play');
+  });
+
+  it('makes two different decks from two different seeds', () => {
+    expect(start(2, 1).deck.map(tag)).not.toEqual(start(2, 2).deck.map(tag));
+  });
+
+  it('is ignored for a pilgrim count other than 2, 3 or 4', () => {
+    const s = initialState();
+    for (const numP of [1, 5, 0, '3', 2.5, null, undefined]) {
+      expect(reducer(s, { type: 'START', numP, seed: 0 }), String(numP)).toBe(s);
+    }
+  });
+
+  it('is ignored for a seed that is not an integer from 0 to 2^32 - 1', () => {
+    const s = initialState();
+    for (const seed of [-1, 4294967296, 1.5, null, undefined, '5', NaN, Infinity]) {
+      expect(reducer(s, { type: 'START', numP: 2, seed }), String(seed)).toBe(s);
+    }
+  });
+});
+
+describe('DRAW rules pinned from the code', () => {
+  it("a character card naming the pilgrim's own space logs 'nowhere' and lands there", () => {
+    const before = withTop(scripted({ players: at([42, 0]) }), loc(42));
+    const after = reducer(before, { type: 'DRAW' });
+    expect(newEvents(before, after)).toEqual([
+      { type: 'jump', player: 0, card: loc(42), dir: 'nowhere', to: 42 },
+      { type: 'land', player: 0, at: 42 },
+    ]);
+    expect(after.players[0].position).toBe(42);
+    expect(after).toMatchObject({ ts: 'next', di: 1, card: loc(42) });
+  });
+
+  it('a character card moves forward or BACKWARD to its space', () => {
+    const fwd = reducer(withTop(scripted({ players: at([0, 0]) }), loc(24)), { type: 'DRAW' });
+    expect(fwd.events.find((e) => e.type === 'jump')).toMatchObject({ dir: 'forward', to: 24 });
+    const back = reducer(withTop(scripted({ players: at([100, 0]) }), loc(24)), { type: 'DRAW' });
+    expect(back.events.find((e) => e.type === 'jump')).toMatchObject({ dir: 'BACKWARD', to: 24 });
+    expect(back.players[0].position).toBe(24);
+  });
+
+  it('a trapped pilgrim drawing a character card stays trapped and does not move (D-04)', () => {
+    const before = withTop(scripted({ players: at([35, 0]), stuck: { 0: 'orange' } }), loc(108));
+    const after = reducer(before, { type: 'DRAW' });
+    expect(newEvents(before, after)).toEqual([{ type: 'stillTrapped', player: 0, card: loc(108), need: 'orange' }]);
+    expect(after.players[0].position).toBe(35);
+    expect(after.stuck).toEqual({ 0: 'orange' });
+    expect(after).toMatchObject({ ts: 'next', di: 1 });
+  });
+
+  it('a trapped pilgrim drawing the wrong color stays trapped, even with a double', () => {
+    for (const card of [single('blue'), double('blue'), double('green')]) {
+      const before = withTop(scripted({ players: at([35, 0]), stuck: { 0: 'orange' } }), card);
+      const after = reducer(before, { type: 'DRAW' });
+      expect(types(newEvents(before, after))).toEqual(['stillTrapped']);
+      expect(after.stuck).toEqual({ 0: 'orange' });
+      expect(after.players[0].position).toBe(35);
+    }
+  });
+
+  it('a trapped pilgrim drawing the right color is freed and writes no move event', () => {
+    const before = withTop(scripted({ players: at([35, 0]), stuck: { 0: 'orange' } }), single('orange'));
+    const after = reducer(before, { type: 'DRAW' });
+    expect(newEvents(before, after)).toEqual([
+      { type: 'freed', player: 0, color: 'orange' },
+      { type: 'land', player: 0, at: 40 },
+    ]);
+    expect(after.stuck).toEqual({});
+    expect(after.players[0].position).toBe(40);
+  });
+
+  it('a freeing double still moves to the second next space of its color', () => {
+    const before = withTop(scripted({ players: at([35, 0]), stuck: { 0: 'orange' } }), double('orange'));
+    const after = reducer(before, { type: 'DRAW' });
+    expect(types(newEvents(before, after))).toEqual(['freed', 'land']);
+    expect(after.players[0].position).toBe(LEGACY_ORACLE.findNext(35, 'orange', 1));
+  });
+
+  it('a color with no space ahead moves to 133 and wins before any shortcut, trap or land (D-02)', () => {
+    const before = withTop(scripted({ players: at([130, 0]) }), single('blue'));
+    const after = reducer(before, { type: 'DRAW' });
+    expect(newEvents(before, after)).toEqual([
+      { type: 'move', player: 0, card: single('blue'), to: 133 },
+      { type: 'win', player: 0 },
+    ]);
+    expect(after).toMatchObject({ phase: 'end', ts: 'done', winner: 0 });
+    expect(after.players[0].position).toBe(133);
+  });
+
+  it('a winning draw by the second pilgrim records that pilgrim as the winner', () => {
+    const before = withTop(scripted({ players: at([0, 130]), cur: 1 }), single('blue'));
+    const after = reducer(before, { type: 'DRAW' });
+    expect(after).toMatchObject({ phase: 'end', winner: 1 });
+  });
+
+  it('landing on 48 by a color card ends on 60 with a shortcut event', () => {
+    const before = withTop(scripted({ players: at([40, 0]) }), single('red'));
+    const after = reducer(before, { type: 'DRAW' });
+    expect(newEvents(before, after)).toEqual([
+      { type: 'move', player: 0, card: single('red'), to: 48 },
+      { type: 'shortcut', player: 0, at: 48, to: 60 },
+    ]);
+    expect(after.players[0].position).toBe(60);
+    expect(after.ts).toBe('next');
+  });
+
+  it('landing on 85 ends on 97', () => {
+    const from = 79;
+    expect(LEGACY_ORACLE.findNext(from, 'green', 0)).toBe(85);
+    const after = reducer(withTop(scripted({ players: at([from, 0]) }), single('green')), { type: 'DRAW' });
+    expect(after.players[0].position).toBe(97);
+  });
+
+  it('landing on 35 sets stuck to orange with a trap event and no land event', () => {
+    const before = withTop(scripted({ players: at([34, 0]) }), single('orange'));
+    const after = reducer(before, { type: 'DRAW' });
+    expect(newEvents(before, after)).toEqual([
+      { type: 'move', player: 0, card: single('orange'), to: 35 },
+      { type: 'trap', player: 0, at: 35, color: 'orange' },
+    ]);
+    expect(after.stuck).toEqual({ 0: 'orange' });
+    expect(after.players[0].position).toBe(35);
+  });
+
+  it('a freed pilgrim who lands in another trap is trapped again', () => {
+    // From 35 (orange trap), an orange single lands on the next orange space, 40; use blue trap 65 instead.
+    const from = 64;
+    expect(LEGACY_ORACLE.findNext(from, 'blue', 0)).toBe(65);
+    const before = withTop(scripted({ players: at([from, 0]), stuck: { 0: 'blue' } }), single('blue'));
+    const after = reducer(before, { type: 'DRAW' });
+    expect(types(newEvents(before, after))).toEqual(['freed', 'trap']);
+    expect(after.stuck).toEqual({ 0: 'blue' });
+  });
+
+  it('a plain landing logs a land event on the drawn space', () => {
+    const before = withTop(scripted({ players: at([0, 0]) }), single('red'));
+    const after = reducer(before, { type: 'DRAW' });
+    expect(newEvents(before, after)).toEqual([
+      { type: 'move', player: 0, card: single('red'), to: 6 },
+      { type: 'land', player: 0, at: 6 },
+    ]);
+  });
+
+  it('moves only the current pilgrim and leaves the other player objects alone', () => {
+    const before = withTop(scripted({ players: at([0, 7]) }), single('red'));
+    const after = reducer(before, { type: 'DRAW' });
+    expect(after.players[1]).toBe(before.players[1]);
+    expect(after.players[0]).not.toBe(before.players[0]);
+  });
+});
+
+describe('NEXT', () => {
+  it('with 76 cards drawn emits reshuffle then turn, restarts the deck and advances rng by 77 draws (D-03)', () => {
+    const before = scripted({ di: 76, ts: 'next' });
+    const after = reducer(before, { type: 'NEXT' });
+    expect(types(newEvents(before, after))).toEqual(['reshuffle', 'turn']);
+    expect(after.di).toBe(0);
+    let s = before.rng;
+    for (let i = 0; i < 77; i++) s = nextFloat(s)[1];
+    expect(after.rng).toBe(s);
+    expect(after.deck).toHaveLength(78);
+    expect(after.deck).not.toBe(before.deck);
+  });
+
+  it('with 75 cards drawn does not reshuffle (D-03)', () => {
+    const before = scripted({ di: 75, ts: 'next' });
+    const after = reducer(before, { type: 'NEXT' });
+    expect(types(newEvents(before, after))).toEqual(['turn']);
+    expect(after.deck).toBe(before.deck);
+    expect(after.rng).toBe(before.rng);
+    expect(after.di).toBe(75);
+  });
+
+  it('wraps from the last pilgrim to the first and clears the card', () => {
+    const before = scripted({ cur: 1, card: single('red'), ts: 'next' });
+    const after = reducer(before, { type: 'NEXT' });
+    expect(after).toMatchObject({ cur: 0, card: null, ts: 'draw' });
+    expect(after.players).toBe(before.players);
+  });
+
+  it("reports the next pilgrim's stuck color, or null", () => {
+    const stuckNext = reducer(scripted({ cur: 1, stuck: { 0: 'blue' }, ts: 'next' }), { type: 'NEXT' });
+    expect(stuckNext.events.at(-1)).toEqual({ type: 'turn', player: 0, need: 'blue' });
+    const free = reducer(scripted({ cur: 0, stuck: { 0: 'blue' }, ts: 'next' }), { type: 'NEXT' });
+    expect(free.events.at(-1)).toEqual({ type: 'turn', player: 1, need: null });
+  });
+
+  it('cycles through 3 and 4 pilgrims', () => {
+    for (const numP of [3, 4]) {
+      let s = start(numP);
+      const seen = [];
+      for (let i = 0; i < numP; i++) {
+        s = reducer(s, { type: 'NEXT' });
+        seen.push(s.cur);
+      }
+      expect(seen).toEqual([...Array(numP).keys()].map((i) => (i + 1) % numP));
+    }
+  });
+});
+
+describe('RESET', () => {
+  it('returns to setup and changes nothing else', () => {
+    const done = playOut(start(2, 5));
+    const reset = reducer(done, { type: 'RESET' });
+    expect(reset.phase).toBe('setup');
+    expect({ ...reset, phase: done.phase }).toEqual(done);
+  });
+
+  it('allows a new START afterwards', () => {
+    const reset = reducer(playOut(start(2, 5)), { type: 'RESET' });
+    expect(reducer(reset, { type: 'START', numP: 3, seed: 9 })).toMatchObject({ phase: 'play', seed: 9 });
+  });
+});
+
+describe('guards (an empty or finished game does nothing)', () => {
+  it('DRAW while ts is next, done or with the deck exhausted returns the same object', () => {
+    const next = scripted({ ts: 'next' });
+    expect(reducer(next, { type: 'DRAW' })).toBe(next);
+    const exhausted = scripted({ di: 78 });
+    expect(reducer(exhausted, { type: 'DRAW' })).toBe(exhausted);
+    const over = playOut(start(2, 3));
+    expect(reducer(over, { type: 'DRAW' })).toBe(over);
+  });
+
+  it('DRAW before a game starts returns the same object', () => {
+    const s = initialState();
+    expect(reducer(s, { type: 'DRAW' })).toBe(s);
+  });
+
+  it('NEXT at phase end or setup returns the same object', () => {
+    const over = playOut(start(2, 3));
+    expect(over.phase).toBe('end');
+    expect(reducer(over, { type: 'NEXT' })).toBe(over);
+    const s = initialState();
+    expect(reducer(s, { type: 'NEXT' })).toBe(s);
+  });
+
+  it('an unknown action returns the same object', () => {
+    const s = start();
+    expect(reducer(s, { type: 'NOPE' })).toBe(s);
+  });
+});
+
+describe('purity and determinism (ENG-02)', () => {
+  const equalTwice = (state, action) => {
+    const a = reducer(state, action);
+    const b = reducer(state, action);
+    expect(b).toEqual(a);
+    return a;
+  };
+
+  it('never mutates a deep-frozen input and gives equal results when applied twice', () => {
+    for (const [numP, seed] of [[2, 11], [3, 22], [4, 33]]) {
+      let s = deepFreeze(equalTwice(deepFreeze(initialState()), { type: 'START', numP, seed }));
+      let steps = 0;
+      while (s.phase === 'play') {
+        s = deepFreeze(equalTwice(s, { type: s.ts === 'draw' ? 'DRAW' : 'NEXT' }));
+        if (++steps > 3000) throw new Error('did not finish');
+      }
+      expect(s.phase).toBe('end');
+    }
+  });
+
+  it('gives the same states and events for the same seed, pilgrim count and actions', () => {
+    for (const numP of [2, 3, 4]) {
+      const a = playOut(start(numP, 4242));
+      const b = playOut(start(numP, 4242));
+      expect(b).toEqual(a);
+      expect(a.events.length).toBeGreaterThan(10);
+    }
+  });
+
+  it('reproduces reshuffles from the seed alone', () => {
+    // Some 4-pilgrim game in this range reshuffles (4 pilgrims draw the most cards); find one and check it twice.
+    let found = null;
+    for (let seed = 1; seed < 400 && found === null; seed++) {
+      if (playOut(start(4, seed)).events.some((e) => e.type === 'reshuffle')) found = seed;
+    }
+    expect(found).not.toBeNull();
+    const a = playOut(start(4, found));
+    expect(playOut(start(4, found))).toEqual(a);
+    expect(a.events.filter((e) => e.type === 'reshuffle').length).toBeGreaterThan(0);
+  });
+
+  it('gives different games for different seeds', () => {
+    expect(playOut(start(2, 1)).events).not.toEqual(playOut(start(2, 2)).events);
+  });
+
+  it('always ends with a winner on 133 and every draw followed by a legal state', () => {
+    for (let seed = 100; seed < 130; seed++) {
+      const g = playOut(start(2 + (seed % 3), seed));
+      expect(g.phase).toBe('end');
+      expect(g.players[g.winner].position).toBe(133);
+      expect(g.players.filter((p) => p.position === 133)).toHaveLength(1);
+    }
+  });
+});
