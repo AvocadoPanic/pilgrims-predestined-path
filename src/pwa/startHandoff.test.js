@@ -149,3 +149,47 @@ describe('start handoff with the default storage', () => {
     expect(consumeStartHandoff()).toBeNull();
   });
 });
+
+describe('start handoff with a seed', () => {
+  it('returns the saved seed with the count once and nothing the second time', () => {
+    const s = memoryStorage();
+    saveStartHandoff({ numP: 3, seed: '226K78' }, s, () => 1000);
+    expect(consumeStartHandoff(s, () => 2000)).toEqual({ numP: 3, seed: '226K78' });
+    expect(consumeStartHandoff(s, () => 2000)).toBeNull();
+  });
+
+  it.each([[' 226k78 '], ['226k78'], ['226K78']])('returns the seed %j trimmed and upper-case', (seed) => {
+    const s = memoryStorage();
+    saveStartHandoff({ numP: 3, seed }, s, () => 1000);
+    expect(consumeStartHandoff(s, () => 2000)).toEqual({ numP: 3, seed: '226K78' });
+  });
+
+  it.each([['4F2A'], ['0F2A9K'], [123], [null], [{}], ['x'.repeat(10000)], ['<b>x</b>'], ['']])(
+    'drops the bad seed %j and still returns the count',
+    (seed) => {
+      const s = memoryStorage();
+      saveStartHandoff({ numP: 3, seed }, s, () => 1000);
+      const got = consumeStartHandoff(s, () => 2000);
+      expect(got).toEqual({ numP: 3 });
+      expect('seed' in got).toBe(false);
+    },
+  );
+
+  it('still returns exactly the count for an old entry with no seed', () => {
+    const s = memoryStorage();
+    s.setItem(KEY, JSON.stringify({ at: 1000, settings: { numP: 3 } }));
+    const got = consumeStartHandoff(s, () => 2000);
+    expect(got).toEqual({ numP: 3 });
+    expect('seed' in got).toBe(false);
+  });
+
+  it('keeps every rejection: a good seed does not rescue a bad count or an old entry', () => {
+    const s = memoryStorage();
+    saveStartHandoff({ numP: 5, seed: '226K78' }, s, () => 1000);
+    expect(consumeStartHandoff(s, () => 2000)).toBeNull();
+    saveStartHandoff({ numP: 3, seed: '226K78' }, s, () => 0);
+    expect(consumeStartHandoff(s, () => 2 * 60 * 1000 + 1)).toBeNull();
+    s.setItem(KEY, JSON.stringify({ at: 1000, settings: { seed: '226K78' } }));
+    expect(consumeStartHandoff(s, () => 2000)).toBeNull();
+  });
+});

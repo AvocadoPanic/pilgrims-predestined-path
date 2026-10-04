@@ -182,3 +182,61 @@ describe('start with update', () => {
     expect(begin).toHaveBeenCalledWith(4);
   });
 });
+
+describe('start with update carrying a seed', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('saves {numP, seed} once when an update is waiting and getSeed returns a code', () => {
+    const { flow, save, begin } = setup();
+    flow.start({ waiting: true, getNumP: () => 3, getSeed: () => '226K78', begin });
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(save).toHaveBeenCalledWith({ numP: 3, seed: '226K78' });
+  });
+
+  it.each([[() => null], [() => undefined], [() => ''], [undefined]])('saves exactly {numP} when getSeed is %s', (getSeed) => {
+    const { flow, save, begin } = setup();
+    flow.start({ waiting: true, getNumP: () => 3, getSeed, begin });
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(save.mock.calls[0][0]).toEqual({ numP: 3 });
+    expect('seed' in save.mock.calls[0][0]).toBe(false);
+  });
+
+  it('still calls begin with exactly one argument at the fallback when there is a seed', () => {
+    const { flow, begin } = setup();
+    flow.start({ waiting: true, getNumP: () => 3, getSeed: () => '226K78', begin });
+    vi.advanceTimersByTime(UPDATE_FALLBACK_MS);
+    expect(begin).toHaveBeenCalledTimes(1);
+    expect(begin.mock.calls[0]).toEqual([3]);
+  });
+
+  it('begins at once with one argument and does not need getSeed when no update is waiting', () => {
+    const getSeed = vi.fn(() => '226K78');
+    const { flow, save, begin } = setup();
+    flow.start({ waiting: false, getNumP: () => 3, getSeed, begin });
+    expect(begin.mock.calls).toEqual([[3]]);
+    expect(getSeed).not.toHaveBeenCalled();
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it('still begins after the fallback when getSeed throws', () => {
+    const { flow, begin } = setup();
+    expect(() =>
+      flow.start({
+        waiting: true,
+        getNumP: () => 3,
+        getSeed: () => {
+          throw new Error('boom');
+        },
+        begin,
+      }),
+    ).not.toThrow();
+    vi.advanceTimersByTime(UPDATE_FALLBACK_MS);
+    expect(begin).toHaveBeenCalledTimes(1);
+  });
+});
