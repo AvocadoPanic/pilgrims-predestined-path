@@ -1,0 +1,45 @@
+// Board structure with no text: which space has which color and kind. Names, icons and
+// descriptions live in the view (and later the copy module) and are merged in by space index.
+
+export const COLORS = ['red', 'green', 'blue', 'yellow', 'orange', 'purple'];
+export const NAMED_IDX = [8, 24, 42, 74, 90, 108]; // ascending; fixes the location card order (D-05)
+export const DOT_IDX = { 35: 'orange', 65: 'blue', 98: 'green' }; // trap space -> escape color
+export const SHORTCUT_IDX = { 48: 60, 85: 97 }; // landing space -> destination
+export const LANDMARK_IDX = [17, 55, 70, 80, 103, 118, 127];
+export const FINAL_IDX = 133;
+
+export function buildSpaces() {
+  return Array.from({ length: FINAL_IDX + 1 }, (_, i) => {
+    const s = { i, color: COLORS[i % 6], type: 'normal' };
+    if (NAMED_IDX.includes(i)) {
+      s.type = 'named';
+      s.color = 'pink';
+    } else if (i in DOT_IDX) {
+      s.type = 'dot';
+      s.color = DOT_IDX[i];
+      s.trap = DOT_IDX[i];
+    } else if (i in SHORTCUT_IDX) {
+      s.type = 'shortcut';
+      s.to = SHORTCUT_IDX[i];
+    } else if (LANDMARK_IDX.includes(i)) {
+      s.type = 'landmark';
+    }
+    if (i === FINAL_IDX) s.type = 'final';
+    return s;
+  });
+}
+
+export const SPACES = buildSpaces();
+
+// The next space after pos with the given color, skipping `skip` matches. When no space of that
+// color is left ahead the answer is the final space (D-02, kept on purpose).
+export function findNext(pos, color, skip) {
+  let found = 0;
+  for (let i = pos + 1; i <= FINAL_IDX; i++) {
+    if (SPACES[i].color === color) {
+      found++;
+      if (found > skip) return i;
+    }
+  }
+  return FINAL_IDX;
+}

@@ -1,16 +1,17 @@
-import { useState, useEffect, useRef, useCallback, useMemo, useSyncExternalStore } from "react";
+import { useState, useEffect, useRef, useCallback, useMemo, useReducer, useSyncExternalStore } from "react";
 import { updates, installs } from "./pwa/store.js";
 import { saveStartHandoff, consumeStartHandoff, clearStartHandoff } from "./pwa/startHandoff.js";
 import { createStartWithUpdate } from "./pwa/startWithUpdate.js";
-import { shuffle } from "./game/rng.js";
+import { SPACES } from "./game/board.js";
+import { reducer, initialState } from "./game/engine.js";
 import { freshSeed, encodeSeed } from "./game/seedCode.js";
 
 /* ═══════════════════ CONSTANTS ═══════════════════ */
-const COLORS = ["red","green","blue","yellow","orange","purple"];
 const CHX = {red:"#D94F4F",green:"#3EA55E",blue:"#4A90D9",yellow:"#E8C840",orange:"#E07830",purple:"#9055C8",pink:"#D98AAA"};
 const CDK = {red:"#A03030",green:"#2A7A3A",blue:"#2A5A9A",yellow:"#AA8A10",orange:"#A05010",purple:"#6030A0"};
 
-const NAMED_IDX = {
+/* Text for the special spaces, keyed by space index. The structure lives in game/board.js. */
+const NAMED_TEXT = {
   8:{name:"Brother Adam",icon:"🍎",desc:"Total Depravity — in Adam all die."},
   24:{name:"John Knox",icon:"🔥",desc:"The Word preached is the means of grace."},
   42:{name:"Martin Luther",icon:"📜",desc:"Here I stand. Sola fide."},
@@ -18,31 +19,30 @@ const NAMED_IDX = {
   90:{name:"Lady Geneva",icon:"⛪",desc:"Calvin's city on a hill."},
   108:{name:"Queen Wisdom",icon:"👑",desc:"The fear of the Lord is the beginning."},
 };
-const DOT_IDX = {
-  35:{color:"orange",name:"Slough of\nDespond",desc:"Need orange to escape."},
-  65:{color:"blue",name:"Dark Night\nof the Soul",desc:"Need blue to escape."},
-  98:{color:"green",name:"Valley of\nthe Shadow",desc:"Need green to escape."},
+const DOT_TEXT = {
+  35:{name:"Slough of\nDespond",desc:"Need orange to escape."},
+  65:{name:"Dark Night\nof the Soul",desc:"Need blue to escape."},
+  98:{name:"Valley of\nthe Shadow",desc:"Need green to escape."},
 };
-const SHORTCUT_IDX = {48:{to:60,name:"The Narrow Way"},85:{to:97,name:"Path of Election"}};
-const LANDMARK_IDX = {
+const SHORTCUT_TEXT = {48:{name:"The Narrow Way"},85:{name:"Path of Election"}};
+const LANDMARK_TEXT = {
   17:{name:"Forest of\nScripture",icon:"🌲"},55:{name:"Mount\nSinai",icon:"⛰️"},
   70:{name:"The\nCloister",icon:"🏛️"},80:{name:"The Dark\nWood",icon:"🌑"},
   103:{name:"Sea of\nProvidence",icon:"🌊"},118:{name:"Castle of\nRome",icon:"🏰"},
   127:{name:"Celestial\nCity",icon:"✨"},
 };
+const FINAL_TEXT = {name:"Glorification",icon:"✠"};
 
-function buildSpaces(){
-  return Array.from({length:134},(_,i)=>{
-    const s={i,color:COLORS[i%6],type:"normal",special:null};
-    if(NAMED_IDX[i]){s.type="named";s.special=NAMED_IDX[i];s.color="pink";}
-    else if(DOT_IDX[i]){s.type="dot";s.special=DOT_IDX[i];s.color=DOT_IDX[i].color;}
-    else if(SHORTCUT_IDX[i]){s.type="shortcut";s.special=SHORTCUT_IDX[i];}
-    else if(LANDMARK_IDX[i]){s.type="landmark";s.special=LANDMARK_IDX[i];}
-    if(i===133){s.type="final";s.special={name:"Glorification",icon:"✠"};}
-    return s;
-  });
-}
-const SPACES=buildSpaces();
+/* Board structure plus text, in the shape SVGBoard reads. */
+const VIEW_SPACES=SPACES.map(s=>{
+  let special=null;
+  if(s.type==="named")special=NAMED_TEXT[s.i];
+  else if(s.type==="dot")special={color:s.trap,...DOT_TEXT[s.i]};
+  else if(s.type==="shortcut")special={to:s.to,...SHORTCUT_TEXT[s.i]};
+  else if(s.type==="landmark")special=LANDMARK_TEXT[s.i];
+  else if(s.type==="final")special=FINAL_TEXT;
+  return {i:s.i,color:s.color,type:s.type,special};
+});
 
 /* ═══════════════════ PATH GEOMETRY ═══════════════════ */
 const WAYPOINTS=[
@@ -79,17 +79,9 @@ function getAngle(pts,i){
   return Math.atan2(pts[b][1]-pts[a][1],pts[b][0]-pts[a][0]);
 }
 
-/* ═══════════════════ DECK ═══════════════════ */
-function baseDeck(){
-  const c=[];
-  for(let r=0;r<10;r++)COLORS.forEach(cl=>c.push({type:"single",color:cl}));
-  for(let r=0;r<2;r++)COLORS.forEach(cl=>c.push({type:"double",color:cl}));
-  Object.entries(NAMED_IDX).forEach(([idx,n])=>c.push({type:"location",target:+idx,name:n.name,icon:n.icon}));
-  return c;
-}
-function cardLabel(c){if(c.type==="location")return c.name;const n=c.color[0].toUpperCase()+c.color.slice(1);return c.type==="double"?`Double ${n}`:n;}
+/* ═══════════════════ CARD TEXT ═══════════════════ */
+function cardLabel(c){if(c.type==="location")return NAMED_TEXT[c.target].name;const n=c.color[0].toUpperCase()+c.color.slice(1);return c.type==="double"?`Double ${n}`:n;}
 const FLAVORS={red:"The blood of the covenant.",green:"Common grace — rain on just and unjust.",blue:"Baptismal waters of the covenant.",yellow:"Light of divine illumination.",orange:"Tongues of fire at Pentecost.",purple:"Royal priesthood of believers."};
-function findNext(pos,color,skip){let f=0;for(let i=pos+1;i<134;i++){if(SPACES[i].color===color){f++;if(f>skip)return i;}}return 133;}
 
 /* ═══════════════════ SVG BOARD ═══════════════════ */
 function SVGBoard({spaces,players,cur,pts}){
@@ -309,21 +301,43 @@ function CardView({card,drawn,onDraw,stuckColor}){
 const PC=["#c0392b","#2874a6","#1e8449","#b7950b"];
 const PN=["The Elect","The Pilgrim","The Saint","The Vessel"];
 
+/* Legacy wording for each engine event. Returns {msg, log}; either may be null. */
+function narrate(e,names){
+  const n=names[e.player];
+  switch(e.type){
+    case "deal":return{msg:`The deck is shuffled. The outcome is fixed. ${n}, submit to Providence.`,log:{text:"⸭ The decree is sealed. ⸭",type:"system"}};
+    case "stillTrapped":return{msg:`${n} draws ${cardLabel(e.card)} — needs ${e.need}. Still trapped.`,log:{text:`${n}: ${cardLabel(e.card)} — stuck (need ${e.need})`,type:"stuck"}};
+    case "freed":return{msg:null,log:{text:`${n}: ${e.color} — freed!`,type:"advance"}};
+    case "jump":return{msg:null,log:{text:`${n}: ${cardLabel(e.card)} → ${e.dir} to #${e.to}`,type:e.dir==="BACKWARD"?"setback":"advance"}};
+    case "move":return{msg:null,log:{text:`${n}: ${cardLabel(e.card)} → #${e.to}`,type:"advance"}};
+    case "win":return{msg:`${n} reaches Glorification! SOLI DEO GLORIA.`,log:{text:`✦ ${n} reaches GLORIFICATION ✦`,type:"victory"}};
+    case "shortcut":{const nm=SHORTCUT_TEXT[e.at].name;return{msg:`${n} finds "${nm}" — shortcut to #${e.to}!`,log:{text:`  ↗ ${nm} → #${e.to}`,type:"shortcut"}};}
+    case "trap":return{msg:`${n} trapped! "${DOT_TEXT[e.at].name.replace(/\n/g," ")}" — need ${e.color}.`,log:null};
+    case "land":{const sp=VIEW_SPACES[e.at].special;const nm=sp?.name?.replace(/\n/g," ")||`space #${e.at}`;return{msg:`${n} → ${nm}. ${sp?.desc||""}`,log:null};}
+    case "reshuffle":return{msg:null,log:{text:"⸭ Deck reshuffled. ⸭",type:"system"}};
+    case "turn":return{msg:`${names[e.player]}, the decree awaits.${e.need?` (stuck — need ${e.need})`:""}`,log:null};
+    default:return{msg:null,log:null};
+  }
+}
+const COLORED=["stillTrapped","freed","jump","move"];
+
 export default function App(){
   const pts=useMemo(()=>interpPath(WAYPOINTS,134),[]);
-  const[phase,setPhase]=useState("setup");
+  const[g,dispatch]=useReducer(reducer,undefined,initialState);
+  const phase=g.phase,cur=g.cur,ts=g.ts,stuck=g.stuck;
   const[numP,setNumP]=useState(2);
-  const[players,setPlayers]=useState([]);
-  const[deck,setDeck]=useState([]);
-  const[di,setDi]=useState(0);
-  const[cur,setCur]=useState(0);
-  const[card,setCard]=useState(null);
-  const[ts,setTs]=useState("draw");
-  const[msg,setMsg]=useState("");
-  const[stuck,setStuck]=useState({});
-  const[log,setLog]=useState([]);
-  const[winner,setWinner]=useState(null);
-  const[rng,setRng]=useState(0);const[seed,setSeed]=useState(null);
+  const players=useMemo(()=>g.players.map(p=>({...p,color:PC[p.id],name:PN[p.id]})),[g.players]);
+  const card=g.card&&g.card.type==="location"?{...g.card,name:NAMED_TEXT[g.card.target].name,icon:NAMED_TEXT[g.card.target].icon}:g.card;
+  const winner=g.winner!==null?players[g.winner]:null;
+  const{msg,log}=useMemo(()=>{
+    let m="";const l=[];
+    g.events.forEach(e=>{
+      const t=narrate(e,PN);
+      if(t.msg!==null)m=t.msg;
+      if(t.log)l.push(COLORED.includes(e.type)?{...t.log,color:PC[e.player]}:t.log);
+    });
+    return{msg:m,log:l};
+  },[g.events]);
   const lr=useRef(null);
   useEffect(()=>{if(lr.current)lr.current.scrollTop=lr.current.scrollHeight;},[log]);
   const updateWaiting=useSyncExternalStore(updates.subscribe,updates.getSnapshot,updates.getServerSnapshot);
@@ -333,72 +347,12 @@ export default function App(){
   const[startFlow]=useState(()=>createStartWithUpdate({updates,save:saveStartHandoff,clear:clearStartHandoff,onApplyingChange:setApplying}));
   useEffect(()=>()=>startFlow.cancel(),[startFlow]);
 
-  const begin=(n)=>{
-    const s=freshSeed(),[d,r]=shuffle(baseDeck(),s);
-    const p=Array.from({length:n},(_,i)=>({id:i,position:0,color:PC[i],name:PN[i]}));
-    setRng(r);setSeed(s);
-    setPlayers(p);setDeck(d);setDi(0);setCur(0);setCard(null);setTs("draw");setStuck({});setWinner(null);setPhase("play");
-    setMsg(`The deck is shuffled. The outcome is fixed. ${PN[0]}, submit to Providence.`);
-    setLog([{text:"⸭ The decree is sealed. ⸭",type:"system"}]);
-  };
+  const begin=(n)=>dispatch({type:"START",numP:n,seed:freshSeed()});
   useEffect(()=>{const h=consumeStartHandoff();if(h){setNumP(h.numP);begin(h.numP);}},[]);
   const onStart=()=>startFlow.start({waiting:updateWaiting,getNumP:()=>numP,begin});
 
-  const draw=useCallback(()=>{
-    if(ts!=="draw"||di>=deck.length)return;
-    const c=deck[di];setDi(v=>v+1);setCard(c);
-    const p=players[cur],sc=stuck[cur];
-    if(sc){
-      if(c.type==="location"||c.color!==sc){
-        setMsg(`${p.name} draws ${cardLabel(c)} — needs ${sc}. Still trapped.`);
-        setLog(v=>[...v,{text:`${p.name}: ${cardLabel(c)} — stuck (need ${sc})`,type:"stuck",color:p.color}]);
-        setTs("next");return;
-      }
-      setStuck(v=>{const n={...v};delete n[cur];return n;});
-      setLog(v=>[...v,{text:`${p.name}: ${c.color} — freed!`,type:"advance",color:p.color}]);
-    }
-    let np=p.position;
-    if(c.type==="location"){
-      np=c.target;
-      const dir=np>p.position?"forward":np<p.position?"BACKWARD":"nowhere";
-      setLog(v=>[...v,{text:`${p.name}: ${c.name} → ${dir} to #${np}`,type:dir==="BACKWARD"?"setback":"advance",color:p.color}]);
-    }else{
-      np=findNext(p.position,c.color,c.type==="double"?1:0);
-      if(!sc)setLog(v=>[...v,{text:`${p.name}: ${cardLabel(c)} → #${np}`,type:"advance",color:p.color}]);
-    }
-    np=Math.max(0,Math.min(133,np));
-    setPlayers(v=>{const u=[...v];u[cur]={...u[cur],position:np};return u;});
-    if(np>=133){
-      setWinner({...p,position:133});setPhase("end");
-      setMsg(`${p.name} reaches Glorification! SOLI DEO GLORIA.`);
-      setLog(v=>[...v,{text:`✦ ${p.name} reaches GLORIFICATION ✦`,type:"victory"}]);
-      setTs("done");return;
-    }
-    const landed=SPACES[np];
-    if(landed.type==="shortcut"&&c.type!=="location"){
-      const dest=landed.special.to;
-      setPlayers(v=>{const u=[...v];u[cur]={...u[cur],position:dest};return u;});
-      setMsg(`${p.name} finds "${landed.special.name}" — shortcut to #${dest}!`);
-      setLog(v=>[...v,{text:`  ↗ ${landed.special.name} → #${dest}`,type:"shortcut"}]);
-      setTs("next");return;
-    }
-    if(landed.type==="dot"){
-      setStuck(v=>({...v,[cur]:landed.special.color}));
-      setMsg(`${p.name} trapped! "${landed.special.name.replace(/\n/g," ")}" — need ${landed.special.color}.`);
-      setTs("next");return;
-    }
-    const nm=landed.special?.name?.replace(/\n/g," ")||`space #${np}`;
-    const desc=landed.special?.desc||"";
-    setMsg(`${p.name} → ${nm}. ${desc}`);
-    setTs("next");
-  },[ts,di,deck,cur,players,stuck]);
-
-  const next=()=>{
-    if(phase==="end")return;
-    if(di>=deck.length-2){const[d,r]=shuffle(baseDeck(),rng);setDeck(d);setRng(r);setDi(0);setLog(v=>[...v,{text:"⸭ Deck reshuffled. ⸭",type:"system"}]);}
-    const n=(cur+1)%players.length;setCur(n);setCard(null);setTs("draw");
-    setMsg(`${PN[n]}, the decree awaits.${stuck[n]?` (stuck — need ${stuck[n]})`:""}`);
-  };
+  const draw=useCallback(()=>dispatch({type:"DRAW"}),[]);
+  const next=()=>dispatch({type:"NEXT"});
 
   /* ─── SETUP ─── */
   if(phase==="setup")return(
@@ -461,7 +415,7 @@ export default function App(){
       <div style={{display:"flex",gap:"10px",flex:1,flexWrap:"wrap",justifyContent:"center",alignItems:"flex-start"}}>
         {/* Board */}
         <div style={{flex:"1 1 400px",maxWidth:"560px",minWidth:"300px",maxHeight:"calc(100vh - 140px)",overflowY:"auto",overflowX:"hidden",borderRadius:"12px",border:"1px solid rgba(218,165,32,0.12)",background:"rgba(0,0,0,0.2)"}}>
-          <SVGBoard spaces={SPACES} players={players} cur={cur} pts={pts}/>
+          <SVGBoard spaces={VIEW_SPACES} players={players} cur={cur} pts={pts}/>
         </div>
 
         {/* Controls */}
@@ -481,8 +435,8 @@ export default function App(){
               <p style={{color:"#daa520",fontSize:"15px",fontWeight:700,margin:"0 0 4px"}}>SOLI DEO GLORIA</p>
               <p style={{color:"#9a8a7a",fontSize:"11px",fontStyle:"italic",margin:"0 0 3px"}}>{winner.name} has reached Glorification.</p>
               <p style={{color:"#6a5a4a",fontSize:"10px",margin:"0 0 10px"}}>This was determined before the first card was drawn.<br/>The others were never going to arrive.</p>
-              <button onClick={()=>setPhase("setup")} style={{padding:"8px 18px",borderRadius:"6px",background:"linear-gradient(135deg,#daa520,#c49520)",border:"none",cursor:"pointer",fontFamily:"'EB Garamond',Georgia,serif",fontSize:"11px",fontWeight:700,color:"#1a0a0a",letterSpacing:"1px"}}>Play Again (as if you had a choice)</button>
-              <p style={{color:"#6a5a4a",fontSize:"10px",margin:"18px 0 0"}}>{"Deck "+encodeSeed(seed)}</p>
+              <button onClick={()=>dispatch({type:"RESET"})} style={{padding:"8px 18px",borderRadius:"6px",background:"linear-gradient(135deg,#daa520,#c49520)",border:"none",cursor:"pointer",fontFamily:"'EB Garamond',Georgia,serif",fontSize:"11px",fontWeight:700,color:"#1a0a0a",letterSpacing:"1px"}}>Play Again (as if you had a choice)</button>
+              <p style={{color:"#6a5a4a",fontSize:"10px",margin:"18px 0 0"}}>{"Deck "+encodeSeed(g.seed)}</p>
             </div>
           )}
 

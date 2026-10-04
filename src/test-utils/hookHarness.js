@@ -34,8 +34,24 @@ export function mockReact(R) {
     useRef(init) {
       return slot(() => ({ current: init })).v;
     },
-    useMemo(f) {
-      return slot(f).v;
+    useReducer(reducer, initArg, init) {
+      const s = slot(() => (init ? init(initArg) : initArg));
+      return [
+        s.v,
+        (action) => {
+          s.v = reducer(s.v, action);
+        },
+      ];
+    },
+    // Recomputes when the deps array is missing or any entry differs (Object.is) from the last call.
+    useMemo(f, deps) {
+      const i = idx++;
+      const prev = slots[i];
+      if (prev && deps && prev.deps && prev.deps.length === deps.length && deps.every((d, k) => Object.is(d, prev.deps[k]))) {
+        return prev.v;
+      }
+      slots[i] = { v: f(), deps };
+      return slots[i].v;
     },
     useCallback(f) {
       return f;
