@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 03
 current_phase_name: Honest Copy on a Tested Engine
 status: executing
-stopped_at: Completed 03-02-PLAN.md
-last_updated: "2026-10-04T21:00:04.927Z"
+stopped_at: Completed 03-03-PLAN.md
+last_updated: "2026-10-04T21:11:50.849Z"
 last_activity: 2026-10-04
 last_activity_desc: Phase 03 execution started
-state_head: 78d293452ba753bbd1f58805b083370f378d17ee
+state_head: 226e1897cd4e492ac4ecefa5a990d94d48f5957c
 progress:
   total_phases: 7
   completed_phases: 2
   total_plans: 20
-  completed_plans: 14
+  completed_plans: 15
   percent: 29
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-10-04)
 ## Current Position
 
 Phase: 03 (Honest Copy on a Tested Engine) — EXECUTING
-Plan: 3 of 8
+Plan: 4 of 8
 Status: Ready to execute
 Last activity: 2026-10-04 — Phase 03 execution started
 
@@ -73,6 +73,7 @@ Progress: [███░░░░░░░] 29%
 | Phase 02 P07 | 5 min | 2 tasks | 2 files |
 | Phase 03 P01 | 8 min | 2 tasks | 4 files |
 | Phase 03 P02 | 10min | 2 tasks | 7 files |
+| Phase 03 P03 | 7 min | 2 tasks | 6 files |
 
 ## Accumulated Context
 
@@ -107,6 +108,7 @@ Recent decisions affecting current work:
 - [Phase 02]: validate-phase (2026-10-04): build test now also asserts the prompt-mode SKIP_WAITING handler is present and no unconditional self.skipWaiting() exists (review WR-01; supersedes the 02-07 "not asserted" note); App start-flow wiring left manual-only by user choice (no jsdom dependency)
 - [Phase 03]: 03-01: tracer game is seed 39597 (2 pilgrims) because seed 7921 never traps a pilgrim; characterization fixture is never re-recorded, wording changes go through INTENTIONAL_COPY_CHANGES
 - [Phase 03]: 03-02: deck seed created in begin(); reshuffle continues the seeded mulberry32 stream; deck code is 6 chars base-30 (frozen)
+- [Phase 03]: 03-03: deck, state and reducer share src/game/engine.js; board structure in board.js; App rebuilds legacy wording from structured events via narrate
 
 ### Pending Todos
 
@@ -131,6 +133,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-10-04T21:00:04.745Z
-Stopped at: Completed 03-02-PLAN.md
+Last session: 2026-10-04T21:11:50.673Z
+Stopped at: Completed 03-03-PLAN.md
 Resume file: None
