@@ -15,8 +15,8 @@ Requirements for the initial release. Each maps to a roadmap phase.
 
 ### Engine
 
-- [ ] **ENG-01**: Existing race rules (color, double and character cards; traps; shortcuts; deck rebuild; turn order; victory at 133) behave as before, confirmed by automated tests written against the current behavior before any refactor
-- [ ] **ENG-02**: A game can be replayed exactly from a seed, so tests and simulations are reproducible
+- [x] **ENG-01**: Existing race rules (color, double and character cards; traps; shortcuts; deck rebuild; turn order; victory at 133) behave as before, confirmed by automated tests written against the current behavior before any refactor
+- [x] **ENG-02**: A game can be replayed exactly from a seed, so tests and simulations are reproducible
 
 ### PWA
 
@@ -108,8 +108,8 @@ Which phases cover which requirements. Updated during roadmap creation.
 | DEPL-01 | Phase 1 | Complete |
 | DEPL-02 | Phase 1 | Complete |
 | DEPL-03 | Phase 1 | Complete |
-| ENG-01 | Phase 3 | Pending |
-| ENG-02 | Phase 3 | Pending |
+| ENG-01 | Phase 3 | Complete |
+| ENG-02 | Phase 3 | Complete |
 | PWA-01 | Phase 2 | Complete |
 | PWA-02 | Phase 2 | Complete |
 | PWA-03 | Phase 7 | Pending |

@@ -134,7 +134,7 @@ Plans:
   4. The setup-screen epigraph is a quotation a player can find at its cited place in a named edition, replacing the line misattributed to Institutes III.21.5.
   5. No screen calls any player elect, reprobate or passed over; the end screen no longer says the others "were never going to arrive".
 
-**Plans:** 1/8 plans executed
+**Plans:** 2/8 plans executed
 
 Plans:
 **Wave 1**
@@ -143,7 +143,7 @@ Plans:
 
 **Wave 2** *(blocked on Wave 1 completion)*
 
-- [ ] 03-02-PLAN.md - Seeded deck: mulberry32 on explicit state, 6-character deck codes, end-screen "Deck CODE", known-answer tests, no Math.random
+- [x] 03-02-PLAN.md - Seeded deck: mulberry32 on explicit state, 6-character deck codes, end-screen "Deck CODE", known-answer tests, no Math.random
 
 **Wave 3** *(blocked on Wave 2 completion)*
 
@@ -280,7 +280,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7
 |-------|----------------|--------|-----------|
 | 1. Live on GitHub Pages | 5/5 | Complete    | 2026-09-30 |
 | 2. Installable, With Safe Updates | 7/7 | Complete    | 2026-10-04 |
-| 3. Honest Copy on a Tested Engine | 1/8 | In Progress|  |
+| 3. Honest Copy on a Tested Engine | 2/8 | In Progress|  |
 | 4. Hard Questions on the Special Spaces | 0/TBD | Not started | - |
 | 5. A Question Every Third Draw | 0/TBD | Not started | - |
 | 6. Phone and Projector Play | 0/TBD | Not started | - |
