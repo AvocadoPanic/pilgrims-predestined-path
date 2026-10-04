@@ -17,6 +17,13 @@ import { extractStep, structureOf, digest, compareTrace, compareScreens } from '
 
 vi.mock('react', async (importOriginal) => (await import('./test-utils/hookHarness.js')).mockReact(await importOriginal()));
 vi.mock('./pwa/store.js', async () => (await import('./test-utils/hookHarness.js')).mockStore());
+// The deal and every reshuffle run the production Fisher-Yates loop on the harness LCG stream, so
+// the recorded legacy games replay card for card.
+vi.mock('./game/rng.js', async (importOriginal) => {
+  const R = await importOriginal();
+  const H = await import('./test-utils/hookHarness.js');
+  return { ...R, shuffle: (arr, state) => [R.fisherYates(arr, () => H.nextRandom()), state] };
+});
 
 import App from './App.jsx';
 
@@ -31,7 +38,9 @@ export const CURRENT_NAMES = ['The Elect', 'The Pilgrim', 'The Saint', 'The Vess
 // Entry shape: { id: string, where: 'trace' | 'screen', legacy: RegExp | null, current: RegExp | null }
 //   trace:  a legacy msg/log/card string matching `legacy` is exempt from equality (the current string must be non-empty)
 //   screen: legacy text runs matching `legacy` and current text runs matching `current` are dropped before comparing
-export const INTENTIONAL_COPY_CHANGES = [];
+export const INTENTIONAL_COPY_CHANGES = [
+  { id: 'deck-code-end', where: 'screen', legacy: null, current: /^Deck [23456789ABCDEFGHJKMNPQRSTVWXYZ]{6}$/ },
+];
 
 const FIXTURE_URL = new URL('./__fixtures__/legacy-trace.json', import.meta.url);
 const APP_URL = new URL('./App.jsx', import.meta.url);
@@ -74,52 +83,47 @@ function discoverTypes(tree) {
 
 const buttonByText = (tree, pred) => find(tree, (e) => e.type === 'button' && pred(textRuns(e).join('')));
 
-// Plays one complete game through the real App: no DOM, scripted Math.random, handlers called directly.
+// Plays one complete game through the real App: no DOM, scripted shuffle stream, handlers called directly.
 function playGame(numP, seed) {
   resetHooks();
   setRandom(lcg(seed));
-  const spy = vi.spyOn(Math, 'random').mockImplementation(() => nextRandom());
-  try {
-    let tree = render(App);
-    buttonByText(tree, (t) => t === String(numP)).props.onClick();
-    tree = render(App);
-    buttonByText(tree, (t) => t === 'Submit to Providence').props.onClick();
-    tree = render(App);
-    if (!TYPES) TYPES = discoverTypes(tree);
+  let tree = render(App);
+  buttonByText(tree, (t) => t === String(numP)).props.onClick();
+  tree = render(App);
+  buttonByText(tree, (t) => t === 'Submit to Providence').props.onClick();
+  tree = render(App);
+  if (!TYPES) TYPES = discoverTypes(tree);
 
-    const steps = [];
-    const trees = { firstPlay: tree, firstDraw: null, last: tree };
-    let logLen = 0;
-    const record = (act) => {
-      const s = extractStep(tree, TYPES);
-      const fresh = s.log.slice(logLen);
-      logLen = s.log.length;
-      steps.push({ act, ...s, log: fresh });
-    };
-    record('start');
+  const steps = [];
+  const trees = { firstPlay: tree, firstDraw: null, last: tree };
+  let logLen = 0;
+  const record = (act) => {
+    const s = extractStep(tree, TYPES);
+    const fresh = s.log.slice(logLen);
+    logLen = s.log.length;
+    steps.push({ act, ...s, log: fresh });
+  };
+  record('start');
 
-    for (let n = 0; ; n++) {
-      if (n >= MAX_ACTIONS) throw new Error(`game ${seed}/${numP} did not finish in ${MAX_ACTIONS} actions`);
-      const cv = find(tree, (e) => e.type === TYPES.CardViewType && typeof e.props.onDraw === 'function');
-      let act;
-      if (cv) {
-        cv.props.onDraw();
-        act = 'draw';
-      } else {
-        const nb = buttonByText(tree, (t) => t.startsWith('Next Pilgrim'));
-        if (!nb) break;
-        nb.props.onClick();
-        act = 'next';
-      }
-      tree = render(App);
-      if (act === 'draw' && trees.firstDraw === null) trees.firstDraw = tree;
-      trees.last = tree;
-      record(act);
+  for (let n = 0; ; n++) {
+    if (n >= MAX_ACTIONS) throw new Error(`game ${seed}/${numP} did not finish in ${MAX_ACTIONS} actions`);
+    const cv = find(tree, (e) => e.type === TYPES.CardViewType && typeof e.props.onDraw === 'function');
+    let act;
+    if (cv) {
+      cv.props.onDraw();
+      act = 'draw';
+    } else {
+      const nb = buttonByText(tree, (t) => t.startsWith('Next Pilgrim'));
+      if (!nb) break;
+      nb.props.onClick();
+      act = 'next';
     }
-    return { seed, numP, steps, trees };
-  } finally {
-    spy.mockRestore();
+    tree = render(App);
+    if (act === 'draw' && trees.firstDraw === null) trees.firstDraw = tree;
+    trees.last = tree;
+    record(act);
   }
+  return { seed, numP, steps, trees };
 }
 
 // Replays games in order; only the screen game keeps its rendered trees.

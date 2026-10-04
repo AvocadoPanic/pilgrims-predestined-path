@@ -2,6 +2,8 @@ import { useState, useEffect, useRef, useCallback, useMemo, useSyncExternalStore
 import { updates, installs } from "./pwa/store.js";
 import { saveStartHandoff, consumeStartHandoff, clearStartHandoff } from "./pwa/startHandoff.js";
 import { createStartWithUpdate } from "./pwa/startWithUpdate.js";
+import { shuffle } from "./game/rng.js";
+import { freshSeed, encodeSeed } from "./game/seedCode.js";
 
 /* ═══════════════════ CONSTANTS ═══════════════════ */
 const COLORS = ["red","green","blue","yellow","orange","purple"];
@@ -78,12 +80,11 @@ function getAngle(pts,i){
 }
 
 /* ═══════════════════ DECK ═══════════════════ */
-function buildDeck(){
+function baseDeck(){
   const c=[];
   for(let r=0;r<10;r++)COLORS.forEach(cl=>c.push({type:"single",color:cl}));
   for(let r=0;r<2;r++)COLORS.forEach(cl=>c.push({type:"double",color:cl}));
   Object.entries(NAMED_IDX).forEach(([idx,n])=>c.push({type:"location",target:+idx,name:n.name,icon:n.icon}));
-  for(let i=c.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[c[i],c[j]]=[c[j],c[i]];}
   return c;
 }
 function cardLabel(c){if(c.type==="location")return c.name;const n=c.color[0].toUpperCase()+c.color.slice(1);return c.type==="double"?`Double ${n}`:n;}
@@ -322,6 +323,7 @@ export default function App(){
   const[stuck,setStuck]=useState({});
   const[log,setLog]=useState([]);
   const[winner,setWinner]=useState(null);
+  const[rng,setRng]=useState(0);const[seed,setSeed]=useState(null);
   const lr=useRef(null);
   useEffect(()=>{if(lr.current)lr.current.scrollTop=lr.current.scrollHeight;},[log]);
   const updateWaiting=useSyncExternalStore(updates.subscribe,updates.getSnapshot,updates.getServerSnapshot);
@@ -332,8 +334,10 @@ export default function App(){
   useEffect(()=>()=>startFlow.cancel(),[startFlow]);
 
   const begin=(n)=>{
+    const s=freshSeed(),[d,r]=shuffle(baseDeck(),s);
     const p=Array.from({length:n},(_,i)=>({id:i,position:0,color:PC[i],name:PN[i]}));
-    setPlayers(p);setDeck(buildDeck());setDi(0);setCur(0);setCard(null);setTs("draw");setStuck({});setWinner(null);setPhase("play");
+    setRng(r);setSeed(s);
+    setPlayers(p);setDeck(d);setDi(0);setCur(0);setCard(null);setTs("draw");setStuck({});setWinner(null);setPhase("play");
     setMsg(`The deck is shuffled. The outcome is fixed. ${PN[0]}, submit to Providence.`);
     setLog([{text:"⸭ The decree is sealed. ⸭",type:"system"}]);
   };
@@ -391,7 +395,7 @@ export default function App(){
 
   const next=()=>{
     if(phase==="end")return;
-    if(di>=deck.length-2){setDeck(buildDeck());setDi(0);setLog(v=>[...v,{text:"⸭ Deck reshuffled. ⸭",type:"system"}]);}
+    if(di>=deck.length-2){const[d,r]=shuffle(baseDeck(),rng);setDeck(d);setRng(r);setDi(0);setLog(v=>[...v,{text:"⸭ Deck reshuffled. ⸭",type:"system"}]);}
     const n=(cur+1)%players.length;setCur(n);setCard(null);setTs("draw");
     setMsg(`${PN[n]}, the decree awaits.${stuck[n]?` (stuck — need ${stuck[n]})`:""}`);
   };
@@ -478,6 +482,7 @@ export default function App(){
               <p style={{color:"#9a8a7a",fontSize:"11px",fontStyle:"italic",margin:"0 0 3px"}}>{winner.name} has reached Glorification.</p>
               <p style={{color:"#6a5a4a",fontSize:"10px",margin:"0 0 10px"}}>This was determined before the first card was drawn.<br/>The others were never going to arrive.</p>
               <button onClick={()=>setPhase("setup")} style={{padding:"8px 18px",borderRadius:"6px",background:"linear-gradient(135deg,#daa520,#c49520)",border:"none",cursor:"pointer",fontFamily:"'EB Garamond',Georgia,serif",fontSize:"11px",fontWeight:700,color:"#1a0a0a",letterSpacing:"1px"}}>Play Again (as if you had a choice)</button>
+              <p style={{color:"#6a5a4a",fontSize:"10px",margin:"18px 0 0"}}>{"Deck "+encodeSeed(seed)}</p>
             </div>
           )}
 
