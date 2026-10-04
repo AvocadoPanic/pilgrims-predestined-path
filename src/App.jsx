@@ -357,8 +357,8 @@ export default function App(){
     }catch{/* a blocked history API leaves the address bar as it was */}
     dispatch({type:"RESET"});
   };
-  useEffect(()=>{const h=consumeStartHandoff();if(h){setNumP(h.numP);begin(h.numP);}},[]);
-  const onStart=()=>startFlow.start({waiting:updateWaiting,getNumP:()=>numP,begin});
+  useEffect(()=>{const h=consumeStartHandoff();if(h){setNumP(h.numP);if(h.seed)setReplaySeed(h.seed);begin(h.numP,h.seed||replaySeed);}},[]);
+  const onStart=()=>startFlow.start({waiting:updateWaiting,getNumP:()=>numP,getSeed:()=>replaySeed,begin});
 
   const draw=useCallback(()=>dispatch({type:"DRAW"}),[]);
   const next=()=>dispatch({type:"NEXT"});

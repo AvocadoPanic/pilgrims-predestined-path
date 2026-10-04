@@ -203,3 +203,45 @@ describe('a game in progress is never changed by the URL (D-07)', () => {
     expect(has(played.tree, 'Deck 222227')).toBe(true);
   });
 });
+
+describe('Start with an update waiting carries the seed into the handoff', () => {
+  const KEY = 'ppp:start-after-update';
+
+  it('saves {numP, seed} and, after the 4 second fallback, deals that deck', () => {
+    vi.useFakeTimers();
+    const storage = memoryStorage();
+    stubGlobal('sessionStorage', storage);
+    stubLocation('?seed=226K78');
+    stubHistory();
+    storeState.waiting = true;
+
+    let tree = open();
+    tree = click(tree, (t) => t === '2');
+    tree = click(tree, (t) => t === 'Submit to Providence');
+
+    const saved = JSON.parse(storage.getItem(KEY));
+    expect(saved.settings).toEqual({ numP: 2, seed: '226K78' });
+    expect(cardView(tree)).toBeNull();
+
+    vi.advanceTimersByTime(4000);
+    tree = render(App);
+    const cv = cardView(tree);
+    expect(cv).toBeTruthy();
+    cv.props.onDraw();
+    tree = render(App);
+    expect(cardView(tree).props.card).toEqual({ type: 'single', color: 'yellow' });
+  });
+
+  it('saves exactly {numP} when the link has no seed', () => {
+    vi.useFakeTimers();
+    const storage = memoryStorage();
+    stubGlobal('sessionStorage', storage);
+    storeState.waiting = true;
+
+    let tree = open();
+    tree = click(tree, (t) => t === '2');
+    click(tree, (t) => t === 'Submit to Providence');
+
+    expect(JSON.parse(storage.getItem(KEY)).settings).toEqual({ numP: 2 });
+  });
+});
