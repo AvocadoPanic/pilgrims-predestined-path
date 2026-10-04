@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { BANNED_PHRASES, normalize } from './test-utils/bannedPhrases.js';
 
 const BASE = '/pilgrims-predestined-path/';
 const VITE_BIN = join(process.cwd(), 'node_modules', 'vite', 'bin', 'vite.js');
@@ -151,5 +152,26 @@ describe('PWA build output', () => {
       .join(' ');
     expect(js).toContain(`${BASE}sw.js`);
     expect(js).toMatch(/scope:["'\x60]\/pilgrims-predestined-path\/["'\x60]/);
+  });
+});
+
+// Guard layer 3: the shipped files. Reuses the build from the beforeAll above; never builds a second time.
+describe('copy guard in the build output', () => {
+  const scanned = () => walk(out).filter((p) => /\.(js|html|webmanifest)$/.test(p));
+
+  it('scans the bundle and index.html (Edge ACC-05 empty)', () => {
+    const files = scanned();
+    expect(files.some((f) => f.endsWith('.js'))).toBe(true);
+    expect(files.some((f) => f === join(out, 'index.html'))).toBe(true);
+    expect(files.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('no built .js, .html or .webmanifest file holds a retired phrase', () => {
+    const hits = [];
+    for (const f of scanned()) {
+      const text = normalize(readFileSync(f, 'utf8'));
+      for (const phrase of BANNED_PHRASES) if (text.includes(phrase)) hits.push(`${phrase} in ${f.slice(out.length)}`);
+    }
+    expect(hits).toEqual([]);
   });
 });
