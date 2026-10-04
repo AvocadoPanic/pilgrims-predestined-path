@@ -1,0 +1,205 @@
+import { describe, it, expect, vi, afterEach } from 'vitest';
+import { storeState, resetHooks, render, find, textRuns } from './test-utils/hookHarness.js';
+
+vi.mock('react', async (importOriginal) => (await import('./test-utils/hookHarness.js')).mockReact(await importOriginal()));
+vi.mock('./pwa/store.js', async () => (await import('./test-utils/hookHarness.js')).mockStore());
+
+import App from './App.jsx';
+
+// Flow tests for the seed link UI. The real seeded engine deals the decks (no shuffle mock), and the
+// location, history and sessionStorage globals are stubbed per test and restored afterwards.
+
+const ORIGIN = 'https://avocadopanic.github.io';
+const PATH = '/pilgrims-predestined-path/';
+const MAX_ACTIONS = 3000;
+
+const savedGlobals = new Map();
+function stubGlobal(name, value) {
+  if (!savedGlobals.has(name)) savedGlobals.set(name, Object.getOwnPropertyDescriptor(globalThis, name));
+  Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
+}
+function stubLocation(search, hash = '') {
+  stubGlobal('location', { search, href: ORIGIN + PATH + search + hash });
+}
+function stubHistory() {
+  const replaceState = vi.fn();
+  stubGlobal('history', { state: null, replaceState });
+  return replaceState;
+}
+function memoryStorage() {
+  const m = new Map();
+  return {
+    getItem: (k) => (m.has(k) ? m.get(k) : null),
+    setItem: (k, v) => m.set(k, String(v)),
+    removeItem: (k) => m.delete(k),
+  };
+}
+// Fresh seed code 222227 (value 5) from the stubbed Web Crypto source.
+function freshDeckIs222227() {
+  return vi.spyOn(globalThis.crypto, 'getRandomValues').mockImplementation((buf) => {
+    buf.fill(5);
+    return buf;
+  });
+}
+
+afterEach(() => {
+  for (const [name, d] of savedGlobals) {
+    if (d) Object.defineProperty(globalThis, name, d);
+    else delete globalThis[name];
+  }
+  savedGlobals.clear();
+  vi.restoreAllMocks();
+  vi.useRealTimers();
+  storeState.waiting = false;
+  storeState.installMode = null;
+  resetHooks();
+});
+
+const buttonByText = (tree, pred) => find(tree, (e) => e.type === 'button' && pred(textRuns(e).join('')));
+const cardView = (tree) => find(tree, (e) => typeof e.type === 'function' && 'onDraw' in e.props && 'drawn' in e.props);
+
+function open() {
+  resetHooks();
+  return render(App);
+}
+function click(tree, pred) {
+  const b = buttonByText(tree, pred);
+  expect(b, 'button is on screen').toBeTruthy();
+  b.props.onClick();
+  return render(App);
+}
+// Pick the pilgrim count and press Start. Returns the first play screen.
+function startGame(tree, numP = 2) {
+  tree = click(tree, (t) => t === String(numP));
+  return click(tree, (t) => t === 'Submit to Providence');
+}
+// Draws and advances until the end screen; returns the end tree and every card drawn, in order.
+function playToEnd(tree) {
+  const cards = [];
+  for (let n = 0; n < MAX_ACTIONS; n++) {
+    const cv = cardView(tree);
+    if (cv && typeof cv.props.onDraw === 'function') {
+      cv.props.onDraw();
+      tree = render(App);
+      const shown = cardView(tree); // gone once the winning card ends the game
+      if (shown) cards.push(shown.props.card);
+      continue;
+    }
+    const nb = buttonByText(tree, (t) => t.startsWith('Next Pilgrim'));
+    if (!nb) return { tree, cards };
+    nb.props.onClick();
+    tree = render(App);
+  }
+  throw new Error('game did not finish');
+}
+const has = (tree, run) => textRuns(tree).includes(run);
+const hasReplayLine = (tree) => textRuns(tree).some((r) => r.startsWith('Replaying deck'));
+
+describe('a shared seed link replays its deck once', () => {
+  it('shows the line, deals that deck, shows the code at the end, and Play Again clears and strips it', () => {
+    stubLocation('?seed=226k78');
+    const replaceState = stubHistory();
+
+    let tree = open();
+    expect(has(tree, 'Replaying deck 226K78')).toBe(true);
+
+    tree = startGame(tree, 3);
+    expect(tree && cardView(tree)).toBeTruthy();
+    expect(replaceState).not.toHaveBeenCalled();
+
+    const played = playToEnd(tree);
+    expect(played.cards.slice(0, 3)).toEqual([
+      { type: 'single', color: 'yellow' },
+      { type: 'single', color: 'green' },
+      { type: 'single', color: 'red' },
+    ]);
+    expect(has(played.tree, 'Deck 226K78')).toBe(true);
+
+    tree = click(played.tree, (t) => t.startsWith('Play Again'));
+    expect(replaceState).toHaveBeenCalledTimes(1);
+    expect(replaceState).toHaveBeenCalledWith(null, '', PATH);
+    expect(hasReplayLine(tree)).toBe(false);
+
+    freshDeckIs222227();
+    const again = playToEnd(startGame(tree, 3));
+    expect(has(again.tree, 'Deck 222227')).toBe(true);
+  });
+
+  it('keeps other parameters and the hash when Play Again strips the seed', () => {
+    stubLocation('?a=1&seed=226K78', '#top');
+    const replaceState = stubHistory();
+
+    const played = playToEnd(startGame(open()));
+    click(played.tree, (t) => t.startsWith('Play Again'));
+    expect(replaceState).toHaveBeenCalledTimes(1);
+    expect(replaceState).toHaveBeenCalledWith(null, '', PATH + '?a=1#top');
+  });
+
+  it('does not touch the address bar when the link had no seed', () => {
+    stubLocation('?a=1');
+    const replaceState = stubHistory();
+    freshDeckIs222227();
+
+    const played = playToEnd(startGame(open()));
+    click(played.tree, (t) => t.startsWith('Play Again'));
+    expect(replaceState).not.toHaveBeenCalled();
+  });
+});
+
+describe('an invalid seed link is ignored', () => {
+  it.each([
+    ['wrong length', '?seed=4F2A'],
+    ['empty value', '?seed='],
+    ['outside the alphabet', '?seed=0F2A9K'],
+    ['markup', '?seed=%3Cscript%3E'],
+    ['encoded markup in six characters', '?seed=%3Cb%3Ex%3C%2Fb%3E'],
+    ['no seed at all', '?x=1'],
+    ['over 200 characters', '?seed=226K78&pad=' + 'x'.repeat(300)],
+    ['invalid first value before a valid one', '?seed=BAD&seed=226K78'],
+  ])('%s deals a normal random game', (_name, search) => {
+    stubLocation(search);
+    stubHistory();
+    freshDeckIs222227();
+
+    let tree = open();
+    expect(hasReplayLine(tree)).toBe(false);
+    expect(textRuns(tree).some((r) => r.includes('<'))).toBe(false);
+
+    const played = playToEnd(startGame(tree));
+    expect(has(played.tree, 'Deck 222227')).toBe(true);
+  });
+});
+
+describe('no address bar at all (Node default)', () => {
+  it('renders setup without a replay line and Play Again does not throw', () => {
+    expect(globalThis.location).toBeUndefined();
+    freshDeckIs222227();
+
+    const tree = open();
+    expect(hasReplayLine(tree)).toBe(false);
+
+    const played = playToEnd(startGame(tree));
+    expect(() => click(played.tree, (t) => t.startsWith('Play Again'))).not.toThrow();
+  });
+});
+
+describe('a game in progress is never changed by the URL (D-07)', () => {
+  it('ignores a seed that appears in the address bar after load', () => {
+    stubLocation('');
+    stubHistory();
+    freshDeckIs222227();
+
+    let tree = startGame(open());
+    const cv = cardView(tree);
+    cv.props.onDraw();
+    tree = render(App);
+    const before = textRuns(tree).join('|');
+
+    stubLocation('?seed=226K78');
+    tree = render(App);
+    expect(textRuns(tree).join('|')).toBe(before);
+
+    const played = playToEnd(tree);
+    expect(has(played.tree, 'Deck 222227')).toBe(true);
+  });
+});

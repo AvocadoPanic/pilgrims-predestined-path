@@ -32,6 +32,28 @@ export function decodeSeed(code) {
   return n;
 }
 
+// Longest query string that is even looked at; anything longer is ignored (the input is untrusted).
+const MAX_SEARCH = 200;
+
+// location.search -> canonical upper-case code from the first seed parameter, or null.
+// Never throws: a link that is not a valid deck code just deals a normal random game.
+export function readSeedParam(search) {
+  try {
+    if (typeof search !== 'string' || search.length > MAX_SEARCH) return null;
+    const n = decodeSeed(new URLSearchParams(search).get('seed'));
+    return n === null ? null : encodeSeed(n);
+  } catch {
+    return null;
+  }
+}
+
+// Absolute href -> path, query and hash with every seed parameter removed (same origin by construction).
+export function withoutSeedParam(href) {
+  const u = new URL(href);
+  u.searchParams.delete('seed');
+  return u.pathname + u.search + u.hash;
+}
+
 // Web Crypto only; there is deliberately no fallback to any other random source.
 export function freshSeed(getRandomValues = (a) => globalThis.crypto.getRandomValues(a)) {
   const buf = new Uint32Array(1);

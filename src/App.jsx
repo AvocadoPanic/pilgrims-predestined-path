@@ -4,7 +4,7 @@ import { saveStartHandoff, consumeStartHandoff, clearStartHandoff } from "./pwa/
 import { createStartWithUpdate } from "./pwa/startWithUpdate.js";
 import { SPACES } from "./game/board.js";
 import { reducer, initialState } from "./game/engine.js";
-import { freshSeed, encodeSeed } from "./game/seedCode.js";
+import { freshSeed, encodeSeed, decodeSeed, readSeedParam, withoutSeedParam } from "./game/seedCode.js";
 
 /* ═══════════════════ CONSTANTS ═══════════════════ */
 const CHX = {red:"#D94F4F",green:"#3EA55E",blue:"#4A90D9",yellow:"#E8C840",orange:"#E07830",purple:"#9055C8",pink:"#D98AAA"};
@@ -326,6 +326,7 @@ export default function App(){
   const[g,dispatch]=useReducer(reducer,undefined,initialState);
   const phase=g.phase,cur=g.cur,ts=g.ts,stuck=g.stuck;
   const[numP,setNumP]=useState(2);
+  const[replaySeed,setReplaySeed]=useState(()=>readSeedParam(globalThis.location?.search));
   const players=useMemo(()=>g.players.map(p=>({...p,color:PC[p.id],name:PN[p.id]})),[g.players]);
   const card=g.card&&g.card.type==="location"?{...g.card,name:NAMED_TEXT[g.card.target].name,icon:NAMED_TEXT[g.card.target].icon}:g.card;
   const winner=g.winner!==null?players[g.winner]:null;
@@ -347,7 +348,15 @@ export default function App(){
   const[startFlow]=useState(()=>createStartWithUpdate({updates,save:saveStartHandoff,clear:clearStartHandoff,onApplyingChange:setApplying}));
   useEffect(()=>()=>startFlow.cancel(),[startFlow]);
 
-  const begin=(n)=>dispatch({type:"START",numP:n,seed:freshSeed()});
+  const begin=(n,code=replaySeed)=>{const s=decodeSeed(code);dispatch({type:"START",numP:n,seed:s===null?freshSeed():s});};
+  const playAgain=()=>{
+    setReplaySeed(null);
+    try{
+      const loc=globalThis.location,hist=globalThis.history;
+      if(loc&&hist?.replaceState&&new URLSearchParams(loc.search).has("seed"))hist.replaceState(hist.state,"",withoutSeedParam(loc.href));
+    }catch{/* a blocked history API leaves the address bar as it was */}
+    dispatch({type:"RESET"});
+  };
   useEffect(()=>{const h=consumeStartHandoff();if(h){setNumP(h.numP);begin(h.numP);}},[]);
   const onStart=()=>startFlow.start({waiting:updateWaiting,getNumP:()=>numP,begin});
 
@@ -390,6 +399,7 @@ export default function App(){
         {updateWaiting&&<p style={{color:"#9a8a7a",fontSize:"11px",fontStyle:"italic",margin:"10px 0 0"}}>{applying?"Loading the new version...":"A new version will load when you start."}</p>}
         {installMode==="prompt"&&<button onClick={installs.promptInstall} style={{marginTop:"12px",padding:"7px 20px",borderRadius:"6px",background:"rgba(218,165,32,0.15)",border:"1px solid rgba(218,165,32,0.3)",cursor:"pointer",fontFamily:"'EB Garamond',Georgia,serif",fontSize:"12px",color:"#daa520",letterSpacing:"1px"}}>Install this game</button>}
         {installMode==="ios"&&<p style={{color:"#9a8a7a",fontSize:"11px",margin:"12px 0 0"}}>On iPhone or iPad: tap Share, then Add to Home Screen</p>}
+        {replaySeed&&<p style={{color:"#6a5a4a",fontSize:"10px",margin:"18px 0 0"}}>{"Replaying deck "+replaySeed}</p>}
         <p style={{color:"#6a5a4a",fontSize:"10px",margin:"18px 0 0"}}>{__BUILD_ID__}</p>
       </div>
     </div>
@@ -435,7 +445,7 @@ export default function App(){
               <p style={{color:"#daa520",fontSize:"15px",fontWeight:700,margin:"0 0 4px"}}>SOLI DEO GLORIA</p>
               <p style={{color:"#9a8a7a",fontSize:"11px",fontStyle:"italic",margin:"0 0 3px"}}>{winner.name} has reached Glorification.</p>
               <p style={{color:"#6a5a4a",fontSize:"10px",margin:"0 0 10px"}}>This was determined before the first card was drawn.<br/>The others were never going to arrive.</p>
-              <button onClick={()=>dispatch({type:"RESET"})} style={{padding:"8px 18px",borderRadius:"6px",background:"linear-gradient(135deg,#daa520,#c49520)",border:"none",cursor:"pointer",fontFamily:"'EB Garamond',Georgia,serif",fontSize:"11px",fontWeight:700,color:"#1a0a0a",letterSpacing:"1px"}}>Play Again (as if you had a choice)</button>
+              <button onClick={playAgain} style={{padding:"8px 18px",borderRadius:"6px",background:"linear-gradient(135deg,#daa520,#c49520)",border:"none",cursor:"pointer",fontFamily:"'EB Garamond',Georgia,serif",fontSize:"11px",fontWeight:700,color:"#1a0a0a",letterSpacing:"1px"}}>Play Again (as if you had a choice)</button>
               <p style={{color:"#6a5a4a",fontSize:"10px",margin:"18px 0 0"}}>{"Deck "+encodeSeed(g.seed)}</p>
             </div>
           )}

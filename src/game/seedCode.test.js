@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { ALPHABET, SEED_LEN, SEED_COUNT, encodeSeed, decodeSeed, freshSeed } from './seedCode.js';
+import { ALPHABET, SEED_LEN, SEED_COUNT, encodeSeed, decodeSeed, freshSeed, readSeedParam, withoutSeedParam } from './seedCode.js';
 
 const lcgInts = (seed, count) => {
   let s = seed >>> 0;
@@ -83,5 +83,54 @@ describe('freshSeed', () => {
       expect(n).toBeGreaterThanOrEqual(0);
       expect(n).toBeLessThan(SEED_COUNT);
     }
+  });
+});
+
+describe('readSeedParam', () => {
+  it.each([
+    ['?seed=4f2a9k', '4F2A9K'],
+    ['?seed=226K78', '226K78'],
+    ['?x=1&seed=222222', '222222'],
+    ['?seed=226K78&seed=4F2A9K', '226K78'],
+  ])('reads %j as %j', (search, code) => {
+    expect(readSeedParam(search)).toBe(code);
+  });
+
+  it.each(['?seed=4F2A', '?seed=', '?seed=%3Cscript%3E', '?x=1', '', undefined, null, 42, '?seed=4F2A9O'])(
+    'returns null for %j',
+    (search) => {
+      expect(readSeedParam(search)).toBeNull();
+    },
+  );
+
+  it('returns null for a query over 200 characters even when it holds a valid seed', () => {
+    const search = '?seed=226K78&pad=' + 'x'.repeat(184);
+    expect(search).toHaveLength(201);
+    expect(readSeedParam(search)).toBeNull();
+    expect(readSeedParam('?seed=226K78&pad=' + 'x'.repeat(183))).toBe('226K78');
+  });
+
+  it('ignores a later valid seed when the first one is invalid', () => {
+    expect(readSeedParam('?seed=BAD&seed=226K78')).toBeNull();
+  });
+});
+
+describe('withoutSeedParam', () => {
+  const base = 'https://avocadopanic.github.io/pilgrims-predestined-path/';
+
+  it('keeps other parameters and the hash', () => {
+    expect(withoutSeedParam(base + '?a=1&seed=4F2A9K#top')).toBe('/pilgrims-predestined-path/?a=1#top');
+  });
+
+  it('leaves a bare path when the seed was the only parameter', () => {
+    expect(withoutSeedParam(base + '?seed=226K78')).toBe('/pilgrims-predestined-path/');
+  });
+
+  it('removes every seed parameter', () => {
+    expect(withoutSeedParam(base + '?seed=226K78&b=2&seed=4F2A9K')).toBe('/pilgrims-predestined-path/?b=2');
+  });
+
+  it('leaves a link without a seed unchanged', () => {
+    expect(withoutSeedParam(base + '?a=1#top')).toBe('/pilgrims-predestined-path/?a=1#top');
   });
 });
