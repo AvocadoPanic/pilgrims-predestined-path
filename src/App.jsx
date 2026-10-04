@@ -4,43 +4,21 @@ import { saveStartHandoff, consumeStartHandoff, clearStartHandoff } from "./pwa/
 import { createStartWithUpdate } from "./pwa/startWithUpdate.js";
 import { SPACES } from "./game/board.js";
 import { reducer, initialState } from "./game/engine.js";
+import { PLAYER_NAMES, SPACE_TEXT, FLAVORS, cardLabel, narrate } from "./content/copy.js";
 import { freshSeed, encodeSeed, decodeSeed, readSeedParam, withoutSeedParam } from "./game/seedCode.js";
 
 /* ═══════════════════ CONSTANTS ═══════════════════ */
 const CHX = {red:"#D94F4F",green:"#3EA55E",blue:"#4A90D9",yellow:"#E8C840",orange:"#E07830",purple:"#9055C8",pink:"#D98AAA"};
 const CDK = {red:"#A03030",green:"#2A7A3A",blue:"#2A5A9A",yellow:"#AA8A10",orange:"#A05010",purple:"#6030A0"};
 
-/* Text for the special spaces, keyed by space index. The structure lives in game/board.js. */
-const NAMED_TEXT = {
-  8:{name:"Brother Adam",icon:"🍎",desc:"Total Depravity — in Adam all die."},
-  24:{name:"John Knox",icon:"🔥",desc:"The Word preached is the means of grace."},
-  42:{name:"Martin Luther",icon:"📜",desc:"Here I stand. Sola fide."},
-  74:{name:"Augustine",icon:"📖",desc:"Doctor of Grace, hammer of Pelagius."},
-  90:{name:"Lady Geneva",icon:"⛪",desc:"Calvin's city on a hill."},
-  108:{name:"Queen Wisdom",icon:"👑",desc:"The fear of the Lord is the beginning."},
-};
-const DOT_TEXT = {
-  35:{name:"Slough of\nDespond",desc:"Need orange to escape."},
-  65:{name:"Dark Night\nof the Soul",desc:"Need blue to escape."},
-  98:{name:"Valley of\nthe Shadow",desc:"Need green to escape."},
-};
-const SHORTCUT_TEXT = {48:{name:"The Narrow Way"},85:{name:"Path of Election"}};
-const LANDMARK_TEXT = {
-  17:{name:"Forest of\nScripture",icon:"🌲"},55:{name:"Mount\nSinai",icon:"⛰️"},
-  70:{name:"The\nCloister",icon:"🏛️"},80:{name:"The Dark\nWood",icon:"🌑"},
-  103:{name:"Sea of\nProvidence",icon:"🌊"},118:{name:"Castle of\nRome",icon:"🏰"},
-  127:{name:"Celestial\nCity",icon:"✨"},
-};
-const FINAL_TEXT = {name:"Glorification",icon:"✠"};
-
 /* Board structure plus text, in the shape SVGBoard reads. */
 const VIEW_SPACES=SPACES.map(s=>{
   let special=null;
-  if(s.type==="named")special=NAMED_TEXT[s.i];
-  else if(s.type==="dot")special={color:s.trap,...DOT_TEXT[s.i]};
-  else if(s.type==="shortcut")special={to:s.to,...SHORTCUT_TEXT[s.i]};
-  else if(s.type==="landmark")special=LANDMARK_TEXT[s.i];
-  else if(s.type==="final")special=FINAL_TEXT;
+  if(s.type==="named")special=SPACE_TEXT.named[s.i];
+  else if(s.type==="dot")special={color:s.trap,...SPACE_TEXT.dot[s.i]};
+  else if(s.type==="shortcut")special={to:s.to,...SPACE_TEXT.shortcut[s.i]};
+  else if(s.type==="landmark")special=SPACE_TEXT.landmark[s.i];
+  else if(s.type==="final")special=SPACE_TEXT.final;
   return {i:s.i,color:s.color,type:s.type,special};
 });
 
@@ -78,10 +56,6 @@ function getAngle(pts,i){
   const a=i>0?i-1:0,b=i<pts.length-1?i+1:i;
   return Math.atan2(pts[b][1]-pts[a][1],pts[b][0]-pts[a][0]);
 }
-
-/* ═══════════════════ CARD TEXT ═══════════════════ */
-function cardLabel(c){if(c.type==="location")return NAMED_TEXT[c.target].name;const n=c.color[0].toUpperCase()+c.color.slice(1);return c.type==="double"?`Double ${n}`:n;}
-const FLAVORS={red:"The blood of the covenant.",green:"Common grace — rain on just and unjust.",blue:"Baptismal waters of the covenant.",yellow:"Light of divine illumination.",orange:"Tongues of fire at Pentecost.",purple:"Royal priesthood of believers."};
 
 /* ═══════════════════ SVG BOARD ═══════════════════ */
 function SVGBoard({spaces,players,cur,pts}){
@@ -299,26 +273,6 @@ function CardView({card,drawn,onDraw,stuckColor}){
 
 /* ═══════════════════ MAIN GAME ═══════════════════ */
 const PC=["#c0392b","#2874a6","#1e8449","#b7950b"];
-const PN=["The Elect","The Pilgrim","The Saint","The Vessel"];
-
-/* Legacy wording for each engine event. Returns {msg, log}; either may be null. */
-function narrate(e,names){
-  const n=names[e.player];
-  switch(e.type){
-    case "deal":return{msg:`The deck is shuffled. The outcome is fixed. ${n}, submit to Providence.`,log:{text:"⸭ The decree is sealed. ⸭",type:"system"}};
-    case "stillTrapped":return{msg:`${n} draws ${cardLabel(e.card)} — needs ${e.need}. Still trapped.`,log:{text:`${n}: ${cardLabel(e.card)} — stuck (need ${e.need})`,type:"stuck"}};
-    case "freed":return{msg:null,log:{text:`${n}: ${e.color} — freed!`,type:"advance"}};
-    case "jump":return{msg:null,log:{text:`${n}: ${cardLabel(e.card)} → ${e.dir} to #${e.to}`,type:e.dir==="BACKWARD"?"setback":"advance"}};
-    case "move":return{msg:null,log:{text:`${n}: ${cardLabel(e.card)} → #${e.to}`,type:"advance"}};
-    case "win":return{msg:`${n} reaches Glorification! SOLI DEO GLORIA.`,log:{text:`✦ ${n} reaches GLORIFICATION ✦`,type:"victory"}};
-    case "shortcut":{const nm=SHORTCUT_TEXT[e.at].name;return{msg:`${n} finds "${nm}" — shortcut to #${e.to}!`,log:{text:`  ↗ ${nm} → #${e.to}`,type:"shortcut"}};}
-    case "trap":return{msg:`${n} trapped! "${DOT_TEXT[e.at].name.replace(/\n/g," ")}" — need ${e.color}.`,log:null};
-    case "land":{const sp=VIEW_SPACES[e.at].special;const nm=sp?.name?.replace(/\n/g," ")||`space #${e.at}`;return{msg:`${n} → ${nm}. ${sp?.desc||""}`,log:null};}
-    case "reshuffle":return{msg:null,log:{text:"⸭ Deck reshuffled. ⸭",type:"system"}};
-    case "turn":return{msg:`${names[e.player]}, the decree awaits.${e.need?` (stuck — need ${e.need})`:""}`,log:null};
-    default:return{msg:null,log:null};
-  }
-}
 const COLORED=["stillTrapped","freed","jump","move"];
 
 export default function App(){
@@ -327,13 +281,13 @@ export default function App(){
   const phase=g.phase,cur=g.cur,ts=g.ts,stuck=g.stuck;
   const[numP,setNumP]=useState(2);
   const[replaySeed,setReplaySeed]=useState(()=>readSeedParam(globalThis.location?.search));
-  const players=useMemo(()=>g.players.map(p=>({...p,color:PC[p.id],name:PN[p.id]})),[g.players]);
-  const card=g.card&&g.card.type==="location"?{...g.card,name:NAMED_TEXT[g.card.target].name,icon:NAMED_TEXT[g.card.target].icon}:g.card;
+  const players=useMemo(()=>g.players.map(p=>({...p,color:PC[p.id],name:PLAYER_NAMES[p.id]})),[g.players]);
+  const card=g.card&&g.card.type==="location"?{...g.card,name:SPACE_TEXT.named[g.card.target].name,icon:SPACE_TEXT.named[g.card.target].icon}:g.card;
   const winner=g.winner!==null?players[g.winner]:null;
   const{msg,log}=useMemo(()=>{
     let m="";const l=[];
     g.events.forEach(e=>{
-      const t=narrate(e,PN);
+      const t=narrate(e,PLAYER_NAMES);
       if(t.msg!==null)m=t.msg;
       if(t.log)l.push(COLORED.includes(e.type)?{...t.log,color:PC[e.player]}:t.log);
     });
