@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, beforeAll } from 'vitest';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
@@ -13,7 +13,7 @@ import {
   setRandom,
   nextRandom,
 } from './test-utils/hookHarness.js';
-import { extractStep, structureOf, digest, compareTrace } from './test-utils/trace.js';
+import { extractStep, structureOf, digest, compareTrace, compareScreens } from './test-utils/trace.js';
 
 vi.mock('react', async (importOriginal) => (await import('./test-utils/hookHarness.js')).mockReact(await importOriginal()));
 vi.mock('./pwa/store.js', async () => (await import('./test-utils/hookHarness.js')).mockStore());
@@ -37,10 +37,31 @@ const FIXTURE_URL = new URL('./__fixtures__/legacy-trace.json', import.meta.url)
 const APP_URL = new URL('./App.jsx', import.meta.url);
 const RECORD = process.env.PPP_RECORD_TRACE === '1';
 const MAX_ACTIONS = 3000;
+const SLOW = 120000;
 
-// seed = s*7919 + numP. The tracer game is s=5, numP=2: the first 2-pilgrim game in seed order that includes
-// a trapped pilgrim (seed 7921, s=1, has no trap, so a change to the stuck template would not show in it).
-const GAME_SPECS = [{ seed: 39597, numP: 2 }];
+// 180 games: s = 1..60 and numP = 2, 3, 4 with seed = s*7919 + numP, in ascending seed order.
+const GAME_SPECS = [];
+for (let s = 1; s <= 60; s++) for (const numP of [2, 3, 4]) GAME_SPECS.push({ seed: s * 7919 + numP, numP });
+
+// The game whose rendered trees become the board, play and end screen baselines (s=1, numP=2).
+const SCREEN_GAME = { seed: 7921, numP: 2 };
+
+const ALL_PATHS = [
+  'forwardJump',
+  'backwardJump',
+  'trappedCharacter',
+  'trappedWrongDouble',
+  'freed',
+  'freedByDouble',
+  'shortcutNarrowWay',
+  'shortcutPathOfElection',
+  'trap35',
+  'trap65',
+  'trap98',
+  'reshuffle',
+  'win',
+  'overshootWin',
+];
 
 let TYPES = null;
 
@@ -101,8 +122,13 @@ function playGame(numP, seed) {
   }
 }
 
+// Replays games in order; only the screen game keeps its rendered trees.
 function replay(specs) {
-  return specs.map(({ seed, numP }) => playGame(numP, seed));
+  return specs.map(({ seed, numP }) => {
+    const g = playGame(numP, seed);
+    if (!(seed === SCREEN_GAME.seed && numP === SCREEN_GAME.numP)) delete g.trees;
+    return g;
+  });
 }
 
 function readFixture() {
@@ -111,6 +137,219 @@ function readFixture() {
 
 function gameRecord(g) {
   return { seed: g.seed, numP: g.numP, steps: g.steps.length, digest: digest(g.steps.map(structureOf)) };
+}
+
+// The color of the card that won the game: from the move line, or the freed line when the move line is absent.
+function winColor(steps) {
+  const last = steps[steps.length - 1];
+  if (last.phase !== 'end') return null;
+  for (const l of last.log) {
+    const m = /: (?:Double )?([A-Za-z]+) → #133$/.exec(l.text) || /: ([a-z]+) — freed!$/.exec(l.text);
+    if (m) return m[1].toLowerCase();
+  }
+  return null;
+}
+
+const FREED_RE = / — freed!$/;
+const RESHUFFLE_LINE = '⸭ Deck reshuffled. ⸭';
+
+// Which rule paths one recorded game exercises. Reads only the recorded structure and text.
+function pathsOf(steps) {
+  const hit = new Set();
+  let draws = 0;
+  for (let i = 1; i < steps.length; i++) {
+    const s = steps[i];
+    const p = steps[i - 1];
+    if (s.act !== 'draw') continue;
+    draws++;
+    const lines = s.log.map((l) => l.text);
+    const who = p.cur;
+    const before = p.stuck[who];
+    const after = s.stuck[who];
+    const samePos = s.positions[who] === p.positions[who];
+    if (lines.some((t) => / → forward to #\d+$/.test(t))) hit.add('forwardJump');
+    if (lines.some((t) => / → BACKWARD to #\d+$/.test(t))) hit.add('backwardJump');
+    if (before && after && s.card && s.card.type === 'location' && samePos) hit.add('trappedCharacter');
+    if (before && after && s.card && s.card.type === 'double' && s.card.color !== before && samePos) {
+      hit.add('trappedWrongDouble');
+    }
+    const freed = lines.some((t) => FREED_RE.test(t));
+    if (freed) hit.add('freed');
+    if (freed && s.card && s.card.type === 'double') hit.add('freedByDouble');
+    if (lines.some((t) => t.startsWith('  ↗ The Narrow Way ')) && s.positions[who] === 60) {
+      hit.add('shortcutNarrowWay');
+    }
+    if (lines.some((t) => t.startsWith('  ↗ Path of Election ')) && s.positions[who] === 97) {
+      hit.add('shortcutPathOfElection');
+    }
+    if (after && !samePos) {
+      if (s.positions[who] === 35) hit.add('trap35');
+      if (s.positions[who] === 65) hit.add('trap65');
+      if (s.positions[who] === 98) hit.add('trap98');
+    }
+  }
+  if (draws > 76) hit.add('reshuffle');
+  const last = steps[steps.length - 1];
+  if (last.phase === 'end') {
+    hit.add('win');
+    const color = winColor(steps);
+    if (color && color !== 'green') hit.add('overshootWin');
+  }
+  return hit;
+}
+
+// Draw steps with the previous step, for the quirk checks.
+function drawPairs(traces) {
+  const pairs = [];
+  for (const steps of traces) {
+    for (let i = 1; i < steps.length; i++) {
+      if (steps[i].act === 'draw') pairs.push({ prev: steps[i - 1], step: steps[i] });
+    }
+  }
+  return pairs;
+}
+
+const lineTexts = (step) => step.log.map((l) => l.text);
+
+// D-01: these are pinned, not fixed. Each check reads the recorded legacy traces.
+export const PINNED_QUIRKS = [
+  {
+    id: 'overshootWin',
+    description: 'D-02: when no space of the drawn color is left ahead, findNext returns 133 and the pilgrim wins.',
+    check: (traces) => traces.some((steps) => {
+      const c = winColor(steps);
+      return c !== null && c !== 'green';
+    }),
+  },
+  {
+    id: 'reshuffleDiscardsTwo',
+    description: 'D-03: after the 76th draw of a deck the next turn reshuffles, so the last two cards are never drawn.',
+    check: (traces) => {
+      let sawReshuffle = false;
+      for (const steps of traces) {
+        let draws = 0;
+        for (const s of steps) {
+          if (s.act === 'draw') draws++;
+          if (s.act !== 'next') continue;
+          const has = lineTexts(s).includes(RESHUFFLE_LINE);
+          if (has !== (draws === 76)) return false;
+          if (has) {
+            sawReshuffle = true;
+            draws = 0;
+          }
+        }
+      }
+      return sawReshuffle;
+    },
+  },
+  {
+    id: 'trappedIgnoresCharacter',
+    description: 'D-04: a trapped pilgrim who draws a character card stays trapped and does not move.',
+    check: (traces) => {
+      const hits = drawPairs(traces).filter(({ prev, step }) => {
+        const who = prev.cur;
+        return prev.stuck[who] && step.card && step.card.type === 'location';
+      });
+      return hits.length > 0 && hits.every(({ prev, step }) => {
+        const who = prev.cur;
+        return step.stuck[who] === prev.stuck[who] && step.positions[who] === prev.positions[who] && step.msg.includes('Still trapped.');
+      });
+    },
+  },
+  {
+    id: 'freedMoveHasNoArrowLine',
+    description: 'A freed pilgrim gets the freed line and no line with an arrow to a space number.',
+    check: (traces) => {
+      const hits = drawPairs(traces).filter(({ step }) => lineTexts(step).some((t) => FREED_RE.test(t)));
+      return hits.length > 0 && hits.every(({ step }) => lineTexts(step)
+        .filter((t) => !t.startsWith('  '))
+        .every((t) => !/→ #\d+/.test(t)));
+    },
+  },
+  {
+    id: 'trapLandingHasNoOwnLine',
+    description: 'Landing in a trap writes only the move line (or the freed line), no line of its own.',
+    check: (traces) => {
+      const hits = drawPairs(traces).filter(({ prev, step }) => {
+        const who = prev.cur;
+        return step.stuck[who] && step.positions[who] !== prev.positions[who];
+      });
+      return hits.length > 0 && hits.every(({ step }) => {
+        const lines = lineTexts(step);
+        return lines.length === 1 && (/ → #(35|65|98)$/.test(lines[0]) || FREED_RE.test(lines[0])) && step.msg.includes('trapped!');
+      });
+    },
+  },
+  {
+    id: 'plainLandingTrailingSpace',
+    description: 'A landing on a plain space has the message "... -> space #N. " ending in a period and one trailing space.',
+    check: (traces) => {
+      const msgs = drawPairs(traces).map(({ step }) => step.msg).filter((m) => /→ space #\d+\./.test(m));
+      return msgs.length > 0 && msgs.every((m) => m.endsWith('. ') && !m.endsWith('.  '));
+    },
+  },
+  {
+    id: 'backwardIsUpperCase',
+    description: 'The backward jump log line says BACKWARD in upper case.',
+    check: (traces) => {
+      const lines = drawPairs(traces).flatMap(({ step }) => lineTexts(step));
+      return lines.some((t) => / → BACKWARD to #\d+$/.test(t)) && !lines.some((t) => / → backward to /.test(t));
+    },
+  },
+  {
+    id: 'shortcutLineLeadsWithTwoSpaces',
+    description: 'The shortcut log line starts with two spaces.',
+    check: (traces) => {
+      const lines = drawPairs(traces).flatMap(({ step }) => lineTexts(step)).filter((t) => t.includes('↗'));
+      return lines.length > 0 && lines.every((t) => t.startsWith('  ↗ ') && !t.startsWith('   '));
+    },
+  },
+  {
+    id: 'nowhere',
+    description: 'A character card naming the pilgrim\'s own space logs "nowhere"; random play cannot reach it. Pinned by a scripted engine test in plan 03-03.',
+    check: null,
+  },
+  {
+    id: 'playAgainKeepsOldState',
+    description: 'Play Again only returns to setup; the old players and log stay in state until the next Start. The rendered tree does not show it.',
+    check: null,
+  },
+];
+
+function captureScreens(g) {
+  const out = {};
+  const setupVariant = (key, patch) => {
+    Object.assign(storeState, patch);
+    try {
+      resetHooks();
+      out[key] = textRuns(render(App));
+    } finally {
+      storeState.waiting = false;
+      storeState.installMode = null;
+    }
+  };
+  setupVariant('setup', {});
+  setupVariant('setupUpdate', { waiting: true });
+  setupVariant('setupInstall', { installMode: 'prompt' });
+  setupVariant('setupIos', { installMode: 'ios' });
+
+  const board = find(g.trees.firstPlay, (e) => e.type === TYPES.SVGBoardType);
+  out.board = textRuns(renderIsolated(TYPES.SVGBoardType, board.props));
+  const cardView = find(g.trees.firstDraw, (e) => e.type === TYPES.CardViewType);
+  out.play = [...textRuns(g.trees.firstDraw), ...textRuns(renderIsolated(TYPES.CardViewType, cardView.props))];
+  out.end = textRuns(g.trees.last);
+  return out;
+}
+
+// Curated full traces: the first game (in seed order) for each rule path, plus the first game of each pilgrim count.
+function pickCurated(games) {
+  const chosen = new Set();
+  for (const path of ALL_PATHS) {
+    const g = games.find((x) => x.paths.has(path));
+    if (g) chosen.add(g);
+  }
+  for (const n of [2, 3, 4]) chosen.add(games.find((x) => x.numP === n));
+  return games.filter((g) => chosen.has(g));
 }
 
 describe('legacy App characterization', () => {
@@ -123,43 +362,83 @@ describe('legacy App characterization', () => {
           'The fixture can only be recorded from the untouched legacy file.'
       );
     }
-    const games = replay(GAME_SPECS);
+    const games = replay(GAME_SPECS).map((g) => ({ ...g, paths: pathsOf(g.steps) }));
+    const screenGame = games.find((g) => g.seed === SCREEN_GAME.seed && g.numP === SCREEN_GAME.numP);
     const fixture = {
       version: 1,
       appSha256: LEGACY_APP_SHA256,
       seedRule: 'seed = s*7919 + numP',
       games: games.map(gameRecord),
-      curated: games.map((g) => ({ seed: g.seed, numP: g.numP, paths: [], trace: g.steps })),
-      screens: {},
+      curated: pickCurated(games).map((g) => ({
+        seed: g.seed,
+        numP: g.numP,
+        paths: ALL_PATHS.filter((p) => g.paths.has(p)),
+        trace: g.steps,
+      })),
+      screens: captureScreens(screenGame),
     };
     writeFileSync(fileURLToPath(FIXTURE_URL), JSON.stringify(fixture));
-    expect(fixture.games.length).toBe(games.length);
-  });
+    expect(fixture.games.length).toBe(GAME_SPECS.length);
+  }, SLOW);
 
   describe.skipIf(RECORD)('against the recorded fixture', () => {
     const fixture = RECORD ? null : readFixture();
+    let live = [];
+    const opts = { legacyNames: LEGACY_NAMES, currentNames: CURRENT_NAMES, changes: INTENTIONAL_COPY_CHANGES };
+
+    beforeAll(() => {
+      live = replay(fixture.games.map(({ seed, numP }) => ({ seed, numP })));
+    }, SLOW);
 
     it('the fixture was recorded from the legacy App', () => {
       expect(fixture.appSha256).toBe(LEGACY_APP_SHA256);
     });
 
     it('replays every recorded game with the same structure', () => {
-      const live = replay(fixture.games.map(({ seed, numP }) => ({ seed, numP })));
+      expect(live.length).toBe(fixture.games.length);
       live.forEach((g, i) => {
         expect(gameRecord(g), `game ${g.seed}/${g.numP}`).toEqual(fixture.games[i]);
       });
-    });
+    }, SLOW);
 
     it('matches the curated traces, text included', () => {
       for (const c of fixture.curated) {
-        const g = playGame(c.numP, c.seed);
-        const mismatches = compareTrace(c.trace, g.steps, {
-          legacyNames: LEGACY_NAMES,
-          currentNames: CURRENT_NAMES,
-          changes: INTENTIONAL_COPY_CHANGES,
-        });
-        expect(mismatches.slice(0, 5), `game ${c.seed}/${c.numP}`).toEqual([]);
+        const g = live.find((x) => x.seed === c.seed && x.numP === c.numP);
+        expect(g, `game ${c.seed}/${c.numP} is replayed`).toBeTruthy();
+        expect(compareTrace(c.trace, g.steps, opts).slice(0, 5), `game ${c.seed}/${c.numP}`).toEqual([]);
       }
+    }, SLOW);
+
+    it('every rule path is hit by the replayed games', () => {
+      const counts = Object.fromEntries(ALL_PATHS.map((p) => [p, 0]));
+      for (const g of live) for (const p of pathsOf(g.steps)) counts[p]++;
+      console.info(`games per rule path (${live.length} games): ${JSON.stringify(counts)}`);
+      const missing = ALL_PATHS.filter((p) => counts[p] === 0);
+      expect(missing).toEqual([]);
+    });
+
+    it('the curated traces together cover every rule path', () => {
+      const union = new Set(fixture.curated.flatMap((c) => [...pathsOf(c.trace)]));
+      expect(ALL_PATHS.filter((p) => !union.has(p))).toEqual([]);
+      for (const c of fixture.curated) expect(c.paths).toEqual(ALL_PATHS.filter((p) => pathsOf(c.trace).has(p)));
+    });
+
+    describe('pinned quirks', () => {
+      for (const q of PINNED_QUIRKS.filter((x) => x.check)) {
+        it(`${q.id}: ${q.description}`, () => {
+          expect(q.check(fixture.curated.map((c) => c.trace))).toBe(true);
+        });
+      }
+      it('lists the quirks that need no assertion here', () => {
+        expect(PINNED_QUIRKS.filter((x) => !x.check).map((x) => x.id)).toEqual(['nowhere', 'playAgainKeepsOldState']);
+      });
+    });
+
+    it('renders the same screen text', () => {
+      const g = live.find((x) => x.seed === SCREEN_GAME.seed && x.numP === SCREEN_GAME.numP);
+      expect(compareScreens(fixture.screens, captureScreens(g), opts).slice(0, 5)).toEqual([]);
+      expect(fixture.screens.setupUpdate).toContain('A new version will load when you start.');
+      expect(fixture.screens.setupIos).toContain('On iPhone or iPad: tap Share, then Add to Home Screen');
     });
   });
 });
