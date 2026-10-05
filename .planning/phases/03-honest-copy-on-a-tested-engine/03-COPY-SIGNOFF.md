@@ -131,6 +131,29 @@ The dev server does not involve the service worker. The release in plan 03-08 ch
 
 ## Your reply
 
-(Recorded verbatim by Task 3 after you answer.)
+Date: 2026-10-05. Given in chat at the blocking-human checkpoint of plan 03-07 (not auto-approved).
 
-Status: awaiting sign-off
+Reply, verbatim:
+
+> Approve
+
+Per "How to answer", `approve` means the drafted copy ships as written and every default stands. Answers recorded:
+
+| Question | Answer (default selected by "Approve") |
+|----------|----------------------------------------|
+| Q1 | Option a, with the note of option c: "Path of Election" and its shortcut message stay as drafted. Phase 4 owns the special-space content pass and the name can be revisited there. Deferred, not built. |
+| Q2 | Confirmed: anchors stay off screen in Phase 3 and live only in the unrendered `ANCHORS` export. |
+| Q3 | Keep "Play Again (God ordains the means; you are the means)". |
+| Q4 | No other line changes. |
+| Q5 | Default: none of the nine em-dash lines (E1 to E9) change. They stay as legacy wording; recorded as an open item. |
+| Q6 | Keep the current Total Depravity gloss. |
+
+Applied edits: none. No file under `src/` was changed at sign-off (`src/content/copy.js`, the characterization test and `src/test-utils/bannedPhrases.js` are untouched). `npm test` was run after the reply and was green.
+
+Deferred or open after sign-off:
+
+- Q1: the "Path of Election" name and its "finds" message, for the Phase 4 special-space content pass.
+- Q5: nine legacy em-dashes on eight lines of `src/content/copy.js` remain on screen.
+- The four flags carried from plan 03-06 (see above) remain open: unsourced Remonstrant comparisons in the unrendered `ANCHORS` notes, the jokes to judge, the unmeasured reading level (ACC-07), and the unused Bunyan joke.
+
+Status: approved
