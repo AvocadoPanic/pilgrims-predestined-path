@@ -70,9 +70,9 @@ Requirements for the initial release. Each maps to a roadmap phase.
 - [ ] **ACC-01**: Every quotation and citation in shipped content has a verification record (edition, source URL, date checked), and the build fails if any is missing
 - [ ] **ACC-02**: Quotations from public-domain texts are checked mechanically against the source text (exact substring match)
 - [ ] **ACC-03**: Confessions and theologians are quoted from named public-domain editions: Westminster Confession original 1646/1647 text, a public-domain English Canons of Dort, a public-domain Heidelberg Catechism translation, Calvin's Institutes in Beveridge's 1845 translation, Luther in Cole's translation
-- [ ] **ACC-04**: The setup-screen epigraph (currently misattributed to Institutes III.21.5) is replaced with a verified quotation
-- [ ] **ACC-05**: Rules text, TULIP summary, taglines, buttons and end screen no longer imply fatalism, and a test blocks the old fatalist phrases from returning
-- [ ] **ACC-06**: No screen labels a real player as elect, reprobate or passed over
+- [x] **ACC-04**: The setup-screen epigraph (currently misattributed to Institutes III.21.5) is replaced with a verified quotation
+- [x] **ACC-05**: Rules text, TULIP summary, taglines, buttons and end screen no longer imply fatalism, and a test blocks the old fatalist phrases from returning
+- [x] **ACC-06**: No screen labels a real player as elect, reprobate or passed over
 - [ ] **ACC-07**: Quips and plain answers are readable by children (about grade 6 to 8); heavy topics (reprobation, infants who die, people who never hear) use warm, non-graphic wording; quips on doubt and suffering spaces are warm rather than satirical
 - [ ] **ACC-08**: Satire is aimed mainly at Calvinists; ribbing of Catholics stays good-natured and at the level of culture, never the Mass, Mary or the pope as a person, and never misstates Catholic teaching
 
@@ -145,9 +145,9 @@ Which phases cover which requirements. Updated during roadmap creation.
 | ACC-01 | Phase 4 | Pending |
 | ACC-02 | Phase 4 | Pending |
 | ACC-03 | Phase 4 | Pending |
-| ACC-04 | Phase 3 | Pending |
-| ACC-05 | Phase 3 | Pending |
-| ACC-06 | Phase 3 | Pending |
+| ACC-04 | Phase 3 | Complete |
+| ACC-05 | Phase 3 | Complete |
+| ACC-06 | Phase 3 | Complete |
 | ACC-07 | Phase 4 | Pending |
 | ACC-08 | Phase 4 | Pending |
 
