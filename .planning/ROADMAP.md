@@ -134,7 +134,7 @@ Plans:
   4. The setup-screen epigraph is a quotation a player can find at its cited place in a named edition, replacing the line misattributed to Institutes III.21.5.
   5. No screen calls any player elect, reprobate or passed over; the end screen no longer says the others "were never going to arrive".
 
-**Plans:** 8/8 plans executed
+**Plans:** 8/9 plans executed
 
 Plans:
 **Wave 1**
@@ -168,6 +168,10 @@ Plans:
 **Wave 8** *(blocked on Wave 7 completion)*
 
 - [x] 03-08-PLAN.md - STOP go-ahead, push the release and run the live two-deploy check with a seeded replay
+
+**Gap closure, wave 1**
+
+- [ ] 03-09-PLAN.md - Tracer: Start waits for a slow waiting worker (rechecks while it is still waiting or activating, 15 s cap) so the update still loads (G-03-2); fake-timer matrix; hold-the-worker rehearsal in docs/PWA.md
 
 **UI hint**: yes
 
