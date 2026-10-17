@@ -1,9 +1,9 @@
 ---
-status: complete
+status: diagnosed
 phase: 03-honest-copy-on-a-tested-engine
 source: [03-VERIFICATION.md]
 started: 2026-10-05T00:00:00Z
-updated: 2026-10-16T23:38:44.706Z
+updated: 2026-10-17T02:14:16Z
 ---
 
 ## Current Test
@@ -47,5 +47,15 @@ blocked: 0
   reason: "User reported: Claude's desktop Chrome run 1 of 3 did not reload within the 4 s fallback and began the game on the old build; runs 2 and 3 reloaded once as expected"
   severity: minor
   test: 2
-  artifacts: []  # Filled by diagnosis
-  missing: []    # Filled by diagnosis
+  root_cause: "The fixed UPDATE_FALLBACK_MS = 4000 in src/pwa/startWithUpdate.js fires on a timer from the click without checking worker progress; when SKIP_WAITING-to-activation takes longer than 4 s (1.8 s in run 3, inferred 4-8 s in run 1 in the UAT Chrome profile) the game begins on the old build, setSafeToReload(false) is set, and the late controlling event only sets pendingReload. Reproduced exactly by holding the waiting worker 5 s (fallback +4121 ms, controllerchange +5025 ms, no reload); a 3 s hold reloads. The plugin/workbox chain and first-install sequence are sound."
+  artifacts:
+    - path: "src/pwa/startWithUpdate.js"
+      issue: "Fixed 4 s fallback (line 2, fallback at lines 18-32) ignores whether the waiting worker is still installed/activating"
+    - path: "src/pwa/updates.js"
+      issue: "onNeedReload sets pendingReload once unsafe (lines 34-40); correct, but where the update is deferred"
+  missing:
+    - "Make the fallback progress-aware: if SKIP_WAITING was sent and the waiting worker is still installed/activating, keep showing the loading text up to a cap of about 10-15 s (or, simpler, raise UPDATE_FALLBACK_MS to about 10 s)"
+    - "Keep setSafeToReload(false) before begin; add no skipWaiting or clientsClaim (docs/PWA.md rule 4)"
+    - "Fake-timer cases in src/pwa/startWithUpdate.test.js for slow activation"
+    - "Add the hold-the-worker rehearsal to docs/PWA.md"
+  debug_session: ".planning/debug/start-update-reload-fallback.md"
