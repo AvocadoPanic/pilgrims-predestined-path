@@ -18,6 +18,8 @@ Do not edit these files by hand. They are produced by `npm run sources:refresh`,
 | Id | Work and edition | Rights line |
 |----|------------------|-------------|
 | `wcf` | The Westminster Confession of Faith, the English text of the 1647 edition, as printed in Philip Schaff, *The Creeds of Christendom*, vol. III (1877), from the Christian Classics Ethereal Library (CCEL) | Rights: Public Domain |
+| `hc` | The Heidelberg Catechism (1563), the English column of the parallel German and English text in Philip Schaff, *The Creeds of Christendom*, vol. III (1877), from CCEL | Rights: Public Domain |
+| `dort` | The Canons of the Synod of Dort (1618-19), the English text of the Reformed (Dutch) Church in America as appended by Philip Schaff in *The Creeds of Christendom*, vol. III (1877), from CCEL | Rights: Public Domain |
 | `inst` | John Calvin, *Institutes of the Christian Religion*, translated by Henry Beveridge (Calvin Translation Society, Edinburgh, 1845), Book III, from CCEL | Rights: Public Domain |
 | `bsb` | The Berean Standard Bible, from bereanbible.com | This text of God's Word has been dedicated to the public domain. |
 
@@ -39,4 +41,6 @@ Some works we want to describe fairly are still under copyright, for example the
 ## Editions and a known gap
 
 - Westminster is cited from the 1647 text. Schaff marks American changes as italic, but the CCEL file has no italic English section text; the American differences appear only in footnotes that begin "Am. ed.". The extractor flags such a section `americanVariantNoted` for the reviewer, and it would refuse italic section text outright.
+- The Heidelberg Catechism is quoted from the English column of Schaff's parallel text. Schaff does not name its translator, and the scan has a few misprints (for example "thon" for "thou" in Q26), so a quotation must avoid them. The standalone CCEL Heidelberg page names no translator and reads differently; it is not used.
+- The Canons of Dort are quoted from the English that Schaff appends "from the Constitution of the Reformed (formerly Reformed Dutch) Church in America". Schaff says it holds only the positive articles of the five heads (I has 18, II has 9, III/IV has 17, V has 15), in the abridged form that church uses. The scan prints "Aet. XII." for "Art. XII." in the first head and leaves a stray apostrophe after "willing" in III/IV.3; the extractor reads the first and a quotation must end before the second.
 - Institutes Book III chapter 22 has damaged section numbering in the CCEL text and cannot be split into sections, so no section of that chapter can be cited until the extractor learns to read it.

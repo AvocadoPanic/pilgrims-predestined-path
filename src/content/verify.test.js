@@ -78,9 +78,9 @@ describe('every shipped quotation and citation is verified (ACC-01, ACC-02, ACC-
     expect(misattributionOffenders(ctx)).toEqual([]);
   });
 
-  it('the real content has Westminster, Calvin and BSB cites, so V5 really checked something', () => {
+  it('the real content has Westminster, Heidelberg, Dort, Calvin and BSB cites, so V5 really checked something', () => {
     const srcs = new Set(Object.values(CITES).map((c) => c.src));
-    expect([...srcs].sort()).toEqual(['bsb', 'inst', 'wcf']);
+    expect([...srcs].sort()).toEqual(['bsb', 'dort', 'hc', 'inst', 'wcf']);
   });
 
   it('no cited Westminster section is an American alteration and WCF 25.6 is not cited', () => {
@@ -179,7 +179,7 @@ describe('negative controls: every check fails on the mistake it exists to catch
 
   it('V1 catches a label that no longer matches SOURCES, and a cite with no registry entry', () => {
     expect(names(registryOffenders(doctor((x) => (x.registry.wcf.label = 'Westminster'))), 'wcf')).toBe(true);
-    expect(names(registryOffenders(doctor((x) => (x.cites['dort-1'] = { src: 'dort', loc: '1.1' }))), 'dort-1')).toBe(true);
+    expect(names(registryOffenders(doctor((x) => (x.cites['trent-1'] = { src: 'trent', loc: 'VI.1' }))), 'trent-1')).toBe(true);
   });
 
   it('V4 catches a quote on a source marked copyrighted', () => {
@@ -198,6 +198,11 @@ describe('negative controls: every check fails on the mistake it exists to catch
       for (const id of Object.keys(x.cites)) if (x.cites[id].src === 'wcf') delete x.cites[id];
     });
     expect(editionOffenders(none).some((line) => line.includes('no Westminster citation'))).toBe(true);
+  });
+
+  it('V5 catches a Heidelberg or Dort registry entry that names another edition (ACC-03)', () => {
+    expect(names(editionOffenders(doctor((x) => (x.registry.hc.edition = 'A standalone web page'))), 'hc')).toBe(true);
+    expect(names(editionOffenders(doctor((x) => (x.registry.dort.edition = 'The full Latin text'))), 'dort')).toBe(true);
   });
 
   it('V6 catches a verse block that is only part of the verse', () => {

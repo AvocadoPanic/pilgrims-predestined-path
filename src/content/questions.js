@@ -6,6 +6,8 @@
 // Where a citation comes from. The label and suffix are shown on the card; the pieces are joined by citeLabel.
 export const SOURCES = {
   wcf: { label: 'WCF', suffix: '' },
+  hc: { label: 'Heidelberg Catechism', suffix: '' },
+  dort: { label: 'Canons of Dort', suffix: '' },
   inst: { label: 'Calvin, Institutes', suffix: '(Beveridge)' },
   bsb: { label: '', suffix: '(BSB)' },
 };
@@ -17,7 +19,18 @@ export const CITES = {
   'wcf-3.6': { src: 'wcf', loc: '3.6' },
   'wcf-5.2': { src: 'wcf', loc: '5.2' },
   'wcf-5.3': { src: 'wcf', loc: '5.3', quote: 'maketh use of means, yet is free to work without, above, and against them, at his pleasure' },
+  'wcf-18.1': { src: 'wcf', loc: '18.1' },
+  'wcf-18.2': { src: 'wcf', loc: '18.2' },
+  'wcf-18.3': { src: 'wcf', loc: '18.3' },
+  'dort-I.12': { src: 'dort', loc: 'I.12', quote: 'not by inquisitively prying into the secret and deep things of God' },
+  'hc-Q1': { src: 'hc', loc: 'Q1', quote: 'my faithful Saviour Jesus Christ' },
   'inst-III.20.3': { src: 'inst', loc: 'III.20.3', quote: 'It was not so much for his sake as for ours.' },
+  'inst-III.24.5': { src: 'inst', loc: 'III.24.5' },
+  'bsb-1-john-5-13': {
+    src: 'bsb',
+    loc: '1 John 5:13',
+    quote: 'I have written these things to you who believe in the name of the Son of God, so that you may know that you have eternal life.',
+  },
   'bsb-acts-27-22': { src: 'bsb', loc: 'Acts 27:22' },
   'bsb-acts-27-31': {
     src: 'bsb',
@@ -35,6 +48,43 @@ export function citeLabel(citeId) {
 
 // One record per special space, keyed by space index. A Segment is a string, { cite: citeId } or { quote: citeId }.
 export const QUESTIONS = {
+  35: {
+    id: 'fixed.assurance',
+    voice: 'plain',
+    tone: 'warm',
+    question: "How can I know I'm elect?",
+    quip: 'Many pilgrims have sat in this mud. The hand reaching down to them is Christ\'s.',
+    answer:
+      "You do not find out by peeking at God's hidden choice. You look to Christ and to what he has promised, and you watch for faith and love growing in you, because the Holy Spirit uses those to make us sure. If this question weighs on you, talk it over with a parent or a pastor.",
+    deeper: {
+      body: [
+        [
+          "You do not have to climb into God's secret plans to find out. The Westminster Confession says that people who truly believe in the Lord Jesus and love him sincerely can be sure in this life that they are in God's grace ",
+          { cite: 'wcf-18.1' },
+          '.',
+        ],
+        ['The Canons of Dort say that God\'s people gain this assurance ', { quote: 'dort-I.12' }, ', but by looking for the fruits that the Word of God points out: true faith in Christ, a godly sorrow for sin, and a hunger and thirst for righteousness.'],
+        [
+          "This certainty rests on God's promises, on the signs of his grace in us, and on the Holy Spirit telling our spirits that we are God's children ",
+          { cite: 'wcf-18.2' },
+          '. It can take a long time and a hard struggle to reach. Every believer should give real effort to make their calling and election sure, so that the heart can rest in peace and joy ',
+          { cite: 'wcf-18.3' },
+          '.',
+        ],
+        [
+          'Calvin said that we should look at Christ: if we are joined to him, we have proof clear enough ',
+          { cite: 'inst-III.24.5' },
+          '. The Heidelberg Catechism starts in the same place. It asks for our only comfort in life and in death, and the first answer points to ',
+          { quote: 'hc-Q1' },
+          '.',
+        ],
+      ],
+      verse: 'bsb-1-john-5-13',
+      discuss: 'Think of a time you felt unsure about something. Who helped you feel sure again?',
+    },
+    compare: null,
+    exceptions: {},
+  },
   103: {
     id: 'fixed.providence',
     voice: 'plain',

@@ -44,6 +44,30 @@ export const SOURCE_SPECS = {
     notes:
       'ThML div3 iv.xvii.ii of creeds3.xml. English cells only; proof texts, footnotes and footnote marks dropped. The printed English is the 1647 text. Schaff says American changes are italic, but no English section text is italic in this export: the footnotes that read "Am. ed. ..." show where the American edition differs, and those sections are flagged americanVariantNoted. Italic section text would be flagged americanAlteration and refused.',
   },
+  hc: {
+    url: 'https://www.ccel.org/ccel/s/schaff/creeds3.xml',
+    extractor: 'hc-thml-v1',
+    work: 'The Heidelberg Catechism',
+    edition:
+      'German text of 1563 with the parallel English text, in Philip Schaff, The Creeds of Christendom, vol. III (1877), CCEL; English column only',
+    translator: 'Not named by Schaff for the English column; text edited by Philip Schaff',
+    year: 1563,
+    rights: 'public-domain',
+    notes:
+      'ThML div2 iv.vi of creeds3.xml (the same file as wcf and dort). Two-cell rows: German first, English second; only the English cell is read. A section is "Question: ... Answer: ..." for one numbered question, Q1 to Q129. Notes, footnote marks, the part headings and the row of dashes between parts are dropped. The CCEL scan has a few typographical errors (for example "thon" for "thou" in Q26); a quotation must avoid them. The standalone CCEL Heidelberg page names no translator, reads differently and is not used.',
+  },
+  dort: {
+    url: 'https://www.ccel.org/ccel/s/schaff/creeds3.xml',
+    extractor: 'dort-thml-v1',
+    work: 'The Canons of the Synod of Dort',
+    edition:
+      'English text of 1618-19 as held by the Reformed (Dutch) Church in America, appended by Philip Schaff to the Latin text in The Creeds of Christendom, vol. III (1877), CCEL; the positive articles only, in the abridged form that church uses',
+    translator: 'Not named by Schaff; the English of the Reformed (Dutch) Church in America',
+    year: 1619,
+    rights: 'public-domain',
+    notes:
+      'ThML div2 iv.xvi of creeds3.xml, from "FIRST HEAD OF DOCTRINE." to the end. Locators read Head.Article: I.12, II.8, III/IV.3, V.9. Schaff says this English contains only the positive articles on the five points and omits the preface, conclusion, rejected errors and the sentence against the Remonstrants. Bracketed words are in the printed text. A stray apostrophe follows "willing" in III/IV.3 and a quotation must end before it. Footnotes and footnote marks dropped.',
+  },
   inst: {
     url: 'https://www.ccel.org/ccel/calvin/institutes/cache/institutes.txt',
     extractor: 'inst-txt-v1',
@@ -74,6 +98,8 @@ const KNOWN = [
   ['wcf', '5.3', 'maketh use of means, yet is free to work without, above, and against them, at his pleasure'],
   ['inst', 'III.20.3', 'Those who argue thus attend not to the end for which the Lord taught us to pray. It was not so much for his sake as for ours.'],
   ['inst', 'III.24.5', 'Christ, then, is the mirror in which we ought, and in which, without deception, we may contemplate our election.'],
+  ['hc', 'Q26', 'that whatever evil he sends upon me in this vale of tears, he will turn to my good'],
+  ['dort', 'III/IV.3', 'neither able nor willing'],
   ['bsb', 'Acts 27:22', 'But now I urge you to keep up your courage, because you will not experience any loss of life, but only of the ship.'],
 ];
 
@@ -183,6 +209,122 @@ export function extractWcf(raw) {
   return { sections: out, stats: { chapters: chapter, perChapter } };
 }
 
+// Schaff, Creeds of Christendom III, the Heidelberg Catechism (div2 iv.vi). Every row has two cells, German then
+// English, and only the English cell is read. A "Question N." row opens a section; the rows after it hold the
+// question, an "Answer." marker and the answer, which may run over several rows. The row of dashes that closes a
+// part, and the all-capitals headings (OF GOD THE SON.), end or are skipped. The scan prints a few question
+// numbers badly ("Question33.", "(Question 80."), so a header is read by its digits and must be the next number.
+export function extractHc(raw) {
+  const at = raw.indexOf('id="iv.vi"');
+  if (at < 0) throw new Error('hc: div2 iv.vi not found');
+  const start = raw.lastIndexOf('<div2', at);
+  const end = raw.indexOf('</div2>', at);
+  if (start < 0 || end < 0) throw new Error('hc: div2 bounds not found');
+  const div = raw.slice(start, end);
+
+  const sections = new Map();
+  let expected = 1;
+  let current = null;
+  let part = 'q';
+  let open = false;
+  for (const row of div.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/g)) {
+    const cells = [...row[1].matchAll(/<(td|th)\b([^>]*)>([\s\S]*?)<\/\1>/g)].map((m) => m[3]);
+    if (cells.length !== 2) continue;
+    const text = cellHtmlToText(cells[1]);
+    if (!text) continue;
+    const head = text.match(/^\(?\s*Question\s*(\d+)\s*\.?$/);
+    if (head) {
+      if (Number(head[1]) !== expected) throw new Error(`hc: question ${head[1]} follows question ${expected - 1}`);
+      current = { q: '', a: '' };
+      sections.set(`Q${expected}`, current);
+      expected += 1;
+      part = 'q';
+      open = true;
+      continue;
+    }
+    if (!open) continue;
+    if (/^[—\-]{3,}$/.test(text)) {
+      open = false; // the dashes close a part; the part heading after them belongs to no question
+      continue;
+    }
+    if (/^Answer\.?$/.test(text)) {
+      part = 'a';
+      continue;
+    }
+    if (!/[a-z]/.test(text) && /[A-Z]/.test(text)) continue; // an all-capitals heading such as OF GOD THE SON.
+    current[part] = current[part] ? current[part] + ' ' + text : text;
+  }
+
+  const out = new Map();
+  const empty = [];
+  for (const [key, s] of sections) {
+    if (!s.q || !s.a) empty.push(key);
+    out.set(key, { text: fold(`Question: ${s.q} Answer: ${s.a}`), flags: [] });
+  }
+  return { sections: out, stats: { questions: sections.size, empty } };
+}
+
+// Schaff, Creeds of Christendom III, the Canons of Dort (div2 iv.xvi). The div holds the Latin text first and then
+// "the English text ... from the Constitution of the Reformed Church in America", which has only the positive
+// articles. The English begins at the FIRST HEAD heading. Each article is a paragraph that starts "Art. N."; a
+// paragraph without that start continues the article before it. Heads: FIRST, SECOND, THIRD AND FOURTH, FIFTH.
+export function extractDort(raw) {
+  const at = raw.indexOf('id="iv.xvi"');
+  if (at < 0) throw new Error('dort: div2 iv.xvi not found');
+  const start = raw.lastIndexOf('<div2', at);
+  const end = raw.indexOf('</div2>', at);
+  if (start < 0 || end < 0) throw new Error('dort: div2 bounds not found');
+  const div = raw.slice(start, end);
+  const first = div.indexOf('FIRST HEAD OF DOCTRINE.');
+  if (first < 0) throw new Error('dort: the English FIRST HEAD heading was not found');
+  const english = div.slice(div.lastIndexOf('<p', first));
+
+  const HEADS = { FIRST: 'I', SECOND: 'II', 'THIRD AND FOURTH': 'III/IV', FIFTH: 'V' };
+  const sections = new Map();
+  const perHead = {};
+  let head = null;
+  let expected = 1;
+  let current = null;
+  let titleNext = false;
+  for (const p of english.matchAll(/<p\b[^>]*>([\s\S]*?)<\/p>/g)) {
+    const text = cellHtmlToText(p[1]);
+    if (!text) continue;
+    const h = text.match(/^(FIRST|SECOND|THIRD AND FOURTH|FIFTH) HEADS? OF DOCTRINE\.$/);
+    if (h) {
+      head = HEADS[h[1]];
+      expected = 1;
+      current = null;
+      perHead[head] = 0;
+      titleNext = true;
+      continue;
+    }
+    if (titleNext) {
+      titleNext = false; // the line right after a heading is its italic title
+      continue;
+    }
+    if (/^Conclusion\.?$/.test(text)) {
+      head = null; // the Conclusion follows Art. XV of the fifth head and is not part of it
+      current = null;
+      continue;
+    }
+    if (!head) continue;
+    // The scan prints "Aet. XII." for "Art. XII." (I.12), so the word is any capital A and one or two letters.
+    const a = text.match(/^A[a-z]{1,2}\s*\.\s*([IVXL]+)\s*\.\s*([\s\S]*)$/);
+    if (a) {
+      if (romanToInt(a[1]) !== expected) throw new Error(`dort: article ${a[1]} follows article ${expected - 1} in head ${head}`);
+      current = { text: a[2] };
+      sections.set(`${head}.${expected}`, current);
+      perHead[head] += 1;
+      expected += 1;
+    } else if (current) {
+      current.text += ' ' + text;
+    }
+  }
+  const out = new Map();
+  for (const [key, s] of sections) out.set(key, { text: fold(s.text), flags: [] });
+  return { sections: out, stats: { perHead } };
+}
+
 // Calvin, Institutes, plain text. Book III only. A chapter holds a summary list ("Sections.") and then the
 // text, and both number their sections from 1, so the text is the last run that numbers as many sections as
 // the summary does. Footnote definitions after the last section are cut off.
@@ -249,7 +391,7 @@ export function extractBsb(raw) {
   return { sections, stats: { verses: sections.size } };
 }
 
-const EXTRACTORS = { 'wcf-thml-v1': extractWcf, 'inst-txt-v1': extractInst, 'bsb-tsv-v1': extractBsb };
+const EXTRACTORS = { 'wcf-thml-v1': extractWcf, 'hc-thml-v1': extractHc, 'dort-thml-v1': extractDort, 'inst-txt-v1': extractInst, 'bsb-tsv-v1': extractBsb };
 
 /* ═══════════════════ checks on an extraction ═══════════════════ */
 
@@ -261,6 +403,16 @@ function checkExtraction(id, result, wanted) {
     if (stats.chapters !== 33) fail('-', `expected 33 chapters, found ${stats.chapters}`);
     if (stats.perChapter[3] !== 8) fail('-', `expected 8 sections in chapter 3, found ${stats.perChapter[3]}`);
     if (stats.perChapter[5] !== 7) fail('-', `expected 7 sections in chapter 5, found ${stats.perChapter[5]}`);
+  }
+  if (id === 'hc') {
+    if (stats.questions !== 129) fail('-', `expected 129 questions, found ${stats.questions}`);
+    for (const key of stats.empty) fail(key, 'has no question text or no answer text');
+  }
+  if (id === 'dort') {
+    const want = { I: 18, II: 9, 'III/IV': 17, V: 15 };
+    for (const [head, n] of Object.entries(want)) {
+      if (stats.perHead[head] !== n) fail('-', `expected ${n} articles in head ${head}, found ${stats.perHead[head]}`);
+    }
   }
   if (id === 'inst' && stats.chapters !== 25) fail('-', `expected 25 chapters in Book III, found ${stats.chapters}`);
   if (id === 'bsb' && !(stats.verses > 30000)) fail('-', `expected more than 30000 verses, found ${stats.verses}`);
@@ -346,6 +498,7 @@ async function main(argv) {
   for (const [id, entry] of Object.entries(storedRegistry)) if (entry && entry.manual === true && wanted[id]) newRegistry[id] = entry;
 
   const dir = mkdtempSync(path.join(tmpdir(), 'ppp-sources-'));
+  const downloads = new Map();
   try {
     for (const id of Object.keys(wanted).sort()) {
       if (newRegistry[id]) continue;
@@ -363,7 +516,9 @@ async function main(argv) {
       const locs = [...wanted[id]].sort();
       let dl;
       try {
-        dl = await download(id, spec, dir);
+        // wcf, hc and dort share one file; it is downloaded once.
+        if (!downloads.has(spec.url)) downloads.set(spec.url, await download(id, spec, dir));
+        dl = downloads.get(spec.url);
       } catch (err) {
         problems.push(`FAIL ${id} - ${err.message}`);
         continue;
