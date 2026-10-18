@@ -1,9 +1,9 @@
 ---
-status: diagnosed
+status: partial
 phase: 03-honest-copy-on-a-tested-engine
 source: [03-VERIFICATION.md]
 started: 2026-10-05T00:00:00Z
-updated: 2026-10-17T02:14:16Z
+updated: 2026-10-18T04:22:05.484Z
 ---
 
 ## Current Test
@@ -30,20 +30,28 @@ result: pass
 expected: "Replaying deck 226K78" on setup; end screen shows 226K78; after Play Again the address bar has no seed and the next game ends with a different code
 result: pass
 
+### 5. Start with an update waiting, re-tested on a phone or installed app with the 03-09 fix
+expected: On a build that contains the 03-09 fix: open the installed app (or the site on a phone), close it fully, deploy a newer build, reopen. Setup shows "A new version will load when you start." Press Start: it may show "Loading the new version..." for up to about 15 s, then reloads once onto the new build and begins with the chosen count and Christian, Faithful, Hopeful, Christiana in order. A game that begins on the old build at about 4 s is the G-03-2 failure. Live proof needs the next owner-approved push plus one more release (the fix runs in the build already on the device).
+result: blocked
+blocked_by: physical-device
+reason: "User asked Claude to run it ('you do it'). Claude cannot drive a phone or an installed app from this machine, and 03-09 is unpushed (main ahead of origin/main), so no device has a build containing the fix; it also needs one more release after that (release-build). The desktop Chrome part is covered by the 2026-10-17 slow-worker rehearsal in docs/PWA.md (5 s hold reloaded onto the new build; 20 s hold began on the old build at the 15 s cap)."
+
 ## Summary
 
-total: 4
+total: 5
 passed: 3
 issues: 1
 pending: 0
 skipped: 0
-blocked: 0
+blocked: 1
 
 ## Gaps
 
 - gap_id: G-03-2
   truth: "Start on the setup screen with an update waiting reloads once onto the new build and begins the chosen game"
-  status: failed
+  status: resolved
+  resolved_by: 03-09-PLAN.md
+  resolved_at: 2026-10-18
   reason: "User reported: Claude's desktop Chrome run 1 of 3 did not reload within the 4 s fallback and began the game on the old build; runs 2 and 3 reloaded once as expected"
   severity: minor
   test: 2
