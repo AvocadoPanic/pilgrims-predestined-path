@@ -11,7 +11,10 @@ import {
   editionOffenders,
   verseOffenders,
   segmentOffenders,
+  lengthOffenders,
+  misattributionOffenders,
   epigraphOffenders,
+  BANNED_QUOTES,
 } from '../test-utils/verify.js';
 
 // ACC-01 to ACC-03 and QST-10: every quotation and citation that ships is proven against the pinned,
@@ -34,6 +37,8 @@ const CHECKS = {
   V5: editionOffenders,
   V6: verseOffenders,
   V7: segmentOffenders,
+  V8: lengthOffenders,
+  V9: misattributionOffenders,
   V10: epigraphOffenders,
 };
 
@@ -66,6 +71,12 @@ describe('every shipped quotation and citation is verified (ACC-01, ACC-02, ACC-
       expect(check(ctx)).toEqual([]);
     });
   }
+
+  it('quotes stay short and no misattributed saying is on a card (V8, V9)', () => {
+    expect(BANNED_QUOTES).toContain('here i stand');
+    expect(lengthOffenders(ctx)).toEqual([]);
+    expect(misattributionOffenders(ctx)).toEqual([]);
+  });
 
   it('the real content has Westminster, Calvin and BSB cites, so V5 really checked something', () => {
     const srcs = new Set(Object.values(CITES).map((c) => c.src));
@@ -102,6 +113,159 @@ describe('every shipped quotation and citation is verified (ACC-01, ACC-02, ACC-
       expect(list, name).toEqual([...list].sort());
     }
     expect(quoteOffenders(broken).length).toBeGreaterThanOrEqual(3);
+  });
+});
+
+// A check that cannot fail certifies nothing. Each control deep-clones the real context, changes one thing,
+// and expects the matching check to return an offender that names the doctored id.
+describe('negative controls: every check fails on the mistake it exists to catch', () => {
+  const doctor = (change) => {
+    // SETUP holds functions, which structuredClone refuses; the checks read only its epigraph.
+    const { setup, ...data } = ctx;
+    const c = { ...structuredClone(data), setup: { epigraph: structuredClone(setup.epigraph) } };
+    change(c);
+    return c;
+  };
+  const names = (list, id) => list.some((line) => line.includes(id));
+  const repeat = (word, n) => Array.from({ length: n }, () => word).join(' ');
+  const chars = (...codes) => String.fromCharCode(...codes);
+
+  it('V3 catches a one-word change in a quote', () => {
+    const c = doctor((x) => (x.cites['wcf-5.3'].quote = x.cites['wcf-5.3'].quote.replace('maketh use of means', 'maketh use of the means')));
+    expect(names(quoteOffenders(c), 'wcf-5.3')).toBe(true);
+  });
+
+  it('V3 catches a change of capital letters', () => {
+    const c = doctor((x) => (x.cites['wcf-5.3'].quote = x.cites['wcf-5.3'].quote.replace('maketh', 'Maketh')));
+    expect(names(quoteOffenders(c), 'wcf-5.3')).toBe(true);
+  });
+
+  it('V3 catches a quote that is empty or only punctuation (Edge ACC-02 empty)', () => {
+    expect(names(quoteOffenders(doctor((x) => (x.cites['wcf-5.3'].quote = ''))), 'wcf-5.3')).toBe(true);
+    expect(names(quoteOffenders(doctor((x) => (x.cites['wcf-5.3'].quote = ' ... '))), 'wcf-5.3')).toBe(true);
+  });
+
+  it('V3 passes a quote that differs from the source only in typography (Edge ACC-02 encoding)', () => {
+    const c = doctor((x) => {
+      x.cites['inst-III.20.3'].quote = `It was not so much for his sake as for ours${chars(0x2026)}`;
+      x.cites['bsb-acts-27-31'].quote = x.cites['bsb-acts-27-31'].quote.replaceAll('"', chars(0x201c)).replace(/\s+/g, chars(0x00a0));
+    });
+    expect(quoteOffenders(c)).toEqual([]);
+  });
+
+  it('V3 checks two citations of one section each on their own (Edge ACC-01 adjacency)', () => {
+    const c = doctor((x) => (x.cites['wcf-5.3-wrong'] = { src: 'wcf', loc: '5.3', quote: 'maketh use of the means' }));
+    const list = quoteOffenders(c);
+    expect(names(list, 'wcf-5.3-wrong')).toBe(true);
+    expect(list.some((line) => line.startsWith('V3 wcf-5.3:'))).toBe(false);
+  });
+
+  it('V2 catches a locator that does not exist', () => {
+    const c = doctor((x) => (x.cites['wcf-5.3'].loc = '5.99'));
+    expect(names(sectionOffenders(c), 'wcf-5.3')).toBe(true);
+  });
+
+  it('V2 catches a section with no checkedOn, an empty section and a date in the future', () => {
+    expect(names(sectionOffenders(doctor((x) => delete x.extracts.wcf.sections['5.3'].checkedOn)), 'wcf-5.3')).toBe(true);
+    expect(names(sectionOffenders(doctor((x) => (x.extracts.wcf.sections['5.3'].text = ''))), 'wcf-5.3')).toBe(true);
+    expect(names(sectionOffenders(doctor((x) => (x.extracts.wcf.sections['5.3'].checkedOn = '2099-01-01'))), 'wcf-5.3')).toBe(true);
+  });
+
+  it('V1 catches a registry entry with no url, an http url or a short hash', () => {
+    expect(names(registryOffenders(doctor((x) => delete x.registry.wcf.url)), 'wcf')).toBe(true);
+    expect(names(registryOffenders(doctor((x) => (x.registry.wcf.url = 'http://www.ccel.org/x'))), 'wcf')).toBe(true);
+    expect(names(registryOffenders(doctor((x) => (x.registry.inst.rawSha256 = 'abc123'))), 'inst')).toBe(true);
+  });
+
+  it('V1 catches a label that no longer matches SOURCES, and a cite with no registry entry', () => {
+    expect(names(registryOffenders(doctor((x) => (x.registry.wcf.label = 'Westminster'))), 'wcf')).toBe(true);
+    expect(names(registryOffenders(doctor((x) => (x.cites['dort-1'] = { src: 'dort', loc: '1.1' }))), 'dort-1')).toBe(true);
+  });
+
+  it('V4 catches a quote on a source marked copyrighted', () => {
+    const c = doctor((x) => (x.registry.inst.rights = 'copyrighted'));
+    expect(names(rightsOffenders(c), 'inst-III.20.3')).toBe(true);
+  });
+
+  it('V5 catches an American-alteration section and a cite of WCF 25.6', () => {
+    expect(names(editionOffenders(doctor((x) => x.extracts.wcf.sections['5.3'].flags.push('americanAlteration'))), 'wcf-5.3')).toBe(true);
+    expect(names(editionOffenders(doctor((x) => (x.cites['wcf-25.6'] = { src: 'wcf', loc: '25.6' }))), 'wcf-25.6')).toBe(true);
+  });
+
+  it('V5 catches a registry that names the wrong edition, and does not pass with no Westminster cite (Edge ACC-03)', () => {
+    expect(names(editionOffenders(doctor((x) => (x.registry.wcf.edition = 'American revision of 1789'))), 'wcf')).toBe(true);
+    const none = doctor((x) => {
+      for (const id of Object.keys(x.cites)) if (x.cites[id].src === 'wcf') delete x.cites[id];
+    });
+    expect(editionOffenders(none).some((line) => line.includes('no Westminster citation'))).toBe(true);
+  });
+
+  it('V6 catches a verse block that is only part of the verse', () => {
+    const c = doctor((x) => (x.cites['bsb-acts-27-31'].quote = 'But Paul said to the centurion and the soldiers,'));
+    expect(names(verseOffenders(c), 'bsb-acts-27-31')).toBe(true);
+  });
+
+  it('V7 catches an unknown id and an orphan cite', () => {
+    expect(names(segmentOffenders(doctor((x) => x.questions[103].deeper.body[0].push({ cite: 'wcf-9.9' }))), 'wcf-9.9')).toBe(true);
+    expect(names(segmentOffenders(doctor((x) => (x.cites.orphan = { src: 'wcf', loc: '3.6' }))), 'orphan')).toBe(true);
+  });
+
+  it('V7 catches a quote segment on a cite with no quote, and a cite segment on a quoted cite', () => {
+    expect(names(segmentOffenders(doctor((x) => x.questions[103].deeper.body[0].push({ quote: 'wcf-3.6' }))), 'wcf-3.6')).toBe(true);
+    expect(names(segmentOffenders(doctor((x) => x.questions[103].deeper.body[0].push({ cite: 'wcf-5.3' }))), 'wcf-5.3')).toBe(true);
+  });
+
+  it('V7 catches a double quote, straight or curly, in plain text (Edge QST-10 encoding)', () => {
+    expect(names(segmentOffenders(doctor((x) => (x.questions[103].quip = 'He said "hello" once.'))), 'card 103')).toBe(true);
+    expect(names(segmentOffenders(doctor((x) => (x.questions[103].answer = `He said ${chars(0x201c)}hello${chars(0x201d)} once.`))), 'card 103')).toBe(true);
+    expect(names(segmentOffenders(doctor((x) => x.questions[103].deeper.body[0].push('A "plain" segment'))), 'card 103')).toBe(true);
+  });
+
+  it('V7 catches a citation typed into plain text', () => {
+    expect(names(segmentOffenders(doctor((x) => (x.questions[103].answer = 'See WCF 5.3 for this.'))), 'card 103')).toBe(true);
+    expect(names(segmentOffenders(doctor((x) => (x.questions[103].deeper.discuss = 'Read Acts 27:31 aloud.'))), 'card 103')).toBe(true);
+    expect(names(segmentOffenders(doctor((x) => (x.questions[103].quip = 'Calvin, Institutes III.20.3 says so.'))), 'card 103')).toBe(true);
+  });
+
+  it('V7 passes ordinary prose that only looks a little like a citation', () => {
+    const c = doctor((x) => (x.questions[103].answer = 'The Institutes are long. I think the Confession is shorter. We met at 5:30 for tea.'));
+    expect(segmentOffenders(c)).toEqual([]);
+  });
+
+  it('V10 catches a changed epigraph sentence and a changed attribution', () => {
+    expect(epigraphOffenders(doctor((x) => (x.setup.epigraph.quote = x.setup.epigraph.quote.replace('mirror', 'window')))).length).toBeGreaterThan(0);
+    expect(epigraphOffenders(doctor((x) => (x.setup.epigraph.attribution = 'Calvin, Institutes III.21.5'))).length).toBeGreaterThan(0);
+    expect(epigraphOffenders(doctor((x) => delete x.cites.epigraph)).length).toBeGreaterThan(0);
+  });
+
+  it('every check fails on empty input (Edge ACC-01 empty)', () => {
+    expect(registryOffenders(doctor((x) => (x.registry = {}))).length).toBeGreaterThan(0);
+    expect(sectionOffenders(doctor((x) => (x.extracts = {}))).length).toBeGreaterThan(0);
+    const noCites = doctor((x) => (x.cites = {}));
+    for (const check of [registryOffenders, sectionOffenders, quoteOffenders]) expect(check(noCites).length, check.name).toBeGreaterThan(0);
+    expect(segmentOffenders(doctor((x) => (x.questions = {}))).length).toBeGreaterThan(0);
+    expect(verseOffenders(doctor((x) => (x.questions = {}))).length).toBeGreaterThan(0);
+  });
+
+  it('V8 reports a quote longer than 40 words but exempts the verse block', () => {
+    const long = repeat('word', 41);
+    expect(names(lengthOffenders(doctor((x) => (x.cites['wcf-5.3'].quote = long))), 'wcf-5.3')).toBe(true);
+    expect(lengthOffenders(doctor((x) => (x.cites['wcf-5.3'].quote = repeat('word', 40))))).toEqual([]);
+    expect(lengthOffenders(doctor((x) => (x.cites['bsb-acts-27-31'].quote = repeat('word', 60))))).toEqual([]);
+  });
+
+  it('V9 reports a misattributed saying anywhere on a card or in a quote', () => {
+    expect(BANNED_QUOTES.length).toBeGreaterThanOrEqual(11);
+    expect(names(misattributionOffenders(doctor((x) => (x.questions[103].quip = 'Luther said: Here I stand!'))), 'card 103')).toBe(true);
+    expect(names(misattributionOffenders(doctor((x) => x.questions[103].deeper.body[0].push('Sin boldly, he said.'))), 'card 103')).toBe(true);
+    expect(names(misattributionOffenders(doctor((x) => (x.cites['wcf-5.3'].quote = 'Pray as if everything depended on God'))), 'wcf-5.3')).toBe(true);
+    expect(misattributionOffenders(ctx, [`He said ${chars(0x201c)}I can do no other${chars(0x201d)}`]).length).toBeGreaterThan(0);
+  });
+
+  it('V9 cannot pass by reading nothing (Edge QST-10 empty)', () => {
+    const c = doctor((x) => (x.questions[999] = {}));
+    expect(names(misattributionOffenders(c), 'card 999')).toBe(true);
+    expect(misattributionOffenders(doctor((x) => (x.questions = {}))).length).toBeGreaterThan(0);
   });
 });
 

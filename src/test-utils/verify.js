@@ -306,3 +306,15 @@ export function epigraphOffenders(ctx) {
   }
   return sorted(out);
 }
+
+/* ═══════════════════ V8 and V9: placeholders until the GREEN step ═══════════════════ */
+
+export function lengthOffenders() {
+  return [];
+}
+
+export const BANNED_QUOTES = [];
+
+export function misattributionOffenders() {
+  return [];
+}

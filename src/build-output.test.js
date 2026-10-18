@@ -4,6 +4,8 @@ import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { BANNED_PHRASES, normalize } from './test-utils/bannedPhrases.js';
+import { fold, loadSources } from './test-utils/sources.js';
+import { CITES } from './content/questions.js';
 
 const BASE = '/pilgrims-predestined-path/';
 const VITE_BIN = join(process.cwd(), 'node_modules', 'vite', 'bin', 'vite.js');
@@ -164,6 +166,34 @@ describe('copy guard in the build output', () => {
     expect(files.some((f) => f.endsWith('.js'))).toBe(true);
     expect(files.some((f) => f === join(out, 'index.html'))).toBe(true);
     expect(files.length).toBeGreaterThanOrEqual(2);
+  });
+
+  // T-04-08: the verification evidence under sources/ is for the build, never for players or the precache.
+  it('no built file holds a registry url, a rawSha256 value or stored source text beyond the shipped quotes', () => {
+    const { registry, extracts } = loadSources(process.cwd());
+    const entries = Object.entries(registry);
+    expect(entries.length).toBeGreaterThan(0);
+    const built = scanned().map((f) => readFileSync(f, 'utf8'));
+    expect(built.length).toBeGreaterThan(0);
+    const quotes = new Set(Object.values(CITES).filter((c) => typeof c.quote === 'string').map((c) => fold(c.quote)));
+    let sections = 0;
+    for (const [id, e] of entries) {
+      expect(typeof e.url === 'string' && e.url.length > 0, `${id} url`).toBe(true);
+      expect(typeof e.rawSha256 === 'string' && e.rawSha256.length === 64, `${id} rawSha256`).toBe(true);
+      for (const text of built) {
+        expect(text.includes(e.url), `${id} url in the bundle`).toBe(false);
+        expect(text.includes(e.rawSha256), `${id} rawSha256 in the bundle`).toBe(false);
+      }
+    }
+    for (const [id, ex] of Object.entries(extracts)) {
+      for (const [loc, s] of Object.entries(ex.sections)) {
+        sections += 1;
+        if (quotes.has(fold(s.text))) continue; // a whole verse is shipped on purpose (D-08)
+        const head = fold(s.text).slice(0, 60);
+        for (const text of built) expect(text.includes(head), `${id} ${loc} text in the bundle`).toBe(false);
+      }
+    }
+    expect(sections).toBeGreaterThan(0);
   });
 
   it('no built .js, .html or .webmanifest file holds a retired phrase', () => {
