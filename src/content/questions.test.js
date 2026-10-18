@@ -1,7 +1,21 @@
 import { describe, it, expect } from 'vitest';
 import { QUESTIONS, CITES } from './questions.js';
 import { NAMED_IDX, DOT_IDX, SHORTCUT_IDX, LANDMARK_IDX } from '../game/board.js';
-import { words, sentences, shapeOffenders, readabilityOffenders } from '../test-utils/contentRules.js';
+import {
+  words,
+  sentences,
+  shapeOffenders,
+  readabilityOffenders,
+  toneOffenders,
+  fairnessOffenders,
+  voiceOffenders,
+  compareOffenders,
+  quoteCountOffenders,
+  retiredPhraseOffenders,
+  VOICES,
+  WARM,
+  COMPARE_HOMES,
+} from '../test-utils/contentRules.js';
 import { gradeRounded, READABILITY_MAX } from '../test-utils/readability.js';
 
 // The spaces that open a real card so far. Each batch plan extends this list; plan 04-13 replaces it with the
@@ -260,6 +274,396 @@ describe('the reading-level gate (ACC-07, D-17)', () => {
       q[103].answer = HARD;
     });
     expect(list).toHaveLength(2);
+    expect(list).toEqual([...list].sort());
+  });
+});
+
+/* ═══════════════════ tone, voice, fairness and comparison (ACC-07, ACC-08, QST-06, QST-10) ═══════════════════ */
+
+// Test-local fixtures. Cards that are not written yet are never faked in QUESTIONS; a control clones card 103
+// into the space it needs and edits the copy.
+function lab(edit) {
+  const questions = structuredClone(QUESTIONS);
+  const cites = structuredClone(CITES);
+  edit(questions, cites);
+  return { questions, cites };
+}
+function run(rule, edit) {
+  const { questions, cites } = lab(edit);
+  return rule(questions, cites);
+}
+const at = (q, index) => (q[index] = structuredClone(q[103]));
+const APPROVED_ON = '2026-10-18';
+
+// Cites that stand in for each tradition's own sources.
+function addTraditionCites(cites) {
+  cites['trent-a'] = { src: 'trent', loc: 'VI.12', quote: 'except by special revelation' };
+  cites['trent-b'] = { src: 'trent', loc: 'VI.can.17', quote: 'predestined unto evil' };
+  cites['trent-c'] = { src: 'trent', loc: 'VI.can.4', quote: 'moved and excited by God' };
+  cites['ccc-1037'] = { src: 'ccc', loc: '1037' };
+  cites['sc-3'] = { src: 'sc', loc: 'Creed.3', quote: 'my own reason or strength' };
+  cites['fc-xi4'] = { src: 'fc', loc: 'Ep.XI.4', quote: 'extends only to the good and beloved children of God' };
+  cites['remon-1'] = { src: 'remon', loc: 'Art.I', quote: 'shall believe' };
+}
+const block = (tradition, ...segs) => ({ tradition, body: [segs] });
+const ALL_RULES = { toneOffenders, fairnessOffenders, voiceOffenders, compareOffenders, quoteCountOffenders, retiredPhraseOffenders };
+
+describe('the fixed tables', () => {
+  it('voices: Adam, Geneva and Wisdom speak, Luther, Augustine and Knox are narrated', () => {
+    expect(VOICES[8]).toBe('first-person');
+    expect(VOICES[90]).toBe('first-person');
+    expect(VOICES[108]).toBe('first-person');
+    expect(VOICES[24]).toBe('narrated');
+    expect(VOICES[42]).toBe('narrated');
+    expect(VOICES[74]).toBe('narrated');
+    expect(Object.keys(VOICES)).toHaveLength(6);
+  });
+
+  it('the three traps are warm', () => {
+    expect(WARM).toEqual([35, 65, 98]);
+  });
+
+  it('the comparison homes are Castle of Rome, Martin Luther and Path of Election', () => {
+    expect(COMPARE_HOMES).toEqual({ 118: 'catholic', 42: 'lutheran', 85: 'arminian' });
+  });
+});
+
+describe('every tone, voice, fairness and comparison rule passes on the written cards', () => {
+  for (const [name, rule] of Object.entries(ALL_RULES)) {
+    it(`${name} finds nothing wrong`, () => {
+      expect(rule(QUESTIONS, CITES)).toEqual([]);
+    });
+    it(`${name} treats an empty set of cards as an offender`, () => {
+      expect(rule({}, CITES)).toEqual(['questions: there are no cards to check']);
+    });
+  }
+});
+
+describe('tone: warm traps and heavy topics (ACC-07)', () => {
+  it('a trap card whose tone is wry is reported', () => {
+    const list = run(toneOffenders, (q) => (at(q, 35).tone = 'wry'));
+    expect(list.join('\n')).toContain('space 35 tone');
+  });
+
+  it('a warm quip with an exclamation mark is reported', () => {
+    const list = run(toneOffenders, (q) => {
+      at(q, 65).tone = 'warm';
+      q[65].quip = 'Hold on, friend!';
+    });
+    expect(list).toHaveLength(1);
+    expect(list[0]).toContain('space 65 quip');
+    expect(list[0]).toContain('!');
+  });
+
+  it('a warm quip with a satire word is reported, whatever the case and ending', () => {
+    for (const quip of ['Do not cage the pilgrim.', 'Such a smug little swamp.', 'A Lecture on mud.', 'The stoic pilgrim sinks.', 'A surprise party for one.']) {
+      const list = run(toneOffenders, (q) => {
+        at(q, 98).tone = 'warm';
+        q[98].quip = quip;
+      });
+      expect(list.join('\n'), quip).toContain('space 98 quip');
+    }
+  });
+
+  it('a warm card that is not a trap is held to the same quip rules', () => {
+    const list = run(toneOffenders, (q) => {
+      q[103].tone = 'warm';
+      q[103].quip = 'Pray anyway!';
+    });
+    expect(list.join('\n')).toContain('space 103 quip');
+  });
+
+  it('a wry quip may use an exclamation mark', () => {
+    expect(run(toneOffenders, (q) => (q[103].quip = 'God knew you would ask!'))).toEqual([]);
+  });
+
+  it('a heavy-topic word in a quip or a plain answer is reported with the word', () => {
+    const quip = run(toneOffenders, (q) => (q[103].quip = 'Not even damnation changes this.'));
+    expect(quip.join('\n')).toContain('space 103 quip');
+    expect(quip.join('\n')).toContain('damnation');
+    const answer = run(toneOffenders, (q) => (q[103].answer = 'Nobody goes to hell by praying. God tells us to pray.'));
+    expect(answer.join('\n')).toContain('space 103 answer');
+    expect(answer.join('\n')).toContain('hell');
+  });
+
+  it('every heavy-topic word on the list is caught', () => {
+    for (const w of ['hell', 'damned', 'doomed', 'burning', 'torment', 'perishing', 'killing', 'suicide', 'abuse']) {
+      const list = run(toneOffenders, (q) => (q[103].answer = `A plain answer about ${w}. It stays short.`));
+      expect(list.join('\n'), w).toContain(w);
+    }
+  });
+
+  it('a word that only looks heavy is not reported', () => {
+    expect(run(toneOffenders, (q) => (q[103].answer = 'Hello there. The shell is a skill, and the Hellenic world is old.'))).toEqual([]);
+  });
+
+  it('an approved allowance exempts that word in that field on that card only', () => {
+    const allow = [{ word: 'hell', field: 'answer', why: 'the card is about the creed line', approvedOn: APPROVED_ON }];
+    const exempt = run(toneOffenders, (q) => {
+      q[103].answer = 'Christ descended into hell, says the creed. God tells us to pray.';
+      q[103].exceptions = { tone: { allow } };
+    });
+    expect(exempt).toEqual([]);
+    const otherField = run(toneOffenders, (q) => {
+      q[103].quip = 'Hell is not the point here.';
+      q[103].exceptions = { tone: { allow } };
+    });
+    expect(otherField.join('\n')).toContain('space 103 quip');
+    const otherWord = run(toneOffenders, (q) => {
+      q[103].answer = 'Christ descended into hell, and doom does not follow.';
+      q[103].exceptions = { tone: { allow } };
+    });
+    expect(otherWord.join('\n')).toContain('doom');
+    const otherCard = run(toneOffenders, (q) => {
+      at(q, 8).answer = 'Christ descended into hell, says the creed. God tells us to pray.';
+    });
+    expect(otherCard.join('\n')).toContain('space 8 answer');
+  });
+
+  it('an allowance with no approval date, or a bad one, is reported and exempts nothing', () => {
+    for (const approvedOn of [undefined, null, '', 'yesterday', '2026-02-30']) {
+      const list = run(toneOffenders, (q) => {
+        q[103].answer = 'Christ descended into hell, says the creed. God tells us to pray.';
+        q[103].exceptions = { tone: { allow: [{ word: 'hell', field: 'answer', why: 'the creed line', approvedOn }] } };
+      });
+      const text = list.join('\n');
+      expect(text, String(approvedOn)).toContain('approvedOn');
+      expect(text, String(approvedOn)).toContain('hell');
+    }
+  });
+
+  it('an allowance with no reason, or for a field the rule does not read, is reported', () => {
+    const noWhy = run(toneOffenders, (q) => (q[103].exceptions = { tone: { allow: [{ word: 'hell', field: 'answer', why: '', approvedOn: APPROVED_ON }] } }));
+    expect(noWhy.join('\n')).toContain('why');
+    const badField = run(toneOffenders, (q) => (q[103].exceptions = { tone: { allow: [{ word: 'hell', field: 'deeper', why: 'x', approvedOn: APPROVED_ON }] } }));
+    expect(badField.join('\n')).toContain('field');
+  });
+});
+
+describe('fairness: Catholic ribbing limits (ACC-08, D-14)', () => {
+  const PLACES = [
+    ['question', (c, t) => (c.question = t)],
+    ['quip', (c, t) => (c.quip = t)],
+    ['answer', (c, t) => (c.answer = t)],
+    ['deeper.discuss', (c, t) => (c.deeper.discuss = t)],
+    ['deeper.body', (c, t) => c.deeper.body[0].push(t)],
+    ['compare.body', (c, t) => (c.compare = block('lutheran', t))],
+  ];
+
+  it('each denylist word is reported in every layer of a card', () => {
+    for (const [place, put] of PLACES) {
+      const list = run(fairnessOffenders, (q) => put(q[103], 'A joke about the Pope.'));
+      expect(list.join('\n'), place).toContain(`space 103 ${place}`);
+      expect(list.join('\n'), place).toContain('pope');
+    }
+  });
+
+  it('every word on the denylist is caught, in any case and with an ending', () => {
+    for (const w of ['Mass', 'masses', 'Eucharist', 'Eucharistic', 'Mary', 'Marian', 'popes', 'papal', 'papist', 'Romanist', 'Antichrist', 'idolatry', 'idolaters', 'whore', 'whoredom', 'Inquisition']) {
+      const list = run(fairnessOffenders, (q) => (q[103].quip = `A line with ${w} in it.`));
+      expect(list.join('\n'), w).toContain('space 103 quip');
+    }
+  });
+
+  it('a word that only looks like a denylist word is not reported', () => {
+    expect(run(fairnessOffenders, (q) => (q[103].quip = 'A massive map of Maryland, a hello and a papyrus.'))).toEqual([]);
+  });
+
+  it('purgatory and indulgences are reported in the Castle of Rome quip and answer, and nowhere else', () => {
+    const quip = run(fairnessOffenders, (q) => (at(q, 118).quip = 'Skip the queue to purgatory.'));
+    expect(quip.join('\n')).toContain('space 118 quip');
+    const answer = run(fairnessOffenders, (q) => (at(q, 118).answer = 'Nobody buys indulgences here. God gives grace freely.'));
+    expect(answer.join('\n')).toContain('space 118 answer');
+    const elsewhere = run(fairnessOffenders, (q) => (q[103].quip = 'Purgatory is not on this card.'));
+    expect(elsewhere).toEqual([]);
+  });
+});
+
+describe('voice: who speaks (QST-10, D-12)', () => {
+  it('a card in a voice other than its fixed one is reported, and an unlisted space must be plain', () => {
+    expect(run(voiceOffenders, (q) => (q[103].voice = 'narrated')).join('\n')).toContain('space 103 voice');
+    expect(run(voiceOffenders, (q) => (at(q, 8).voice = 'plain')).join('\n')).toContain('space 8 voice');
+    expect(run(voiceOffenders, (q) => (at(q, 42).voice = 'first-person')).join('\n')).toContain('space 42 voice');
+  });
+
+  it('a first-person card for Brother Adam passes', () => {
+    expect(run(voiceOffenders, (q) => (at(q, 8).voice = 'first-person'))).toEqual([]);
+  });
+
+  it('an opening single quote in any string of a narrated card is reported', () => {
+    for (const [place, put] of [
+      ['quip', (c) => (c.quip = "Luther says 'here is my note' and nails it.")],
+      ['answer', (c) => (c.answer = "He wrote 'grace alone'. Then he went home.")],
+      ['question', (c) => (c.question = "Did he say 'faith'?")],
+      ['deeper.discuss', (c) => (c.deeper.discuss = "What would you put on 'the door'?")],
+      ['deeper.body', (c) => c.deeper.body[0].push(" ('quoted')")],
+    ]) {
+      const list = run(voiceOffenders, (q) => {
+        at(q, 42).voice = 'narrated';
+        put(q[42]);
+      });
+      expect(list.join('\n'), place).toContain(`space 42 ${place}`);
+      expect(list.join('\n'), place).toContain('single quote');
+    }
+  });
+
+  it('apostrophes in a narrated card are fine', () => {
+    const list = run(voiceOffenders, (q) => {
+      at(q, 24).voice = 'narrated';
+      q[24].quip = "Knox's sermons were long, and the pilgrims' feet were tired.";
+    });
+    expect(list).toEqual([]);
+  });
+
+  it('a single quote in a card that is not narrated is not this rule', () => {
+    expect(run(voiceOffenders, (q) => (q[103].quip = "He said 'wait' and sat."))).toEqual([]);
+  });
+});
+
+describe('comparison blocks: homes, own sources, one or two quotations (QST-06, D-13)', () => {
+  const catholic = () => block('catholic', 'The Council of Trent taught that no one can know this without special revelation ', { quote: 'trent-a' }, '. See also ', { cite: 'ccc-1037' }, ' and ', { cite: 'bsb-acts-27-22' }, '.');
+
+  it('a good block on each home passes', () => {
+    const list = run(compareOffenders, (q, c) => {
+      addTraditionCites(c);
+      at(q, 118).compare = catholic();
+      at(q, 42).compare = block('lutheran', 'Luther taught in the Catechism ', { quote: 'sc-3' }, ' and the Formula of Concord says ', { quote: 'fc-xi4' }, '.');
+      at(q, 85).compare = block('arminian', 'The Remonstrance says ', { quote: 'remon-1' }, '.');
+    });
+    expect(list).toEqual([]);
+  });
+
+  it('a block on a space that is not a home is reported', () => {
+    const list = run(compareOffenders, (q, c) => {
+      addTraditionCites(c);
+      q[103].compare = block('catholic', 'x ', { quote: 'trent-a' });
+    });
+    expect(list.join('\n')).toContain('space 103 compare');
+    expect(list.join('\n')).toContain('home');
+  });
+
+  it('a block whose tradition is not the one for its home is reported', () => {
+    const list = run(compareOffenders, (q, c) => {
+      addTraditionCites(c);
+      at(q, 118).compare = block('lutheran', 'x ', { quote: 'sc-3' });
+    });
+    expect(list.join('\n')).toContain('space 118 compare.tradition');
+  });
+
+  it('a segment from another tradition, or from a Reformed source, is reported', () => {
+    for (const other of [{ quote: 'fc-xi4' }, { cite: 'wcf-3.6' }]) {
+      const list = run(compareOffenders, (q, c) => {
+        addTraditionCites(c);
+        at(q, 118).compare = block('catholic', 'x ', { quote: 'trent-a' }, ' and ', other);
+      });
+      expect(list.join('\n')).toContain('space 118 compare.body');
+    }
+  });
+
+  it('a block with no quotation from its tradition is reported, even with a Scripture quotation', () => {
+    const none = run(compareOffenders, (q, c) => {
+      addTraditionCites(c);
+      at(q, 118).compare = block('catholic', 'Only a reference ', { cite: 'ccc-1037' }, '.');
+    });
+    expect(none.join('\n')).toContain('space 118 compare.body');
+    expect(none.join('\n')).toContain('quotation');
+    const scriptureOnly = run(compareOffenders, (q, c) => {
+      addTraditionCites(c);
+      at(q, 118).compare = block('catholic', 'Only Scripture ', { quote: 'bsb-acts-27-31' }, '.');
+    });
+    expect(scriptureOnly.join('\n')).toContain('quotation');
+  });
+
+  it('a block with more than two quotations from its tradition is reported', () => {
+    const list = run(compareOffenders, (q, c) => {
+      addTraditionCites(c);
+      at(q, 118).compare = block('catholic', { quote: 'trent-a' }, ' ', { quote: 'trent-b' }, ' ', { quote: 'trent-c' });
+    });
+    expect(list.join('\n')).toContain('space 118 compare.body');
+    expect(list.join('\n')).toContain('3 quotations');
+  });
+
+  it("a tradition's source cited outside its compare block is reported", () => {
+    for (const id of ['trent-a', 'ccc-1037', 'sc-3', 'fc-xi4', 'remon-1']) {
+      const list = run(compareOffenders, (q, c) => {
+        addTraditionCites(c);
+        q[103].deeper.body[0].push({ cite: id });
+      });
+      expect(list.join('\n'), id).toContain('space 103 deeper.body');
+    }
+    const home = run(compareOffenders, (q, c) => {
+      addTraditionCites(c);
+      at(q, 118).compare = catholic();
+      q[118].deeper.body[0].push({ cite: 'ccc-1037' });
+    });
+    expect(home.join('\n')).toContain('space 118 deeper.body');
+  });
+
+  it('a block that is not well formed is reported instead of crashing', () => {
+    const list = run(compareOffenders, (q) => (at(q, 118).compare = { tradition: 'catholic', body: 'text' }));
+    expect(list.join('\n')).toContain('space 118 compare.body');
+  });
+});
+
+describe('Reformed Go deeper: one or two quotations (D-07, D-08)', () => {
+  it('a Go deeper body with no quotation from a confession or theologian is reported', () => {
+    const list = run(quoteCountOffenders, (q) => {
+      q[103].deeper.body = [['Plain words only ', { cite: 'wcf-3.6' }, '.']];
+    });
+    expect(list.join('\n')).toContain('space 103 deeper.body');
+    expect(list.join('\n')).toContain('0 quotations');
+  });
+
+  it('more than two quotations is reported', () => {
+    const list = run(quoteCountOffenders, (q, c) => {
+      c['wcf-3.6'].quote = 'foreordained all the means thereunto';
+      q[103].deeper.body[0].push(' ', { quote: 'wcf-3.6' });
+    });
+    expect(list.join('\n')).toContain('3 quotations');
+  });
+
+  it('the Bible verse is separate from the count', () => {
+    const list = run(quoteCountOffenders, (q) => q[103].deeper.body[3].push(' ', { quote: 'bsb-acts-27-31' }));
+    expect(list).toEqual([]);
+  });
+});
+
+describe('retired phrases in card text (Pitfall 4)', () => {
+  it('a retired phrase is reported in every layer, whatever its case or quote style', () => {
+    const PLACES = [
+      ['question', (c, t) => (c.question = t)],
+      ['quip', (c, t) => (c.quip = t)],
+      ['answer', (c, t) => (c.answer = t)],
+      ['deeper.discuss', (c, t) => (c.deeper.discuss = t)],
+      ['deeper.body', (c, t) => c.deeper.body[0].push(t)],
+      ['compare.body', (c, t) => (c.compare = block('lutheran', t))],
+    ];
+    for (const [place, put] of PLACES) {
+      const list = run(retiredPhraseOffenders, (q) => put(q[103], 'Nothing is settled: The  Decree   Is Sealed.'));
+      expect(list.join('\n'), place).toContain(`space 103 ${place}`);
+      expect(list.join('\n'), place).toContain('the decree is sealed');
+    }
+  });
+
+  it('a retired phrase inside a cite quote is reported by cite id', () => {
+    const list = run(retiredPhraseOffenders, (q, c) => (c['wcf-5.3'].quote += ' and the elect cannot fall away'));
+    expect(list.join('\n')).toContain('cite wcf-5.3');
+    expect(list.join('\n')).toContain('the elect cannot fall away');
+  });
+
+  it('the old player-facing lines that are only similar are not reported', () => {
+    expect(run(retiredPhraseOffenders, (q) => (q[103].quip = 'The decree of God is wise, and the deck is shuffled.'))).toEqual([]);
+  });
+});
+
+describe('every rule returns a sorted list', () => {
+  it('two offenders come back in order', () => {
+    const { questions, cites } = lab((q) => {
+      at(q, 35).tone = 'wry';
+      q[103].quip = 'Not even damnation changes this.';
+    });
+    const list = toneOffenders(questions, cites);
+    expect(list.length).toBeGreaterThan(1);
     expect(list).toEqual([...list].sort());
   });
 });

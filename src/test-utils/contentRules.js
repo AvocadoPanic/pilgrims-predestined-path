@@ -8,7 +8,7 @@
 import { words, sentences, gradeRounded, READABILITY_MAX } from './readability.js';
 export { words, sentences };
 
-const VOICES = ['plain', 'first-person', 'narrated'];
+const VOICE_NAMES = ['plain', 'first-person', 'narrated'];
 const TONES = ['wry', 'warm'];
 const TRADITIONS = ['catholic', 'lutheran', 'arminian'];
 const MAX_LINE_WORDS = 30;
@@ -76,7 +76,7 @@ export function shapeOffenders(questions, cites) {
     else if (owners.has(card.id)) bad('id', `${card.id} is already used by space ${owners.get(card.id)}`);
     else owners.set(card.id, k);
 
-    if (!VOICES.includes(card.voice)) bad('voice', `must be one of ${VOICES.join(', ')} (${JSON.stringify(card.voice)})`);
+    if (!VOICE_NAMES.includes(card.voice)) bad('voice', `must be one of ${VOICE_NAMES.join(', ')} (${JSON.stringify(card.voice)})`);
     if (!TONES.includes(card.tone)) bad('tone', `must be one of ${TONES.join(', ')} (${JSON.stringify(card.tone)})`);
 
     if (!nonEmptyString(card.question)) bad('question', 'is empty');
@@ -181,4 +181,34 @@ export function readabilityOffenders(questions) {
     }
   }
   return out.sort();
+}
+
+/* ═══════════════════ tone, voice, fairness and comparison (placeholders for the RED commit) ═══════════════════ */
+
+export const VOICES = {};
+export const WARM = [];
+export const COMPARE_HOMES = {};
+export const SATIRE_WORDS = /(?!)/;
+export const HEAVY_WORDS = /(?!)/;
+export const CATHOLIC_DENY = /(?!)/;
+export const CASTLE_EXTRA = /(?!)/;
+export const TRADITION_SOURCES = {};
+
+export function toneOffenders() {
+  return [];
+}
+export function fairnessOffenders() {
+  return [];
+}
+export function voiceOffenders() {
+  return [];
+}
+export function compareOffenders() {
+  return [];
+}
+export function quoteCountOffenders() {
+  return [];
+}
+export function retiredPhraseOffenders() {
+  return [];
 }
