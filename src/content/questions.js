@@ -205,6 +205,34 @@ export const CITES = {
     loc: 'Galatians 3:24',
     quote: 'So the law became our guardian to lead us to Christ, that we might be justified by faith.',
   },
+  // Forest of Scripture. One verse in full (the verse block); the other verses are references only. Translation
+  // differences on Acts 13:48 are left for Phase 7 (D-08).
+  'wcf-1.6-consequence': { src: 'wcf', loc: '1.6', quote: 'by good and necessary consequence' },
+  'wcf-1.7-learned': {
+    src: 'wcf',
+    loc: '1.7',
+    quote: 'not only the learned, but the unlearned, in a due use of the ordinary means, may attain unto a sufficient understanding of them',
+  },
+  'dort-I.6': { src: 'dort', loc: 'I.6' },
+  'dort-I.10': { src: 'dort', loc: 'I.10' },
+  'bsb-ephesians-1-4': { src: 'bsb', loc: 'Ephesians 1:4' },
+  'bsb-john-6-37': { src: 'bsb', loc: 'John 6:37' },
+  'bsb-john-6-44-ref': { src: 'bsb', loc: 'John 6:44' },
+  'bsb-acts-13-48': { src: 'bsb', loc: 'Acts 13:48' },
+  // The Cloister.
+  'wcf-16.2': { src: 'wcf', loc: '16.2' },
+  'wcf-16.5': { src: 'wcf', loc: '16.5' },
+  'wcf-16.6': { src: 'wcf', loc: '16.6' },
+  'wcf-13.1': { src: 'wcf', loc: '13.1' },
+  'wcf-16.4-short': { src: 'wcf', loc: '16.4', quote: 'fall short of much which in duty they are bound to do' },
+  'hc-Q86-thankful': { src: 'hc', loc: 'Q86', quote: 'with our whole life we may show ourselves thankful to God' },
+  'hc-Q64': { src: 'hc', loc: 'Q64' },
+  'bsb-ephesians-2-10': {
+    src: 'bsb',
+    loc: 'Ephesians 2:10',
+    quote: "For we are God's workmanship, created in Christ Jesus to do good works, which God prepared in advance as our way of life.",
+  },
+  'bsb-titus-3-8': { src: 'bsb', loc: 'Titus 3:8' },
 };
 
 // The text shown for one citation, for example "WCF 5.3" or "Acts 27:31 (BSB)". Never typed by hand on a card.
@@ -889,6 +917,108 @@ export const QUESTIONS = {
       ],
       verse: 'bsb-galatians-3-24',
       discuss: 'Think of a rule that is hard to keep without help. Who could help you keep it, and how?',
+    },
+    compare: null,
+    exceptions: {},
+  },
+  17: {
+    id: 'fixed.scripture',
+    voice: 'plain',
+    tone: 'wry',
+    question: 'Is predestination really in the Bible, or just a couple of proof texts?',
+    quip: 'Predestination is not hiding behind one tree. This is the Forest of Scripture, and Paul and John planted several.',
+    answer:
+      "It is in the Bible, in Paul's letters and in John's Gospel, not in just a couple of verses. The Confession says not every passage is equally plain. But what we need to know for salvation is clear enough for ordinary readers.",
+    deeper: {
+      body: [
+        [
+          'Paul writes that God chose us in Christ before the foundation of the world, to be holy and blameless in his presence ',
+          { cite: 'bsb-ephesians-1-4' },
+          '. He also writes that those God foreknew he predestined, in the verse shown below.',
+        ],
+        [
+          'In the Gospel of John, Jesus says that everyone the Father gives him will come to him, and that he will never drive away the one who comes ',
+          { cite: 'bsb-john-6-37' },
+          '. He also says that no one can come to him unless the Father who sent him draws that person ',
+          { cite: 'bsb-john-6-44-ref' },
+          '.',
+        ],
+        [
+          'In Acts, after the Gentiles heard the message, they rejoiced and glorified the word of the Lord, and all who were appointed for eternal life believed ',
+          { cite: 'bsb-acts-13-48' },
+          '.',
+        ],
+        [
+          "The Canons of Dort do not rest on one verse either. One article says it is God's eternal decree that explains why some receive the gift of faith and others do not, and it points to verses in Acts and Ephesians ",
+          { cite: 'dort-I.6' },
+          '. Another calls the good pleasure of God the sole cause of this gracious election, and points to verses in Romans and Acts ',
+          { cite: 'dort-I.10' },
+          '.',
+        ],
+        [
+          'The Westminster Confession says that Scripture teaches more than any single verse says outright. It says the whole counsel of God about all things necessary for his glory, our salvation, faith and life is either expressly set down in Scripture or may be deduced from it ',
+          { quote: 'wcf-1.6-consequence' },
+          '.',
+        ],
+        [
+          'The Confession admits that not everything in Scripture is equally plain. But it says that the things necessary to be known, believed and observed for salvation are so clearly set out in some place of Scripture or other that ',
+          { quote: 'wcf-1.7-learned' },
+          '.',
+        ],
+      ],
+      verse: 'bsb-romans-8-29',
+      discuss: 'Think of something you know because several different people told you the same thing. Why does hearing it more than once make you trust it?',
+    },
+    compare: null,
+    exceptions: {},
+  },
+  70: {
+    id: 'fixed.works',
+    voice: 'plain',
+    tone: 'wry',
+    question: 'If grace is free, do good works count for anything?',
+    quip: 'Calvinists love a long word, so the Confession has one for extra credit. Then it says there is none.',
+    answer:
+      'They count, but not as a way to earn forgiveness. Good works are the fruit of real faith, and a way to thank God. Even our best works fall short of what we owe, so we are saved by grace and not by them.',
+    deeper: {
+      body: [
+        [
+          'The Heidelberg Catechism asks the same question: since we are redeemed by grace, without any merit of ours, why must we do good works? Its answer is that Christ renews us by his Spirit, so that ',
+          { quote: 'hc-Q86-thankful' },
+          '.',
+        ],
+        [
+          "The Westminster Confession calls good works done in obedience to God's commandments the fruits and evidences of a true and lively faith. By them believers show their thankfulness, strengthen their assurance, build up others, and glorify God ",
+          { cite: 'wcf-16.2' },
+          '. Paul wants Titus to stress these things, so that those who have believed God will take care to devote themselves to good deeds ',
+          { cite: 'bsb-titus-3-8' },
+          '.',
+        ],
+        [
+          'They do not earn pardon. The Confession says we cannot, by our best works, merit pardon of sin or eternal life from God, and that when we have done all we can, we have done but our duty ',
+          { cite: 'wcf-16.5' },
+          '. The Confession has a word for doing more than God requires: supererogate. It says that even those who reach the greatest height of obedience possible in this life are so far from being able to do it that they ',
+          { quote: 'wcf-16.4-short' },
+          '.',
+        ],
+        [
+          'The Catechism raises the worry that this doctrine makes people careless and profane. It answers that it is impossible for those who are implanted into Christ by true faith not to bring forth fruits of righteousness ',
+          { cite: 'hc-Q64' },
+          '.',
+        ],
+        [
+          'The Confession also says that, because the persons of believers are accepted through Christ, their good works are accepted in him. They are not wholly blameless, but God, looking on them in his Son, is pleased to accept and reward what is sincere, although it comes with many weaknesses and imperfections ',
+          { cite: 'wcf-16.6' },
+          '.',
+        ],
+        [
+          'Good works also belong to a larger change. The Confession says that those who are effectually called and regenerated are further sanctified through the virtue of Christ\'s death and resurrection, by his Word and Spirit dwelling in them, and are more and more strengthened in all saving graces, to the practice of true holiness ',
+          { cite: 'wcf-13.1' },
+          '.',
+        ],
+      ],
+      verse: 'bsb-ephesians-2-10',
+      discuss: 'Think of a gift you were given. How could you say thank you with something you do, not to pay it back, but because you are glad?',
     },
     compare: null,
     exceptions: {},

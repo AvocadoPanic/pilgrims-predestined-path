@@ -24,7 +24,7 @@ import { gradeRounded, READABILITY_MAX } from '../test-utils/readability.js';
 
 // The spaces that open a real card so far. Each batch plan extends this list; plan 04-13 replaces it with the
 // list derived from board.js, so that all 18 special spaces must have a record.
-const READY = [8, 24, 35, 42, 48, 55, 65, 74, 85, 90, 98, 103, 108, 118];
+const READY = [8, 17, 24, 35, 42, 48, 55, 65, 70, 74, 85, 90, 98, 103, 108, 118];
 
 const BOARD_SPECIAL = [...NAMED_IDX, ...Object.keys(DOT_IDX).map(Number), ...Object.keys(SHORTCUT_IDX).map(Number), ...LANDMARK_IDX].sort((a, b) => a - b);
 
@@ -830,7 +830,7 @@ describe('the Path of Election and The Narrow Way cards (QST-06, QST-09, ACC-07,
   });
 });
 
-describe('the landmark cards: Mount Sinai (QST-02, ACC-03, ACC-07, ACC-08)', () => {
+describe('the landmark cards: Mount Sinai, Forest of Scripture and The Cloister (QST-02, ACC-03, ACC-07, ACC-08)', () => {
   const segsOf = (body) => body.flat().filter((s) => typeof s === 'object');
   const idOf = (s) => s.quote ?? s.cite;
   const shownOf = (card) => card.deeper.body.flat().filter((s) => typeof s === 'string').join(' ');
@@ -866,6 +866,51 @@ describe('the landmark cards: Mount Sinai (QST-02, ACC-03, ACC-07, ACC-08)', () 
     for (const src of sources) expect(['wcf', 'aug-conf', 'bsb'], src).toContain(src);
   });
 
+  it('Forest of Scripture asks whether predestination is only a couple of proof texts, and quotes one verse in full', () => {
+    const card = QUESTIONS[17];
+    expect(card.id).toBe('fixed.scripture');
+    expect(card.question).toBe('Is predestination really in the Bible, or just a couple of proof texts?');
+    expect(card.voice).toBe('plain');
+    expect(card.compare).toBe(null);
+    // Exactly one Bible verse is shown in full: the verse block. Every other verse is a reference with no quotation.
+    const ids = [...segsOf(card.deeper.body).map(idOf), card.deeper.verse];
+    const bibleWithQuote = ids.filter((id) => CITES[id].src === 'bsb' && 'quote' in CITES[id]);
+    expect(bibleWithQuote).toEqual([card.deeper.verse]);
+    expect(CITES[card.deeper.verse].loc).toBe('Romans 8:29');
+    const refs = segsOf(card.deeper.body).filter((s) => 'cite' in s && CITES[s.cite].src === 'bsb').map((s) => CITES[s.cite].loc);
+    expect(refs).toEqual(['Ephesians 1:4', 'John 6:37', 'John 6:44', 'Acts 13:48']);
+  });
+
+  it('Forest of Scripture rests on Westminster 1.6 and 1.7 and Dort I.6 and I.10, and leaves the Acts 13:48 translation note to Phase 7', () => {
+    const card = QUESTIONS[17];
+    const cited = segsOf(card.deeper.body).map((s) => `${CITES[idOf(s)].src} ${CITES[idOf(s)].loc}`);
+    expect(cited).toEqual(expect.arrayContaining(['wcf 1.6', 'wcf 1.7', 'dort I.6', 'dort I.10']));
+    for (const src of new Set(segsOf(card.deeper.body).map((s) => CITES[idOf(s)].src))) expect(['bsb', 'wcf', 'dort'], src).toContain(src);
+    expect(JSON.stringify(card)).not.toMatch(/translation|Septuagint|\bNET\b|\bESV\b|\bKJV\b|ordained/);
+    expect(Object.values(CITES).filter((c) => c.src === 'bsb' && c.loc === 'Acts 13:48').every((c) => !('quote' in c))).toBe(true);
+  });
+
+  it('The Cloister answers from the Confession and the Heidelberg Catechism, and aims its joke at Calvinists', () => {
+    const card = QUESTIONS[70];
+    expect(card.id).toBe('fixed.works');
+    expect(card.question).toBe('If grace is free, do good works count for anything?');
+    expect(card.voice).toBe('plain');
+    expect(card.compare).toBe(null);
+    const cited = segsOf(card.deeper.body).map((s) => `${CITES[idOf(s)].src} ${CITES[idOf(s)].loc}`);
+    expect(cited).toEqual(expect.arrayContaining(['wcf 16.2', 'wcf 16.4', 'wcf 16.5', 'wcf 16.6', 'wcf 13.1', 'hc Q86', 'hc Q64']));
+    expect(CITES[card.deeper.verse].loc).toBe('Ephesians 2:10');
+    expect(card.quip).toContain('Calvinists');
+    for (const src of new Set(segsOf(card.deeper.body).map((s) => CITES[idOf(s)].src))) expect(['wcf', 'hc', 'bsb'], src).toContain(src);
+  });
+
+  it('The Cloister cites no tradition source and says nothing about Catholic teaching (D-13, ACC-08)', () => {
+    const card = QUESTIONS[70];
+    const sources = new Set(segsOf(card.deeper.body).map((s) => CITES[idOf(s)].src));
+    for (const src of ['trent', 'ccc', 'fc', 'sc', 'remon']) expect(sources.has(src), src).toBe(false);
+    expect(fairnessOffenders({ 70: card })).toEqual([]);
+    const shown = JSON.stringify([card.question, card.quip, card.answer, card.deeper.discuss]) + shownOf(card);
+    expect(shown).not.toMatch(/Catholic|Rome|Roman|Trent|monk|nun\b|priest|pope|merit system/i);
+  });
   it('Mount Sinai names no Catholic teaching and none of its words is on a Catholic source', () => {
     const card = QUESTIONS[55];
     expect(shownOf(card)).not.toMatch(/Catholic|Rome|Roman|Trent/);
