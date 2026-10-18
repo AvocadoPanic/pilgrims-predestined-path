@@ -3,7 +3,8 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { COLORS, NAMED_IDX, DOT_IDX, SHORTCUT_IDX, LANDMARK_IDX } from '../game/board.js';
 import * as copy from './copy.js';
-import { PLAYER_NAMES, SPACE_TEXT, FLAVORS, CARD, BOARD, SETUP, UPDATE, INSTALL, PLAY, END, ANCHORS, EPIGRAPH_SOURCE, narrate, cardLabel } from './copy.js';
+import { PLAYER_NAMES, SPACE_TEXT, FLAVORS, CARD, BOARD, SETUP, UPDATE, INSTALL, PLAY, END, QUESTION_UI, ANCHORS, EPIGRAPH_SOURCE, narrate, cardLabel } from './copy.js';
+import { QUESTIONS } from './questions.js';
 import { BANNED_PHRASES, OLD_PLAYER_NAMES, STATUS_WORDS, normalize } from '../test-utils/bannedPhrases.js';
 
 const read = (rel) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');
@@ -379,6 +380,13 @@ describe('anchors stay off screen (user decision 3)', () => {
   });
 });
 
+// Every string in QUESTION_UI, including the three tradition labels.
+function questionUiStrings() {
+  const out = [];
+  collect(QUESTION_UI, out);
+  return out;
+}
+
 describe('typography of new and rewritten lines', () => {
   const BAD = /[\u2014\u2013\u2018\u2019\u201C\u201D]/;
   const rewritten = () => {
@@ -398,6 +406,7 @@ describe('typography of new and rewritten lines', () => {
       ...END.lines,
       ...PLAYER_NAMES,
       ...SETUP.tulip.flatMap((r) => [r.name, r.gloss]),
+      ...questionUiStrings(),
     ];
     Object.values(ANCHORS).forEach((a) => out.push(a.why, ...a.anchors));
     return out;
@@ -420,5 +429,72 @@ describe('typography of new and rewritten lines', () => {
     expect(r[0]).toBe('Land on a ');
     expect(r[1]).toEqual({ strong: '● dot space' });
     expect(r[2].startsWith(" and you're trapped until you draw its color. ")).toBe(true);
+  });
+});
+
+// ─── The question card's labels (Phase 4, QST-05) ───
+
+describe('QUESTION_UI holds the UI-SPEC wording', () => {
+  it('is exactly the Copywriting Contract strings', () => {
+    expect(QUESTION_UI).toEqual({
+      continue: 'Continue',
+      showAnswer: 'Show the answer',
+      showAnswerAgain: 'Show answer again',
+      goDeeper: 'Go deeper',
+      showLess: 'Show less',
+      frame: 'What Reformed Christians say',
+      talkItOver: 'Talk it over',
+      shortcutNote: 'Continue, and your pilgrim takes the shortcut.',
+      tradition: {
+        catholic: 'What Catholic Christians say',
+        lutheran: 'What Lutheran Christians say',
+        arminian: 'What Arminian Christians say',
+      },
+    });
+  });
+
+  it('is strings only, so the function-sample check has nothing to call', () => {
+    const strings = questionUiStrings();
+    expect(strings).toHaveLength(11);
+    strings.forEach((s) => expect(typeof s).toBe('string'));
+  });
+
+  it('passes the typography check: no em-dash, en-dash, curly quote or exclamation mark', () => {
+    expect(questionUiStrings().filter((s) => /[—–‘’“”!]/.test(s))).toEqual([]);
+  });
+
+  it('passes the retired-phrase scan and labels no player', () => {
+    const strings = questionUiStrings();
+    expect(offenders(strings)).toEqual([]);
+    expect(strings.filter((s) => STATUS_WORDS.test(s))).toEqual([]);
+  });
+
+  it('is part of what the copy-wide scan reads', () => {
+    expect(flattenCopy()).toContain(QUESTION_UI.frame);
+    expect(flattenCopy()).toContain(QUESTION_UI.tradition.arminian);
+  });
+});
+
+describe('the play screen and the card type none of the card labels', () => {
+  const app = read('../App.jsx');
+  const card = read('../QuestionCard.jsx');
+  const LABELS = ['Show the answer', 'Show answer again', 'What Reformed Christians say', 'Talk it over', 'Go deeper', 'Show less', QUESTION_UI.shortcutNote];
+
+  it.each(LABELS)('App.jsx and QuestionCard.jsx hold no copy of %j', (text) => {
+    expect(app.includes(text)).toBe(false);
+    expect(card.includes(text)).toBe(false);
+  });
+
+  it('QuestionCard.jsx draws the labels from QUESTION_UI', () => {
+    expect(card).toContain("from './content/copy.js'");
+    expect(card).toContain('QUESTION_UI.');
+  });
+
+  it('QuestionCard.jsx holds no question, quip or answer text from any card', () => {
+    const cards = Object.values(QUESTIONS);
+    expect(cards.length).toBeGreaterThan(0);
+    const hits = [];
+    for (const c of cards) for (const text of [c.question, c.quip, c.answer]) if (card.includes(text)) hits.push(text);
+    expect(hits).toEqual([]);
   });
 });

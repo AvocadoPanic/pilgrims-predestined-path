@@ -162,7 +162,7 @@ export function QuestionView({ at, card, again, shortcut, revealed, deeperOpen, 
 
 /* ═══════════════════ SHELL ═══════════════════ */
 
-// Owns the reveal and Go deeper state (never the reducer's) and the native modal dialog. The caller keys it by
+// Owns the reveal and deeper-panel state (never the reducer's) and the native modal dialog. The caller keys it by
 // turn and space, so a new card always opens in its first state.
 export default function QuestionCard({ question, onContinue, onNext }) {
   const [revealed, setRevealed] = useState(false);
