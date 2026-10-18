@@ -119,4 +119,38 @@ Of the games with seeds 1 to 5000 for 2, 3 and 4 pilgrims, this one reaches Sea 
 
 ## Your reply
 
-Status: awaiting sign-off
+Date: 2026-10-18. Given by the user at the blocking-human checkpoint of plan 04-05 (Task 2). Nothing else stood in for it: no agent message, auto-advance setting or earlier approval was counted.
+
+The reply, verbatim:
+
+> Approve
+
+### Answers to Q1 to Q5
+
+The reply is `approve`, so the defaults printed above stand.
+
+| Question | Decision |
+|---|---|
+| Q1. Continue is one tap | Keep. One tap closes the card, makes any shortcut hop and passes the turn. |
+| Q2. Go deeper appears only after the answer | Keep. |
+| Q3. Comparison blocks inside Go deeper, after the Reformed explanation and before the verse (cards 42, 85, 118) | Keep. |
+| Q4. Citation style as printed | Keep. |
+| Q5. Wording changes | None. No edit was applied and no readability or tone exception was approved. |
+
+### Edits and exceptions
+
+- Applied edits: none. No file under `src/` changed for this sign-off.
+- Exceptions: none. Both scored lines pass the 8.0 limit (quip grade -0.1, plain answer grade 2.1).
+
+### Raised at the checkpoint, approved as printed
+
+Two points were put to the user as notes, not changes. The user approved the card without asking for either to change, so the text stands as printed. They are recorded here so the later batch plans see them.
+
+1. WCF 3.6 is cited in paragraph 1 for "He decides the steps along it too". That section is about the means God appoints for the salvation of the elect (the elect, Christ, effectual calling, faith), so it supports the claim about the steps of salvation more directly than it supports providence in general. WCF 5.2, cited in the same paragraph, covers providence and second causes. Raised, user approved as printed.
+2. Paragraphs 3 and 4 nest a parenthesis inside a parenthesis, because the citation style puts the edition or translation in its own parentheses: "(Calvin, Institutes III.20.3 (Beveridge))" and "(Acts 27:22 (BSB))". Raised, user approved as printed. Q4 kept the citation style, so later cards use the same shape.
+
+### Browser check (Task 1, Microsoft Edge, local production preview)
+
+Result: ok true. Deck code 2222JC, 2 pilgrims, Sea of Providence (space 103) reached on draw 7, 32 of 32 checks true, no page errors or console errors. The card is modal and opens with focus on "Show the answer"; Escape and a tap on the dimmed board are ignored; focus moves to the answer when it is revealed; Go deeper toggles aria-expanded; one Continue closes the card, passes the turn and returns focus to the draw button. Other special spaces (74, 80, 85, 108) show only their name and Continue. At 320 by 568 with Go deeper open the card body overflows and scrolls inside the card, the Continue button stays on screen, and the page behind does not scroll.
+
+Status: approved
