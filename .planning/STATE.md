@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 04
 current_phase_name: Hard Questions on the Special Spaces
 status: executing
-stopped_at: Completed 04-04-PLAN.md
-last_updated: "2026-10-18T18:29:15.270Z"
+stopped_at: Completed 04-05-PLAN.md
+last_updated: "2026-10-18T19:43:08.973Z"
 last_activity: 2026-10-18
 last_activity_desc: Phase 04 execution started
-state_head: 911077d72793902af0c5e84d49aa4c5df915a64d
+state_head: 2aeaf482c94456168853e3473237f8d27ecc4f22
 progress:
   total_phases: 7
   completed_phases: 2
   total_plans: 36
-  completed_plans: 25
+  completed_plans: 26
   percent: 29
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-10-04)
 ## Current Position
 
 Phase: 04 (Hard Questions on the Special Spaces) — EXECUTING
-Plan: 5 of 15
+Plan: 6 of 15
 Status: Ready to execute
 Last activity: 2026-10-18 — Phase 04 execution started
 
@@ -84,6 +84,7 @@ Progress: [███░░░░░░░] 29%
 | Phase 04 P02 | 27min | 2 tasks | 11 files |
 | Phase 04 P03 | 8 min | 3 tasks | 8 files |
 | Phase 04 P04 | 18 min | 3 tasks | 7 files |
+| Phase 04 P05 | n/a (checkpointed) | 3 tasks | 1 files |
 
 ## Accumulated Context
 
@@ -136,6 +137,8 @@ Recent decisions affecting current work:
 - [Phase 04]: 04-04: words and sentences live in readability.js and contentRules.js re-exports them; readabilityOffenders needs gradeRounded, so the plan's import direction would have been a circular import
 - [Phase 04]: 04-04: the sign-off sheet repeats QuestionView's join rules in scripts/signoff.mjs because plain Node cannot import JSX; no test compares the two yet
 - [Phase 04]: 04-04: tracer preview is deck 2222JC, 2 pilgrims, Sea of Providence on draw 7 (fewest draws over seeds 1 to 5000); the tone rule checks quip and answer only, an unused tone allowance is not reported as stale
+- [Phase 04]: Tracer card (Sea of Providence) approved as printed by the user on 2026-10-18; Q1-Q5 defaults stand (one-tap Continue, Go deeper after answer, comparison inside Go deeper on 42/85/118, citation style unchanged, no wording change)
+- [Phase 04]: WCF 3.6 scope and nested citation parentheses raised at tracer sign-off, user approved as printed; recorded in 04-SIGNOFF-1-tracer.md
 
 ### Pending Todos
 
@@ -160,6 +163,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-10-18T18:29:13.497Z
-Stopped at: Completed 04-04-PLAN.md
+Last session: 2026-10-18T19:43:06.778Z
+Stopped at: Completed 04-05-PLAN.md
 Resume file: None
