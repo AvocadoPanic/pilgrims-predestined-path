@@ -1,11 +1,17 @@
-// How long Start waits for the update reload before beginning the game on the current build.
+// First check after the press: if no reload has started and no new worker is progressing, the game begins on the current build.
 export const UPDATE_FALLBACK_MS = 4000;
+// Hard cap from the press: Start never waits longer than this for a slow worker.
+export const UPDATE_MAX_WAIT_MS = 15000;
+// Gap between checks while the new worker is still waiting or activating.
+export const UPDATE_RECHECK_MS = 500;
 
 export function createStartWithUpdate({
   updates,
   save,
   clear,
   timeoutMs = UPDATE_FALLBACK_MS,
+  maxWaitMs = UPDATE_MAX_WAIT_MS,
+  recheckMs = UPDATE_RECHECK_MS,
   setTimeoutFn = (f, ms) => setTimeout(f, ms),
   clearTimeoutFn = (id) => clearTimeout(id),
   onApplyingChange = () => {},
@@ -14,11 +20,30 @@ export function createStartWithUpdate({
   let timer = null;
   let begin = null;
   let getNumP = null;
+  let waited = 0;
+  let applyFailed = false;
+
+  // Only an exact true counts; an absent method, a throw or any other value keeps the plain timeout rule.
+  const activationPending = () => {
+    if (typeof updates.isActivationPending !== 'function') return false;
+    try {
+      return updates.isActivationPending() === true;
+    } catch {
+      return false;
+    }
+  };
 
   const fallback = () => {
     timer = null;
     // A reload has started: leave the handoff for the new page and let this one unload.
     if (updates.isReloading()) return;
+    // The new worker is still on its way: look again soon, never past the cap.
+    if (!applyFailed && waited < maxWaitMs && activationPending()) {
+      const d = Math.min(recheckMs, maxWaitMs - waited);
+      waited += d;
+      timer = setTimeoutFn(fallback, d);
+      return;
+    }
     try {
       clear();
     } catch {
@@ -41,6 +66,8 @@ export function createStartWithUpdate({
       applying = true;
       begin = args.begin;
       getNumP = args.getNumP;
+      waited = timeoutMs;
+      applyFailed = false;
       onApplyingChange(true);
       try {
         const seed = typeof args.getSeed === 'function' ? args.getSeed() : null;
@@ -52,9 +79,14 @@ export function createStartWithUpdate({
       timer = setTimeoutFn(fallback, timeoutMs);
       try {
         const result = updates.apply();
-        if (result && typeof result.catch === 'function') result.catch(() => {});
+        if (result && typeof result.catch === 'function') {
+          result.catch(() => {
+            applyFailed = true;
+          });
+        }
       } catch {
         // the fallback still begins the game
+        applyFailed = true;
       }
     },
     cancel() {

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { createStartWithUpdate, UPDATE_FALLBACK_MS } from './startWithUpdate.js';
+import { createStartWithUpdate, UPDATE_FALLBACK_MS, UPDATE_MAX_WAIT_MS } from './startWithUpdate.js';
 import { saveStartHandoff, clearStartHandoff } from './startHandoff.js';
 
 const setup = (opts = {}) => {
@@ -7,6 +7,7 @@ const setup = (opts = {}) => {
     apply: vi.fn(() => Promise.resolve()),
     isReloading: vi.fn(() => false),
     setSafeToReload: vi.fn(),
+    isActivationPending: vi.fn(() => false),
   };
   const save = vi.fn();
   const clear = vi.fn();
@@ -238,5 +239,36 @@ describe('start with update carrying a seed', () => {
     ).not.toThrow();
     vi.advanceTimersByTime(UPDATE_FALLBACK_MS);
     expect(begin).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('start with update: slow activation (G-03-2)', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('keeps waiting past the first check while the new worker is activating, so a reload at 5 s still lands', () => {
+    const { flow, updates, save, clear, begin } = setup();
+    updates.isActivationPending.mockReturnValue(true);
+    flow.start({ waiting: true, getNumP: () => 3, getSeed: () => '226K78', begin });
+    vi.advanceTimersByTime(UPDATE_FALLBACK_MS);
+    expect(begin).not.toHaveBeenCalled();
+    expect(clear).not.toHaveBeenCalled();
+    expect(updates.setSafeToReload).not.toHaveBeenCalled();
+    expect(flow.isApplying()).toBe(true);
+    expect(vi.getTimerCount()).toBe(1);
+    vi.advanceTimersByTime(1000);
+    updates.isReloading.mockReturnValue(true);
+    vi.advanceTimersByTime(UPDATE_MAX_WAIT_MS + 1000);
+    expect(begin).not.toHaveBeenCalled();
+    expect(clear).not.toHaveBeenCalled();
+    expect(updates.setSafeToReload).not.toHaveBeenCalled();
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(save).toHaveBeenCalledWith({ numP: 3, seed: '226K78' });
+    expect(updates.apply).toHaveBeenCalledTimes(1);
   });
 });

@@ -54,6 +54,12 @@ export function createUpdateController({ reload, doc, now = () => Date.now() }) 
       safeToReload = v;
     },
     isReloading: () => reloading,
+    // True while the new worker is installed and waiting, or the active worker is taking over.
+    isActivationPending() {
+      if (!registration) return false;
+      if (registration.waiting) return true;
+      return registration.active?.state === 'activating';
+    },
     apply() {
       if (pendingReload) {
         doReload();
