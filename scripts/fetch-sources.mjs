@@ -117,6 +117,18 @@ export const SOURCE_SPECS = {
     notes:
       'CCEL plain text of NPNF series 1 vol. 5, from the "a treatise on the predestination of the saints." heading to the "a treatise on the gift of perseverance." heading. Locators are the chapter numbers printed in that text (Chapter 19 is cited as "19"); the bracketed Roman numerals after a chapter number are not used. Footnote markers such as [3484] are removed and footnote definitions are cut off. Never the New Advent text, which is edited.',
   },
+  'aug-conf': {
+    url: 'https://www.ccel.org/ccel/schaff/npnf101/cache/npnf101.txt',
+    extractor: 'aug-conf-txt-v1',
+    work: 'The Confessions of St. Augustin (Augustine)',
+    edition:
+      'Nicene and Post-Nicene Fathers, series 1, vol. 1, The Confessions and Letters of St. Augustin (Philip Schaff, ed.; New York: Christian Literature Publishing Co., 1886 print basis), CCEL plain text; the Confessions, books I to XIII',
+    translator: 'J. G. Pilkington, in the NPNF edition',
+    year: 400,
+    rights: 'public-domain',
+    notes:
+      'CCEL plain text of NPNF series 1 vol. 1, from the "The Confessions of St. Augustin" title to the "Letters of St. Augustin" title. Each book opens with a "Book X." heading and each chapter with a "Chapter XXIX.--Title" line (the title may wrap, up to the first blank line). Locators are the book and chapter as printed, for example Book X chapter XXIX is cited as "X.29". Footnote markers such as [877] are removed and footnote definitions are cut off. Never the New Advent text, which is edited ("Give what You command, and command what You will").',
+  },
   remon: {
     url: 'https://www.ccel.org/ccel/s/schaff/creeds3.xml',
     extractor: 'remon-thml-v1',
@@ -177,6 +189,7 @@ const KNOWN = [
   ['fc', 'XI.4', 'But the predestination or eternal election of God extends only to the good and beloved children of God, and this is the cause of their salvation.'],
   ['sc', 'Creed, Third Article', 'I believe that I can not, by my own reason or strength, believe in Jesus Christ my Lord, or come to him'],
   ['aug-pred', '19', 'between grace and predestination there is only this difference, that predestination is the preparation for grace, while grace is the donation itself'],
+  ['aug-conf', 'X.29', 'Give what Thou commandest, and command what Thou wilt.'],
   ['remon', 'Art. I', 'those who, through the grace of the Holy Ghost, shall believe on this his Son Jesus, and shall persevere in this faith and obedience of faith'],
   ['remon', 'Art. IV', 'it is not irresistible'],
   ['trent', 'Session VI, ch. XII', 'except by special revelation, it cannot be known whom God hath chosen unto Himself'],
@@ -563,6 +576,8 @@ export function extractRemon(raw) {
   return { sections: out, stats: { articles } };
 }
 
+const ROMAN_BOOKS = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII'];
+
 // Augustine, On the Predestination of the Saints, in NPNF series 1 vol. 5 (CCEL plain text). The treatise sits
 // between two headings written in lower case. Each chapter opens with a "Chapter N" line (the title may wrap over
 // several lines, up to the first blank line); its text runs to the next underline of underscores, where the
@@ -593,6 +608,59 @@ export function extractAugPred(raw) {
     sections.set(String(h.ch), { text: fold(text), flags: [] });
   });
   return { sections, stats: { chapters: heads.length } };
+}
+
+// Augustine, Confessions, in NPNF series 1 vol. 1 (CCEL plain text). The Confessions sit between the title line
+// "The Confessions of St. Augustin" and the title line "Letters of St. Augustin". Each of the thirteen books opens
+// with a "Book X." line; each chapter with a "Chapter XXIX.--Title" line (a title may wrap over several lines, up to
+// the first blank line). A chapter's text runs to the next underline of underscores, where its footnote definitions
+// begin. Books must run I to XIII and chapters 1, 2, 3 ... within each book. Footnote markers like [877] go.
+// Chapters per book as NPNF numbers them (Pilkington's division: book I has 18 and book XII has 32, fewer than other editions).
+const CONF_CHAPTERS = [18, 10, 12, 16, 14, 16, 21, 12, 13, 43, 31, 32, 38];
+
+export function extractAugConf(raw) {
+  const lines = raw.replace(/\r/g, '').split('\n');
+  const first = lines.findIndex((l) => l.trim() === 'The Confessions of St. Augustin');
+  const last = lines.findIndex((l, i) => i > first && l.trim() === 'Letters of St. Augustin');
+  if (first < 0 || last < 0 || last <= first) throw new Error('aug-conf: the Confessions bounds were not found');
+
+  const marks = [];
+  let book = 0;
+  let chapter = 0;
+  const perBook = [];
+  for (let i = first; i < last; i++) {
+    const b = lines[i].match(/^\s*Book ([IVX]+)\.\s*$/);
+    if (b) {
+      if (romanToInt(b[1]) !== book + 1) throw new Error(`aug-conf: book ${b[1]} follows book ${book}`);
+      book += 1;
+      chapter = 0;
+      perBook.push(0);
+      marks.push({ line: i, kind: 'book' });
+      continue;
+    }
+    const c = lines[i].match(/^\s*Chapter ([IVXL]+)\s?\.--/); // one chapter is printed "Chapter I .--"
+    if (c) {
+      if (book === 0) throw new Error('aug-conf: a chapter comes before book I');
+      if (romanToInt(c[1]) !== chapter + 1) throw new Error(`aug-conf: book ${book} chapter ${c[1]} follows chapter ${chapter}`);
+      chapter += 1;
+      perBook[book - 1] = chapter;
+      marks.push({ line: i, kind: 'chapter', key: `${ROMAN_BOOKS[book - 1]}.${chapter}` });
+    }
+  }
+  const sections = new Map();
+  marks.forEach((m, k) => {
+    if (m.kind !== 'chapter') return;
+    const stop = k + 1 < marks.length ? marks[k + 1].line : last;
+    let i = m.line + 1;
+    while (i < stop && lines[i].trim() !== '') i++; // the rest of a wrapped chapter title
+    const chunk = [];
+    for (; i < stop; i++) {
+      if (/^\s*_{10,}\s*$/.test(lines[i])) break; // the underline before the footnote definitions
+      chunk.push(lines[i]);
+    }
+    sections.set(m.key, { text: fold(chunk.join(' ').replace(/\s*\[\d+\]/g, '')), flags: [] });
+  });
+  return { sections, stats: { books: book, perBook, chapters: sections.size } };
 }
 
 // The Council of Trent, Sixth Session, in Waterworth's English (Hanover College scan, ct06.html). The page is plain
@@ -734,6 +802,7 @@ const EXTRACTORS = {
   'sc-thml-v1': extractSc,
   'remon-thml-v1': extractRemon,
   'aug-pred-txt-v1': extractAugPred,
+  'aug-conf-txt-v1': extractAugConf,
   'trent-html-v1': extractTrent,
   'ccc-ref-v1': extractCcc,
   'inst-txt-v1': extractInst,
@@ -771,6 +840,13 @@ function checkExtraction(id, result, wanted) {
   }
   if (id === 'aug-pred') {
     if (stats.chapters !== 43) fail('-', `expected 43 chapters in the first book, found ${stats.chapters}`);
+    for (const [loc, s] of sections) if (!s.text) fail(loc, 'chapter has no text');
+  }
+  if (id === 'aug-conf') {
+    if (stats.books !== 13) fail('-', `expected 13 books in the Confessions, found ${stats.books}`);
+    CONF_CHAPTERS.forEach((n, i) => {
+      if (stats.perBook[i] !== n) fail('-', `expected ${n} chapters in book ${ROMAN_BOOKS[i]}, found ${stats.perBook[i]}`);
+    });
     for (const [loc, s] of sections) if (!s.text) fail(loc, 'chapter has no text');
   }
   if (id === 'remon') {

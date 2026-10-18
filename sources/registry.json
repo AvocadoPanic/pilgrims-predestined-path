@@ -1,4 +1,20 @@
 {
+  "aug-conf": {
+    "edition": "Nicene and Post-Nicene Fathers, series 1, vol. 1, The Confessions and Letters of St. Augustin (Philip Schaff, ed.; New York: Christian Literature Publishing Co., 1886 print basis), CCEL plain text; the Confessions, books I to XIII",
+    "extractor": "aug-conf-txt-v1",
+    "fold": "fold-v1",
+    "label": "Augustine, Confessions",
+    "notes": "CCEL plain text of NPNF series 1 vol. 1, from the \"The Confessions of St. Augustin\" title to the \"Letters of St. Augustin\" title. Each book opens with a \"Book X.\" heading and each chapter with a \"Chapter XXIX.--Title\" line (the title may wrap, up to the first blank line). Locators are the book and chapter as printed, for example Book X chapter XXIX is cited as \"X.29\". Footnote markers such as [877] are removed and footnote definitions are cut off. Never the New Advent text, which is edited (\"Give what You command, and command what You will\").",
+    "rawBytes": 3902123,
+    "rawSha256": "210006964fc4eaae1706935a234b19a94a31c7adf048837fbf631d3c51e61549",
+    "retrievedOn": "2026-10-18",
+    "rights": "public-domain",
+    "suffix": "(NPNF)",
+    "translator": "J. G. Pilkington, in the NPNF edition",
+    "url": "https://www.ccel.org/ccel/schaff/npnf101/cache/npnf101.txt",
+    "work": "The Confessions of St. Augustin (Augustine)",
+    "year": 400
+  },
   "aug-pred": {
     "edition": "Nicene and Post-Nicene Fathers, series 1, vol. 5, St. Augustin: Anti-Pelagian Writings (Philip Schaff, ed.; New York: Christian Literature Publishing Co., 1886 print basis), CCEL plain text; the first book of the treatise, chapters 1 to 43",
     "extractor": "aug-pred-txt-v1",

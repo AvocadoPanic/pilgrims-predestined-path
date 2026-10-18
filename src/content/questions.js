@@ -12,6 +12,7 @@ export const SOURCES = {
   sc: { label: 'Luther, Small Catechism', suffix: '' },
   inst: { label: 'Calvin, Institutes', suffix: '(Beveridge)' },
   'aug-pred': { label: 'Augustine, On the Predestination of the Saints', suffix: '(NPNF)' },
+  'aug-conf': { label: 'Augustine, Confessions', suffix: '(NPNF)' },
   trent: { label: 'Council of Trent', suffix: '(Waterworth)' },
   remon: { label: 'Remonstrance', suffix: '' },
   ccc: { label: 'Catechism of the Catholic Church', suffix: '' },
@@ -188,6 +189,21 @@ export const CITES = {
     src: 'bsb',
     loc: 'Romans 10:15',
     quote: 'And how can they preach unless they are sent? As it is written: "How beautiful are the feet of those who bring good news!"',
+  },
+  // Mount Sinai. Augustine's Confessions in the 1886 NPNF text on CCEL (never the edited New Advent text). The
+  // locator is the book and chapter as printed.
+  'aug-conf-x-29': { src: 'aug-conf', loc: 'X.29', quote: 'Give what Thou commandest, and command what Thou wilt.' },
+  'wcf-19.2': { src: 'wcf', loc: '19.2' },
+  'wcf-19.5': { src: 'wcf', loc: '19.5' },
+  'wcf-19.6': { src: 'wcf', loc: '19.6' },
+  'wcf-19.7': { src: 'wcf', loc: '19.7' },
+  'wcf-19.7-spirit': { src: 'wcf', loc: '19.7', quote: 'the Spirit of Christ subduing and enabling the will of man' },
+  'wcf-9.3': { src: 'wcf', loc: '9.3' },
+  'bsb-romans-3-20': { src: 'bsb', loc: 'Romans 3:20' },
+  'bsb-galatians-3-24': {
+    src: 'bsb',
+    loc: 'Galatians 3:24',
+    quote: 'So the law became our guardian to lead us to Christ, that we might be justified by faith.',
   },
 };
 
@@ -821,6 +837,58 @@ export const QUESTIONS = {
       ],
       verse: 'bsb-romans-10-15',
       discuss: 'Who first told you about Jesus? Who could you tell, or send a note to, this week?',
+    },
+    compare: null,
+    exceptions: {},
+  },
+  55: {
+    id: 'fixed.law',
+    voice: 'plain',
+    tone: 'wry',
+    question: "If we can't keep God's law, why did he give it?",
+    quip: 'Ten commandments, zero perfect scores. Sinai is a mirror, not a ladder.',
+    answer:
+      'God gave the law to show us what he asks and how short we fall. That sends us to Christ. For those he has forgiven, the law is still a guide for living, and the Spirit helps them to follow it.',
+    deeper: {
+      body: [
+        [
+          'The Westminster Confession says the law was delivered by God on Mount Sinai in ten commandments, written on two tables. The first four contain our duty to God, and the other six our duty to other people ',
+          { cite: 'wcf-19.2' },
+          '.',
+        ],
+        [
+          'Why do we fall short of it? The Confession says that by his fall into sin, man has wholly lost all ability of will to any spiritual good that accompanies salvation ',
+          { cite: 'wcf-9.3' },
+          '.',
+        ],
+        [
+          "Paul says that no one will be justified in God's sight by works of the law, because the law brings awareness of sin ",
+          { cite: 'bsb-romans-3-20' },
+          '. The Confession adds that the law shows believers the sinful pollutions of their nature, hearts and lives, so that, as they examine themselves by it, they may come to further conviction of sin and to a clearer sight of their need of Christ and of the perfection of his obedience ',
+          { cite: 'wcf-19.6' },
+          '. Paul puts it as a picture, shown below.',
+        ],
+        [
+          'The law does not stop at showing sin. The Confession says true believers are not under the law as a covenant of works, to be justified or condemned by it. Even so, it is of great use to them as a rule of life, informing them of the will of God and their duty ',
+          { cite: 'wcf-19.6' },
+          '. It adds that the moral law binds everyone for ever, the justified as well as others, and that Christ in the gospel does not dissolve this obligation but much strengthens it ',
+          { cite: 'wcf-19.5' },
+          '.',
+        ],
+        [
+          'The Confession also says that these uses of the law do not oppose the grace of the gospel, but fit with it, so that the will does freely and cheerfully what the will of God requires ',
+          { cite: 'wcf-19.7' },
+          '. The reason it gives is ',
+          { quote: 'wcf-19.7-spirit' },
+          '.',
+        ],
+        [
+          'Augustine, a bishop in the early church, prayed in his Confessions about God\'s command of continency, which is a word for self-control. He prayed: ',
+          { quote: 'aug-conf-x-29' },
+        ],
+      ],
+      verse: 'bsb-galatians-3-24',
+      discuss: 'Think of a rule that is hard to keep without help. Who could help you keep it, and how?',
     },
     compare: null,
     exceptions: {},

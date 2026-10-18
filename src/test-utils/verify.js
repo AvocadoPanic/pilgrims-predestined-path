@@ -194,6 +194,7 @@ const EDITION_RULES = {
   fc: [['work', 'Formula of Concord'], ['edition', 'Schaff']],
   sc: [['work', 'Small Catechism'], ['edition', 'Schaff']],
   'aug-pred': [['work', 'Predestination of the Saints'], ['edition', 'Nicene and Post-Nicene Fathers'], ['edition', 'CCEL']],
+  'aug-conf': [['work', 'Confessions'], ['edition', 'Nicene and Post-Nicene Fathers'], ['edition', 'CCEL']],
   trent: [['work', 'Council of Trent'], ['edition', 'Waterworth'], ['edition', '1848']],
   remon: [['work', 'Remonstrance'], ['edition', 'Schaff']],
   ccc: [['work', 'Catechism of the Catholic Church'], ['edition', 'vatican.va']],

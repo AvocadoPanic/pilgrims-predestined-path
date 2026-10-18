@@ -110,7 +110,7 @@ describe('every shipped quotation and citation is verified (ACC-01, ACC-02, ACC-
 
   it('the real content has Westminster, Heidelberg, Dort, Formula of Concord, Small Catechism, Calvin, Augustine, Trent, the Catechism and BSB cites, so V5 really checked something', () => {
     const srcs = new Set(Object.values(CITES).map((c) => c.src));
-    expect([...srcs].sort()).toEqual(['aug-pred', 'bsb', 'ccc', 'dort', 'fc', 'hc', 'inst', 'remon', 'sc', 'trent', 'wcf']);
+    expect([...srcs].sort()).toEqual(['aug-conf', 'aug-pred', 'bsb', 'ccc', 'dort', 'fc', 'hc', 'inst', 'remon', 'sc', 'trent', 'wcf']);
   });
 
   it('the Council of Trent is quoted from Waterworth (1848) on the Hanover page, with its known answers in place (ACC-03)', () => {
@@ -204,6 +204,22 @@ describe('every shipped quotation and citation is verified (ACC-01, ACC-02, ACC-
     const doctored = structuredClone({ cites: CITES });
     doctored.cites['aug-pred-19'].quote = doctored.cites['aug-pred-19'].quote.replace('preparation for grace', 'preparation of grace');
     expect(quoteOffenders({ ...ctx, cites: doctored.cites }).join(' ')).toContain('aug-pred-19');
+  });
+
+  it('the Confessions are quoted only from the NPNF text on CCEL, never the edited New Advent wording (ACC-03, Pitfall 7)', () => {
+    const reg = loaded.registry['aug-conf'];
+    expect(new URL(reg.url).hostname).toBe('www.ccel.org');
+    expect(reg.edition).toContain('Nicene and Post-Nicene Fathers');
+    expect(reg.rights).toBe('public-domain');
+    const conf = Object.entries(CITES).filter(([, c]) => c.src === 'aug-conf' && Object.hasOwn(c, 'quote'));
+    expect(conf.length).toBeGreaterThan(0);
+    for (const [id, c] of conf) expect(matchQuote(c.quote, sectionOf(loaded, 'aug-conf', c.loc).text).ok, id).toBe(true);
+    // The known answer sits in Book X chapter XXIX in the 1886 wording.
+    expect(sectionOf(loaded, 'aug-conf', 'X.29').text).toContain('Give what Thou commandest, and command what Thou wilt.');
+    // Negative control: the edited New Advent wording is reported by cite id.
+    const doctored = structuredClone({ cites: CITES });
+    doctored.cites['aug-conf-x-29'].quote = 'Give what You command, and command what You will.';
+    expect(quoteOffenders({ ...ctx, cites: doctored.cites }).join(' ')).toContain('aug-conf-x-29');
   });
 
   it('no cited Westminster section is an American alteration and WCF 25.6 is not cited', () => {

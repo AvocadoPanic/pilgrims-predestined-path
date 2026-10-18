@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { createElement } from 'react';
 import { renderToString } from 'react-dom/server';
-import { QUESTIONS, CITES } from './questions.js';
+import { QUESTIONS, CITES, citeLabel } from './questions.js';
 import { QUESTION_UI } from './copy.js';
 import { QuestionView } from '../QuestionCard.jsx';
 import { NAMED_IDX, DOT_IDX, SHORTCUT_IDX, LANDMARK_IDX } from '../game/board.js';
@@ -24,7 +24,7 @@ import { gradeRounded, READABILITY_MAX } from '../test-utils/readability.js';
 
 // The spaces that open a real card so far. Each batch plan extends this list; plan 04-13 replaces it with the
 // list derived from board.js, so that all 18 special spaces must have a record.
-const READY = [8, 24, 35, 42, 48, 65, 74, 85, 90, 98, 103, 108, 118];
+const READY = [8, 24, 35, 42, 48, 55, 65, 74, 85, 90, 98, 103, 108, 118];
 
 const BOARD_SPECIAL = [...NAMED_IDX, ...Object.keys(DOT_IDX).map(Number), ...Object.keys(SHORTCUT_IDX).map(Number), ...LANDMARK_IDX].sort((a, b) => a - b);
 
@@ -827,6 +827,49 @@ describe('the Path of Election and The Narrow Way cards (QST-06, QST-09, ACC-07,
     expect(html).toContain(QUESTION_UI.tradition.arminian);
     expect(html.indexOf(QUESTION_UI.tradition.arminian)).toBeGreaterThan(html.indexOf('Paul raises this very objection'));
     expect(html.indexOf(QUESTION_UI.tradition.arminian)).toBeLessThan(html.indexOf(CITES['bsb-romans-9-16'].quote));
+  });
+});
+
+describe('the landmark cards: Mount Sinai (QST-02, ACC-03, ACC-07, ACC-08)', () => {
+  const segsOf = (body) => body.flat().filter((s) => typeof s === 'object');
+  const idOf = (s) => s.quote ?? s.cite;
+  const shownOf = (card) => card.deeper.body.flat().filter((s) => typeof s === 'string').join(' ');
+
+  it('Mount Sinai asks why God gave a law we cannot keep and is a plain, wry, unshortcut landmark', () => {
+    const card = QUESTIONS[55];
+    expect(card.id).toBe('fixed.law');
+    expect(card.question).toBe("If we can't keep God's law, why did he give it?");
+    expect(card.voice).toBe('plain');
+    expect(card.tone).toBe('wry');
+    expect(card.compare).toBe(null);
+  });
+
+  it('Mount Sinai quotes the Confessions in the 1886 NPNF wording, never the edited New Advent wording', () => {
+    const card = QUESTIONS[55];
+    const quoted = segsOf(card.deeper.body).filter((s) => 'quote' in s).map((s) => CITES[s.quote]);
+    const aug = quoted.filter((c) => c.src === 'aug-conf');
+    expect(aug).toHaveLength(1);
+    expect(aug[0].loc).toBe('X.29');
+    expect(aug[0].quote).toBe('Give what Thou commandest, and command what Thou wilt.');
+    expect(JSON.stringify(card)).not.toMatch(/Give what You command/);
+    expect(citeLabel('aug-conf-x-29')).toBe('Augustine, Confessions X.29 (NPNF)');
+  });
+
+  it('Mount Sinai rests on the Confession (19.2, 19.5, 19.6, 19.7, 9.3), Romans 3:20 by reference, and Galatians 3:24 in full', () => {
+    const card = QUESTIONS[55];
+    const cited = segsOf(card.deeper.body).map((s) => `${CITES[idOf(s)].src} ${CITES[idOf(s)].loc}`);
+    expect(cited).toEqual(expect.arrayContaining(['wcf 19.2', 'wcf 19.5', 'wcf 19.6', 'wcf 19.7', 'wcf 9.3', 'bsb Romans 3:20']));
+    const romans = segsOf(card.deeper.body).find((s) => CITES[idOf(s)].loc === 'Romans 3:20');
+    expect('cite' in romans).toBe(true);
+    expect(CITES[card.deeper.verse].loc).toBe('Galatians 3:24');
+    const sources = new Set(segsOf(card.deeper.body).map((s) => CITES[idOf(s)].src));
+    for (const src of sources) expect(['wcf', 'aug-conf', 'bsb'], src).toContain(src);
+  });
+
+  it('Mount Sinai names no Catholic teaching and none of its words is on a Catholic source', () => {
+    const card = QUESTIONS[55];
+    expect(shownOf(card)).not.toMatch(/Catholic|Rome|Roman|Trent/);
+    expect(JSON.stringify([card.quip, card.answer])).not.toMatch(/Catholic|Rome|Roman/);
   });
 });
 
