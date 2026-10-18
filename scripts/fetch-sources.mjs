@@ -102,6 +102,18 @@ export const SOURCE_SPECS = {
     notes:
       'Book III only, from the "BOOK THIRD." heading to the "BOOK FOURTH." heading. Footnote markers such as [463] removed. Locators read Book.chapter.section, for example III.24.5.',
   },
+  'aug-pred': {
+    url: 'https://www.ccel.org/ccel/schaff/npnf105/cache/npnf105.txt',
+    extractor: 'aug-pred-txt-v1',
+    work: 'A Treatise on the Predestination of the Saints (Augustine)',
+    edition:
+      'Nicene and Post-Nicene Fathers, series 1, vol. 5, St. Augustin: Anti-Pelagian Writings (Philip Schaff, ed.; New York: Christian Literature Publishing Co., 1886 print basis), CCEL plain text; the first book of the treatise, chapters 1 to 43',
+    translator: 'Robert Ernest Wallis (who translated this treatise), the translation revised by Benjamin B. Warfield, in the NPNF edition',
+    year: 428,
+    rights: 'public-domain',
+    notes:
+      'CCEL plain text of NPNF series 1 vol. 5, from the "a treatise on the predestination of the saints." heading to the "a treatise on the gift of perseverance." heading. Locators are the chapter numbers printed in that text (Chapter 19 is cited as "19"); the bracketed Roman numerals after a chapter number are not used. Footnote markers such as [3484] are removed and footnote definitions are cut off. Never the New Advent text, which is edited.',
+  },
   bsb: {
     url: 'https://bereanbible.com/bsb.txt',
     extractor: 'bsb-tsv-v1',
@@ -125,6 +137,7 @@ const KNOWN = [
   ['dort', 'III/IV.3', 'neither able nor willing'],
   ['fc', 'XI.4', 'But the predestination or eternal election of God extends only to the good and beloved children of God, and this is the cause of their salvation.'],
   ['sc', 'Creed, Third Article', 'I believe that I can not, by my own reason or strength, believe in Jesus Christ my Lord, or come to him'],
+  ['aug-pred', '19', 'between grace and predestination there is only this difference, that predestination is the preparation for grace, while grace is the donation itself'],
   ['bsb', 'Acts 27:22', 'But now I urge you to keep up your courage, because you will not experience any loss of life, but only of the ship.'],
 ];
 
@@ -467,6 +480,38 @@ export function extractSc(raw) {
   return { sections: out, stats: { commandments, creed } };
 }
 
+// Augustine, On the Predestination of the Saints, in NPNF series 1 vol. 5 (CCEL plain text). The treatise sits
+// between two headings written in lower case. Each chapter opens with a "Chapter N" line (the title may wrap over
+// several lines, up to the first blank line); its text runs to the next underline of underscores, where the
+// footnote definitions begin. Chapter numbers must run 1, 2, 3 ... in order. Footnote markers like [3484] go.
+export function extractAugPred(raw) {
+  const lines = raw.replace(/\r/g, '').split('\n');
+  const first = lines.findIndex((l) => l.trim() === 'a treatise on the predestination of the saints.');
+  const last = lines.findIndex((l) => l.trim() === 'a treatise on the gift of perseverance.');
+  if (first < 0 || last < 0 || last <= first) throw new Error('aug-pred: the treatise bounds were not found');
+
+  const heads = [];
+  for (let i = first; i < last; i++) {
+    const m = lines[i].match(/^\s*Chapter (\d+)\b/);
+    if (m) heads.push({ ch: Number(m[1]), line: i });
+  }
+  const sections = new Map();
+  heads.forEach((h, k) => {
+    if (h.ch !== k + 1) throw new Error(`aug-pred: chapter ${h.ch} follows chapter ${k}`);
+    const stop = k + 1 < heads.length ? heads[k + 1].line : last;
+    let i = h.line + 1;
+    while (i < stop && lines[i].trim() !== '') i++; // the rest of a wrapped chapter title
+    const chunk = [];
+    for (; i < stop; i++) {
+      if (/^\s*_{10,}\s*$/.test(lines[i])) break; // the underline before the footnote definitions
+      chunk.push(lines[i]);
+    }
+    const text = chunk.join(' ').replace(/\s*\[\d+\]/g, '');
+    sections.set(String(h.ch), { text: fold(text), flags: [] });
+  });
+  return { sections, stats: { chapters: heads.length } };
+}
+
 // Calvin, Institutes, plain text. Book III only. A chapter holds a summary list ("Sections.") and then the
 // text, and both number their sections from 1, so the text is the last run that numbers as many sections as
 // the summary does. Footnote definitions after the last section are cut off.
@@ -539,6 +584,7 @@ const EXTRACTORS = {
   'dort-thml-v1': extractDort,
   'fc-thml-v1': extractFc,
   'sc-thml-v1': extractSc,
+  'aug-pred-txt-v1': extractAugPred,
   'inst-txt-v1': extractInst,
   'bsb-tsv-v1': extractBsb,
 };
@@ -571,6 +617,10 @@ function checkExtraction(id, result, wanted) {
   if (id === 'sc') {
     if (stats.commandments !== 10) fail('-', `expected 10 commandments, found ${stats.commandments}`);
     if (stats.creed !== 3) fail('-', `expected 3 articles of the Creed, found ${stats.creed}`);
+  }
+  if (id === 'aug-pred') {
+    if (stats.chapters !== 43) fail('-', `expected 43 chapters in the first book, found ${stats.chapters}`);
+    for (const [loc, s] of sections) if (!s.text) fail(loc, 'chapter has no text');
   }
   if (id === 'inst' && stats.chapters !== 25) fail('-', `expected 25 chapters in Book III, found ${stats.chapters}`);
   if (id === 'bsb' && !(stats.verses > 30000)) fail('-', `expected more than 30000 verses, found ${stats.verses}`);

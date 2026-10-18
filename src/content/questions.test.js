@@ -20,7 +20,7 @@ import { gradeRounded, READABILITY_MAX } from '../test-utils/readability.js';
 
 // The spaces that open a real card so far. Each batch plan extends this list; plan 04-13 replaces it with the
 // list derived from board.js, so that all 18 special spaces must have a record.
-const READY = [8, 24, 35, 42, 65, 98, 103];
+const READY = [8, 24, 35, 42, 65, 74, 98, 103];
 
 const BOARD_SPECIAL = [...NAMED_IDX, ...Object.keys(DOT_IDX).map(Number), ...Object.keys(SHORTCUT_IDX).map(Number), ...LANDMARK_IDX].sort((a, b) => a - b);
 

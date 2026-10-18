@@ -177,6 +177,7 @@ const EDITION_RULES = {
   dort: [['work', 'Synod of Dort'], ['edition', 'Schaff'], ['edition', 'Reformed (Dutch) Church in America']],
   fc: [['work', 'Formula of Concord'], ['edition', 'Schaff']],
   sc: [['work', 'Small Catechism'], ['edition', 'Schaff']],
+  'aug-pred': [['work', 'Predestination of the Saints'], ['edition', 'Nicene and Post-Nicene Fathers'], ['edition', 'CCEL']],
   inst: [['translator', 'Beveridge']],
   bsb: [['work', 'Berean Standard Bible']],
 };

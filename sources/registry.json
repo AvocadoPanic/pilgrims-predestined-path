@@ -1,4 +1,20 @@
 {
+  "aug-pred": {
+    "edition": "Nicene and Post-Nicene Fathers, series 1, vol. 5, St. Augustin: Anti-Pelagian Writings (Philip Schaff, ed.; New York: Christian Literature Publishing Co., 1886 print basis), CCEL plain text; the first book of the treatise, chapters 1 to 43",
+    "extractor": "aug-pred-txt-v1",
+    "fold": "fold-v1",
+    "label": "Augustine, On the Predestination of the Saints",
+    "notes": "CCEL plain text of NPNF series 1 vol. 5, from the \"a treatise on the predestination of the saints.\" heading to the \"a treatise on the gift of perseverance.\" heading. Locators are the chapter numbers printed in that text (Chapter 19 is cited as \"19\"); the bracketed Roman numerals after a chapter number are not used. Footnote markers such as [3484] are removed and footnote definitions are cut off. Never the New Advent text, which is edited.",
+    "rawBytes": 3756609,
+    "rawSha256": "bf3dd167062eb4e9f4f193b4957df6973df0321fb5448c157c735309c9c6b40b",
+    "retrievedOn": "2026-10-18",
+    "rights": "public-domain",
+    "suffix": "(NPNF)",
+    "translator": "Robert Ernest Wallis (who translated this treatise), the translation revised by Benjamin B. Warfield, in the NPNF edition",
+    "url": "https://www.ccel.org/ccel/schaff/npnf105/cache/npnf105.txt",
+    "work": "A Treatise on the Predestination of the Saints (Augustine)",
+    "year": 428
+  },
   "bsb": {
     "edition": "Berean Standard Bible (BSB), dedicated to the public domain on 30 April 2023, bereanbible.com plain text",
     "extractor": "bsb-tsv-v1",

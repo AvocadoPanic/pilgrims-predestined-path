@@ -11,6 +11,7 @@ export const SOURCES = {
   fc: { label: 'Formula of Concord, Epitome', suffix: '' },
   sc: { label: 'Luther, Small Catechism', suffix: '' },
   inst: { label: 'Calvin, Institutes', suffix: '(Beveridge)' },
+  'aug-pred': { label: 'Augustine, On the Predestination of the Saints', suffix: '(NPNF)' },
   bsb: { label: '', suffix: '(BSB)' },
 };
 
@@ -87,6 +88,19 @@ export const CITES = {
     quote: 'How then can they call on the One in whom they have not believed? And how can they believe in the One of whom they have not heard? And how can they hear without someone to preach?',
   },
   'bsb-acts-27-22': { src: 'bsb', loc: 'Acts 27:22' },
+  // Augustine, in the 1887 NPNF text on CCEL (never the edited New Advent text). The locator is the chapter number.
+  'aug-pred-19': {
+    src: 'aug-pred',
+    loc: '19',
+    quote: 'between grace and predestination there is only this difference, that predestination is the preparation for grace, while grace is the donation itself',
+  },
+  'aug-pred-36': { src: 'aug-pred', loc: '36' },
+  'wcf-3.5-foresight': { src: 'wcf', loc: '3.5', quote: 'without any foresight of faith or good works' },
+  'bsb-romans-8-29': {
+    src: 'bsb',
+    loc: 'Romans 8:29',
+    quote: 'For those God foreknew, He also predestined to be conformed to the image of His Son, so that He would be the firstborn among many brothers.',
+  },
   'bsb-acts-27-31': {
     src: 'bsb',
     loc: 'Acts 27:31',
@@ -361,6 +375,44 @@ export const QUESTIONS = {
       ],
       verse: 'bsb-psalm-23-4',
       discuss: 'Who has stayed close to you in a hard time, and what did they do that helped?',
+    },
+    compare: null,
+    exceptions: {},
+  },
+  74: {
+    id: 'fixed.augustine',
+    voice: 'narrated',
+    tone: 'wry',
+    question: "Didn't Calvin just invent all this?",
+    quip: 'Augustine wrote a whole book on this more than a thousand years before Calvin. Someone should check the dates.',
+    answer:
+      "No. Augustine taught more than a thousand years before Calvin that God's grace comes first and that God prepares it ahead of time. Calvin taught it too, but he did not start it.",
+    deeper: {
+      body: [
+        [
+          'Augustine was the bishop of Hippo, in North Africa, and is often called the Doctor of Grace. In 428 or 429, according to the edition used here, he wrote a treatise called On the Predestination of the Saints.',
+        ],
+        [
+          "Pelagius was a monk and teacher who held that people can choose good by their own will, and Augustine argued against him and his followers. In this treatise he imagines a Pelagian saying that God chose people because he saw ahead that they would be holy by their own free choice. Augustine replied from Paul's letter to the Ephesians. God chose us before the foundation of the world, he said, so that we would be holy, and not because we were going to be holy ",
+          { cite: 'aug-pred-36' },
+          '.',
+        ],
+        [
+          'He also explained how grace and predestination fit together. He wrote that ',
+          { quote: 'aug-pred-19' },
+          '. In plain words, predestination is God getting grace ready, and grace is God giving it.',
+        ],
+        [
+          'The Westminster Confession, written more than a thousand years later, makes the same point about why God chooses. He chose his people in Christ ',
+          { quote: 'wcf-3.5-foresight' },
+          ', or any other thing in the creature as a condition or cause moving him to it.',
+        ],
+        [
+          'That does not mean Augustine and Calvin agreed on every detail. The point of this card is smaller: the idea that grace comes first, prepared by God ahead of time, was argued for long before Calvin was born.',
+        ],
+      ],
+      verse: 'bsb-romans-8-29',
+      discuss: 'Think of something that was waiting for you before you got there, like a made bed or a meal on the table. Who got it ready?',
     },
     compare: null,
     exceptions: {},

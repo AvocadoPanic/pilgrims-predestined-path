@@ -110,7 +110,7 @@ describe('every shipped quotation and citation is verified (ACC-01, ACC-02, ACC-
 
   it('the real content has Westminster, Heidelberg, Dort, Formula of Concord, Small Catechism, Calvin and BSB cites, so V5 really checked something', () => {
     const srcs = new Set(Object.values(CITES).map((c) => c.src));
-    expect([...srcs].sort()).toEqual(['bsb', 'dort', 'fc', 'hc', 'inst', 'sc', 'wcf']);
+    expect([...srcs].sort()).toEqual(['aug-pred', 'bsb', 'dort', 'fc', 'hc', 'inst', 'sc', 'wcf']);
   });
 
   it('Luther is cited by reference only: no Small Catechism cite carries a quote (ACC-03, Pitfall 7)', () => {
@@ -126,6 +126,25 @@ describe('every shipped quotation and citation is verified (ACC-01, ACC-02, ACC-
     const quoted = Object.entries(CITES).filter(([, c]) => c.src === 'fc' && Object.hasOwn(c, 'quote'));
     expect(quoted.length).toBeGreaterThan(0);
     expect(quoteOffenders(ctx)).toEqual([]);
+  });
+
+  it('Augustine is quoted only from the NPNF text on CCEL, never an edited copy (QST-10, Pitfall 7)', () => {
+    const reg = loaded.registry['aug-pred'];
+    expect(new URL(reg.url).hostname).toBe('www.ccel.org');
+    expect(reg.edition).toContain('Nicene and Post-Nicene Fathers');
+    expect(reg.rights).toBe('public-domain');
+    const augustine = Object.entries(CITES).filter(([, c]) => c.src === 'aug-pred' && Object.hasOwn(c, 'quote'));
+    expect(augustine.length).toBeGreaterThan(0);
+    for (const [id, c] of augustine) expect(matchQuote(c.quote, sectionOf(loaded, 'aug-pred', c.loc).text).ok, id).toBe(true);
+    // The card that speaks of Augustine quotes only the NPNF text, the Confession and the Canons, never Aquinas or Calvin.
+    const card = QUESTIONS[74];
+    const quoted = card.deeper.body.flat().filter((s) => typeof s === 'object' && 'quote' in s).map((s) => CITES[s.quote].src);
+    expect(quoted.length).toBeGreaterThan(0);
+    for (const src of quoted) expect(['aug-pred', 'wcf', 'dort'], src).toContain(src);
+    // Negative control: a changed word, or words from another edition, are reported by cite id.
+    const doctored = structuredClone({ cites: CITES });
+    doctored.cites['aug-pred-19'].quote = doctored.cites['aug-pred-19'].quote.replace('preparation for grace', 'preparation of grace');
+    expect(quoteOffenders({ ...ctx, cites: doctored.cites }).join(' ')).toContain('aug-pred-19');
   });
 
   it('no cited Westminster section is an American alteration and WCF 25.6 is not cited', () => {
