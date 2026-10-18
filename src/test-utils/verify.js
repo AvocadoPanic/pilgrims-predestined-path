@@ -5,6 +5,7 @@
 // cite id (or source id, or card) and the reason. The list is sorted, so two runs can be compared line by
 // line. A check never passes by checking nothing: empty input is itself an offender.
 import { fold, matchQuote, sectionOf } from './sources.js';
+import { normalize } from './bannedPhrases.js';
 
 const sorted = (list) => [...list].sort();
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -307,14 +308,61 @@ export function epigraphOffenders(ctx) {
   return sorted(out);
 }
 
-/* ═══════════════════ V8 and V9: placeholders until the GREEN step ═══════════════════ */
+/* ═══════════════════ V8: quotes stay short ═══════════════════ */
 
-export function lengthOffenders() {
-  return [];
+// D-07 asks for "short key phrases". The number is a design choice (RESEARCH A1); the sign-off can change it.
+export const MAX_QUOTE_WORDS = 40;
+
+export function lengthOffenders(ctx) {
+  const out = [];
+  const verses = verseIds(ctx); // a full verse block is exempt (D-08)
+  for (const id of citeIds(ctx)) {
+    const c = ctx.cites[id];
+    if (!hasQuote(c) || verses.has(id)) continue;
+    const words = fold(c.quote).split(' ').filter(Boolean).length;
+    if (words > MAX_QUOTE_WORDS) out.push(`V8 ${id}: the quote is ${words} words, over the limit of ${MAX_QUOTE_WORDS}`);
+  }
+  return sorted(out);
 }
 
-export const BANNED_QUOTES = [];
+/* ═══════════════════ V9: no saying that is wrongly credited to a real person ═══════════════════ */
 
-export function misattributionOffenders() {
-  return [];
+// Lower case. Sayings that are often credited to Luther, Calvin, Spurgeon and others without a source
+// (PITFALLS, Pitfall 7). A card may not carry one inside any string or quote. Add to this list when a new
+// one turns up; this is a denylist, so an empty hit list proves only that these were absent.
+export const BANNED_QUOTES = [
+  'here i stand',
+  'i can do no other',
+  'plant my apple tree',
+  'sin boldly',
+  'trace his hand',
+  'in essentials unity',
+  'pray as if everything depended',
+  'work as if everything depended',
+  'loyal servant of god',
+  'whoever drinks beer',
+  'competent turk',
+];
+
+export function misattributionOffenders(ctx, extraStrings = []) {
+  const out = [];
+  const hits = (text) => {
+    const n = normalize(text);
+    return BANNED_QUOTES.filter((b) => n.includes(b));
+  };
+  const keys = cardKeys(ctx);
+  if (keys.length === 0) out.push('V9 questions: there are no cards to read');
+  for (const k of keys) {
+    const strings = plainStringsOf(ctx.questions[k]);
+    if (strings.length === 0) out.push(`V9 card ${k}: no text was read from this card`);
+    for (const s of strings) for (const b of hits(s.text)) out.push(`V9 card ${k}: ${s.where} holds "${b}"`);
+  }
+  for (const id of citeIds(ctx)) {
+    const c = ctx.cites[id];
+    if (hasQuote(c) && typeof c.quote === 'string') for (const b of hits(c.quote)) out.push(`V9 ${id}: the quote holds "${b}"`);
+  }
+  (Array.isArray(extraStrings) ? extraStrings : []).forEach((s, i) => {
+    for (const b of hits(String(s))) out.push(`V9 extra string ${i}: holds "${b}"`);
+  });
+  return sorted(out);
 }
