@@ -3,11 +3,11 @@ gsd_state_version: "1.0"
 current_phase: 04
 current_phase_name: Hard Questions on the Special Spaces
 status: executing
-stopped_at: Completed 04-01-PLAN.md
-last_updated: "2026-10-18T17:19:07.297Z"
+stopped_at: Completed 04-02-PLAN.md
+last_updated: "2026-10-18T17:50:04.195Z"
 last_activity: 2026-10-18
 last_activity_desc: Phase 04 execution started
-state_head: ea7fe798b7d8670cbd8f38dd45bbebda52e2929d
+state_head: efe36b09381e71459582b2e1d5fb66b6de4d46fb
 progress:
   total_phases: 7
   completed_phases: 2
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-10-04)
 ## Current Position
 
 Phase: 04 (Hard Questions on the Special Spaces) — EXECUTING
-Plan: 2 of 15
+Plan: 3 of 15
 Status: Ready to execute
 Last activity: 2026-10-18 — Phase 04 execution started
 
@@ -81,6 +81,7 @@ Progress: [███░░░░░░░] 29%
 | Phase 03 P08 | 20 min | 2 tasks | 0 files |
 | Phase 03 P09 | 14 min | 3 tasks | 5 files |
 | Phase 04 P01 | 9 min | 2 tasks | 9 files |
+| Phase 04 P02 | 27min | 2 tasks | 11 files |
 
 ## Accumulated Context
 
@@ -125,6 +126,9 @@ Recent decisions affecting current work:
 - [Phase 03]: 03-09: Start fallback is progress-aware (4 s first check, 500 ms rechecks while the new worker is waiting or activating, 15 s hard cap) instead of a larger fixed budget
 - [Phase 04]: Shortcut landings emit land at DRAW and shortcut at CONTINUE; the pilgrim waits on 48 or 85 while the card is open (04-01)
 - [Phase 04]: Continue is one tap (CONTINUE then NEXT); the card shell guards it with a once-only flag (04-01)
+- [Phase 04]: 04-02: no English section text in the CCEL ThML of Schaff's WCF is italic; the printed English is the 1647 text and American variants appear only in [Am. ed.] footnotes, so the extractor flags those sections americanVariantNoted (information) and V5 refuses only italic text and WCF 25.6 — The research assumed italics mark American alterations; the opened file shows otherwise, and the 1647 wording is what players see either way
+- [Phase 04]: 04-02: a cite segment may point at the card's own deeper.verse cite; every other cite segment must point at a cite without a quote — Card 103 uses bsb-acts-27-31 as both the verse block and the reference in the Acts paragraph, which is one verse
+- [Phase 04]: 04-02: Institutes Book III chapter 22 cannot be split into sections (OCR damage), so no III.22.x section can be cited until the extractor learns it — Section 2 is merged into section 1 in institutes.txt; emitting merged text would let a section 2 quote pass under locator 22.1
 
 ### Pending Todos
 
@@ -149,6 +153,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-10-18T17:19:05.541Z
-Stopped at: Completed 04-01-PLAN.md
+Last session: 2026-10-18T17:49:57.965Z
+Stopped at: Completed 04-02-PLAN.md
 Resume file: None
