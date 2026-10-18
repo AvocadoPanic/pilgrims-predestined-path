@@ -24,9 +24,11 @@ Do not edit these files by hand. They are produced by `npm run sources:refresh`,
 | `sc` | Luther's Small Catechism (1529), the English column of the parallel German and English text in Philip Schaff, *The Creeds of Christendom*, vol. III (1877), from CCEL. Cited by reference only: no card quotes it | Rights: Public Domain |
 | `inst` | John Calvin, *Institutes of the Christian Religion*, translated by Henry Beveridge (Calvin Translation Society, Edinburgh, 1845), Book III, from CCEL | Rights: Public Domain |
 | `aug-pred` | Augustine, *A Treatise on the Predestination of the Saints* (428 or 429), first book, chapters 1 to 43, in *Nicene and Post-Nicene Fathers*, series 1, vol. 5, *St. Augustin: Anti-Pelagian Writings* (Philip Schaff, ed.; the translation is by Robert Ernest Wallis, revised by Benjamin B. Warfield), from CCEL plain text. Never the New Advent copy, which is edited | Rights: Public Domain |
+| `trent` | The Council of Trent, Sixth Session (the Decree on Justification, chapters I to XVI, and its canons I to XXXIII), in J. Waterworth's translation, *The Canons and Decrees of the Sacred and Oecumenical Council of Trent* (London: Dolman, 1848), pp. 30-53, as scanned by Hanover College students for the Hanover Historical Texts Project | Rights: Public Domain |
+| `ccc` | The *Catechism of the Catholic Church*, English text on vatican.va, paragraph 1037 only. Cited by reference only: no card quotes it and no text of it is stored | Rights: Copyrighted, Copyright (c) Libreria Editrice Vaticana. Reference only |
 | `bsb` | The Berean Standard Bible, from bereanbible.com | This text of God's Word has been dedicated to the public domain. |
 
-The registry records the same rights as `public-domain`, and the build refuses a quotation from any source whose rights are not `public-domain`.
+The registry records `public-domain` for every source above except `ccc`, which it records as `copyrighted`. The build refuses a quotation from any source whose rights are not `public-domain`.
 
 ## The project license does not cover the excerpts
 
@@ -36,10 +38,11 @@ This repository is public and the project's own code and text are under the MIT 
 
 Some works we want to describe fairly are still under copyright, for example the Catechism of the Catholic Church. For a work like that:
 
-- the registry entry says `rights: "copyrighted"` and is marked as a manual record;
-- no text of the work is cached in `extracts/`;
+- the registry entry says `rights: "copyrighted"`;
+- the fetch script downloads the page only to confirm that the cited paragraph is on it, and records the page's SHA-256 and size; it reads no wording out of the page;
+- the `extracts/` record for the paragraph is `{ referenceOnly: true, url, note, checkedOn }` and holds no text, and the build fails if a copyrighted source stores any text, or if a public-domain source holds a reference-only record;
 - no card may carry a `quote` from it, and the build fails if one does;
-- a card may paraphrase it and point to the section, and a person checks the paraphrase against the printed work at sign-off.
+- a card may paraphrase it and point to the paragraph, and a person checks the paraphrase against the printed work at sign-off.
 
 ## Editions and a known gap
 
@@ -49,4 +52,6 @@ Some works we want to describe fairly are still under copyright, for example the
 - The Formula of Concord is quoted from the Epitome only, in Schaff's new English translation (Schaff omits the Solid Declaration). Only Article XI, Affirmative, sections I to XIV, is extracted, as locators XI.1 to XI.14. The Epitome's XI.6 and XI.12 contain the words "book of life", which the retired-phrase guard bans, so a quotation must avoid those runs.
 - Luther's Small Catechism is cited from Schaff's English column (Schaff names no translator). Parts I and II are extracted, with locators such as "Creed, Third Article". The research note on Luther in Cole's translation for ACC-03 is unresolved (no clean public-domain text exists), so no card quotes Luther anywhere; the Small Catechism is a reference only.
 - Augustine is quoted from the CCEL plain text of NPNF series 1 vol. 5 only, and the New Advent text is never used. The locator is the chapter number printed in the treatise (the known answer is in chapter 19); the extractor reads chapters 1 to 43 of the first book, requires them to run in order, and cuts off each chapter's footnote definitions and footnote markers like [3484]. The second book (On the Gift of Perseverance) restarts its chapter numbers and is not read.
+- The Council of Trent is quoted from the Hanover College scan of Waterworth's 1848 translation, one file (`ct06.html`) for the whole Sixth Session, so there is one id. The scan names the translator and the edition and keeps Waterworth's page numbers in brackets; the extractor drops those markers and joins a word cut by a page break. Locators read "Session VI, ch. XII" and "Session VI, canon XVII". The scan has a few typographical slips (for example "lf" for "If" in canon XXIII), so a quotation must avoid them. Waterworth's text is used because it is the public-domain English of the Council; the Hanover page is a student scan, not a critical edition.
+- The Catechism of the Catholic Church is cited from the English text on vatican.va, paragraph 1037 only (the section "IV. Hell"). The page names no edition year, so the registry year is that of the Catechism's promulgation; the user may correct the edition at sign-off.
 - Institutes Book III chapter 22 has damaged section numbering in the CCEL text and cannot be split into sections, so no section of that chapter can be cited until the extractor learns to read it.

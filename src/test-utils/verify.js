@@ -112,6 +112,10 @@ export function registryOffenders(ctx) {
 
 /* ═══════════════════ V2: the cited section exists ═══════════════════ */
 
+// A section of a public-domain source holds its text. A section of a copyrighted source (the Catechism of the
+// Catholic Church) is a reference-only record: { referenceOnly: true, url, note, checkedOn } with no text, so no
+// copyrighted text is kept in the repository (Pitfall 8). A reference-only record on a public-domain source, and
+// stored text on a copyrighted one, are both offenders.
 export function sectionOffenders(ctx) {
   const out = [];
   const ids = citeIds(ctx);
@@ -126,7 +130,19 @@ export function sectionOffenders(ctx) {
       out.push(`V2 ${id}: section ${c?.src} ${c?.loc} is not in the stored extracts`);
       continue;
     }
-    if (typeof s.text !== 'string' || !s.text.trim()) out.push(`V2 ${id}: section ${c.src} ${c.loc} has no text`);
+    const reg = hasOwn(ctx.registry, c.src) ? ctx.registry[c.src] : undefined;
+    const copyrighted = reg?.rights === 'copyrighted';
+    if (hasOwn(s, 'referenceOnly')) {
+      if (s.referenceOnly !== true) out.push(`V2 ${id}: section ${c.src} ${c.loc} has referenceOnly set to something other than true`);
+      else if (!copyrighted) out.push(`V2 ${id}: section ${c.src} ${c.loc} is reference only, but "${c.src}" is not a copyrighted source`);
+      if (hasOwn(s, 'text')) out.push(`V2 ${id}: reference-only section ${c.src} ${c.loc} stores text`);
+      if (!(typeof s.url === 'string' && s.url.startsWith('https://') && s.url.length > 'https://'.length)) out.push(`V2 ${id}: reference-only section ${c.src} ${c.loc} has no https url`);
+      if (typeof s.note !== 'string' || !s.note.trim()) out.push(`V2 ${id}: reference-only section ${c.src} ${c.loc} has no note`);
+    } else if (copyrighted) {
+      out.push(`V2 ${id}: "${c.src}" is copyrighted, so section ${c.src} ${c.loc} must be a reference-only record and may not store text`);
+    } else if (typeof s.text !== 'string' || !s.text.trim()) {
+      out.push(`V2 ${id}: section ${c.src} ${c.loc} has no text`);
+    }
     if (!isIsoDate(s.checkedOn)) out.push(`V2 ${id}: section ${c.src} ${c.loc} has no ISO checkedOn date`);
     else if (limit !== null && Date.parse(`${s.checkedOn}T00:00:00Z`) > limit) out.push(`V2 ${id}: checkedOn ${s.checkedOn} is later than today`);
   }
@@ -178,6 +194,8 @@ const EDITION_RULES = {
   fc: [['work', 'Formula of Concord'], ['edition', 'Schaff']],
   sc: [['work', 'Small Catechism'], ['edition', 'Schaff']],
   'aug-pred': [['work', 'Predestination of the Saints'], ['edition', 'Nicene and Post-Nicene Fathers'], ['edition', 'CCEL']],
+  trent: [['work', 'Council of Trent'], ['edition', 'Waterworth'], ['edition', '1848']],
+  ccc: [['work', 'Catechism of the Catholic Church'], ['edition', 'vatican.va']],
   inst: [['translator', 'Beveridge']],
   bsb: [['work', 'Berean Standard Bible']],
 };

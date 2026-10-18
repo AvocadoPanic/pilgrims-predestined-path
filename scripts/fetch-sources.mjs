@@ -18,7 +18,10 @@ import { fold, FOLD_NAME } from '../src/test-utils/sources.js';
 
 const ROOT = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
 const SOURCES_DIR = path.join(ROOT, 'sources');
-const ALLOWED_HOSTS = new Set(['www.ccel.org', 'bereanbible.com']);
+const ALLOWED_HOSTS = new Set(['www.ccel.org', 'bereanbible.com', 'history.hanover.edu', 'www.vatican.va']);
+// The Catechism of the Catholic Church is copyrighted (Libreria Editrice Vaticana). The page is downloaded only to
+// confirm that paragraph 1037 is on it; no word of the Catechism is stored, quoted or printed by this script.
+const CCC_URL = 'https://www.vatican.va/content/catechism/en/part_one/section_two/chapter_three/article_12/iv_hell.html';
 const USER_AGENT = 'pilgrims-predestined-path source checker (github.com/avocadopanic/pilgrims-predestined-path)';
 
 // Schaff says American alterations are "marked by italics" and minor ones "indicated in footnotes". In the CCEL
@@ -114,6 +117,30 @@ export const SOURCE_SPECS = {
     notes:
       'CCEL plain text of NPNF series 1 vol. 5, from the "a treatise on the predestination of the saints." heading to the "a treatise on the gift of perseverance." heading. Locators are the chapter numbers printed in that text (Chapter 19 is cited as "19"); the bracketed Roman numerals after a chapter number are not used. Footnote markers such as [3484] are removed and footnote definitions are cut off. Never the New Advent text, which is edited.',
   },
+  trent: {
+    url: 'https://history.hanover.edu/texts/trent/ct06.html',
+    extractor: 'trent-html-v1',
+    work: 'The Council of Trent, Sixth Session (the Decree on Justification and its canons)',
+    edition:
+      'The Canons and Decrees of the Sacred and Oecumenical Council of Trent, translated by J. Waterworth (London: Dolman, 1848), pp. 30-53, as scanned by Hanover College students in 1995 for the Hanover Historical Texts Project; the Sixth Session only',
+    translator: 'J. Waterworth',
+    year: 1547,
+    rights: 'public-domain',
+    notes:
+      'Hanover page ct06.html, which names the translator and the edition and keeps Waterworth\'s page numbers in brackets. One file holds both the decree chapters and the canons, so there is a single id. The decree on justification has chapters I to XVI and then canons I to XXXIII; the Decree on Reformation that follows is not read. Locators read "Session VI, ch. XII" and "Session VI, canon XVII". The page-number markers such as [Page 40] are dropped, and a word split across a page break is joined. The scan has a few typographical slips (for example "lf" for "If" in canon XXIII, and "saith,that" in canon XXXIII); a quotation must avoid them.',
+  },
+  ccc: {
+    url: CCC_URL,
+    extractor: 'ccc-ref-v1',
+    work: 'Catechism of the Catholic Church',
+    edition:
+      'English text published on vatican.va (Libreria Editrice Vaticana); the page names no edition year, so the year recorded is that of the Catechism\'s promulgation. Cited by paragraph number only',
+    translator: 'Not applicable: a reference-only record, no text is stored',
+    year: 1992,
+    rights: 'copyrighted',
+    notes:
+      'Reference only. Copyright (c) Libreria Editrice Vaticana. The page for Part One, Section Two, Chapter Three, Article 12, IV is downloaded to confirm that paragraph 1037 is on it, and its hash and size are recorded. No text of the Catechism is stored in the repository, quoted on a card, or written into any note. A card may paraphrase paragraph 1037 and cite it; the user compares the paraphrase with the printed page at sign-off.',
+  },
   bsb: {
     url: 'https://bereanbible.com/bsb.txt',
     extractor: 'bsb-tsv-v1',
@@ -138,6 +165,9 @@ const KNOWN = [
   ['fc', 'XI.4', 'But the predestination or eternal election of God extends only to the good and beloved children of God, and this is the cause of their salvation.'],
   ['sc', 'Creed, Third Article', 'I believe that I can not, by my own reason or strength, believe in Jesus Christ my Lord, or come to him'],
   ['aug-pred', '19', 'between grace and predestination there is only this difference, that predestination is the preparation for grace, while grace is the donation itself'],
+  ['trent', 'Session VI, ch. XII', 'except by special revelation, it cannot be known whom God hath chosen unto Himself'],
+  ['trent', 'Session VI, canon XVII', 'predestined unto evil'],
+  ['trent', 'Session VI, canon IV', 'moved and excited by God'],
   ['bsb', 'Acts 27:22', 'But now I urge you to keep up your courage, because you will not experience any loss of life, but only of the ship.'],
 ];
 
@@ -512,6 +542,71 @@ export function extractAugPred(raw) {
   return { sections, stats: { chapters: heads.length } };
 }
 
+// The Council of Trent, Sixth Session, in Waterworth's English (Hanover College scan, ct06.html). The page is plain
+// HTML: tags go, then the text is read by its printed headings. "DECREE ON JUSTIFICATION" opens chapters I to XVI
+// (a heading line "CHAPTER N." then the title, which may wrap over several lines up to the first blank line, then
+// the text); a heading line "ON JUSTIFICATION" closes chapter XVI and opens the canons, each of which starts
+// "CANON N.-" and runs to the next one. "DECREE ON REFORMATION" ends the extraction. Chapter and canon numbers must
+// run in order. Waterworth's page markers [Page N] are dropped; a word cut by a page break ("glori-[Page 39]fied")
+// is joined.
+export function extractTrent(raw) {
+  const lines = decodeEntities(raw.replace(/\r/g, '').replace(/<[^>]+>/g, '')).split('\n');
+  const first = lines.findIndex((l) => l.trim() === 'DECREE ON JUSTIFICATION');
+  const reform = lines.findIndex((l) => l.trim() === 'DECREE ON REFORMATION');
+  if (first < 0 || reform < 0 || reform <= first) throw new Error('trent: the Decree on Justification bounds were not found');
+  const clean = (chunk) =>
+    fold(
+      chunk
+        .join(' ')
+        .replace(/-\[Page \d+\](?=[A-Za-z])/g, '')
+        .replace(/\s*\[Page \d+\]\s*/g, ' '),
+    );
+
+  const heads = [];
+  const canonHeads = [];
+  let canonsAt = -1;
+  for (let i = first; i < reform; i++) {
+    const c = lines[i].match(/^\s*CHAPTER ([IVXL]+)\.\s*$/);
+    if (c) heads.push({ roman: c[1], line: i });
+    const k = lines[i].match(/^\s*CANON ([IVXL]+)\.\s*-\s*(.*)$/);
+    if (k) canonHeads.push({ roman: k[1], line: i, rest: k[2] });
+    if (canonsAt < 0 && /^\s*ON JUSTIFICATION\s*$/.test(lines[i])) canonsAt = i;
+  }
+  if (canonsAt < 0) throw new Error('trent: the heading that opens the canons was not found');
+
+  const sections = new Map();
+  heads.forEach((h, k) => {
+    if (romanToInt(h.roman) !== k + 1) throw new Error(`trent: chapter ${h.roman} follows chapter ${k}`);
+    const stop = k + 1 < heads.length ? heads[k + 1].line : canonsAt;
+    let i = h.line + 1;
+    while (i < stop && lines[i].trim() === '') i++; // a blank line follows the heading
+    while (i < stop && lines[i].trim() !== '') i++; // the chapter title, which may wrap over several lines
+    sections.set(`Session VI, ch. ${h.roman}`, { text: clean(lines.slice(i, stop)), flags: [] });
+  });
+  canonHeads.forEach((h, k) => {
+    if (romanToInt(h.roman) !== k + 1) throw new Error(`trent: canon ${h.roman} follows canon ${k}`);
+    const stop = k + 1 < canonHeads.length ? canonHeads[k + 1].line : reform;
+    sections.set(`Session VI, canon ${h.roman}`, { text: clean([h.rest, ...lines.slice(h.line + 1, stop)]), flags: [] });
+  });
+  return { sections, stats: { chapters: heads.length, canons: canonHeads.length } };
+}
+
+// The Catechism of the Catholic Church is copyrighted, so nothing of its text is read out of the page. The page is
+// only checked: the paragraphs of the section "IV. Hell" (1033 to 1037) must each open a paragraph, which proves
+// that paragraph 1037 is where the card says it is. The record that comes back holds no text.
+export function extractCcc(raw) {
+  const opens = (n) => new RegExp(`<p\\b[^>]*>\\s*${n}\\s`).test(raw);
+  const missing = [1033, 1034, 1035, 1036, 1037].filter((n) => !opens(n));
+  if (missing.length) throw new Error(`ccc: paragraph ${missing.join(', ')} was not found on the page`);
+  const sections = new Map([
+    [
+      '1037',
+      { referenceOnly: true, url: CCC_URL, note: 'paraphrase only; the user confirms meaning at sign-off', flags: [] },
+    ],
+  ]);
+  return { sections, stats: { paragraphsFound: 5 } };
+}
+
 // Calvin, Institutes, plain text. Book III only. A chapter holds a summary list ("Sections.") and then the
 // text, and both number their sections from 1, so the text is the last run that numbers as many sections as
 // the summary does. Footnote definitions after the last section are cut off.
@@ -585,6 +680,8 @@ const EXTRACTORS = {
   'fc-thml-v1': extractFc,
   'sc-thml-v1': extractSc,
   'aug-pred-txt-v1': extractAugPred,
+  'trent-html-v1': extractTrent,
+  'ccc-ref-v1': extractCcc,
   'inst-txt-v1': extractInst,
   'bsb-tsv-v1': extractBsb,
 };
@@ -621,6 +718,18 @@ function checkExtraction(id, result, wanted) {
   if (id === 'aug-pred') {
     if (stats.chapters !== 43) fail('-', `expected 43 chapters in the first book, found ${stats.chapters}`);
     for (const [loc, s] of sections) if (!s.text) fail(loc, 'chapter has no text');
+  }
+  if (id === 'trent') {
+    if (stats.chapters !== 16) fail('-', `expected 16 chapters in the Decree on Justification, found ${stats.chapters}`);
+    if (stats.canons !== 33) fail('-', `expected 33 canons on justification, found ${stats.canons}`);
+    for (const [loc, s] of sections) if (!s.text) fail(loc, 'section has no text');
+  }
+  if (id === 'ccc') {
+    // A copyrighted work: every record must be reference only and none may hold text (Pitfall 8).
+    for (const [loc, s] of sections) {
+      if (s.referenceOnly !== true) fail(loc, 'a record of the Catechism must be reference only');
+      if ('text' in s) fail(loc, 'a record of the Catechism may not hold text');
+    }
   }
   if (id === 'inst' && stats.chapters !== 25) fail('-', `expected 25 chapters in Book III, found ${stats.chapters}`);
   if (id === 'bsb' && !(stats.verses > 30000)) fail('-', `expected more than 30000 verses, found ${stats.verses}`);
@@ -664,6 +773,12 @@ const sortKeys = (v) => {
   return v;
 };
 const serialize = (v) => JSON.stringify(sortKeys(v), null, 2) + '\n';
+
+// What a stored section holds besides its check date: the text, or for a copyrighted work only the reference.
+const sectionBody = (s) =>
+  s.referenceOnly === true
+    ? { referenceOnly: true, url: s.url, note: s.note, flags: s.flags }
+    : { text: s.text, flags: s.flags };
 
 const readStored = (file) => (existsSync(file) ? JSON.parse(readFileSync(file, 'utf8').replace(/\r/g, '')) : null);
 
@@ -765,12 +880,12 @@ async function main(argv) {
           lines.push(`MISSING ${id} ${loc}`);
           continue;
         }
-        const same = old && old.text === fresh.text && JSON.stringify(old.flags) === JSON.stringify(fresh.flags);
+        const same = old && JSON.stringify(sortKeys(sectionBody(old))) === JSON.stringify(sortKeys(sectionBody(fresh)));
         if (check) {
           if (!old) lines.push(`MISSING ${id} ${loc}`);
           else lines.push(`${same ? 'OK' : 'DIFF'} ${id} ${loc}`);
         }
-        out.sections[loc] = { text: fresh.text, checkedOn: same ? old.checkedOn : date, flags: fresh.flags };
+        out.sections[loc] = { ...sectionBody(fresh), checkedOn: same ? old.checkedOn : date };
       }
       newExtracts[id] = out;
     }

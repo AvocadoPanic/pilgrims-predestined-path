@@ -12,6 +12,8 @@ export const SOURCES = {
   sc: { label: 'Luther, Small Catechism', suffix: '' },
   inst: { label: 'Calvin, Institutes', suffix: '(Beveridge)' },
   'aug-pred': { label: 'Augustine, On the Predestination of the Saints', suffix: '(NPNF)' },
+  trent: { label: 'Council of Trent', suffix: '(Waterworth)' },
+  ccc: { label: 'Catechism of the Catholic Church', suffix: '' },
   bsb: { label: '', suffix: '(BSB)' },
 };
 
@@ -127,6 +129,33 @@ export const CITES = {
     loc: 'Acts 27:31',
     quote: 'But Paul said to the centurion and the soldiers, "Unless these men remain with the ship, you cannot be saved."',
   },
+  // Castle of Rome. The Reformed layer cites the Westminster Confession; WCF 25.6 is never cited (D-14).
+  'wcf-3.1': { src: 'wcf', loc: '3.1' },
+  'wcf-10.2': { src: 'wcf', loc: '10.2' },
+  'wcf-11.1': { src: 'wcf', loc: '11.1' },
+  'bsb-romans-5-1': {
+    src: 'bsb',
+    loc: 'Romans 5:1',
+    quote: 'Therefore, since we have been justified through faith, we have peace with God through our Lord Jesus Christ,',
+  },
+  // The Catholic side of the Castle of Rome comparison: the Council of Trent, Sixth Session, in Waterworth's 1848
+  // English. The Catechism of the Catholic Church is copyrighted, so it is cited by paragraph only and never quoted.
+  'trent-6-5': { src: 'trent', loc: 'Session VI, ch. V' },
+  'trent-6-7': { src: 'trent', loc: 'Session VI, ch. VII' },
+  'trent-6-8': { src: 'trent', loc: 'Session VI, ch. VIII' },
+  'trent-6-8-faith': {
+    src: 'trent',
+    loc: 'Session VI, ch. VIII',
+    quote: 'faith is the beginning of human salvation, the foundation, and the root of all Justification',
+  },
+  'trent-6-12': {
+    src: 'trent',
+    loc: 'Session VI, ch. XII',
+    quote: 'except by special revelation, it cannot be known whom God hath chosen unto Himself',
+  },
+  'trent-can-4': { src: 'trent', loc: 'Session VI, canon IV' },
+  'trent-can-17': { src: 'trent', loc: 'Session VI, canon XVII' },
+  'ccc-1037': { src: 'ccc', loc: '1037' },
 };
 
 // The text shown for one citation, for example "WCF 5.3" or "Acts 27:31 (BSB)". Never typed by hand on a card.
@@ -554,6 +583,90 @@ export const QUESTIONS = {
       discuss: 'What is something you would pray for and also work for?',
     },
     compare: null,
+    exceptions: {},
+  },
+  118: {
+    id: 'fixed.rome',
+    voice: 'plain',
+    tone: 'wry',
+    question: 'How do Reformed and Catholic Christians differ?',
+    quip: 'The moat is full of Latin. The drawbridge is full of good questions.',
+    answer:
+      'They agree that grace comes first, and that God does not predestine anyone to evil. They differ on how a sinner is made right with God and on how sure a believer can be. A good way to learn more is to ask a Catholic friend what they believe, in their own words.',
+    deeper: {
+      body: [
+        [
+          "Reformed and Catholic Christians share more than the old arguments suggest. Both say that salvation begins with God's grace. The Westminster Confession says that the effectual call is of his free and special grace alone, and does not rest on anything foreseen in man ",
+          { cite: 'wcf-10.2' },
+          '.',
+        ],
+        [
+          'Both also refuse to say that God predestines anyone to evil. The Confession says that God ordains whatever comes to pass, yet so that he is not the author of sin ',
+          { cite: 'wcf-3.1' },
+          '. In its chapter on providence it says that God, who is most holy and righteous, ',
+          { quote: 'wcf-5.4' },
+          '.',
+        ],
+        [
+          "The first difference is how a sinner is made right with God. The Confession says that God freely justifies those he effectually calls, not by putting righteousness into them but by pardoning their sins and counting them righteous, for Christ's sake alone ",
+          { cite: 'wcf-11.1' },
+          '. It adds that faith is the only instrument of this, though it is never alone in the person who has it, because it comes with the other saving graces and works by love ',
+          { cite: 'wcf-11.2' },
+          '.',
+        ],
+        [
+          'The second difference is how sure a believer can be. The Confession says that this certainty is not a bare conjecture but an infallible assurance of faith, founded on the promises of salvation, the inward evidence of grace and the witness of the Spirit ',
+          { cite: 'wcf-18.2' },
+          '. A true believer may wait long and struggle before reaching it, the Confession adds, but can attain it in the right use of ordinary means, without extraordinary revelation ',
+          { cite: 'wcf-18.3' },
+          '.',
+        ],
+        [
+          'There are other differences, such as in worship, and a game card cannot do them justice. The best way to understand what Catholic Christians believe is to hear it in their own words, which is why the comparison below quotes the Council of Trent.',
+        ],
+      ],
+      verse: 'bsb-romans-5-1',
+      discuss: 'Think of a friend whose family does things differently from yours. What could you ask them kindly, and what could you learn?',
+    },
+    compare: {
+      tradition: 'catholic',
+      body: [
+        [
+          "The Council of Trent was a general council of the Catholic Church in the 1500s. Its sixth session set out Catholic teaching on justification. The quotations below are the council's own words, in the English translation that J. Waterworth made in 1848.",
+        ],
+        [
+          "Catholic teaching puts grace first. Trent says that in adults the beginning of justification comes from the grace of God that goes before us, a call that comes without any merits on the person's part. A person is able to reject that grace, it adds, yet cannot move himself to justice in God's sight by his own free will, without the grace of God ",
+          { cite: 'trent-6-5' },
+          ". A canon of the same session says that the will, moved and excited by God, co-operates by assenting to his call in preparing itself for justification, and is not merely passive ",
+          { cite: 'trent-can-4' },
+          '.',
+        ],
+        [
+          'Trent also says that we are said to be justified by faith because ',
+          { quote: 'trent-6-8-faith' },
+          '. It adds that we are justified freely, because none of the things that come before justification, whether faith or works, merit the grace of justification itself ',
+          { cite: 'trent-6-8' },
+          ". Justification, in Trent's teaching, is not only the forgiveness of sins but also the sanctification and renewal of the inward man ",
+          { cite: 'trent-6-7' },
+          '.',
+        ],
+        [
+          'On being sure of your own salvation, Trent urges caution. No one in this mortal life ought to presume, about the secret mystery of predestination, to decide for certain that he is among the predestinate, it says, because ',
+          { quote: 'trent-6-12' },
+          '.',
+        ],
+        [
+          'Trent also addresses predestination to evil. Another canon condemns the teaching that those who are called but do not receive grace are, by the divine power, predestined to evil ',
+          { cite: 'trent-can-17' },
+          ". The Catechism of the Catholic Church, the Church's catechism today, says that God predestines no one to go to hell, and that this takes a deliberate turning away from God that lasts to the end ",
+          { cite: 'ccc-1037' },
+          '.',
+        ],
+        [
+          'So the two traditions stand together in saying that grace comes first and in refusing to say that God predestines anyone to evil. They part ways on how a sinner is made right with God and on how sure a believer can be. Those are longer conversations than a game card.',
+        ],
+      ],
+    },
     exceptions: {},
   },
 };

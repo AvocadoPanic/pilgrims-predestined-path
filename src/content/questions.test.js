@@ -1,5 +1,9 @@
 import { describe, it, expect } from 'vitest';
+import { createElement } from 'react';
+import { renderToString } from 'react-dom/server';
 import { QUESTIONS, CITES } from './questions.js';
+import { QUESTION_UI } from './copy.js';
+import { QuestionView } from '../QuestionCard.jsx';
 import { NAMED_IDX, DOT_IDX, SHORTCUT_IDX, LANDMARK_IDX } from '../game/board.js';
 import {
   words,
@@ -20,7 +24,7 @@ import { gradeRounded, READABILITY_MAX } from '../test-utils/readability.js';
 
 // The spaces that open a real card so far. Each batch plan extends this list; plan 04-13 replaces it with the
 // list derived from board.js, so that all 18 special spaces must have a record.
-const READY = [8, 24, 35, 42, 65, 74, 90, 98, 103, 108];
+const READY = [8, 24, 35, 42, 65, 74, 90, 98, 103, 108, 118];
 
 const BOARD_SPECIAL = [...NAMED_IDX, ...Object.keys(DOT_IDX).map(Number), ...Object.keys(SHORTCUT_IDX).map(Number), ...LANDMARK_IDX].sort((a, b) => a - b);
 
@@ -687,6 +691,77 @@ describe('the six character cards (QST-02, QST-10, D-05, D-11)', () => {
     const cited = idsIn(QUESTIONS[108]).map((id) => `${CITES[id].src} ${CITES[id].loc}`);
     expect(cited).toEqual(expect.arrayContaining(['wcf 3.8', 'dort I.14', 'dort III/IV.7']));
     expect(Object.values(CITES).filter((c) => c.src === 'inst' && c.loc.startsWith('III.21.'))).toEqual([]);
+  });
+});
+
+// The card as the player sees it with Go deeper open, rendered from props alone (the view is pure).
+const NOOP = () => {};
+function seen(at, shortcut) {
+  const props = { at, card: QUESTIONS[at], again: false, shortcut, revealed: true, deeperOpen: true, onReveal: NOOP, onToggleDeeper: NOOP, onContinue: NOOP };
+  return renderToString(createElement(QuestionView, props)).replace(/<!--[\s\S]*?-->/g, '');
+}
+
+describe('the Castle of Rome card (QST-06, ACC-08, D-13, D-14)', () => {
+  const card = QUESTIONS[118];
+  const segsOf = (body) => body.flat().filter((s) => typeof s === 'object');
+  const idOf = (s) => s.quote ?? s.cite;
+  const allText = (c) => JSON.stringify({ q: c.question, quip: c.quip, a: c.answer, d: c.deeper, c: c.compare });
+
+  it('compares the Catholic position with quotations from the Council of Trent, in the Waterworth translation', () => {
+    expect(card.compare.tradition).toBe('catholic');
+    const quoted = segsOf(card.compare.body).filter((s) => 'quote' in s);
+    expect(quoted.length).toBeGreaterThanOrEqual(1);
+    expect(quoted.length).toBeLessThanOrEqual(2);
+    for (const s of quoted) expect(CITES[s.quote].src, s.quote).toBe('trent');
+    const locs = segsOf(card.compare.body).filter((s) => CITES[idOf(s)].src === 'trent').map((s) => CITES[idOf(s)].loc);
+    expect(locs).toEqual(expect.arrayContaining(['Session VI, ch. XII', 'Session VI, canon XVII', 'Session VI, canon IV']));
+  });
+
+  it('cites the Catechism of the Catholic Church 1037 by reference only, and quotes nothing from it', () => {
+    const ccc = segsOf(card.compare.body).filter((s) => CITES[idOf(s)].src === 'ccc');
+    expect(ccc).toEqual([{ cite: 'ccc-1037' }]);
+    for (const c of Object.values(CITES).filter((x) => x.src === 'ccc')) expect(Object.hasOwn(c, 'quote')).toBe(false);
+  });
+
+  it('never cites WCF 25.6, and keeps the denylist words and the hell word out of the card', () => {
+    expect(Object.values(CITES).filter((c) => c.src === 'wcf' && c.loc === '25.6')).toEqual([]);
+    expect(fairnessOffenders(QUESTIONS).filter((l) => l.startsWith('space 118 '))).toEqual([]);
+    expect(card.quip).not.toMatch(/\bhell\b/i);
+    expect(card.answer).not.toMatch(/\bhell\b/i);
+  });
+
+  it('states the shared ground as well as the differences, in the Reformed layer and in the comparison', () => {
+    const reformed = card.deeper.body.flat().filter((s) => typeof s === 'string').join(' ');
+    const catholic = card.compare.body.flat().filter((s) => typeof s === 'string').join(' ');
+    expect(reformed).toContain('share more than the old arguments suggest');
+    expect(reformed).toContain('The first difference');
+    expect(reformed).toContain('The second difference');
+    expect(catholic).toContain('Catholic teaching puts grace first');
+    expect(catholic).toContain('stand together');
+    expect(catholic).toContain('part ways');
+  });
+
+  it('quotes no Luther and no Small Catechism, and stores no Catechism wording in its own text', () => {
+    const srcs = segsOf([...card.deeper.body, ...card.compare.body]).map((s) => CITES[idOf(s)].src);
+    expect(srcs).not.toContain('sc');
+    expect(srcs).not.toContain('fc');
+    expect(allText(card)).not.toMatch(/Luther/);
+  });
+
+  it('is plain, wry and a landmark: the shortcut note does not appear on it', () => {
+    expect(card.voice).toBe('plain');
+    expect(card.tone).toBe('wry');
+    const html = seen(118, false);
+    expect(html).toContain('Castle of Rome');
+    expect(html).toContain(QUESTION_UI.tradition.catholic);
+    expect(html).not.toContain(QUESTION_UI.shortcutNote);
+  });
+
+  it('opens the comparison after the Reformed explanation and before the verse', () => {
+    const html = seen(118, false);
+    const at = (s) => html.indexOf(s);
+    expect(at(QUESTION_UI.tradition.catholic)).toBeGreaterThan(at('The second difference'));
+    expect(at(QUESTION_UI.tradition.catholic)).toBeLessThan(at(CITES[card.deeper.verse].quote));
   });
 });
 

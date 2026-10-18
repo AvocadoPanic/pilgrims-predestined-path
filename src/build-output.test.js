@@ -188,6 +188,12 @@ describe('copy guard in the build output', () => {
     for (const [id, ex] of Object.entries(extracts)) {
       for (const [loc, s] of Object.entries(ex.sections)) {
         sections += 1;
+        if (s.referenceOnly === true) {
+          // A copyrighted work is a reference-only record: no text is stored, so there is none to find in the bundle.
+          expect(s.text, `${id} ${loc} reference-only record stores text`).toBeUndefined();
+          for (const text of built) expect(text.includes(s.url), `${id} ${loc} url in the bundle`).toBe(false);
+          continue;
+        }
         if (quotes.has(fold(s.text))) continue; // a whole verse is shipped on purpose (D-08)
         const head = fold(s.text).slice(0, 60);
         for (const text of built) expect(text.includes(head), `${id} ${loc} text in the bundle`).toBe(false);

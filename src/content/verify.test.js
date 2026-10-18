@@ -108,9 +108,44 @@ describe('every shipped quotation and citation is verified (ACC-01, ACC-02, ACC-
     expect(misattributionOffenders(ctx, copyStrings)).toEqual([]);
   });
 
-  it('the real content has Westminster, Heidelberg, Dort, Formula of Concord, Small Catechism, Calvin and BSB cites, so V5 really checked something', () => {
+  it('the real content has Westminster, Heidelberg, Dort, Formula of Concord, Small Catechism, Calvin, Augustine, Trent, the Catechism and BSB cites, so V5 really checked something', () => {
     const srcs = new Set(Object.values(CITES).map((c) => c.src));
-    expect([...srcs].sort()).toEqual(['aug-pred', 'bsb', 'dort', 'fc', 'hc', 'inst', 'sc', 'wcf']);
+    expect([...srcs].sort()).toEqual(['aug-pred', 'bsb', 'ccc', 'dort', 'fc', 'hc', 'inst', 'sc', 'trent', 'wcf']);
+  });
+
+  it('the Council of Trent is quoted from Waterworth (1848) on the Hanover page, with its known answers in place (ACC-03)', () => {
+    const reg = loaded.registry.trent;
+    expect(new URL(reg.url).hostname).toBe('history.hanover.edu');
+    expect(reg.translator).toBe('J. Waterworth');
+    expect(reg.edition).toContain('1848');
+    expect(reg.rights).toBe('public-domain');
+    const trent = Object.entries(CITES).filter(([, c]) => c.src === 'trent' && Object.hasOwn(c, 'quote'));
+    expect(trent.length).toBeGreaterThan(0);
+    for (const [id, c] of trent) expect(matchQuote(c.quote, sectionOf(loaded, 'trent', c.loc).text).ok, id).toBe(true);
+    const known = [
+      ['Session VI, ch. XII', 'except by special revelation, it cannot be known whom God hath chosen unto Himself'],
+      ['Session VI, canon XVII', 'predestined unto evil'],
+      ['Session VI, canon IV', 'moved and excited by God'],
+    ];
+    for (const [loc, run] of known) expect(matchQuote(run, sectionOf(loaded, 'trent', loc).text).ok, loc).toBe(true);
+    // No page marker and no heading is left inside a section.
+    for (const [, s] of Object.entries(loaded.extracts.trent.sections)) expect(s.text).not.toMatch(/\[Page \d+\]/);
+  });
+
+  it('the Catechism of the Catholic Church is copyrighted and cited by reference only: no quote, no stored text (Pitfall 8)', () => {
+    expect(loaded.registry.ccc.rights).toBe('copyrighted');
+    expect(referenceOnlyOffenders(CITES, 'ccc')).toEqual([]);
+    expect(Object.values(CITES).filter((c) => c.src === 'ccc').length).toBeGreaterThan(0);
+    const sections = Object.entries(loaded.extracts.ccc.sections);
+    expect(sections.length).toBeGreaterThan(0);
+    for (const [loc, s] of sections) {
+      expect(s.referenceOnly, loc).toBe(true);
+      expect(Object.hasOwn(s, 'text'), loc).toBe(false);
+      expect(Object.keys(s).sort(), loc).toEqual(['checkedOn', 'flags', 'note', 'referenceOnly', 'url']);
+    }
+    // Negative control: a quote added to a Catechism cite is reported by name.
+    const doctored = { ...CITES, 'ccc-1037': { ...CITES['ccc-1037'], quote: 'any words at all' } };
+    expect(referenceOnlyOffenders(doctored, 'ccc')).toEqual(['ccc-1037: a "ccc" cite may not carry a quote']);
   });
 
   it('Luther is cited by reference only: no Small Catechism cite carries a quote (ACC-03, Pitfall 7)', () => {
@@ -243,12 +278,36 @@ describe('negative controls: every check fails on the mistake it exists to catch
 
   it('V1 catches a label that no longer matches SOURCES, and a cite with no registry entry', () => {
     expect(names(registryOffenders(doctor((x) => (x.registry.wcf.label = 'Westminster'))), 'wcf')).toBe(true);
-    expect(names(registryOffenders(doctor((x) => (x.cites['trent-1'] = { src: 'trent', loc: 'VI.1' }))), 'trent-1')).toBe(true);
+    expect(names(registryOffenders(doctor((x) => (x.cites['nosuch-1'] = { src: 'nosuch', loc: '1' }))), 'nosuch-1')).toBe(true);
   });
 
   it('V4 catches a quote on a source marked copyrighted', () => {
     const c = doctor((x) => (x.registry.inst.rights = 'copyrighted'));
     expect(names(rightsOffenders(c), 'inst-III.20.3')).toBe(true);
+  });
+
+  it('V2 refuses stored text on a copyrighted source and a reference-only record on a public-domain one (Pitfall 8)', () => {
+    // The Catechism is copyrighted: a section that stores any text, or that is not marked reference only, is an offender.
+    expect(names(sectionOffenders(doctor((x) => (x.extracts.ccc.sections['1037'].text = 'any words at all'))), 'ccc-1037')).toBe(true);
+    expect(names(sectionOffenders(doctor((x) => delete x.extracts.ccc.sections['1037'].referenceOnly)), 'ccc-1037')).toBe(true);
+    expect(names(sectionOffenders(doctor((x) => (x.extracts.ccc.sections['1037'].referenceOnly = 'yes'))), 'ccc-1037')).toBe(true);
+    // A reference-only record needs an https address and a note.
+    expect(names(sectionOffenders(doctor((x) => delete x.extracts.ccc.sections['1037'].url)), 'ccc-1037')).toBe(true);
+    expect(names(sectionOffenders(doctor((x) => (x.extracts.ccc.sections['1037'].url = 'http://example.org/'))), 'ccc-1037')).toBe(true);
+    expect(names(sectionOffenders(doctor((x) => (x.extracts.ccc.sections['1037'].note = ' '))), 'ccc-1037')).toBe(true);
+    // A public-domain source keeps its text: a reference-only record there is refused.
+    const flipped = doctor((x) => {
+      x.extracts.wcf.sections['5.3'] = { referenceOnly: true, url: 'https://example.org/', note: 'n', checkedOn: '2026-10-18', flags: [] };
+    });
+    expect(names(sectionOffenders(flipped), 'wcf-5.3')).toBe(true);
+    // The real Catechism record passes.
+    expect(sectionOffenders(ctx).filter((l) => l.includes('ccc'))).toEqual([]);
+  });
+
+  it('V4 catches a quotation from the Catechism, and V5 catches a Trent registry entry that names another edition', () => {
+    expect(names(rightsOffenders(doctor((x) => (x.cites['ccc-1037'].quote = 'any words at all'))), 'ccc-1037')).toBe(true);
+    expect(names(editionOffenders(doctor((x) => (x.registry.trent.edition = 'A modern paraphrase'))), 'trent')).toBe(true);
+    expect(names(editionOffenders(doctor((x) => (x.registry.ccc.work = 'A study guide'))), 'ccc')).toBe(true);
   });
 
   it('V5 catches an American-alteration section and a cite of WCF 25.6', () => {

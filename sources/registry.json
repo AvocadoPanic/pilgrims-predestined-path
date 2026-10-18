@@ -31,6 +31,22 @@
     "work": "Berean Standard Bible",
     "year": 2023
   },
+  "ccc": {
+    "edition": "English text published on vatican.va (Libreria Editrice Vaticana); the page names no edition year, so the year recorded is that of the Catechism's promulgation. Cited by paragraph number only",
+    "extractor": "ccc-ref-v1",
+    "fold": "fold-v1",
+    "label": "Catechism of the Catholic Church",
+    "notes": "Reference only. Copyright (c) Libreria Editrice Vaticana. The page for Part One, Section Two, Chapter Three, Article 12, IV is downloaded to confirm that paragraph 1037 is on it, and its hash and size are recorded. No text of the Catechism is stored in the repository, quoted on a card, or written into any note. A card may paraphrase paragraph 1037 and cite it; the user compares the paraphrase with the printed page at sign-off.",
+    "rawBytes": 113147,
+    "rawSha256": "6c2fdf586c3054b21d365219a88857f66da49c49deef7f62fd0213684ceb14c3",
+    "retrievedOn": "2026-10-18",
+    "rights": "copyrighted",
+    "suffix": "",
+    "translator": "Not applicable: a reference-only record, no text is stored",
+    "url": "https://www.vatican.va/content/catechism/en/part_one/section_two/chapter_three/article_12/iv_hell.html",
+    "work": "Catechism of the Catholic Church",
+    "year": 1992
+  },
   "dort": {
     "edition": "English text of 1618-19 as held by the Reformed (Dutch) Church in America, appended by Philip Schaff to the Latin text in The Creeds of Christendom, vol. III (1877), CCEL; the positive articles only, in the abridged form that church uses",
     "extractor": "dort-thml-v1",
@@ -110,6 +126,22 @@
     "url": "https://www.ccel.org/ccel/s/schaff/creeds3.xml",
     "work": "Luther's Small Catechism",
     "year": 1529
+  },
+  "trent": {
+    "edition": "The Canons and Decrees of the Sacred and Oecumenical Council of Trent, translated by J. Waterworth (London: Dolman, 1848), pp. 30-53, as scanned by Hanover College students in 1995 for the Hanover Historical Texts Project; the Sixth Session only",
+    "extractor": "trent-html-v1",
+    "fold": "fold-v1",
+    "label": "Council of Trent",
+    "notes": "Hanover page ct06.html, which names the translator and the edition and keeps Waterworth's page numbers in brackets. One file holds both the decree chapters and the canons, so there is a single id. The decree on justification has chapters I to XVI and then canons I to XXXIII; the Decree on Reformation that follows is not read. Locators read \"Session VI, ch. XII\" and \"Session VI, canon XVII\". The page-number markers such as [Page 40] are dropped, and a word split across a page break is joined. The scan has a few typographical slips (for example \"lf\" for \"If\" in canon XXIII, and \"saith,that\" in canon XXXIII); a quotation must avoid them.",
+    "rawBytes": 45584,
+    "rawSha256": "f5da06b527fbfc3de3bf7caae4d098a41d9b53119fe95fa933ca8660ab97a545",
+    "retrievedOn": "2026-10-18",
+    "rights": "public-domain",
+    "suffix": "(Waterworth)",
+    "translator": "J. Waterworth",
+    "url": "https://history.hanover.edu/texts/trent/ct06.html",
+    "work": "The Council of Trent, Sixth Session (the Decree on Justification and its canons)",
+    "year": 1547
   },
   "wcf": {
     "edition": "English text of the 1647 second edition (\"The Humble Advice of the Assembly of Divines\", Edinburgh, Evan Tyler, 1647), spelling and punctuation modernized, in Philip Schaff, The Creeds of Christendom, vol. III (1877), CCEL",
