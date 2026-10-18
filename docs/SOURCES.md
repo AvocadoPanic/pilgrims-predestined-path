@@ -71,4 +71,15 @@ If V3 reports that words are not in the cited section, do not loosen the check a
 
 ## Sign-off sheets
 
-Plan 04-04 adds a "Sign-off sheets" section here once the generator exists.
+Funny and correct is a human judgment, so every batch of cards is reviewed by the user on a sheet before it is signed off. `scripts/signoff.mjs` prints the sheet from the modules the app ships, so what the user approves is what ships.
+
+```
+node scripts/signoff.mjs <batch>            # create the sheet, or refresh its generated part
+node scripts/signoff.mjs <batch> --check    # exit 1 with "out of date" when the committed sheet differs from the data
+```
+
+- The batches are defined in `BATCHES` at the top of the script. `tracer` is the Sea of Providence card; the trap, character and place batches are added by the plans that write those cards.
+- A sheet is saved in the phase folder, for example `.planning/phases/04-hard-questions-on-the-special-spaces/04-SIGNOFF-1-tracer.md`. For every card it prints each layer as players see it, the reading-level score of the quip and the plain answer beside the limit of 8.0 and any recorded exception, every quotation next to the whole section it comes from with the matched words in bold, every paraphrase paragraph next to the whole text of each section it cites, the Bible verse, the discussion prompt, the automatic checks, the questions for the user, and a link to a seeded game that reaches the first card of the batch in the fewest draws.
+- The generated part sits between `<!-- signoff:generated:start -->` and `<!-- signoff:generated:end -->`. The title above, and the "Your reply" heading and `Status:` line below, are written once and never rewritten, so the user's reply and approval stay put when the sheet is refreshed.
+- The user's reply is pasted under "Your reply" at sign-off. An approved reading-level exception or tone allowance is then written onto the card in `src/content/questions.js` with the reason and the date of approval, and the `Status:` line changes from `awaiting sign-off` to `approved`.
+- Run `node scripts/signoff.mjs <batch> --check` before a sign-off is offered, and again after any edit to the card, the copy module or `sources/`. If it says "out of date", run the command without `--check` and read the changed sheet.
