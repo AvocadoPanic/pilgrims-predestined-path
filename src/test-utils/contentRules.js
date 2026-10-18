@@ -122,3 +122,8 @@ export function shapeOffenders(questions, cites) {
   }
   return out.sort();
 }
+
+// Placeholder for the RED commit of plan 04-04 Task 1; the real rule arrives in the next commit.
+export function readabilityOffenders() {
+  return [];
+}

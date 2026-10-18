@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { QUESTIONS, CITES } from './questions.js';
 import { NAMED_IDX, DOT_IDX, SHORTCUT_IDX, LANDMARK_IDX } from '../game/board.js';
-import { words, sentences, shapeOffenders } from '../test-utils/contentRules.js';
+import { words, sentences, shapeOffenders, readabilityOffenders } from '../test-utils/contentRules.js';
+import { gradeRounded, READABILITY_MAX } from '../test-utils/readability.js';
 
 // The spaces that open a real card so far. Each batch plan extends this list; plan 04-13 replaces it with the
 // list derived from board.js, so that all 18 special spaces must have a record.
@@ -150,6 +151,116 @@ describe('negative controls: each rule fails on the mistake it exists to catch',
 
   it('a card keyed by something other than a whole number is reported', () => {
     expect(doctored((q) => (q.sea = structuredClone(q[103]))).join('\n')).toContain('space sea key');
+  });
+});
+
+// A line that is far above grade 8 for any counter, used to build the controls below.
+const HARD = 'Predestination, sanctification and justification are interrelated soteriological categories within systematic theology.';
+const APPROVED = { why: 'long domain words', approvedOn: '2026-10-18' };
+
+// Runs the reading-level rule on a deep copy that the callback has edited.
+function readingList(edit) {
+  const questions = structuredClone(QUESTIONS);
+  edit(questions);
+  return readabilityOffenders(questions);
+}
+
+describe('the reading-level gate (ACC-07, D-17)', () => {
+  it('every written card passes', () => {
+    expect(readabilityOffenders(QUESTIONS)).toEqual([]);
+  });
+
+  it('the tracer card is under the limit with no exception', () => {
+    expect(gradeRounded(QUESTIONS[103].quip)).toBeLessThanOrEqual(READABILITY_MAX);
+    expect(gradeRounded(QUESTIONS[103].answer)).toBeLessThanOrEqual(READABILITY_MAX);
+    expect(QUESTIONS[103].exceptions.readability).toBeUndefined();
+  });
+
+  it('an empty set of cards is itself an offender', () => {
+    expect(readabilityOffenders({})).toEqual(['questions: there are no cards to check']);
+  });
+
+  it('the control text really is above the limit', () => {
+    expect(gradeRounded(HARD)).toBeGreaterThan(READABILITY_MAX);
+  });
+
+  it('an answer above the limit with no exception is reported with its score', () => {
+    const list = readingList((q) => (q[103].answer = HARD));
+    expect(list).toHaveLength(1);
+    expect(list[0]).toContain('space 103 answer');
+    expect(list[0]).toContain(String(gradeRounded(HARD)));
+    expect(list[0]).toContain('8');
+  });
+
+  it('a quip above the limit with no exception is reported on the quip', () => {
+    const list = readingList((q) => (q[103].quip = HARD));
+    expect(list).toHaveLength(1);
+    expect(list[0]).toContain('space 103 quip');
+  });
+
+  it('an approved exception that covers the score lets the line pass', () => {
+    const allow = gradeRounded(HARD);
+    const list = readingList((q) => {
+      q[103].answer = HARD;
+      q[103].exceptions = { readability: { answer: { allow, ...APPROVED } } };
+    });
+    expect(list).toEqual([]);
+  });
+
+  it('an exception whose approval date is null, missing or not an ISO date is reported', () => {
+    for (const approvedOn of [null, undefined, '', '18/10/2026', '2026-13-40', 20261018]) {
+      const list = readingList((q) => {
+        q[103].answer = HARD;
+        q[103].exceptions = { readability: { answer: { allow: gradeRounded(HARD), why: 'long domain words', approvedOn } } };
+      });
+      expect(list.join('\n'), String(approvedOn)).toContain('space 103 answer');
+      expect(list.join('\n'), String(approvedOn)).toContain('approvedOn');
+    }
+  });
+
+  it('an exception with no reason, or with an allowance that is not a number, is reported', () => {
+    const noWhy = readingList((q) => {
+      q[103].answer = HARD;
+      q[103].exceptions = { readability: { answer: { allow: gradeRounded(HARD), why: '  ', approvedOn: '2026-10-18' } } };
+    });
+    expect(noWhy.join('\n')).toContain('why');
+    const noAllow = readingList((q) => {
+      q[103].answer = HARD;
+      q[103].exceptions = { readability: { answer: { allow: '9', why: 'x', approvedOn: '2026-10-18' } } };
+    });
+    expect(noAllow.join('\n')).toContain('allow');
+  });
+
+  it('a stale exception on a line at or below the limit is reported', () => {
+    const list = readingList((q) => (q[103].exceptions = { readability: { answer: { allow: 9.5, ...APPROVED } } }));
+    expect(list).toHaveLength(1);
+    expect(list[0]).toContain('space 103 answer');
+    expect(list[0]).toContain('stale');
+  });
+
+  it('a line above its recorded allowance is reported', () => {
+    const allow = gradeRounded(HARD) - 0.5;
+    const list = readingList((q) => {
+      q[103].answer = HARD;
+      q[103].exceptions = { readability: { answer: { allow, ...APPROVED } } };
+    });
+    expect(list).toHaveLength(1);
+    expect(list[0]).toContain('space 103 answer');
+    expect(list[0]).toContain('allow');
+  });
+
+  it('an exception for a field the gate does not read is reported', () => {
+    const list = readingList((q) => (q[103].exceptions = { readability: { anwser: { allow: 9, ...APPROVED } } }));
+    expect(list.join('\n')).toContain('anwser');
+  });
+
+  it('the offender list is sorted', () => {
+    const list = readingList((q) => {
+      q[103].quip = HARD;
+      q[103].answer = HARD;
+    });
+    expect(list).toHaveLength(2);
+    expect(list).toEqual([...list].sort());
   });
 });
 
