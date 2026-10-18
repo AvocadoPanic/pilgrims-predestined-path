@@ -6,6 +6,7 @@
 // The words and sentences of a text are counted in readability.js, which the reading-level rule below also
 // uses; they are re-exported here so the shape rule and its tests keep one import path.
 import { words, sentences, gradeRounded, READABILITY_MAX } from './readability.js';
+import { BANNED_PHRASES, normalize } from './bannedPhrases.js';
 export { words, sentences };
 
 const VOICE_NAMES = ['plain', 'first-person', 'narrated'];
@@ -183,32 +184,292 @@ export function readabilityOffenders(questions) {
   return out.sort();
 }
 
-/* ═══════════════════ tone, voice, fairness and comparison (placeholders for the RED commit) ═══════════════════ */
+/* ═══════════════════ tone, voice, fairness and comparison ═══════════════════ */
 
-export const VOICES = {};
-export const WARM = [];
-export const COMPARE_HOMES = {};
-export const SATIRE_WORDS = /(?!)/;
-export const HEAVY_WORDS = /(?!)/;
-export const CATHOLIC_DENY = /(?!)/;
-export const CASTLE_EXTRA = /(?!)/;
-export const TRADITION_SOURCES = {};
+// All of these are cheap lexical checks. They make the human review at each sign-off short and focused; they do
+// not replace it. A word list proves only that those words are absent (RESEARCH assumption A2).
 
-export function toneOffenders() {
-  return [];
+// Who speaks on each special space (QST-10, D-12). A space that is not listed is plain.
+export const VOICES = { 8: 'first-person', 90: 'first-person', 108: 'first-person', 24: 'narrated', 42: 'narrated', 74: 'narrated' };
+// The three trap spaces, which must read warm (ACC-07, Pitfall 17).
+export const WARM = [35, 65, 98];
+// The only spaces that carry a comparison block, and the tradition each one states (QST-06, D-13).
+export const COMPARE_HOMES = { 118: 'catholic', 42: 'lutheran', 85: 'arminian' };
+// Each tradition's own sources, by registry id. trent-canons is listed now so the Trent chapters and canons can
+// be split across two registry ids later without editing this file; an unused id is harmless.
+export const TRADITION_SOURCES = { catholic: ['trent', 'trent-canons', 'ccc'], lutheran: ['fc', 'sc'], arminian: ['remon'] };
+
+export const SATIRE_WORDS = /\b(cage\w*|smug\w*|lecture\w*|stoic\w*|surprise part(?:y|ies))\b/gi;
+export const HEAVY_WORDS = /\b(hell|damn\w*|doom\w*|burn\w*|torment\w*|perish\w*|kill\w*|suicid\w*|abus\w*)\b/gi;
+export const CATHOLIC_DENY = /\b(mass|masses|eucharist\w*|mary|marian|pope\w*|papa\w*|papist\w*|romanist\w*|antichrist\w*|idolat\w*|whore\w*|inquisition\w*)\b/gi;
+export const CASTLE_EXTRA = /\b(purgator\w*|indulgence\w*)\b/gi;
+
+const CASTLE = 118;
+const ALL_TRADITION_SOURCES = new Set(Object.values(TRADITION_SOURCES).flat());
+// An opening single quote: one that follows a space, an opening bracket, a double quote or a dash, or the curly form.
+const OPENING_SINGLE_QUOTE = new RegExp('(^|[\\s([{"-])\'(?=[A-Za-z0-9])|' + String.fromCharCode(0x2018));
+
+const hitsOf = (re, text) => [...String(text).matchAll(re)].map((m) => m[0].toLowerCase());
+const unique = (list) => [...new Set(list)];
+
+// null when there is something to check, else the list to return.
+function noCards(questions) {
+  if (!isObject(questions)) return ['questions: QUESTIONS is not an object'];
+  if (Object.keys(questions).length === 0) return ['questions: there are no cards to check'];
+  return null;
 }
-export function fairnessOffenders() {
-  return [];
+
+// The paragraphs of one body of a card, as { where, segs }. A body that is not a list has none.
+function paragraphsOf(card, name) {
+  const body = name === 'compare' ? card.compare?.body : card.deeper?.body;
+  if (!Array.isArray(body)) return [];
+  return body.map((para, i) => ({ where: `${name === 'compare' ? 'compare' : 'deeper'}.body[${i}]`, segs: Array.isArray(para) ? para : [para] }));
 }
-export function voiceOffenders() {
-  return [];
+
+// Every plain string a card shows, as { where, text }: question, quip, answer, discussion prompt, plain segments.
+function plainStrings(card) {
+  const out = [];
+  const add = (where, v) => {
+    if (typeof v === 'string') out.push({ where, text: v });
+  };
+  add('question', card.question);
+  add('quip', card.quip);
+  add('answer', card.answer);
+  add('deeper.discuss', card.deeper?.discuss);
+  for (const name of ['deeper', 'compare']) for (const p of paragraphsOf(card, name)) p.segs.forEach((s, j) => add(`${p.where}.${j}`, s));
+  return out;
 }
-export function compareOffenders() {
-  return [];
+
+// The cite id and kind of a { cite } or { quote } segment, or null.
+function refOf(seg) {
+  if (!isObject(seg)) return null;
+  if (typeof seg.quote === 'string') return { kind: 'quote', id: seg.quote };
+  if (typeof seg.cite === 'string') return { kind: 'cite', id: seg.cite };
+  return null;
 }
-export function quoteCountOffenders() {
-  return [];
+
+/* tone ------------------------------------------------------------ */
+
+// The valid entries of exceptions.tone.allow as a set of "field:word", reporting the invalid ones through bad().
+function allowedWords(card, bad) {
+  const list = card.exceptions?.tone?.allow;
+  const allowed = new Set();
+  if (list === undefined) return allowed;
+  if (!Array.isArray(list)) {
+    bad('exceptions.tone.allow', 'must be a list of { word, field, why, approvedOn }');
+    return allowed;
+  }
+  list.forEach((a, i) => {
+    const where = `exceptions.tone.allow[${i}]`;
+    if (!isObject(a)) return bad(where, 'must be { word, field, why, approvedOn }');
+    const word = typeof a.word === 'string' ? a.word.trim().toLowerCase() : '';
+    let valid = true;
+    if (!word) {
+      bad(where, 'needs a word');
+      valid = false;
+    }
+    if (!GATED_FIELDS.includes(a.field)) {
+      bad(where, `field must be quip or answer (${JSON.stringify(a.field)})`);
+      valid = false;
+    }
+    if (!nonEmptyString(a.why)) {
+      bad(where, `allowance for "${word}" needs a why`);
+      valid = false;
+    }
+    if (!isIsoDate(a.approvedOn)) {
+      bad(where, `allowance for "${word}" needs approvedOn, the ISO date the user approved it (${JSON.stringify(a.approvedOn)})`);
+      valid = false;
+    }
+    if (valid) allowed.add(`${a.field}:${word}`);
+  });
+  return allowed;
 }
-export function retiredPhraseOffenders() {
-  return [];
+
+// Trap cards read warm; a warm quip has no exclamation mark and no satire word; a heavy-topic word in any quip or
+// plain answer needs an allowance the user approved at sign-off (ACC-07, Pitfall 17).
+export function toneOffenders(questions) {
+  const stop = noCards(questions);
+  if (stop) return stop;
+  const out = [];
+  for (const k of cardKeysOf(questions)) {
+    const card = questions[k];
+    if (!isObject(card)) continue;
+    const bad = (field, why) => out.push(`space ${k} ${field}: ${why}`);
+    const trap = WARM.includes(Number(k));
+    if (trap && card.tone !== 'warm') bad('tone', `a trap card must be warm (found ${JSON.stringify(card.tone)})`);
+    if ((trap || card.tone === 'warm') && typeof card.quip === 'string') {
+      if (card.quip.includes('!')) bad('quip', 'a warm quip may not use an exclamation mark');
+      for (const w of unique(hitsOf(SATIRE_WORDS, card.quip))) bad('quip', `a warm quip may not use the satire word "${w}"`);
+    }
+    const allowed = allowedWords(card, bad);
+    for (const field of GATED_FIELDS) {
+      if (typeof card[field] !== 'string') continue;
+      for (const w of unique(hitsOf(HEAVY_WORDS, card[field]))) {
+        if (!allowed.has(`${field}:${w}`)) bad(field, `heavy-topic word "${w}" needs a tone allowance the user approved`);
+      }
+    }
+  }
+  return out.sort();
+}
+
+/* fairness -------------------------------------------------------- */
+
+// No card string, in any layer, uses a word on the Catholic denylist; the Castle of Rome quip and answer also avoid
+// purgatory and indulgences (ACC-08, D-14).
+export function fairnessOffenders(questions) {
+  const stop = noCards(questions);
+  if (stop) return stop;
+  const out = [];
+  for (const k of cardKeysOf(questions)) {
+    const card = questions[k];
+    if (!isObject(card)) continue;
+    const bad = (field, why) => out.push(`space ${k} ${field}: ${why}`);
+    for (const s of plainStrings(card)) {
+      for (const w of unique(hitsOf(CATHOLIC_DENY, s.text))) bad(s.where, `"${w}" is on the Catholic denylist (ACC-08)`);
+    }
+    if (Number(k) === CASTLE || card.compare?.tradition === 'catholic') {
+      for (const field of GATED_FIELDS) {
+        if (typeof card[field] !== 'string') continue;
+        for (const w of unique(hitsOf(CASTLE_EXTRA, card[field]))) bad(field, `"${w}" may not appear in the Castle of Rome quip or answer`);
+      }
+    }
+  }
+  return out.sort();
+}
+
+/* voice ----------------------------------------------------------- */
+
+// Each card speaks in its fixed voice, and a narrated card carries no single-quoted span: any words in quotation
+// marks on it must be a verified { quote } segment (QST-10, D-12).
+export function voiceOffenders(questions) {
+  const stop = noCards(questions);
+  if (stop) return stop;
+  const out = [];
+  for (const k of cardKeysOf(questions)) {
+    const card = questions[k];
+    if (!isObject(card)) continue;
+    const bad = (field, why) => out.push(`space ${k} ${field}: ${why}`);
+    const expected = Object.hasOwn(VOICES, k) ? VOICES[k] : 'plain';
+    if (card.voice !== expected) bad('voice', `expected ${expected}, found ${JSON.stringify(card.voice)}`);
+    if (card.voice === 'narrated' || expected === 'narrated') {
+      for (const s of plainStrings(card)) {
+        if (OPENING_SINGLE_QUOTE.test(s.text)) bad(s.where, 'a narrated card may not hold an opening single quote; real words go in a { quote } segment');
+      }
+    }
+  }
+  return out.sort();
+}
+
+/* comparison blocks ------------------------------------------------ */
+
+// A comparison block sits only on its home space, states that home's tradition, uses only that tradition's own
+// sources plus Scripture, and carries one or two quotations from them. Those sources are cited nowhere else
+// (QST-06, D-13). cites is CITES.
+export function compareOffenders(questions, cites = {}) {
+  const stop = noCards(questions);
+  if (stop) return stop;
+  const out = [];
+  const srcOf = (id) => (isObject(cites) && isObject(cites[id]) ? cites[id].src : undefined);
+  const homes = Object.keys(COMPARE_HOMES).sort((a, b) => Number(a) - Number(b)).join(', ');
+  for (const k of cardKeysOf(questions)) {
+    const card = questions[k];
+    if (!isObject(card)) continue;
+    const bad = (field, why) => out.push(`space ${k} ${field}: ${why}`);
+
+    // A tradition's source cited in the Reformed layers, including the full-verse block.
+    for (const p of paragraphsOf(card, 'deeper')) {
+      p.segs.forEach((seg, j) => {
+        const ref = refOf(seg);
+        const src = ref && srcOf(ref.id);
+        if (src && ALL_TRADITION_SOURCES.has(src)) bad(`${p.where}.${j}`, `${ref.id} is from "${src}", a source for a comparison block; it may be cited only there`);
+      });
+    }
+    const verseSrc = srcOf(card.deeper?.verse);
+    if (verseSrc && ALL_TRADITION_SOURCES.has(verseSrc)) bad('deeper.verse', `the verse block is from "${verseSrc}", a source for a comparison block`);
+
+    const cmp = card.compare;
+    if (cmp === null || cmp === undefined) continue;
+    if (!Object.hasOwn(COMPARE_HOMES, k)) {
+      bad('compare', `no comparison block belongs on this space; the homes are ${homes}`);
+      continue;
+    }
+    if (!isObject(cmp)) {
+      bad('compare', 'must be null or { tradition, body }');
+      continue;
+    }
+    const home = COMPARE_HOMES[k];
+    if (cmp.tradition !== home) bad('compare.tradition', `this space is the home of the ${home} block (found ${JSON.stringify(cmp.tradition)})`);
+    const tradition = Object.hasOwn(TRADITION_SOURCES, cmp.tradition) ? cmp.tradition : home;
+    const own = TRADITION_SOURCES[tradition];
+    if (!Array.isArray(cmp.body)) {
+      bad('compare.body', 'is not a list of paragraphs');
+      continue;
+    }
+    let quotations = 0;
+    for (const p of paragraphsOf(card, 'compare')) {
+      p.segs.forEach((seg, j) => {
+        const ref = refOf(seg);
+        if (!ref) return; // a string, or a malformed segment, which the shape rule reports
+        const src = srcOf(ref.id);
+        if (src === undefined || src === 'bsb') return; // Scripture is allowed as a reference and is not a tradition quotation
+        if (!own.includes(src)) {
+          bad(`${p.where}.${j}`, `${ref.id} is from "${src}", which is neither a ${tradition} source nor Scripture`);
+          return;
+        }
+        if (ref.kind === 'quote' && typeof cites[ref.id].quote === 'string') quotations += 1;
+      });
+    }
+    if (quotations < 1 || quotations > 2) bad('compare.body', `${quotations} quotation${quotations === 1 ? '' : 's'} from the ${tradition} sources, it needs one or two`);
+  }
+  return out.sort();
+}
+
+/* quotation count in the Reformed layer ----------------------------- */
+
+// Go deeper quotes one or two short phrases from a confession or theologian. The full Bible verse is separate
+// (card.deeper.verse), and a Scripture quotation inside the body is not counted (D-07, D-08).
+export function quoteCountOffenders(questions, cites = {}) {
+  const stop = noCards(questions);
+  if (stop) return stop;
+  const out = [];
+  for (const k of cardKeysOf(questions)) {
+    const card = questions[k];
+    if (!isObject(card)) continue;
+    let n = 0;
+    for (const p of paragraphsOf(card, 'deeper')) {
+      for (const seg of p.segs) {
+        const ref = refOf(seg);
+        const rec = ref && ref.kind === 'quote' && isObject(cites) ? cites[ref.id] : null;
+        if (isObject(rec) && typeof rec.quote === 'string' && rec.src !== 'bsb') n += 1;
+      }
+    }
+    if (n < 1 || n > 2) out.push(`space ${k} deeper.body: ${n} quotation${n === 1 ? '' : 's'} from a confession or theologian, it needs one or two`);
+  }
+  return out.sort();
+}
+
+/* retired phrases --------------------------------------------------- */
+
+// Card text and cite quotes pass the same retired-phrase list as the copy module, the source files and the bundle
+// (RESEARCH Pitfall 4). Both sides are normalized first, so case, curly quotes and spacing do not hide a phrase.
+export function retiredPhraseOffenders(questions, cites = {}) {
+  const stop = noCards(questions);
+  if (stop) return stop;
+  const out = [];
+  const found = (text) => {
+    const n = normalize(text);
+    return BANNED_PHRASES.filter((p) => n.includes(p));
+  };
+  for (const k of cardKeysOf(questions)) {
+    const card = questions[k];
+    if (!isObject(card)) continue;
+    for (const s of plainStrings(card)) for (const p of found(s.text)) out.push(`space ${k} ${s.where}: holds the retired phrase "${p}"`);
+  }
+  if (isObject(cites)) {
+    for (const id of Object.keys(cites).sort()) {
+      const q = cites[id]?.quote;
+      if (typeof q === 'string') for (const p of found(q)) out.push(`cite ${id}: the quote holds the retired phrase "${p}"`);
+    }
+  }
+  return out.sort();
 }

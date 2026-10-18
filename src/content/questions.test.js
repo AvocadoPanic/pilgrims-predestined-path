@@ -352,7 +352,7 @@ describe('tone: warm traps and heavy topics (ACC-07)', () => {
     });
     expect(list).toHaveLength(1);
     expect(list[0]).toContain('space 65 quip');
-    expect(list[0]).toContain('!');
+    expect(list[0]).toContain('exclamation');
   });
 
   it('a warm quip with a satire word is reported, whatever the case and ending', () => {
