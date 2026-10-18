@@ -3,7 +3,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { COLORS, NAMED_IDX, DOT_IDX, SHORTCUT_IDX, LANDMARK_IDX } from '../game/board.js';
 import * as copy from './copy.js';
-import { PLAYER_NAMES, SPACE_TEXT, FLAVORS, CARD, BOARD, SETUP, UPDATE, INSTALL, PLAY, END, QUESTION_UI, ANCHORS, EPIGRAPH_SOURCE, narrate, cardLabel } from './copy.js';
+import { PLAYER_NAMES, SPACE_TEXT, FLAVORS, CARD, BOARD, SETUP, UPDATE, INSTALL, PLAY, END, QUESTION_UI, ANCHORS, narrate, cardLabel } from './copy.js';
 import { QUESTIONS } from './questions.js';
 import { BANNED_PHRASES, OLD_PLAYER_NAMES, STATUS_WORDS, normalize } from '../test-utils/bannedPhrases.js';
 
@@ -217,8 +217,8 @@ function collect(v, out, key) {
   } else if (v && typeof v === 'object') Object.entries(v).forEach(([k, x]) => collect(x, out, k));
 }
 
-// ANCHORS and EPIGRAPH_SOURCE are data and are checked separately.
-const DATA_EXPORTS = ['ANCHORS', 'EPIGRAPH_SOURCE'];
+// ANCHORS is data and is checked separately.
+const DATA_EXPORTS = ['ANCHORS'];
 function flattenCopy() {
   const out = [];
   Object.entries(copy)
@@ -316,17 +316,6 @@ describe('epigraph (ACC-04)', () => {
     expect(a).toContain('Beveridge');
     expect(a).toContain('1845');
     expect(a).toBe('Calvin, Institutes III.24.5, trans. Henry Beveridge (1845)');
-  });
-
-  it('EPIGRAPH_SOURCE records the edition, the URLs, the date and the match', () => {
-    expect(Object.keys(EPIGRAPH_SOURCE).sort()).toEqual(
-      ['dateChecked', 'location', 'match', 'readerUrl', 'rights', 'textUrl', 'translation', 'work'].sort()
-    );
-    Object.values(EPIGRAPH_SOURCE).forEach((v) => expect(v.length).toBeGreaterThan(0));
-    expect(EPIGRAPH_SOURCE.dateChecked).toBe('2026-10-04');
-    expect(EPIGRAPH_SOURCE.translation).toContain('Beveridge');
-    expect(EPIGRAPH_SOURCE.textUrl).toMatch(/^https:\/\/www\.ccel\.org\//);
-    expect(EPIGRAPH_SOURCE.readerUrl).toMatch(/^https:\/\/www\.ccel\.org\//);
   });
 });
 

@@ -1,0 +1,42 @@
+# sources: the texts every quotation is checked against
+
+This folder holds the evidence behind the quotations and citations on the question cards. A quotation can ship only if its words appear, after the folding rule described in `docs/SOURCES.md`, in the section of the named edition that is stored here. `npm test` checks that on every run, and a failing test stops the deploy.
+
+## What is in here
+
+| Path | What it holds |
+|------|---------------|
+| `registry.json` | One entry per source id: the work, the edition, the translator, the year, the rights, the https address it was fetched from, the date it was retrieved, the SHA-256 and size of the raw download, the extractor that read it, and the label and suffix shown on a card |
+| `extracts/<id>.json` | Only the sections that a card cites: the section text, the date it was last checked (`checkedOn`) and any flags |
+
+The app never imports this folder and the build never ships it. It sits outside `src/` and `public/`, so Vite does not bundle it and the service worker does not precache it. Tests read it with `node:fs`.
+
+Do not edit these files by hand. They are produced by `npm run sources:refresh`, and a hand edit would make the evidence say what we wish it said. How to refresh and check them is in `docs/SOURCES.md`.
+
+## The sources and the rights each one carries
+
+| Id | Work and edition | Rights line |
+|----|------------------|-------------|
+| `wcf` | The Westminster Confession of Faith, the English text of the 1647 edition, as printed in Philip Schaff, *The Creeds of Christendom*, vol. III (1877), from the Christian Classics Ethereal Library (CCEL) | Rights: Public Domain |
+| `inst` | John Calvin, *Institutes of the Christian Religion*, translated by Henry Beveridge (Calvin Translation Society, Edinburgh, 1845), Book III, from CCEL | Rights: Public Domain |
+| `bsb` | The Berean Standard Bible, from bereanbible.com | This text of God's Word has been dedicated to the public domain. |
+
+The registry records the same rights as `public-domain`, and the build refuses a quotation from any source whose rights are not `public-domain`.
+
+## The project license does not cover the excerpts
+
+This repository is public and the project's own code and text are under the MIT license (see `LICENSE`). That license covers what this project wrote. It does not cover the excerpts stored here. The excerpts are works in the public domain, and they stay in the public domain whatever license the repository carries. If you reuse this repository, reuse the excerpts on the terms of their own rights lines above, not on the terms of the MIT license.
+
+## Copyrighted works are recorded by reference only
+
+Some works we want to describe fairly are still under copyright, for example the Catechism of the Catholic Church. For a work like that:
+
+- the registry entry says `rights: "copyrighted"` and is marked as a manual record;
+- no text of the work is cached in `extracts/`;
+- no card may carry a `quote` from it, and the build fails if one does;
+- a card may paraphrase it and point to the section, and a person checks the paraphrase against the printed work at sign-off.
+
+## Editions and a known gap
+
+- Westminster is cited from the 1647 text. Schaff marks American changes as italic, but the CCEL file has no italic English section text; the American differences appear only in footnotes that begin "Am. ed.". The extractor flags such a section `americanVariantNoted` for the reviewer, and it would refuse italic section text outright.
+- Institutes Book III chapter 22 has damaged section numbering in the CCEL text and cannot be split into sections, so no section of that chapter can be cited until the extractor learns to read it.

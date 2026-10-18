@@ -1,7 +1,8 @@
 // Every player-facing string lives in this file. Game modules never import it, and it imports nothing:
 // no React, no engine, no board. The view merges this text with the board structure by space index.
-// ANCHORS and EPIGRAPH_SOURCE (below) are data for the Phase 4 verification pipeline and are never
-// rendered. Do not quote retired lines in comments, because the source scan would flag them.
+// ANCHORS (below) is data for the verification pipeline and is never rendered. The epigraph's verification
+// record lives with every other quotation in sources/. Do not quote retired lines in comments, because
+// the source scan would flag them.
 
 export const PLAYER_NAMES = ['Christian', 'Faithful', 'Hopeful', 'Christiana'];
 
@@ -186,7 +187,7 @@ export const ANCHORS = {
   'setup.note': { anchors: ['WCF 3.1', 'WCF 9.1', 'Dort III/IV.16'], why: 'Creatures are not pawns: the will is not forced, and grace does not treat people as senseless blocks. Paraphrase only, no quotation on screen.' },
   'end.lines': { anchors: [], why: 'plain: speaks about the road, not about the other players. The joke is aimed at the game being a race.' },
   'end.playAgain': { anchors: ['WCF 3.6'], why: 'God ordains the means as well as the end. Sign-off alternative: Play Again (the means are still available).' },
-  epigraph: { anchors: ['Calvin, Institutes III.24.5 (Beveridge 1845)'], why: 'Verified word for word against the CCEL text of the Beveridge translation; see EPIGRAPH_SOURCE. A pastoral line about where to look for assurance.' },
+  epigraph: { anchors: ['Calvin, Institutes III.24.5 (Beveridge 1845)'], why: 'Verified word for word against the CCEL text of the Beveridge translation; its verification record is the inst III.24.5 extract in sources/. A pastoral line about where to look for assurance.' },
   'tulip.label': { anchors: ['Dort, the five heads of doctrine'], why: 'The five points are the Canons of Dort answering the Arminians, so the label names Dort and not Calvin.' },
   'tulip.T': { anchors: ['Dort III/IV.3', 'WCF 9.1'], why: 'Dort says people are neither willing nor able to return to God without regenerating grace. Inability is partly shared with other traditions, so the edge is the Dort claim that people are unwilling as well as unable, and the card joke is aimed at the game.' },
   'tulip.U': { anchors: ['WCF 3.5'], why: 'Election is without any foresight of faith or good works. The Remonstrants held that foreseen faith matters, which is the point Dort denies, so the gloss names it.' },
@@ -196,16 +197,4 @@ export const ANCHORS = {
   'rules.shortcuts': { anchors: ['WCF 3.5'], why: 'Nobody earns the shortcuts, which matches election without conditions. Replaces a line that implied some pilgrims are favored.' },
   'rules.overshoot': { anchors: [], why: 'plain: states the overshoot rule (D-02) so the game explains what the engine does.' },
   'play.logTitle': { anchors: [], why: 'plain: a neutral title, so the log is no longer named after the heavenly register.' },
-};
-
-// Where the epigraph was checked. Never rendered. Phase 4's pipeline re-verifies it mechanically.
-export const EPIGRAPH_SOURCE = {
-  work: 'John Calvin, Institutes of the Christian Religion',
-  location: 'Book III, chapter 24, section 5',
-  translation: 'Henry Beveridge (Calvin Translation Society, 1845)',
-  rights: 'Public domain',
-  textUrl: 'https://www.ccel.org/ccel/calvin/institutes/cache/institutes.txt',
-  readerUrl: 'https://www.ccel.org/ccel/calvin/institutes.v.xxv.html',
-  dateChecked: '2026-10-04',
-  match: 'exact, 1 occurrence after collapsing whitespace, institutes.txt lines 40007-40008',
 };
