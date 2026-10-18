@@ -27,6 +27,15 @@ const pad = (n) => String(n).padStart(2, '0');
 const now = new Date();
 const TODAY = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 
+// A source that is cited by reference only (no quotation may be taken from it). Returns one line per cite that
+// carries a quote.
+function referenceOnlyOffenders(cites, src) {
+  return Object.entries(cites)
+    .filter(([, c]) => c.src === src && Object.hasOwn(c, 'quote'))
+    .map(([id]) => `${id}: a "${src}" cite may not carry a quote`)
+    .sort();
+}
+
 const ctx = { cites: CITES, questions: QUESTIONS, sources: SOURCES, registry: loaded.registry, extracts: loaded.extracts, today: TODAY, setup: SETUP };
 
 const CHECKS = {
@@ -78,9 +87,24 @@ describe('every shipped quotation and citation is verified (ACC-01, ACC-02, ACC-
     expect(misattributionOffenders(ctx)).toEqual([]);
   });
 
-  it('the real content has Westminster, Heidelberg, Dort, Calvin and BSB cites, so V5 really checked something', () => {
+  it('the real content has Westminster, Heidelberg, Dort, Formula of Concord, Small Catechism, Calvin and BSB cites, so V5 really checked something', () => {
     const srcs = new Set(Object.values(CITES).map((c) => c.src));
-    expect([...srcs].sort()).toEqual(['bsb', 'dort', 'hc', 'inst', 'wcf']);
+    expect([...srcs].sort()).toEqual(['bsb', 'dort', 'fc', 'hc', 'inst', 'sc', 'wcf']);
+  });
+
+  it('Luther is cited by reference only: no Small Catechism cite carries a quote (ACC-03, Pitfall 7)', () => {
+    const sc = Object.entries(CITES).filter(([, c]) => c.src === 'sc');
+    expect(sc.length).toBeGreaterThan(0);
+    expect(referenceOnlyOffenders(CITES, 'sc')).toEqual([]);
+    // Negative control: a quote added to a Small Catechism cite is reported by name.
+    const doctored = { ...CITES, [sc[0][0]]: { ...sc[0][1], quote: 'my own reason or strength' } };
+    expect(referenceOnlyOffenders(doctored, 'sc')).toEqual([`${sc[0][0]}: a "sc" cite may not carry a quote`]);
+  });
+
+  it('the Formula of Concord is quoted, and its quotation passes the verifier (V3)', () => {
+    const quoted = Object.entries(CITES).filter(([, c]) => c.src === 'fc' && Object.hasOwn(c, 'quote'));
+    expect(quoted.length).toBeGreaterThan(0);
+    expect(quoteOffenders(ctx)).toEqual([]);
   });
 
   it('no cited Westminster section is an American alteration and WCF 25.6 is not cited', () => {

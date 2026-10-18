@@ -31,6 +31,22 @@
     "work": "The Canons of the Synod of Dort",
     "year": 1619
   },
+  "fc": {
+    "edition": "The Epitome of the Formula of Concord (1576, authorized Latin text 1584), in the new English translation that Philip Schaff made for The Creeds of Christendom, vol. III (1877), CCEL; the Solid Declaration is not in this edition",
+    "extractor": "fc-thml-v1",
+    "fold": "fold-v1",
+    "label": "Formula of Concord, Epitome",
+    "notes": "ThML div2 iii.iv of creeds3.xml (the same file as wcf, hc and dort). Rows hold a Latin cell then an English cell; only the English cell is read. Only Article XI, \"Of the Eternal Predestination and Election of God\", Affirmative part, sections I to XIV, is extracted. Locators read XI.n, for example XI.4. The Negative part, the other articles and the Latin are not read. Footnotes and footnote marks dropped.",
+    "rawBytes": 6107301,
+    "rawSha256": "756adf1ddd466d237221c76b99d25d55cab7e83d08914f28a289c3b90dccddf3",
+    "retrievedOn": "2026-10-18",
+    "rights": "public-domain",
+    "suffix": "",
+    "translator": "Philip Schaff (\"a new English translation made for this work from the German and Latin compared\")",
+    "url": "https://www.ccel.org/ccel/s/schaff/creeds3.xml",
+    "work": "The Formula of Concord, Epitome",
+    "year": 1576
+  },
   "hc": {
     "edition": "German text of 1563 with the parallel English text, in Philip Schaff, The Creeds of Christendom, vol. III (1877), CCEL; English column only",
     "extractor": "hc-thml-v1",
@@ -62,6 +78,22 @@
     "url": "https://www.ccel.org/ccel/calvin/institutes/cache/institutes.txt",
     "work": "Institutes of the Christian Religion",
     "year": 1845
+  },
+  "sc": {
+    "edition": "Luther's Small Catechism (1529), German text of the 1531 edition with Schaff's parallel English, in Philip Schaff, The Creeds of Christendom, vol. III (1877), CCEL; English column only",
+    "extractor": "sc-thml-v1",
+    "fold": "fold-v1",
+    "label": "Luther, Small Catechism",
+    "notes": "ThML div2 iii.iii of creeds3.xml (the same file as wcf, hc and dort). Rows hold a German cell then an English cell; only the English cell is read. Only Part I (the ten commandments with their explanations) and Part II (the three articles of the Creed with their explanations) are extracted. Locators read \"First Commandment\" to \"Tenth Commandment\" and \"Creed, First Article\" to \"Creed, Third Article\". Schaff prints \"can not\" as two words. Reference only on the cards: the Luther card cites this edition and quotes nothing from it.",
+    "rawBytes": 6107301,
+    "rawSha256": "756adf1ddd466d237221c76b99d25d55cab7e83d08914f28a289c3b90dccddf3",
+    "retrievedOn": "2026-10-18",
+    "rights": "public-domain",
+    "suffix": "",
+    "translator": "Not named by Schaff for the English column; text edited by Philip Schaff",
+    "url": "https://www.ccel.org/ccel/s/schaff/creeds3.xml",
+    "work": "Luther's Small Catechism",
+    "year": 1529
   },
   "wcf": {
     "edition": "English text of the 1647 second edition (\"The Humble Advice of the Assembly of Divines\", Edinburgh, Evan Tyler, 1647), spelling and punctuation modernized, in Philip Schaff, The Creeds of Christendom, vol. III (1877), CCEL",

@@ -8,6 +8,8 @@ export const SOURCES = {
   wcf: { label: 'WCF', suffix: '' },
   hc: { label: 'Heidelberg Catechism', suffix: '' },
   dort: { label: 'Canons of Dort', suffix: '' },
+  fc: { label: 'Formula of Concord, Epitome', suffix: '' },
+  sc: { label: 'Luther, Small Catechism', suffix: '' },
   inst: { label: 'Calvin, Institutes', suffix: '(Beveridge)' },
   bsb: { label: '', suffix: '(BSB)' },
 };
@@ -33,10 +35,24 @@ export const CITES = {
   'hc-Q28': { src: 'hc', loc: 'Q28' },
   'inst-III.20.3': { src: 'inst', loc: 'III.20.3', quote: 'It was not so much for his sake as for ours.' },
   'inst-III.24.5': { src: 'inst', loc: 'III.24.5' },
+  'wcf-11.1-gift': { src: 'wcf', loc: '11.1', quote: 'which faith they have not of themselves, it is the gift of God' },
+  'wcf-11.2': { src: 'wcf', loc: '11.2' },
+  'wcf-14.1': { src: 'wcf', loc: '14.1' },
+  'dort-III/IV.14': { src: 'dort', loc: 'III/IV.14', quote: 'produces both the will to believe and the act of believing also' },
+  // The Lutheran side of Martin Luther's comparison block. The Small Catechism is cited by reference only (no quote).
+  'sc-creed-3': { src: 'sc', loc: 'Creed, Third Article' },
+  'fc-xi-3': { src: 'fc', loc: 'XI.3' },
+  'fc-xi-4': { src: 'fc', loc: 'XI.4', quote: 'extends only to the good and beloved children of God, and this is the cause of their salvation' },
+  'fc-xi-14': { src: 'fc', loc: 'XI.14' },
   'bsb-1-john-5-13': {
     src: 'bsb',
     loc: '1 John 5:13',
     quote: 'I have written these things to you who believe in the name of the Son of God, so that you may know that you have eternal life.',
+  },
+  'bsb-ephesians-2-8': {
+    src: 'bsb',
+    loc: 'Ephesians 2:8',
+    quote: 'For it is by grace you have been saved through faith, and this not from yourselves; it is the gift of God,',
   },
   'bsb-genesis-50-20': { src: 'bsb', loc: 'Genesis 50:20' },
   'bsb-isaiah-42-3': {
@@ -101,6 +117,70 @@ export const QUESTIONS = {
       discuss: 'Think of a time you felt unsure about something. Who helped you feel sure again?',
     },
     compare: null,
+    exceptions: {},
+  },
+  42: {
+    id: 'fixed.faith-gift',
+    voice: 'narrated',
+    tone: 'wry',
+    question: 'Is faith something I do or something God gives?',
+    quip: 'Luther pins a note to the door: faith is a gift, not a trophy. The door has no comment.',
+    answer:
+      'You are the one who believes, but God is the one who gives you faith. Faith does not earn anything. It only holds out empty hands to Christ, who saves.',
+    deeper: {
+      body: [
+        [
+          'Martin Luther was a German monk and professor of the 1500s whose teaching helped start the Reformation. His big question was how a sinner is made right with God, and that is where faith comes in.',
+        ],
+        [
+          'The Westminster Confession says that faith is the only instrument of justification, which means being counted righteous before God. It receives and rests on Christ and his righteousness, but it is never alone in the person who has it, because it comes with the other saving graces and works by love ',
+          { cite: 'wcf-11.2' },
+          '.',
+        ],
+        [
+          'That faith does not start with us. Of the faith by which people rest on Christ, the Confession says: ',
+          { quote: 'wcf-11.1-gift' },
+          '.',
+        ],
+        [
+          'The Spirit of Christ works this faith in the hearts of the elect, and ordinarily does it through the ministry of the Word ',
+          { cite: 'wcf-14.1' },
+          '.',
+        ],
+        [
+          'The Canons of Dort add that faith is a gift in a strong sense. It is not a gift that God merely offers for us to accept or turn down. God works in us, and in their words he ',
+          { quote: 'dort-III/IV.14' },
+          '.',
+        ],
+      ],
+      verse: 'bsb-ephesians-2-8',
+      discuss: 'Think of a gift you could never have earned. How did it feel to receive it?',
+    },
+    compare: {
+      tradition: 'lutheran',
+      body: [
+        [
+          "Lutherans agree that faith is a gift. In Luther's Small Catechism the believer confesses that by their own reason or strength they cannot believe in Jesus Christ or come to him, and that the Holy Spirit has called them through the Gospel ",
+          { cite: 'sc-creed-3' },
+          '.',
+        ],
+        [
+          "The Formula of Concord is a Lutheran confession from the 1500s, and its Epitome is a short summary of it. The Epitome says that God's predestination or eternal election ",
+          { quote: 'fc-xi-4' },
+          '.',
+        ],
+        [
+          'It adds that God saves us according to his own purpose, out of pure compassion, with no merit of our own ',
+          { cite: 'fc-xi-14' },
+          ". It also draws a line between two things. God's foreknowledge reaches good and evil people alike ",
+          { cite: 'fc-xi-3' },
+          ', but election reaches only his own children.',
+        ],
+        [
+          "So Lutherans and Reformed Christians stand together on faith as God's gift. They part ways further on, in how they speak about election, and that is a longer conversation than a game card.",
+        ],
+      ],
+    },
     exceptions: {},
   },
   65: {

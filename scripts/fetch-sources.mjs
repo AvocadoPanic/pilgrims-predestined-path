@@ -68,6 +68,29 @@ export const SOURCE_SPECS = {
     notes:
       'ThML div2 iv.xvi of creeds3.xml, from "FIRST HEAD OF DOCTRINE." to the end. Locators read Head.Article: I.12, II.8, III/IV.3, V.9. Schaff says this English contains only the positive articles on the five points and omits the preface, conclusion, rejected errors and the sentence against the Remonstrants. Bracketed words are in the printed text. A stray apostrophe follows "willing" in III/IV.3 and a quotation must end before it. Footnotes and footnote marks dropped.',
   },
+  fc: {
+    url: 'https://www.ccel.org/ccel/s/schaff/creeds3.xml',
+    extractor: 'fc-thml-v1',
+    work: 'The Formula of Concord, Epitome',
+    edition:
+      'The Epitome of the Formula of Concord (1576, authorized Latin text 1584), in the new English translation that Philip Schaff made for The Creeds of Christendom, vol. III (1877), CCEL; the Solid Declaration is not in this edition',
+    translator: 'Philip Schaff ("a new English translation made for this work from the German and Latin compared")',
+    year: 1576,
+    rights: 'public-domain',
+    notes:
+      'ThML div2 iii.iv of creeds3.xml (the same file as wcf, hc and dort). Rows hold a Latin cell then an English cell; only the English cell is read. Only Article XI, "Of the Eternal Predestination and Election of God", Affirmative part, sections I to XIV, is extracted. Locators read XI.n, for example XI.4. The Negative part, the other articles and the Latin are not read. Footnotes and footnote marks dropped.',
+  },
+  sc: {
+    url: 'https://www.ccel.org/ccel/s/schaff/creeds3.xml',
+    extractor: 'sc-thml-v1',
+    work: "Luther's Small Catechism",
+    edition: "Luther's Small Catechism (1529), German text of the 1531 edition with Schaff's parallel English, in Philip Schaff, The Creeds of Christendom, vol. III (1877), CCEL; English column only",
+    translator: 'Not named by Schaff for the English column; text edited by Philip Schaff',
+    year: 1529,
+    rights: 'public-domain',
+    notes:
+      'ThML div2 iii.iii of creeds3.xml (the same file as wcf, hc and dort). Rows hold a German cell then an English cell; only the English cell is read. Only Part I (the ten commandments with their explanations) and Part II (the three articles of the Creed with their explanations) are extracted. Locators read "First Commandment" to "Tenth Commandment" and "Creed, First Article" to "Creed, Third Article". Schaff prints "can not" as two words. Reference only on the cards: the Luther card cites this edition and quotes nothing from it.',
+  },
   inst: {
     url: 'https://www.ccel.org/ccel/calvin/institutes/cache/institutes.txt',
     extractor: 'inst-txt-v1',
@@ -100,6 +123,8 @@ const KNOWN = [
   ['inst', 'III.24.5', 'Christ, then, is the mirror in which we ought, and in which, without deception, we may contemplate our election.'],
   ['hc', 'Q26', 'that whatever evil he sends upon me in this vale of tears, he will turn to my good'],
   ['dort', 'III/IV.3', 'neither able nor willing'],
+  ['fc', 'XI.4', 'But the predestination or eternal election of God extends only to the good and beloved children of God, and this is the cause of their salvation.'],
+  ['sc', 'Creed, Third Article', 'I believe that I can not, by my own reason or strength, believe in Jesus Christ my Lord, or come to him'],
   ['bsb', 'Acts 27:22', 'But now I urge you to keep up your courage, because you will not experience any loss of life, but only of the ship.'],
 ];
 
@@ -325,6 +350,123 @@ export function extractDort(raw) {
   return { sections: out, stats: { perHead } };
 }
 
+// Schaff, Creeds of Christendom III, the Formula of Concord (div2 iii.iv), Epitome. Rows hold a Latin cell and then
+// an English cell, so the second cell is read. "Art. N." header rows must run I, II, III ... in order. Only Article
+// XI is split into sections: after its "Affirmative." header each paragraph that starts with the next Roman numeral
+// opens section XI.n, and a paragraph without one continues the section before it (the print breaks a few
+// sentences across two rows). "Negative." ends the Affirmative part. Intro lines before section I belong to no section.
+const FC_ARTICLE = 11;
+export function extractFc(raw) {
+  const at = raw.indexOf('id="iii.iv"');
+  if (at < 0) throw new Error('fc: div2 iii.iv not found');
+  const start = raw.lastIndexOf('<div2', at);
+  const end = raw.indexOf('</div2>', at);
+  if (start < 0 || end < 0) throw new Error('fc: div2 bounds not found');
+  const div = raw.slice(start, end);
+
+  const sections = new Map();
+  let articles = 0;
+  let article = 0;
+  let affirmative = false;
+  let expected = 1;
+  let current = null;
+  let count = 0;
+  for (const row of div.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/g)) {
+    const cells = [...row[1].matchAll(/<(td|th)\b([^>]*)>([\s\S]*?)<\/\1>/g)].map((m) => ({ tag: m[1], html: m[3] }));
+    if (cells.length !== 2) continue;
+    const en = cells[1];
+    const text = cellHtmlToText(en.html);
+    if (!text) continue;
+    if (en.tag === 'th') {
+      const a = text.match(/^Art\.\s+([IVXL]+)\.$/);
+      if (a) {
+        if (romanToInt(a[1]) !== articles + 1) throw new Error(`fc: article ${a[1]} follows article ${articles}`);
+        articles += 1;
+        article = articles;
+        affirmative = false;
+        current = null;
+      } else if (/^Affirmative\.$/.test(text)) {
+        affirmative = article === FC_ARTICLE;
+        expected = 1;
+        current = null;
+      } else {
+        affirmative = false; // Negative., Antithesis and any other heading end the Affirmative part
+        current = null;
+      }
+      continue;
+    }
+    if (!affirmative) continue;
+    const m = text.match(/^([IVXL]+)\.\s+([\s\S]*)$/);
+    if (m && romanToInt(m[1]) === expected) {
+      current = { text: m[2] };
+      sections.set(`XI.${expected}`, current);
+      count += 1;
+      expected += 1;
+    } else if (current) {
+      current.text += ' ' + text;
+    }
+  }
+  const out = new Map();
+  for (const [key, s] of sections) out.set(key, { text: fold(s.text), flags: [] });
+  return { sections: out, stats: { articles, sections: count } };
+}
+
+// Schaff, Creeds of Christendom III, Luther's Small Catechism (div2 iii.iii). Rows hold a German cell and then an
+// English cell, so the second cell is read. Part I is ten commandments, each opened by a "The Nth Commandment."
+// header; Part II is the Creed, each article opened by "The Nth Article." Every row after a header, up to the next
+// header, belongs to that section (the question "What does this mean? Answer:" and its answer included). The
+// closing "What does God say about all these Commandments?" rows belong to no commandment. "Part III." ends the
+// extraction. Headers must run First, Second, ... in order.
+const ORDINALS = ['First', 'Second', 'Third', 'Fourth', 'Fifth', 'Sixth', 'Seventh', 'Eighth', 'Ninth', 'Tenth'];
+export function extractSc(raw) {
+  const at = raw.indexOf('id="iii.iii"');
+  if (at < 0) throw new Error('sc: div2 iii.iii not found');
+  const start = raw.lastIndexOf('<div2', at);
+  const end = raw.indexOf('</div2>', at);
+  if (start < 0 || end < 0) throw new Error('sc: div2 bounds not found');
+  const div = raw.slice(start, end);
+
+  const sections = new Map();
+  let commandments = 0;
+  let creed = 0;
+  let current = null;
+  for (const row of div.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/g)) {
+    const cells = [...row[1].matchAll(/<(td|th)\b([^>]*)>([\s\S]*?)<\/\1>/g)].map((m) => ({ tag: m[1], html: m[3] }));
+    if (cells.length !== 2) continue;
+    const en = cells[1];
+    const text = cellHtmlToText(en.html);
+    if (!text) continue;
+    if (en.tag === 'th') {
+      const c = text.match(/^The (\w+) Commandment\.$/);
+      const a = text.match(/^The (\w+) Article\.$/);
+      if (/^Part\.?\s+III\.?$/.test(text)) break;
+      if (c) {
+        if (ORDINALS[commandments] !== c[1]) throw new Error(`sc: ${c[1]} Commandment follows ${commandments} commandments`);
+        commandments += 1;
+        current = { key: `${c[1]} Commandment`, text: '' };
+        sections.set(current.key, current);
+      } else if (a) {
+        if (ORDINALS[creed] !== a[1]) throw new Error(`sc: ${a[1]} Article follows ${creed} articles`);
+        creed += 1;
+        current = { key: `Creed, ${a[1]} Article`, text: '' };
+        sections.set(current.key, current);
+      } else {
+        current = null; // Part headings and titles belong to no section
+      }
+      continue;
+    }
+    if (!current) continue;
+    if (/^What does God say about all these Commandments\?/.test(text)) {
+      current = null;
+      continue;
+    }
+    current.text = current.text ? current.text + ' ' + text : text;
+  }
+  const out = new Map();
+  for (const [key, s] of sections) out.set(key, { text: fold(s.text), flags: [] });
+  return { sections: out, stats: { commandments, creed } };
+}
+
 // Calvin, Institutes, plain text. Book III only. A chapter holds a summary list ("Sections.") and then the
 // text, and both number their sections from 1, so the text is the last run that numbers as many sections as
 // the summary does. Footnote definitions after the last section are cut off.
@@ -391,7 +533,15 @@ export function extractBsb(raw) {
   return { sections, stats: { verses: sections.size } };
 }
 
-const EXTRACTORS = { 'wcf-thml-v1': extractWcf, 'hc-thml-v1': extractHc, 'dort-thml-v1': extractDort, 'inst-txt-v1': extractInst, 'bsb-tsv-v1': extractBsb };
+const EXTRACTORS = {
+  'wcf-thml-v1': extractWcf,
+  'hc-thml-v1': extractHc,
+  'dort-thml-v1': extractDort,
+  'fc-thml-v1': extractFc,
+  'sc-thml-v1': extractSc,
+  'inst-txt-v1': extractInst,
+  'bsb-tsv-v1': extractBsb,
+};
 
 /* ═══════════════════ checks on an extraction ═══════════════════ */
 
@@ -413,6 +563,14 @@ function checkExtraction(id, result, wanted) {
     for (const [head, n] of Object.entries(want)) {
       if (stats.perHead[head] !== n) fail('-', `expected ${n} articles in head ${head}, found ${stats.perHead[head]}`);
     }
+  }
+  if (id === 'fc') {
+    if (stats.articles !== 12) fail('-', `expected 12 articles in the Epitome, found ${stats.articles}`);
+    if (stats.sections !== 14) fail('-', `expected 14 affirmative sections in Article XI, found ${stats.sections}`);
+  }
+  if (id === 'sc') {
+    if (stats.commandments !== 10) fail('-', `expected 10 commandments, found ${stats.commandments}`);
+    if (stats.creed !== 3) fail('-', `expected 3 articles of the Creed, found ${stats.creed}`);
   }
   if (id === 'inst' && stats.chapters !== 25) fail('-', `expected 25 chapters in Book III, found ${stats.chapters}`);
   if (id === 'bsb' && !(stats.verses > 30000)) fail('-', `expected more than 30000 verses, found ${stats.verses}`);

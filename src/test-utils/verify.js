@@ -175,6 +175,8 @@ const EDITION_RULES = {
   wcf: [['edition', '1647'], ['edition', 'Schaff']],
   hc: [['work', 'Heidelberg Catechism'], ['edition', 'Schaff']],
   dort: [['work', 'Synod of Dort'], ['edition', 'Schaff'], ['edition', 'Reformed (Dutch) Church in America']],
+  fc: [['work', 'Formula of Concord'], ['edition', 'Schaff']],
+  sc: [['work', 'Small Catechism'], ['edition', 'Schaff']],
   inst: [['translator', 'Beveridge']],
   bsb: [['work', 'Berean Standard Bible']],
 };
