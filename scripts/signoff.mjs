@@ -58,7 +58,24 @@ const TRAP_QUESTIONS = [
   'Q3. Any wording change on the three cards? These carry the heaviest questions in the game, so read each quip and plain answer as an anxious child or adult would hear it. Give the exact new wording for each line, or say none. If a line should score above grade 8.0, say so and give the reason, and it is recorded as an exception with the date you approve it.',
 ];
 
-// A batch is { n, spaces, file, title, questions, defaults }. Later plans add characters and places.
+// The questions on the character sheet. Cards 8, 24 and 42 were written in plan 04-08 and cards 74, 90 and 108 in
+// plan 04-09, because D-15 groups the six character cards into one batch. The card-behavior decisions were settled
+// when the tracer was approved, so this sheet asks only about what is new in this batch.
+const CHARACTER_QUESTIONS = [
+  "Q1. Luther quotation source (ACC-03). The research found no clean public-domain text of Cole's translation of The Bondage of the Will (CCEL holds only Atherton's 1931 edition, and the archive.org scans are unreadable OCR). So the Martin Luther card quotes no words of Luther, and his Small Catechism is cited by reference only. Options: (a) keep that; (b) allow quoting Luther's Small Catechism in Schaff's English, which rewords ACC-03's Luther clause (give or approve the new wording); (c) something else.",
+  "Q2. The new Martin Luther board description. The section 'Changes outside the cards' above shows the old line, which put a saying in Luther's mouth that scholars doubt he spoke, beside the new line, which names the slogan and quotes nobody. Keep the new line, or give other wording?",
+  'Q3. John Knox. No quotation of Knox was located in a public-domain edition, so his card is narrated and quotes the Westminster Confession and the Canons of Dort instead. Keep that?',
+  "Q4. Lady Geneva. Go deeper paragraphs 3 and 4 explain WCF 25.2: the visible church there means all who profess the true religion throughout the world, together with their children, not one denomination, and the phrase 'out of which there is no ordinary possibility of salvation' is read with that in view. Does the explanation read right, and is the plain answer the one you want?",
+  `Q5. Two points on the Martin Luther card. (a) The quip is "${QUESTIONS[42].quip}" The note on the door is narration of an event that historians debate, not a quotation. Keep it? (b) The last paragraph of the Lutheran block ends with a sentence that is not sourced on purpose: "${QUESTIONS[42].compare.body.at(-1).join('')}" The block may cite only Lutheran sources, and naming a Lutheran and Reformed difference would need a source from each side. Keep it as written?`,
+  "Q6. The Bible verse block on the Brother Adam card (John 6:44) shows one opening quotation mark and no closing one, because the verse runs on into John 6:45 in the BSB text. Keep John 6:44, or switch to Ephesians 2:1 (\"And you were dead in your trespasses and sins,\")?",
+  "Q7. Augustine. The card quotes only the NPNF text on CCEL, never the edited New Advent copy: the line from chapter 19 on grace and predestination, and WCF 3.5. Its citation reads Augustine, On the Predestination of the Saints 19 (NPNF), using the chapter number printed in that text, and the table above prints the whole chapter. Two judgments are yours. The card says 'more than a thousand years before Calvin' (the NPNF edition dates the treatise 428 or 429; Calvin's own dates are not in a pinned source). It also says Augustine and Calvin did not agree on every detail. Keep both?",
+  "Q8. Queen Wisdom. The quip says she has been around 'since before the hills', a nod to her speech in Proverbs 8 ('Before the mountains were settled, before the hills, I was brought forth,' BSB). Keep the line, or give other wording?",
+  'Q9. Any wording change on the six cards? Give the exact new wording for each line, or say none. If a line should score above grade 8.0, say so and give the reason, and it is recorded as an exception with the date you approve it.',
+];
+
+// A batch is { n, spaces, file, title, questions, defaults }, with optional wordingQ, lastItem and extras.
+// extras is a list of { label, where, old, new }: a change outside the cards that the sheet prints beside the old
+// text. Later plans add places.
 export const BATCHES = {
   tracer: {
     n: 1,
@@ -77,6 +94,27 @@ export const BATCHES = {
     wordingQ: 'Q3',
     lastItem: '4. The answers to the three questions at the end. The card behavior and the citation style were settled when the tracer was approved and apply here unchanged.',
     defaults: "keep Schaff's English for the Heidelberg Catechism and the Canons of Dort (Q1); keep the John of the Cross credit line (Q2); no wording change on any of the three cards (Q3)",
+  },
+  characters: {
+    n: 3,
+    spaces: [8, 24, 42, 74, 90, 108],
+    file: '04-SIGNOFF-3-characters.md',
+    title: 'Phase 4 Sign-Off 3: the character cards (Brother Adam, John Knox, Martin Luther, Augustine, Lady Geneva, Queen Wisdom)',
+    questions: CHARACTER_QUESTIONS,
+    wordingQ: 'Q9',
+    lastItem: '4. The answers to the nine questions at the end. The card behavior and the citation style were settled when the tracer was approved and apply here unchanged.',
+    extras: [
+      {
+        label: 'The Martin Luther board description',
+        where: 'the message shown when a pilgrim lands on the Martin Luther space, where the description follows the space name',
+        // The old line is copied from src/content/copy.js as it stood before plan 04-08 (the parent of the commit
+        // whose subject starts "feat(04-08): Brother Adam and John Knox"). scripts/ is outside the source guard.
+        old: 'Here I stand. Sola fide.',
+        new: SPACE_TEXT.named[42].desc,
+      },
+    ],
+    defaults:
+      'keep the Small Catechism as a reference only and quote no Luther (Q1); keep the new Martin Luther description (Q2); keep the Knox card as written (Q3); keep the Lady Geneva explanation (Q4); keep the Luther quip and the unsourced last sentence (Q5); keep the John 6:44 verse block (Q6); keep the Augustine sourcing and the thousand-year wording (Q7); keep the Queen Wisdom quip (Q8); no wording change on any of the six cards (Q9)',
   },
 };
 
@@ -329,6 +367,20 @@ export function buildBody(batch) {
     L.push(...cardSection(i + 1, at, view, batch.wordingQ ?? 'Q5'));
     L.push('');
   });
+  if (batch.extras?.length) {
+    L.push('## Changes outside the cards');
+    L.push('');
+    L.push('These lines are not on any card, but they are part of what this batch changes. Each is shown as it was and as it is now. Both are printed from the shipped data, and the old text is kept here only so you can compare.');
+    L.push('');
+    for (const x of batch.extras) {
+      L.push(`### ${x.label}`);
+      L.push('');
+      L.push(`- Where it shows: ${x.where}.`);
+      L.push(`- Old wording: ${x.old}`);
+      L.push(`- New wording: ${x.new}`);
+      L.push('');
+    }
+  }
   L.push('## Questions');
   L.push('');
   batch.questions.forEach((q) => {

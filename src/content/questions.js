@@ -96,6 +96,27 @@ export const CITES = {
   },
   'aug-pred-36': { src: 'aug-pred', loc: '36' },
   'wcf-3.5-foresight': { src: 'wcf', loc: '3.5', quote: 'without any foresight of faith or good works' },
+  // Lady Geneva (the church) and Queen Wisdom (secret and revealed things). WCF 25.6 is never cited (D-14).
+  'hc-Q54-whole': { src: 'hc', loc: 'Q54', quote: 'out of the whole human race, from the beginning to the end of the world' },
+  'wcf-25.1': { src: 'wcf', loc: '25.1' },
+  'wcf-25.2': { src: 'wcf', loc: '25.2' },
+  'wcf-25.2-visible': { src: 'wcf', loc: '25.2', quote: 'consists of all those, throughout the world, that profess the true religion, and of their children' },
+  'wcf-25.4': { src: 'wcf', loc: '25.4' },
+  'wcf-25.5': { src: 'wcf', loc: '25.5' },
+  'bsb-revelation-7-9': {
+    src: 'bsb',
+    loc: 'Revelation 7:9',
+    quote: 'After this I looked and saw a multitude too large to count, from every nation and tribe and people and tongue, standing before the throne and before the Lamb. They were wearing white robes and holding palm branches in their hands.',
+  },
+  'wcf-3.8': { src: 'wcf', loc: '3.8' },
+  'wcf-3.8-care': { src: 'wcf', loc: '3.8', quote: 'handled with special prudence and care' },
+  'dort-I.14-secret': { src: 'dort', loc: 'I.14', quote: 'without vainly attempting to investigate the secret ways of the Most High' },
+  'dort-III/IV.7': { src: 'dort', loc: 'III/IV.7' },
+  'bsb-deuteronomy-29-29': {
+    src: 'bsb',
+    loc: 'Deuteronomy 29:29',
+    quote: 'The secret things belong to the LORD our God, but the things revealed belong to us and to our children forever, so that we may follow all the words of this law.',
+  },
   'bsb-romans-8-29': {
     src: 'bsb',
     loc: 'Romans 8:29',
@@ -403,7 +424,7 @@ export const QUESTIONS = {
           '. In plain words, predestination is God getting grace ready, and grace is God giving it.',
         ],
         [
-          'The Westminster Confession, written more than a thousand years later, makes the same point about why God chooses. He chose his people in Christ ',
+          'The Westminster Confession, written more than a thousand years later, makes the same point about why God chooses. God chose his people in Christ ',
           { quote: 'wcf-3.5-foresight' },
           ', or any other thing in the creature as a condition or cause moving him to it.',
         ],
@@ -413,6 +434,92 @@ export const QUESTIONS = {
       ],
       verse: 'bsb-romans-8-29',
       discuss: 'Think of something that was waiting for you before you got there, like a made bed or a meal on the table. Who got it ready?',
+    },
+    compare: null,
+    exceptions: {},
+  },
+  90: {
+    id: 'fixed.geneva',
+    voice: 'first-person',
+    tone: 'wry',
+    question: 'Are Calvinists the only ones going to heaven?',
+    quip: 'I am a city, not a club. The crowd around the throne comes from every nation and tribe, and nobody there is checking membership cards.',
+    answer:
+      'No. The church God gathers comes from the whole human race, and it is bigger than any one denomination, the Reformed churches included. Only God knows everyone who belongs to it.',
+    deeper: {
+      body: [
+        [
+          'The Heidelberg Catechism asks what we believe about the holy catholic church. Its answer is that the Son of God, by his Spirit and Word, gathers and keeps for himself a chosen communion in the unity of the true faith, drawn ',
+          { quote: 'hc-Q54-whole' },
+          '.',
+        ],
+        [
+          'The Westminster Confession first describes the catholic church that is invisible. It is the whole number of the elect, in every age, gathered into one under Christ as its head ',
+          { cite: 'wcf-25.1' },
+          '.',
+        ],
+        [
+          'Then it describes the visible church, the one people can see. This church is not confined to one nation, and the Confession says it ',
+          { quote: 'wcf-25.2-visible' },
+          '. It calls this church the house and family of God, out of which there is no ordinary possibility of salvation ',
+          { cite: 'wcf-25.2' },
+          '.',
+        ],
+        [
+          'That last phrase can sound narrow, so read it with the rest of the section. The Confession does not name a denomination here. It names everyone throughout the world who professes the true religion, together with their children ',
+          { cite: 'wcf-25.2' },
+          '. Nothing in that section limits it to Reformed churches.',
+        ],
+        [
+          'The Confession adds that the particular churches that belong to this one church are more or less pure, depending on how purely the gospel is taught and embraced, the ordinances are administered and public worship is performed ',
+          { cite: 'wcf-25.4' },
+          '. It also says that even the purest churches on earth are subject to mixture and error ',
+          { cite: 'wcf-25.5' },
+          '.',
+        ],
+      ],
+      verse: 'bsb-revelation-7-9',
+      discuss: 'Think of a crowd you were part of, like a stadium. What made you feel part of it, even when you knew only a few people?',
+    },
+    compare: null,
+    exceptions: {},
+  },
+  108: {
+    id: 'fixed.wisdom',
+    voice: 'first-person',
+    tone: 'wry',
+    question: "Isn't it arrogant to claim to know God's secret plans?",
+    quip: 'I have been around since before the hills, and even I do not ask for the secret folder. I read the part God handed us.',
+    answer:
+      "It would be arrogant to claim to know God's secret plans, and the Reformed confessions say not to try. They point us to what God has told us in his Word, and ask us to teach it with care and humility. The secret things stay with him.",
+    deeper: {
+      body: [
+        [
+          'The Westminster Confession calls predestination a high mystery, and it says the doctrine is to be ',
+          { quote: 'wcf-3.8-care' },
+          '.',
+        ],
+        [
+          'The aim is that people who pay attention to the will of God revealed in his Word, and obey it, can be sure of their election from the certainty of their calling. Handled this way, the Confession says, the doctrine leads to praise, reverence and admiration of God, and to humility, diligence and plenty of comfort for everyone who sincerely obeys the gospel ',
+          { cite: 'wcf-3.8' },
+          '.',
+        ],
+        [
+          "The Canons of Dort say that election is to be taught in the church with reverence, discretion and piety, for the glory of God's name and to enliven and comfort his people, ",
+          { quote: 'dort-I.14-secret' },
+          '.',
+        ],
+        [
+          'Dort adds a word for those who have received this grace. They are to answer with humble and grateful hearts, and with Paul to adore God, rather than to pry curiously into his judgments on others ',
+          { cite: 'dort-III/IV.7' },
+          '.',
+        ],
+        [
+          'So the Reformed answer to the charge of arrogance is not a claim to know everything. It is to hold to what God has said and to leave the secret things to him.',
+        ],
+      ],
+      verse: 'bsb-deuteronomy-29-29',
+      discuss: 'Think of a time a parent or teacher knew something you did not. What helped you trust them anyway?',
     },
     compare: null,
     exceptions: {},

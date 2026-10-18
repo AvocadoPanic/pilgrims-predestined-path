@@ -20,7 +20,7 @@ import { gradeRounded, READABILITY_MAX } from '../test-utils/readability.js';
 
 // The spaces that open a real card so far. Each batch plan extends this list; plan 04-13 replaces it with the
 // list derived from board.js, so that all 18 special spaces must have a record.
-const READY = [8, 24, 35, 42, 65, 74, 98, 103];
+const READY = [8, 24, 35, 42, 65, 74, 90, 98, 103, 108];
 
 const BOARD_SPECIAL = [...NAMED_IDX, ...Object.keys(DOT_IDX).map(Number), ...Object.keys(SHORTCUT_IDX).map(Number), ...LANDMARK_IDX].sort((a, b) => a - b);
 
@@ -653,6 +653,40 @@ describe('retired phrases in card text (Pitfall 4)', () => {
 
   it('the old player-facing lines that are only similar are not reported', () => {
     expect(run(retiredPhraseOffenders, (q) => (q[103].quip = 'The decree of God is wise, and the deck is shuffled.'))).toEqual([]);
+  });
+});
+
+describe('the six character cards (QST-02, QST-10, D-05, D-11)', () => {
+  const CHARACTERS = [8, 24, 42, 74, 90, 108];
+  const idsIn = (card) => card.deeper.body.flat().filter((s) => typeof s === 'object').map((s) => Object.values(s)[0]);
+
+  it('all six character spaces open their own card, in the decided voice', () => {
+    for (const at of CHARACTERS) expect(Object.keys(QUESTIONS).map(Number), `space ${at}`).toContain(at);
+    expect(CHARACTERS.map((at) => QUESTIONS[at].voice)).toEqual(['first-person', 'narrated', 'narrated', 'narrated', 'first-person', 'first-person']);
+    expect(voiceOffenders(QUESTIONS)).toEqual([]);
+  });
+
+  it('Lady Geneva explains that the visible church in WCF 25.2 is not one denomination, and nothing cites WCF 25.6', () => {
+    const cited = idsIn(QUESTIONS[90]).map((id) => CITES[id]);
+    expect(cited.some((c) => c.src === 'wcf' && c.loc === '25.2')).toBe(true);
+    const text = QUESTIONS[90].deeper.body.flat().filter((s) => typeof s === 'string').join(' ');
+    expect(text).toContain('visible church');
+    expect(text).toContain('does not name a denomination');
+    expect(Object.values(CITES).filter((c) => c.src === 'wcf' && c.loc === '25.6')).toEqual([]);
+  });
+
+  it('Augustine is quoted from the NPNF text and the confessions only, with no Aquinas or Calvin on his card', () => {
+    const cited = idsIn(QUESTIONS[74]).map((id) => CITES[id].src);
+    expect(cited).toContain('aug-pred');
+    for (const src of cited) expect(['aug-pred', 'wcf', 'dort'], src).toContain(src);
+    const text = JSON.stringify(QUESTIONS[74]);
+    expect(text).not.toMatch(/Aquinas|Summa/);
+  });
+
+  it('Queen Wisdom cites Westminster 3.8 and Dort I.14 and III/IV.7, and not Institutes III.21', () => {
+    const cited = idsIn(QUESTIONS[108]).map((id) => `${CITES[id].src} ${CITES[id].loc}`);
+    expect(cited).toEqual(expect.arrayContaining(['wcf 3.8', 'dort I.14', 'dort III/IV.7']));
+    expect(Object.values(CITES).filter((c) => c.src === 'inst' && c.loc.startsWith('III.21.'))).toEqual([]);
   });
 });
 
