@@ -1,7 +1,8 @@
 ---
 phase: "4"
 slug: hard-questions-on-the-special-spaces
-status: draft
+status: approved
+reviewed_at: "2026-10-18"
 shadcn_initialized: false
 preset: none
 created: "2026-10-18"
@@ -19,11 +20,11 @@ created: "2026-10-18"
 | 04-CONTEXT.md D-01 to D-06, D-10, D-12 to D-14 | Overlay placement, play waits, reveal order, "already asked" view, plain-text citations, voices, comparison cards. Locked; not reopened here. |
 | 04-RESEARCH.md Pattern 6 | Pure `QuestionView` plus stateful shell, native `<dialog>` with `showModal()`, no Escape-to-dismiss, body text at least 16 px, labels live in `copy.js`. |
 | src/App.jsx (`CardView`, line 251) and `src/fonts.css` | Existing look: EB Garamond, gold `#daa520` on dark, 12 px radius, hatch overlay, inline styles. |
-| User decisions this session | None. No interactive session was available. Every item marked "Default" below was chosen by the researcher and is flagged for the tracer sign-off. |
+| User decisions this session (2026-10-18, /gsd-ui-phase 4) | Continue is one tap; Go deeper hidden until the answer is shown; comparison blocks inside Go deeper; probe items resolved as a batch (see UI Considerations). |
 
-Defaults chosen here that the user may overrule at the tracer sign-off (D-15):
+Decisions confirmed by the user on 2026-10-18 (were researcher defaults; the user may still adjust them at the tracer sign-off, D-15):
 
-1. **Continue is two-step** (Open Question 3 in the research). Continue closes the card and performs the shortcut hop; the existing "Next Pilgrim" button then passes the turn. Reason: the hop stays visible on the board, the characterization-tested "Next Pilgrim" step keeps its meaning, and Phase 6's "Pass to [pilgrim]" (LAY-05) attaches to it. One-tap alternative: the shell dispatches `CONTINUE` then `NEXT`; no engine change, no visual change except the Next button never appearing.
+1. **Continue is one tap** (Open Question 3 in the research; matches D-02 "Someone taps Continue, then the turn moves on"). Continue closes the card, performs any shortcut hop and passes the turn: the shell dispatches `CONTINUE` then `NEXT`. No engine change. The "Next Pilgrim" button never appears after a question card.
 2. **"Go deeper" appears only after the answer is shown.** D-03 says it is "collapsed until opened"; hiding the toggle until the answer is revealed keeps the answer from being skipped past and leaves Phase 5's quiz its slot between question and answer.
 3. **Comparison blocks (Castle of Rome 118, Martin Luther 42, Path of Election 85) sit inside Go deeper**, under their own label, after the Reformed explanation and before the Bible verse. The first two layers stay "What Reformed Christians say" on every card.
 
@@ -72,7 +73,7 @@ Exceptions:
 
 ## Typography
 
-Exactly four sizes and two weights. Weight 700 is used for the question and the space-name label; everything else is 400. Do not use weight 600 on this card. Do not use bold italic (no 700-italic face is loaded, the browser would fake it).
+Exactly four sizes and two weights. Weight 700 is used for the question, the space-name label and the Continue label; everything else is 400. Do not use weight 600 on this card. Do not use bold italic (no 700-italic face is loaded, the browser would fake it).
 
 | Role | Size | Weight | Line Height | Used for |
 |------|------|--------|-------------|----------|
@@ -143,6 +144,8 @@ Structure, outside in:
    - Reveal control or revealed content (see states).
 5. **Footer** (`div`, not inside the scroll region): `padding:"16px 24px"`, `borderTop:"1px solid rgba(240,230,211,0.15)"`, `background:"#140a10"`. Holds the shortcut note (shortcut cards only) above the Continue button, which is full width, 48px high. Continue is always visible, even with Go deeper open on a long card.
 
+Primary visual anchor: the question (Heading, 24px, 700). Secondary: the space icon and name above it. In the repeat state, where the question is absent, the quip is the anchor.
+
 Reading order equals visual order equals DOM order: header, frame label, question, quip, reveal control, answer, Go deeper, Continue.
 
 ---
@@ -181,7 +184,7 @@ Character cards moving a pilgrim backward, and a character card that names the p
 | Open | Card appears the moment the landing is processed (`ts==="question"`). The "Next Pilgrim" button is not present (its existing condition `ts==="next"` already hides it) and the Draw card is not tappable. The dialog is modal: the board, side panel and journal cannot be reached by pointer, keyboard or screen reader. Focus lands on the first control in the card ("Show the answer" or "Show answer again"). |
 | Reveal | Tapping "Show the answer" or "Show answer again" removes that button, shows the answer, and moves focus to the answer paragraph (`tabIndex={-1}`, `outline:"none"` is allowed on that one non-interactive element) so keyboard focus is not lost and a screen reader reads the answer. |
 | Go deeper | A real `<button>` with `aria-expanded` and `aria-controls` pointing at the panel id. Tapping toggles the panel in place with no animation. Focus stays on the button. The card body keeps its scroll position. The panel is not auto-scrolled into view. |
-| Continue | Dispatches `CONTINUE` once. The card unmounts, the board is undimmed, the shortcut hop (if any) is visible, and the existing "Next Pilgrim" button is available. Focus moves to the "Next Pilgrim" button (found by id after the dialog closes, so no `ref` is added to `App.jsx` elements). A second tap cannot do anything: the reducer ignores `CONTINUE` outside `ts==="question"`. |
+| Continue | One tap passes the turn: the shell dispatches `CONTINUE` then `NEXT`. The card unmounts, the board is undimmed, the shortcut hop (if any) has been applied, and the next pilgrim is up. The "Next Pilgrim" button never appears after a question card. Focus moves to the draw-card button, found by `document.getElementById("draw-card")` after the dialog closes; the planner adds `id="draw-card"` to the `CardView` draw `<button>` (an attribute, not a `ref`) and confirms the characterization suite still passes with it. A second tap cannot do anything: the reducer ignores `CONTINUE` outside `ts==="question"`, and the card is already unmounted. |
 | Escape | Does nothing. The dialog's `cancel` event is prevented, because closing without `CONTINUE` would leave the game stuck (D-02: no auto-dismiss). |
 | Tap on the scrim | Does nothing. |
 | Tab order | Reveal control, Go deeper, Continue. Tab wraps inside the dialog (native modal behavior). |
@@ -225,29 +228,37 @@ Citation display (D-10): plain text only, derived from the registry label plus l
 
 ## UI Considerations
 
-Applicable state considerations resolved: 8 covered, 2 backstop, 1 unresolved.
+Resolved 2026-10-18 by the ui-consideration probe (9 elements, 60 items) with the user's batch disposition. Empty-state and error-state copy stays in the Copywriting Contract; rows here reference it.
+
+Elements: E1 dialog overlay and scrim; E2 card body scroll region; E3 reveal button ("Show the answer" / "Show answer again"); E4 Go deeper toggle and panel; E5 Continue button; E6 inline citations and quoted phrases; E7 comparison block (42, 85, 118); E8 shortcut note (48, 85); E9 missing-record fallback.
 
 | Category | Element(s) | Status | Resolution / Reason |
 |----------|------------|--------|---------------------|
-| long-text | Question, quip, answer, Go deeper paragraphs, citations | ✅ covered | Text wraps (`overflowWrap:"break-word"`) and never truncates or uses an ellipsis; the longest Go deeper card still shows every word by scrolling the body region. |
-| overflow | Card body at 320 by 568 viewport with Go deeper open on the longest card | 🧪 backstop | `renderToString` cannot measure layout. Held-out check: on a real phone or a 320 px browser window, the body scrolls, the footer with Continue stays on screen, and the scrim never scrolls the page behind. |
-| zero-one-many | Citations and quoted phrases in Go deeper | ✅ covered | A paragraph may have zero, one or several parenthesized citations and one or two quoted phrases; no count or plural label is shown; the verse block always holds exactly one verse. |
-| partial | Comparison block, shortcut note | ✅ covered | Both render only on their cards (42, 85, 118 and 48, 85); on all others nothing is rendered, with no empty heading or placeholder. |
-| empty | Citation parentheses | ✅ covered | A segment with no citation renders no empty parentheses. |
-| error | Card with no content record | ✅ covered | Fallback renders the space name and Continue only; a build test makes the case unreachable. |
-| interactive-control | Continue pressed twice or before unmount | ✅ covered | `CONTINUE` is ignored by the reducer unless `ts==="question"`, so a second dispatch changes nothing. |
-| interactive-control | StrictMode double effect on the dialog | ✅ covered | `showModal()` is called only when `!dialog.open`, so the second effect run cannot throw an InvalidStateError. |
-| interactive-control | Reveal and Go deeper state carrying over to the next card | ✅ covered | The shell is keyed by turn count and space index; state is local and resets on every new card. |
-| interactive-control | Focus after reveal and after Continue | 🧪 backstop | No jsdom in this project, so focus movement cannot be unit tested. Held-out check by keyboard in a real browser: after Reveal focus is on the answer, after Continue focus is on "Next Pilgrim", Escape does nothing. |
-| interactive-control | Continue: one tap or two before the turn passes | ⚠ unresolved | Default is two taps (Continue, then Next Pilgrim). The user may choose one tap at the tracer sign-off; planner treats two taps as the assumption until then. |
-
-Dismissed categories (with reasons): loading (all card text is bundled static data, nothing loads at runtime), populated (covered by the four card states above), empty/list-collection for the journal and board (unchanged by this phase).
+| long-text | E2, E3, E4, E5, E6, E8 | resolved (explicit) | Text wraps (`overflowWrap:"break-word"`), never truncates, clamps or uses an ellipsis; button labels wrap inside their 44px/48px minimum height. |
+| overflow | E1, E2, E4 | resolved (backstop) | `renderToString` cannot measure layout. Held-out check on a real phone or a 320 by 568 browser window with Go deeper open on the longest card: only the body scrolls, the footer with Continue stays on screen, the page behind never scrolls. |
+| overflow | E5, E6, E7, E8, E9 | resolved (explicit) | These sit inside the scrolling body or the pinned footer; they wrap, never scroll on their own. |
+| zero-one-many | E6 | resolved (explicit) | A paragraph renders zero, one or several parenthesized citations and one or two quoted phrases; no count or plural label is shown; the verse block holds exactly one verse. |
+| zero-one-many | E1, E2, E5, E7, E8, E9 | dismissed | Single-instance surfaces: one card, one body, one Continue, at most one comparison block and one shortcut note per card. |
+| partial | E7, E8 | resolved (explicit) | The comparison block renders only on cards 42, 85 and 118 and the shortcut note only on 48 and 85; on every other card nothing renders, with no empty heading or placeholder. |
+| partial | E1, E2, E5, E6, E9 | dismissed | Every card record carries every layer (build test, QST-05); a partial record cannot ship. |
+| empty | E6 | resolved (explicit) | A segment with no citation renders no empty parentheses. |
+| empty | E9 (and E1, E2, E7, E8 when a record is missing) | resolved (explicit) | Missing-record fallback: space name and Continue only (Copywriting Contract, Error state); a build test requiring exactly 18 records makes it unreachable in practice. |
+| empty | E5 | dismissed | Continue has no data-driven content. |
+| populated | E1, E2, E5, E6, E7, E8, E9 | resolved (explicit) | The four card states `first`, `revealed`, `deeper`, `again` (Card States) are the populated views; each renders under `renderToString` with its `data-card-state` hook. |
+| loading | E1 to E9 | dismissed | All card text is bundled static data; nothing loads at runtime. |
+| error | E1 to E8 | dismissed | No fetch or submit happens; the only failure mode is a missing record, covered by E9. |
+| error | E9 | resolved (explicit) | See the empty/E9 row. |
+| interactive-control | E5 pressed twice | resolved (explicit) | `CONTINUE` is ignored unless `ts==="question"` and the card unmounts after the first tap, so a second tap changes nothing. |
+| interactive-control | E1 StrictMode double effect | resolved (explicit) | `showModal()` is called only when `!dialog.open`. |
+| interactive-control | E3, E4 state carry-over | resolved (explicit) | The shell is keyed by turn count and space index; reveal and Go deeper state reset on every new card. |
+| interactive-control | E3, E5 focus movement | resolved (backstop) | No jsdom, so focus is checked by keyboard in a real browser: after reveal focus is on the answer; after Continue focus is on the draw-card button; Escape does nothing. |
+| interactive-control | E5 tap count | resolved (explicit) | One tap: Continue dispatches `CONTINUE` then `NEXT` (user decision 2026-10-18). |
 
 ---
 
 ## Integration Constraints (for the planner)
 
-- The overlay must not change card draws or final positions; the Phase 3 characterization suite stays green. Drivers that click "Next Pilgrim" must first settle an open question by calling the card's `onContinue` prop (research Pattern 1), which is why `QuestionCard` must be a function component exposing an `onContinue` prop.
+- The overlay must not change card draws or final positions; the Phase 3 characterization suite stays green. Drivers that click "Next Pilgrim" must first settle an open question by calling the card's `onContinue` prop (research Pattern 1), which is why `QuestionCard` must be a function component exposing an `onContinue` prop. Because Continue is one tap (`CONTINUE` then `NEXT`), a driver that settles a card through `onContinue` must not also click "Next Pilgrim" for that turn; the resulting state equals the old click on "Next Pilgrim".
 - No new `ref` and no `#c4a85a` text inside `App.jsx`-level markup added for this phase (trace harness, research Pitfall 9).
 - The card is self-contained: it takes its render model by props, owns its colors and sizes, and imports nothing from the game engine. Phase 6 may swap its outer shell (dialog, scrim, card frame) for a bottom sheet without touching content or states.
 - Phase 5's quiz will insert between the question and "Show the answer"; keep the question block and the reveal control as separate, replaceable regions.
@@ -266,12 +277,12 @@ Dismissed categories (with reasons): loading (all card text is bundled static da
 
 ## Checker Sign-Off
 
-- [ ] Dimension 1 Copywriting: PASS
-- [ ] Dimension 2 Visuals: PASS
-- [ ] Dimension 3 Color: PASS
-- [ ] Dimension 4 Typography: PASS
-- [ ] Dimension 5 Spacing: PASS
-- [ ] Dimension 6 Registry Safety: PASS
-- [ ] Dimension 7 Inventory Provenance: PASS (no design system; section omitted)
+- [x] Dimension 1 Copywriting: FLAG (accepted: "Continue" kept as the CTA because it is D-02's own word)
+- [x] Dimension 2 Visuals: FLAG (resolved: primary visual anchor declared in Card structure)
+- [x] Dimension 3 Color: PASS
+- [x] Dimension 4 Typography: FLAG (resolved: Continue added to the weight-700 list)
+- [x] Dimension 5 Spacing: PASS
+- [x] Dimension 6 Registry Safety: PASS
+- [x] Dimension 7 Inventory Provenance: PASS (no design system; section omitted)
 
-**Approval:** pending
+**Approval:** approved 2026-10-18 (gsd-ui-checker: APPROVED, no BLOCK dimensions)
