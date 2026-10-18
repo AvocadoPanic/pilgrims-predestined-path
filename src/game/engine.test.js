@@ -440,6 +440,139 @@ describe('guards (an empty or finished game does nothing)', () => {
   });
 });
 
+describe('question cards (QST-07, QST-08, QST-09, D-04, D-05)', () => {
+  const draw = (state) => reducer(state, { type: 'DRAW' });
+  const cont = (state) => reducer(state, { type: 'CONTINUE' });
+  const nextTurn = (state) => reducer(state, { type: 'NEXT' });
+
+  it('a first landing on a landmark opens a card with again: false and records the space as asked', () => {
+    expect(LEGACY_ORACLE.findNext(100, 'green', 0)).toBe(103);
+    const after = draw(withTop(scripted({ players: at([100, 100]) }), single('green')));
+    expect(after).toMatchObject({ ts: 'question', question: { at: 103, again: false, to: null } });
+    expect(after.asked).toEqual({ 103: true });
+    expect(after.players[0].position).toBe(103);
+  });
+
+  it('a second pilgrim landing on an asked space later gets again: true, and the asked map is per game (QST-07)', () => {
+    const first = draw(withTop(scripted({ players: at([100, 100]) }), single('green')));
+    const handed = nextTurn(cont(first));
+    expect(handed).toMatchObject({ ts: 'draw', cur: 1, question: null });
+    const second = draw(withTop(handed, single('green')));
+    expect(second).toMatchObject({ ts: 'question', question: { at: 103, again: true, to: null } });
+    expect(second.asked).toEqual({ 103: true });
+    // A new game starts with nothing asked.
+    const fresh = reducer(second, { type: 'START', numP: 2, seed: 0 });
+    expect(fresh.asked).toEqual({});
+    expect(fresh.question).toBeNull();
+    expect(initialState()).toMatchObject({ asked: {}, question: null });
+  });
+
+  it('the same pilgrim landing on an asked space again also gets again: true', () => {
+    const before = withTop(scripted({ players: at([100, 0]), asked: { 103: true } }), single('green'));
+    expect(draw(before).question).toEqual({ at: 103, again: true, to: null });
+  });
+
+  it('a plain space opens no card and asks nothing', () => {
+    const before = withTop(scripted({ players: at([0, 0]) }), single('red'));
+    expect(SPACES[findNext(0, 'red', 0)].type).toBe('normal');
+    const after = draw(before);
+    expect(after).toMatchObject({ ts: 'next', question: null });
+    expect(after.asked).toEqual({});
+  });
+
+  it('a trap landing records move then trap, then opens its card once (QST-08)', () => {
+    const before = withTop(scripted({ players: at([34, 0]) }), single('orange'));
+    const after = draw(before);
+    expect(types(newEvents(before, after))).toEqual(['move', 'trap']);
+    expect(after).toMatchObject({ ts: 'question', stuck: { 0: 'orange' }, question: { at: 35, again: false, to: null } });
+    const closed = cont(after);
+    expect(closed).toMatchObject({ ts: 'next', question: null, stuck: { 0: 'orange' } });
+    expect(closed.players[0].position).toBe(35);
+  });
+
+  it('stillTrapped draws open no card and go straight to waiting for the next pilgrim (QST-08)', () => {
+    const before = withTop(scripted({ players: at([35, 0]), stuck: { 0: 'orange' }, asked: { 35: true } }), single('blue'));
+    const after = draw(before);
+    expect(types(newEvents(before, after))).toEqual(['stillTrapped']);
+    expect(after).toMatchObject({ ts: 'next', question: null });
+    expect(after.asked).toBe(before.asked);
+    const character = draw(withTop(scripted({ players: at([35, 0]), stuck: { 0: 'orange' } }), loc(108)));
+    expect(character).toMatchObject({ ts: 'next', question: null });
+  });
+
+  it('a pilgrim freed from one trap who lands on another gets that trap\'s card, and a later pilgrim gets the repeat view', () => {
+    expect(LEGACY_ORACLE.findNext(64, 'blue', 0)).toBe(65);
+    const freed = draw(withTop(scripted({ players: at([64, 0]), stuck: { 0: 'blue' } }), single('blue')));
+    expect(freed).toMatchObject({ ts: 'question', stuck: { 0: 'blue' }, question: { at: 65, again: false, to: null } });
+    const later = draw(withTop(scripted({ players: at([0, 64]), cur: 1, asked: { 65: true } }), single('blue')));
+    expect(later.question).toEqual({ at: 65, again: true, to: null });
+  });
+
+  it('a shortcut keeps the pilgrim on 48 or 85 while the card is open, and CONTINUE hops even for the repeat view', () => {
+    const open = draw(withTop(scripted({ players: at([40, 0]), asked: { 48: true } }), single('red')));
+    expect(open).toMatchObject({ ts: 'question', question: { at: 48, again: true, to: 60 } });
+    expect(open.players[0].position).toBe(48);
+    const hopped = cont(open);
+    expect(hopped.players[0].position).toBe(60);
+    expect(hopped).toMatchObject({ ts: 'next', question: null });
+    expect(hopped.events.at(-1)).toEqual({ type: 'shortcut', player: 0, at: 48, to: 60 });
+  });
+
+  it('shortcut destinations 60 and 97 are plain spaces, so the hop never opens a second card', () => {
+    expect(SPACES[60].type).toBe('normal');
+    expect(SPACES[97].type).toBe('normal');
+    const hopped = cont(draw(withTop(scripted({ players: at([40, 0]) }), single('red'))));
+    expect(hopped.question).toBeNull();
+    expect(hopped.asked).toEqual({ 48: true });
+  });
+
+  it('a BACKWARD character card onto space 8 opens a card (D-05)', () => {
+    const before = withTop(scripted({ players: at([100, 0]) }), loc(8));
+    const after = draw(before);
+    expect(newEvents(before, after)[0]).toMatchObject({ type: 'jump', dir: 'BACKWARD', to: 8 });
+    expect(after.players[0].position).toBe(8);
+    expect(after).toMatchObject({ ts: 'question', question: { at: 8, again: false, to: null } });
+  });
+
+  it('a nowhere character card onto a space that was already asked opens the repeat view (D-05)', () => {
+    const before = withTop(scripted({ players: at([42, 0]), asked: { 42: true } }), loc(42));
+    const after = draw(before);
+    expect(newEvents(before, after)[0]).toMatchObject({ type: 'jump', dir: 'nowhere', to: 42 });
+    expect(after.question).toEqual({ at: 42, again: true, to: null });
+  });
+
+  it('a winning draw opens no card', () => {
+    const after = draw(withTop(scripted({ players: at([130, 0]) }), single('blue')));
+    expect(after).toMatchObject({ phase: 'end', ts: 'done', question: null });
+  });
+
+  it('CONTINUE outside a question returns the same object', () => {
+    const fresh = start();
+    expect(cont(fresh)).toBe(fresh);
+    const waiting = draw(withTop(scripted({ players: at([0, 0]) }), single('red')));
+    expect(waiting.ts).toBe('next');
+    expect(cont(waiting)).toBe(waiting);
+    const setup = initialState();
+    expect(cont(setup)).toBe(setup);
+    const over = playOut(start(2, 3));
+    expect(cont(over)).toBe(over);
+  });
+
+  it('CONTINUE with no question record returns the same object', () => {
+    const odd = scripted({ ts: 'question', question: null });
+    expect(cont(odd)).toBe(odd);
+  });
+
+  it('NEXT and DRAW while a card is open return the same object, and a second CONTINUE changes nothing', () => {
+    const open = draw(withTop(scripted({ players: at([100, 0]) }), single('green')));
+    expect(open.ts).toBe('question');
+    expect(nextTurn(open)).toBe(open);
+    expect(draw(open)).toBe(open);
+    const closed = cont(open);
+    expect(cont(closed)).toBe(closed);
+  });
+});
+
 describe('purity and determinism (ENG-02)', () => {
   const equalTwice = (state, action) => {
     const a = reducer(state, action);
