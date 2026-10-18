@@ -1,0 +1,308 @@
+// Test support, not app source: the source scan skips src/test-utils, and the app never imports this file.
+// The pure citation checks behind npm test (ACC-01 to ACC-03, QST-10). Every check takes one context
+//   ctx = { cites, questions, sources, registry, extracts, today, setup }
+// and returns a list of offender strings, empty when the content is clean. Each string names the check, the
+// cite id (or source id, or card) and the reason. The list is sorted, so two runs can be compared line by
+// line. A check never passes by checking nothing: empty input is itself an offender.
+import { fold, matchQuote, sectionOf } from './sources.js';
+
+const sorted = (list) => [...list].sort();
+const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+const hasOwn = (o, k) => isObject(o) && Object.hasOwn(o, k);
+const citeIds = (ctx) => Object.keys(isObject(ctx.cites) ? ctx.cites : {}).sort();
+const hasQuote = (cite) => hasOwn(cite, 'quote');
+
+function isIsoDate(s) {
+  if (typeof s !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
+  const t = Date.parse(`${s}T00:00:00Z`);
+  return !Number.isNaN(t) && new Date(t).toISOString().slice(0, 10) === s;
+}
+
+/* ═══════════════════ walking a card ═══════════════════ */
+
+// Every paragraph of a card's Go deeper body and comparison body, as { where, segs }.
+function paragraphsOf(card) {
+  const out = [];
+  const take = (where, body) => {
+    if (!Array.isArray(body)) return;
+    body.forEach((segs, i) => out.push({ where: `${where}[${i}]`, segs: Array.isArray(segs) ? segs : [segs] }));
+  };
+  take('deeper.body', card?.deeper?.body);
+  take('compare.body', card?.compare?.body);
+  return out;
+}
+
+// Every plain string a card shows: question, quip, answer, discussion prompt and the plain segments.
+function plainStringsOf(card) {
+  const out = [];
+  const add = (where, v) => {
+    if (typeof v === 'string') out.push({ where, text: v });
+  };
+  add('question', card?.question);
+  add('quip', card?.quip);
+  add('answer', card?.answer);
+  add('deeper.discuss', card?.deeper?.discuss);
+  for (const p of paragraphsOf(card)) p.segs.forEach((s, i) => add(`${p.where}.${i}`, s));
+  return out;
+}
+
+const cardKeys = (ctx) => Object.keys(isObject(ctx.questions) ? ctx.questions : {}).sort((a, b) => Number(a) - Number(b) || a.localeCompare(b));
+
+// Cite ids that a card uses as its full-verse block.
+function verseIds(ctx) {
+  const ids = new Set();
+  for (const k of cardKeys(ctx)) {
+    const v = ctx.questions[k]?.deeper?.verse;
+    if (typeof v === 'string') ids.add(v);
+  }
+  return ids;
+}
+
+/* ═══════════════════ V1: registry completeness ═══════════════════ */
+
+const REGISTRY_FIELDS = ['work', 'edition', 'translator', 'year', 'rights', 'url', 'retrievedOn', 'rawSha256', 'rawBytes', 'extractor', 'label', 'suffix', 'fold', 'notes'];
+const NON_EMPTY_STRING_FIELDS = ['work', 'edition', 'translator', 'rights', 'extractor'];
+
+export function registryOffenders(ctx) {
+  const out = [];
+  const registry = isObject(ctx.registry) ? ctx.registry : {};
+  const ids = citeIds(ctx);
+  if (Object.keys(registry).length === 0) out.push('V1 registry: the registry has no entries');
+  if (ids.length === 0) out.push('V1 cites: there are no citations to check');
+
+  const used = new Set();
+  for (const id of ids) {
+    const c = ctx.cites[id];
+    if (!isObject(c) || typeof c.src !== 'string' || !c.src || typeof c.loc !== 'string' || !c.loc) {
+      out.push(`V1 ${id}: a cite needs a src and a loc`);
+      continue;
+    }
+    used.add(c.src);
+    if (!hasOwn(registry, c.src)) out.push(`V1 ${id}: source "${c.src}" has no registry entry`);
+  }
+
+  for (const src of sorted(used)) {
+    const e = registry[src];
+    if (!isObject(e)) continue;
+    for (const f of REGISTRY_FIELDS) if (!hasOwn(e, f)) out.push(`V1 ${src}: registry field "${f}" is missing`);
+    for (const f of NON_EMPTY_STRING_FIELDS) {
+      if (hasOwn(e, f) && (typeof e[f] !== 'string' || !e[f].trim())) out.push(`V1 ${src}: registry field "${f}" is empty`);
+    }
+    if (hasOwn(e, 'notes') && typeof e.notes !== 'string') out.push(`V1 ${src}: registry field "notes" must be a string`);
+    if (hasOwn(e, 'year') && !(Number.isInteger(e.year) && e.year > 0)) out.push(`V1 ${src}: registry year must be a positive whole number`);
+    if (hasOwn(e, 'rights') && !['public-domain', 'copyrighted'].includes(e.rights)) out.push(`V1 ${src}: registry rights must be public-domain or copyrighted`);
+    if (hasOwn(e, 'url') && !(typeof e.url === 'string' && e.url.startsWith('https://') && e.url.length > 'https://'.length)) {
+      out.push(`V1 ${src}: registry url must start with https://`);
+    }
+    if (hasOwn(e, 'retrievedOn') && !isIsoDate(e.retrievedOn)) out.push(`V1 ${src}: retrievedOn is not an ISO date`);
+    if (hasOwn(e, 'rawSha256') && !(typeof e.rawSha256 === 'string' && /^[0-9a-f]{64}$/.test(e.rawSha256))) out.push(`V1 ${src}: rawSha256 is not 64 hex characters`);
+    if (hasOwn(e, 'rawBytes') && !(Number.isInteger(e.rawBytes) && e.rawBytes > 0)) out.push(`V1 ${src}: rawBytes must be a positive whole number`);
+    if (hasOwn(e, 'fold') && e.fold !== 'fold-v1') out.push(`V1 ${src}: fold must be fold-v1`);
+    const def = hasOwn(ctx.sources, src) ? ctx.sources[src] : undefined;
+    if (!def) out.push(`V1 ${src}: SOURCES has no entry for this source`);
+    else {
+      if (hasOwn(e, 'label') && e.label !== def.label) out.push(`V1 ${src}: registry label does not equal SOURCES label`);
+      if (hasOwn(e, 'suffix') && e.suffix !== def.suffix) out.push(`V1 ${src}: registry suffix does not equal SOURCES suffix`);
+    }
+  }
+  for (const src of Object.keys(registry).sort()) if (!used.has(src)) out.push(`V1 ${src}: registry entry is not used by any cite`);
+  return sorted(out);
+}
+
+/* ═══════════════════ V2: the cited section exists ═══════════════════ */
+
+export function sectionOffenders(ctx) {
+  const out = [];
+  const ids = citeIds(ctx);
+  if (ids.length === 0) out.push('V2 cites: there are no citations to check');
+  if (!isObject(ctx.extracts) || Object.keys(ctx.extracts).length === 0) out.push('V2 extracts: there are no stored extracts');
+  if (!isIsoDate(ctx.today)) out.push('V2 today: the context has no ISO date for today');
+  const limit = isIsoDate(ctx.today) ? Date.parse(`${ctx.today}T00:00:00Z`) + 86400000 : null;
+  for (const id of ids) {
+    const c = ctx.cites[id];
+    const s = sectionOf(ctx, c?.src, c?.loc);
+    if (!s) {
+      out.push(`V2 ${id}: section ${c?.src} ${c?.loc} is not in the stored extracts`);
+      continue;
+    }
+    if (typeof s.text !== 'string' || !s.text.trim()) out.push(`V2 ${id}: section ${c.src} ${c.loc} has no text`);
+    if (!isIsoDate(s.checkedOn)) out.push(`V2 ${id}: section ${c.src} ${c.loc} has no ISO checkedOn date`);
+    else if (limit !== null && Date.parse(`${s.checkedOn}T00:00:00Z`) > limit) out.push(`V2 ${id}: checkedOn ${s.checkedOn} is later than today`);
+  }
+  return sorted(out);
+}
+
+/* ═══════════════════ V3: every quote matches its section ═══════════════════ */
+
+export function quoteOffenders(ctx) {
+  const out = [];
+  const ids = citeIds(ctx);
+  if (ids.length === 0) out.push('V3 cites: there are no citations to check');
+  let checked = 0;
+  for (const id of ids) {
+    const c = ctx.cites[id];
+    if (!hasQuote(c)) continue;
+    checked += 1;
+    const s = sectionOf(ctx, c.src, c.loc);
+    const r = matchQuote(c.quote, s?.text ?? '');
+    if (r.ok) continue;
+    if (r.failedRun !== undefined) out.push(`V3 ${id}: the words "${r.failedRun}" are not in ${c.src} ${c.loc}`);
+    else out.push(`V3 ${id}: ${r.reason} (${c.src} ${c.loc})`);
+  }
+  if (ids.length > 0 && checked === 0) out.push('V3 quotes: no quotation was checked');
+  return sorted(out);
+}
+
+/* ═══════════════════ V4: no quotation from a copyrighted source ═══════════════════ */
+
+export function rightsOffenders(ctx) {
+  const out = [];
+  for (const id of citeIds(ctx)) {
+    const c = ctx.cites[id];
+    if (!hasQuote(c)) continue;
+    const e = hasOwn(ctx.registry, c.src) ? ctx.registry[c.src] : undefined;
+    if (!e) out.push(`V4 ${id}: source "${c.src}" has no registry entry, so its rights are unknown`);
+    else if (e.rights !== 'public-domain') out.push(`V4 ${id}: source "${c.src}" is not public-domain, so it may not be quoted`);
+  }
+  return sorted(out);
+}
+
+/* ═══════════════════ V5: the named editions (ACC-03) ═══════════════════ */
+
+// What each cited source must say about itself in the registry.
+const EDITION_RULES = {
+  wcf: [['edition', '1647'], ['edition', 'Schaff']],
+  inst: [['translator', 'Beveridge']],
+  bsb: [['work', 'Berean Standard Bible']],
+};
+
+export function editionOffenders(ctx) {
+  const out = [];
+  let wcf = 0;
+  for (const id of citeIds(ctx)) {
+    const c = ctx.cites[id];
+    if (c?.src === 'wcf') {
+      wcf += 1;
+      const s = sectionOf(ctx, 'wcf', c.loc);
+      if (Array.isArray(s?.flags) && s.flags.includes('americanAlteration')) out.push(`V5 ${id}: wcf ${c.loc} is an American alteration, not the 1647 text`);
+      if (c.loc === '25.6') out.push(`V5 ${id}: wcf 25.6 may not be cited (D-14)`);
+    }
+  }
+  if (wcf === 0) out.push('V5 wcf: no Westminster citation was checked');
+  const srcs = new Set(citeIds(ctx).map((id) => ctx.cites[id]?.src));
+  for (const src of sorted(srcs)) {
+    const e = hasOwn(ctx.registry, src) ? ctx.registry[src] : undefined;
+    if (!e) {
+      out.push(`V5 ${src}: no edition is on record for this source`);
+      continue;
+    }
+    for (const [field, word] of EDITION_RULES[src] ?? []) {
+      if (typeof e[field] !== 'string' || !e[field].includes(word)) out.push(`V5 ${src}: registry ${field} does not name "${word}"`);
+    }
+  }
+  return sorted(out);
+}
+
+/* ═══════════════════ V6: the verse block is the whole verse ═══════════════════ */
+
+export function verseOffenders(ctx) {
+  const out = [];
+  let checked = 0;
+  for (const k of cardKeys(ctx)) {
+    const v = ctx.questions[k]?.deeper?.verse;
+    if (typeof v !== 'string') continue;
+    checked += 1;
+    const c = hasOwn(ctx.cites, v) ? ctx.cites[v] : undefined;
+    if (!c) {
+      out.push(`V6 ${v}: card ${k} names a verse cite that does not exist`);
+      continue;
+    }
+    if (c.src !== 'bsb') out.push(`V6 ${v}: the verse block must come from the BSB, not "${c.src}"`);
+    if (!hasQuote(c)) {
+      out.push(`V6 ${v}: the verse block has no quote`);
+      continue;
+    }
+    const s = sectionOf(ctx, c.src, c.loc);
+    if (!s || fold(c.quote) !== fold(s.text ?? '')) out.push(`V6 ${v}: the verse block is not the whole verse ${c.loc}`);
+  }
+  if (checked === 0) out.push('V6 verses: no verse block was checked');
+  return sorted(out);
+}
+
+/* ═══════════════════ V7: segment integrity ═══════════════════ */
+
+const LABELS = 'WCF|Dort|Canons of Dort|Heidelberg Catechism|Institutes|Trent|Remonstrance|Formula of Concord|Small Catechism';
+const QUALIFIER = '(?:(?:Session|Arts?\\.?|Articles?|Head|Chapter|Question|Q\\.?)\\s*)?';
+const TYPED_CITATION = new RegExp(`\\b(?:${LABELS})\\s+${QUALIFIER}(?:\\d|[IVXLC]{2,}\\b|[IVXLC](?:\\.\\d|\\s+\\d))`);
+const BIBLE_REFERENCE = /\b(?:[1-3] )?[A-Z][a-z]+(?: of [A-Z][a-z]+)? \d{1,3}:\d{1,3}\b/;
+
+export function segmentOffenders(ctx) {
+  const out = [];
+  const keys = cardKeys(ctx);
+  if (keys.length === 0) out.push('V7 questions: there are no cards to check');
+  const used = new Set();
+  const verses = verseIds(ctx);
+
+  for (const k of keys) {
+    const card = ctx.questions[k];
+    for (const p of paragraphsOf(card)) {
+      p.segs.forEach((seg, i) => {
+        if (typeof seg === 'string') return;
+        const kind = isObject(seg) && Object.keys(seg).length === 1 ? Object.keys(seg)[0] : null;
+        if (kind !== 'cite' && kind !== 'quote') {
+          out.push(`V7 card ${k}: ${p.where}.${i} is not a string, { cite } or { quote }`);
+          return;
+        }
+        const id = seg[kind];
+        if (typeof id !== 'string' || !hasOwn(ctx.cites, id)) {
+          out.push(`V7 ${id}: card ${k} ${p.where}.${i} names a cite that does not exist`);
+          return;
+        }
+        used.add(id);
+        const quoted = hasQuote(ctx.cites[id]);
+        if (kind === 'quote' && !quoted) out.push(`V7 ${id}: card ${k} ${p.where}.${i} is a quote segment but the cite has no quote`);
+        // A reference may point at the card's own verse cite: the verse block and its reference are one verse.
+        if (kind === 'cite' && quoted && !verses.has(id)) out.push(`V7 ${id}: card ${k} ${p.where}.${i} is a cite segment but the cite carries a quote`);
+      });
+    }
+    const verse = card?.deeper?.verse;
+    if (typeof verse === 'string') {
+      if (!hasOwn(ctx.cites, verse)) out.push(`V7 ${verse}: card ${k} deeper.verse names a cite that does not exist`);
+      else used.add(verse);
+    }
+    for (const s of plainStringsOf(card)) {
+      const f = fold(s.text);
+      if (f.includes('"')) out.push(`V7 card ${k}: ${s.where} holds a double quote; quotation marks come only from a { quote } segment`);
+      if (TYPED_CITATION.test(f) || BIBLE_REFERENCE.test(f)) out.push(`V7 card ${k}: ${s.where} holds a typed citation; use a { cite } segment`);
+    }
+  }
+  for (const id of citeIds(ctx)) if (id !== 'epigraph' && !used.has(id)) out.push(`V7 ${id}: orphan cite, no card uses it`);
+  return sorted(out);
+}
+
+/* ═══════════════════ V10: the setup-screen epigraph ═══════════════════ */
+
+export function epigraphOffenders(ctx) {
+  const out = [];
+  const c = hasOwn(ctx.cites, 'epigraph') ? ctx.cites.epigraph : undefined;
+  if (!c) return ['V10 epigraph: CITES has no epigraph record'];
+  if (!isObject(ctx.setup)) return ['V10 epigraph: the context has no SETUP'];
+  if (c.src !== 'inst' || c.loc !== 'III.24.5') out.push('V10 epigraph: the cite must be inst III.24.5');
+  if (!hasQuote(c)) out.push('V10 epigraph: the cite has no quote');
+  const e = ctx.setup?.epigraph;
+  if (!e || typeof e.quote !== 'string' || typeof e.attribution !== 'string') return sorted([...out, 'V10 epigraph: SETUP.epigraph needs a quote and an attribution']);
+
+  const q = e.quote;
+  if (!(q.length >= 2 && q.startsWith('"') && q.endsWith('"'))) out.push('V10 epigraph: SETUP.epigraph.quote must be wrapped in straight double quotes');
+  else if (hasQuote(c) && q.slice(1, -1) !== c.quote) out.push('V10 epigraph: SETUP.epigraph.quote is not the sentence in the cite record');
+  if (hasQuote(c)) {
+    const r = matchQuote(c.quote, sectionOf(ctx, c.src, c.loc)?.text ?? '');
+    if (!r.ok) out.push('V10 epigraph: the sentence does not match inst III.24.5');
+  }
+  const reg = hasOwn(ctx.registry, c.src) ? ctx.registry[c.src] : undefined;
+  const need = [reg?.label, c.loc, reg?.translator, reg?.year === undefined ? undefined : String(reg.year)];
+  for (const word of need) {
+    if (typeof word !== 'string' || !word || !e.attribution.includes(word)) out.push(`V10 epigraph: the attribution does not contain "${word}"`);
+  }
+  return sorted(out);
+}

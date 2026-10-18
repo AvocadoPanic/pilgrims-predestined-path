@@ -10,7 +10,9 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "vitest run"
+    "test": "vitest run",
+    "sources:refresh": "node scripts/fetch-sources.mjs",
+    "sources:check": "node scripts/fetch-sources.mjs --check"
   },
   "dependencies": {
     "react": "^19.3.0",

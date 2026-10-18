@@ -12,6 +12,8 @@ export const SOURCES = {
 
 // Atomic citation records. `quote`, when present, is the verbatim text of the named edition.
 export const CITES = {
+  // The setup-screen epigraph. SETUP.epigraph.quote in copy.js holds the same sentence inside straight quotes.
+  epigraph: { src: 'inst', loc: 'III.24.5', quote: 'Christ, then, is the mirror in which we ought, and in which, without deception, we may contemplate our election.' },
   'wcf-3.6': { src: 'wcf', loc: '3.6' },
   'wcf-5.2': { src: 'wcf', loc: '5.2' },
   'wcf-5.3': { src: 'wcf', loc: '5.3', quote: 'maketh use of means, yet is free to work without, above, and against them, at his pleasure' },

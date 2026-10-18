@@ -1,0 +1,445 @@
+#!/usr/bin/env node
+// Manual, networked refresh and check of the pinned public-domain sources (Phase 4, ACC-01 to ACC-03).
+//
+//   npm run sources:refresh   download, extract and write sources/registry.json and sources/extracts/*.json
+//   npm run sources:check     download, extract and compare with what is committed; writes nothing
+//
+// CI never runs this. npm test reads only the committed files under sources/. Downloads are untrusted
+// data: they go only into a fresh temp directory, are read as text and are never evaluated or imported.
+// Writes are idempotent: a file is rewritten only when its content changes, a section keeps its checkedOn
+// date while its text is unchanged, and a registry entry keeps its retrievedOn date while its raw
+// SHA-256 is unchanged.
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fold, FOLD_NAME } from '../src/test-utils/sources.js';
+
+const ROOT = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
+const SOURCES_DIR = path.join(ROOT, 'sources');
+const ALLOWED_HOSTS = new Set(['www.ccel.org', 'bereanbible.com']);
+const USER_AGENT = 'pilgrims-predestined-path source checker (github.com/avocadopanic/pilgrims-predestined-path)';
+
+// Schaff says American alterations are "marked by italics" and minor ones "indicated in footnotes". In the CCEL
+// ThML no English section text is italic (only chapter titles are), and the footnotes read "[Am. ed. ...]".
+// The printed English is the 1647 text everywhere. Italic section text is still refused (americanAlteration),
+// and a section with an "Am. ed." footnote is flagged americanVariantNoted so a reviewer can see where the
+// American edition reads differently. The second flag is information; the build does not refuse it.
+const FLAG_AMERICAN = 'americanAlteration';
+const FLAG_VARIANT = 'americanVariantNoted';
+
+// The fixed table of pinned sources. label and suffix come from SOURCES in questions.js (see main), so the
+// words on a card and the registry cannot drift apart.
+export const SOURCE_SPECS = {
+  wcf: {
+    url: 'https://www.ccel.org/ccel/s/schaff/creeds3.xml',
+    extractor: 'wcf-thml-v1',
+    work: 'The Westminster Confession of Faith',
+    edition:
+      'English text of the 1647 second edition ("The Humble Advice of the Assembly of Divines", Edinburgh, Evan Tyler, 1647), spelling and punctuation modernized, in Philip Schaff, The Creeds of Christendom, vol. III (1877), CCEL',
+    translator: 'None (original English); text edited by Philip Schaff',
+    year: 1647,
+    rights: 'public-domain',
+    notes:
+      'ThML div3 iv.xvii.ii of creeds3.xml. English cells only; proof texts, footnotes and footnote marks dropped. The printed English is the 1647 text. Schaff says American changes are italic, but no English section text is italic in this export: the footnotes that read "Am. ed. ..." show where the American edition differs, and those sections are flagged americanVariantNoted. Italic section text would be flagged americanAlteration and refused.',
+  },
+  inst: {
+    url: 'https://www.ccel.org/ccel/calvin/institutes/cache/institutes.txt',
+    extractor: 'inst-txt-v1',
+    work: 'Institutes of the Christian Religion',
+    edition: 'Calvin Translation Society edition (Edinburgh, 1845), CCEL plain text',
+    translator: 'Henry Beveridge',
+    year: 1845,
+    rights: 'public-domain',
+    notes:
+      'Book III only, from the "BOOK THIRD." heading to the "BOOK FOURTH." heading. Footnote markers such as [463] removed. Locators read Book.chapter.section, for example III.24.5.',
+  },
+  bsb: {
+    url: 'https://bereanbible.com/bsb.txt',
+    extractor: 'bsb-tsv-v1',
+    work: 'Berean Standard Bible',
+    edition: 'Berean Standard Bible (BSB), dedicated to the public domain on 30 April 2023, bereanbible.com plain text',
+    translator: 'Berean Bible Translation Committee',
+    year: 2023,
+    rights: 'public-domain',
+    notes: 'Tab-separated "Book C:V" lines after a three-line header. The text uses curly quotes; fold-v1 maps them to straight ones.',
+  },
+};
+
+// Known-answer runs (RESEARCH): each must sit inside its extracted section, after fold.
+const KNOWN = [
+  ['wcf', '3.6', 'foreordained all the means thereunto'],
+  ['wcf', '5.2', 'according to the nature of second causes, either necessarily, freely, or contingently'],
+  ['wcf', '5.3', 'maketh use of means, yet is free to work without, above, and against them, at his pleasure'],
+  ['inst', 'III.20.3', 'Those who argue thus attend not to the end for which the Lord taught us to pray. It was not so much for his sake as for ours.'],
+  ['inst', 'III.24.5', 'Christ, then, is the mirror in which we ought, and in which, without deception, we may contemplate our election.'],
+  ['bsb', 'Acts 27:22', 'But now I urge you to keep up your courage, because you will not experience any loss of life, but only of the ship.'],
+];
+
+/* ═══════════════════ extraction helpers ═══════════════════ */
+
+const ROMAN = { I: 1, V: 5, X: 10, L: 50, C: 100 };
+function romanToInt(s) {
+  let n = 0;
+  for (let i = 0; i < s.length; i++) {
+    const a = ROMAN[s[i]];
+    const b = ROMAN[s[i + 1]] ?? 0;
+    n += a < b ? -a : a;
+  }
+  return n;
+}
+
+function decodeEntities(s) {
+  return s
+    .replace(/&#x([0-9a-fA-F]+);/g, (_, h) => String.fromCodePoint(parseInt(h, 16)))
+    .replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(parseInt(d, 10)))
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&amp;/g, '&');
+}
+
+// ThML cell to plain text. Notes (proof texts and footnotes) and footnote marks go first, then every tag.
+function cellHtmlToText(html) {
+  const text = html
+    .replace(/<note\b[\s\S]*?<\/note>/g, '')
+    .replace(/<sup\b[\s\S]*?<\/sup>/g, '')
+    .replace(/<[^>]+>/g, '');
+  return decodeEntities(text).replace(/\s+/g, ' ').trim();
+}
+
+/* ═══════════════════ extractors: raw text in, { sections, stats } out ═══════════════════ */
+
+// Schaff, Creeds of Christendom III, ThML. Rows hold an English cell then a Latin cell; the first cell of a
+// two-cell row is English even when the Latin cell lacks lang="LA". Four-cell rows are the Bible book table.
+export function extractWcf(raw) {
+  const at = raw.indexOf('id="iv.xvii.ii"');
+  if (at < 0) throw new Error('wcf: div3 iv.xvii.ii not found');
+  const start = raw.lastIndexOf('<div3', at);
+  const end = raw.indexOf('</div3>', at);
+  if (start < 0 || end < 0) throw new Error('wcf: div3 bounds not found');
+  const div = raw.slice(start, end);
+
+  const sections = new Map();
+  const perChapter = {};
+  let chapter = 0;
+  let expected = 1;
+  let current = null;
+  let titleNext = false;
+
+  for (const row of div.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/g)) {
+    const cells = [...row[1].matchAll(/<(td|th)\b([^>]*)>([\s\S]*?)<\/\1>/g)].map((m) => ({ tag: m[1], attrs: m[2], html: m[3] }));
+    if (cells.length !== 2) continue;
+    const en = cells[0];
+    if (en.tag === 'th') {
+      const m = cellHtmlToText(en.html).match(/^Chapter ([IVXL]+)\.$/);
+      if (!m) continue;
+      if (romanToInt(m[1]) !== chapter + 1) throw new Error(`wcf: chapter ${m[1]} follows chapter ${chapter}`);
+      chapter += 1;
+      expected = 1;
+      current = null;
+      perChapter[chapter] = 0;
+      titleNext = true;
+      continue;
+    }
+    if (titleNext) {
+      titleNext = false; // the row right after "Chapter N." is the chapter title
+      continue;
+    }
+    if (chapter === 0) continue;
+    const body = en.html.replace(/<note\b[\s\S]*?<\/note>/g, '').replace(/<sup\b[\s\S]*?<\/sup>/g, '');
+    const italic = /<i\b/.test(body);
+    const variant = [...en.html.matchAll(/<note\b[^>]*>([\s\S]*?)<\/note>/g)].some((n) => /\bAmer?\.\s+ed\./.test(n[1]));
+    const text = cellHtmlToText(en.html);
+    if (!text) continue;
+    const m = text.match(/^([IVXL]+)\.\s+([\s\S]*)$/);
+    if (m && romanToInt(m[1]) === expected) {
+      current = { key: `${chapter}.${expected}`, text: m[2], italic, variant };
+      sections.set(current.key, current);
+      perChapter[chapter] += 1;
+      expected += 1;
+    } else if (!current && expected === 1) {
+      // Chapters V and XII print their first section without the numeral "I."
+      current = { key: `${chapter}.1`, text, italic, variant };
+      sections.set(current.key, current);
+      perChapter[chapter] += 1;
+      expected += 1;
+    } else if (current) {
+      current.text += ' ' + text;
+      current.italic = current.italic || italic;
+      current.variant = current.variant || variant;
+    }
+  }
+
+  const out = new Map();
+  for (const [key, s] of sections) {
+    const flags = [];
+    if (s.italic) flags.push(FLAG_AMERICAN);
+    if (s.variant) flags.push(FLAG_VARIANT);
+    out.set(key, { text: fold(s.text), flags });
+  }
+  return { sections: out, stats: { chapters: chapter, perChapter } };
+}
+
+// Calvin, Institutes, plain text. Book III only. A chapter holds a summary list ("Sections.") and then the
+// text, and both number their sections from 1, so the text is the last run that numbers as many sections as
+// the summary does. Footnote definitions after the last section are cut off.
+export function extractInst(raw) {
+  const lines = raw.replace(/\r/g, '').split('\n');
+  const first = lines.findIndex((l) => /^\s*BOOK THIRD\.\s*$/.test(l));
+  const last = lines.findIndex((l) => /^\s*BOOK FOURTH\.\s*$/.test(l));
+  if (first < 0 || last < 0 || last <= first) throw new Error('inst: Book III bounds not found');
+
+  const heads = [];
+  for (let i = first; i < last; i++) {
+    const m = lines[i].match(/^\s*CHAPTER\s+(\d+)\.\s*$/);
+    if (m) heads.push({ ch: Number(m[1]), line: i });
+  }
+  const sections = new Map();
+  const irregular = [];
+  heads.forEach((h, k) => {
+    const stop = k + 1 < heads.length ? heads[k + 1].line : last;
+    const starts = [];
+    for (let i = h.line; i < stop; i++) {
+      const m = lines[i].match(/^\s{2,}(\d+)\.\s/);
+      if (m && lines[i - 1].trim() === '') starts.push({ n: Number(m[1]), line: i });
+    }
+    const runs = [];
+    for (const s of starts) {
+      if (s.n === 1) runs.push([s]);
+      else if (runs.length && s.n === runs[runs.length - 1].length + 1) runs[runs.length - 1].push(s);
+    }
+    if (runs.length === 0) throw new Error(`inst: chapter ${h.ch} has no numbered sections`);
+    const want = runs[0].length;
+    const body = runs.length === 1 ? runs[0] : [...runs.slice(1)].reverse().find((r) => r.length === want);
+    if (!body) {
+      irregular.push(h.ch); // OCR numbering damage: no section of this chapter is emitted, so none can be cited
+      return;
+    }
+    body.forEach((s, j) => {
+      const to = j + 1 < body.length ? body[j + 1].line : stop;
+      const chunk = [];
+      for (let i = s.line; i < to; i++) {
+        if (i > s.line && lines[i - 1].trim() === '' && /^\s*\[\d+\]\s/.test(lines[i])) break; // footnote definitions
+        if (/^\s*_{10,}\s*$/.test(lines[i])) break;
+        chunk.push(lines[i]);
+      }
+      const text = chunk.join(' ').replace(/^\s*\d+\.\s+/, '').replace(/\s*\[\d+\]/g, '');
+      sections.set(`III.${h.ch}.${s.n}`, { text: fold(text), flags: [] });
+    });
+  });
+  return { sections, stats: { chapters: heads.length, irregular } };
+}
+
+// Berean Standard Bible, tab-separated "Book C:V<TAB>text" after the "Verse<TAB>Berean Standard Bible" header.
+export function extractBsb(raw) {
+  const lines = raw.split(/\r?\n/);
+  const head = lines.findIndex((l) => fold(l).startsWith('Verse\tBerean') || /^Verse\s+Berean Standard Bible/.test(fold(l)));
+  if (head < 0) throw new Error('bsb: header line not found');
+  const sections = new Map();
+  for (const line of lines.slice(head + 1)) {
+    if (!line.trim()) continue;
+    const tab = line.indexOf('\t');
+    const key = tab < 0 ? '' : line.slice(0, tab).trim();
+    if (!/^.+ \d+:\d+$/.test(key)) throw new Error(`bsb: unexpected line "${line.slice(0, 60)}"`);
+    sections.set(key, { text: fold(line.slice(tab + 1)), flags: [] });
+  }
+  return { sections, stats: { verses: sections.size } };
+}
+
+const EXTRACTORS = { 'wcf-thml-v1': extractWcf, 'inst-txt-v1': extractInst, 'bsb-tsv-v1': extractBsb };
+
+/* ═══════════════════ checks on an extraction ═══════════════════ */
+
+function checkExtraction(id, result, wanted) {
+  const problems = [];
+  const fail = (loc, why) => problems.push(`FAIL ${id} ${loc} ${why}`);
+  const { sections, stats } = result;
+  if (id === 'wcf') {
+    if (stats.chapters !== 33) fail('-', `expected 33 chapters, found ${stats.chapters}`);
+    if (stats.perChapter[3] !== 8) fail('-', `expected 8 sections in chapter 3, found ${stats.perChapter[3]}`);
+    if (stats.perChapter[5] !== 7) fail('-', `expected 7 sections in chapter 5, found ${stats.perChapter[5]}`);
+  }
+  if (id === 'inst' && stats.chapters !== 25) fail('-', `expected 25 chapters in Book III, found ${stats.chapters}`);
+  if (id === 'bsb' && !(stats.verses > 30000)) fail('-', `expected more than 30000 verses, found ${stats.verses}`);
+  for (const [src, loc, run] of KNOWN) {
+    if (src !== id) continue;
+    const s = sections.get(loc);
+    if (!s) fail(loc, 'known-answer section is missing');
+    else if (!s.text.includes(fold(run))) fail(loc, 'known-answer run is not in the extracted section');
+  }
+  for (const loc of wanted) if (!sections.has(loc)) fail(loc, 'requested locator does not exist in the source');
+  return problems;
+}
+
+/* ═══════════════════ download ═══════════════════ */
+
+const safeId = (id) => {
+  if (!/^[a-z-]+$/.test(id)) throw new Error(`unsafe source id "${id}"`);
+  return id;
+};
+
+async function download(id, spec, dir) {
+  const url = new URL(spec.url);
+  if (url.protocol !== 'https:' || !ALLOWED_HOSTS.has(url.hostname)) throw new Error(`${id}: URL is not on the https allowlist: ${spec.url}`);
+  const res = await fetch(url, { headers: { 'User-Agent': USER_AGENT }, redirect: 'error' });
+  if (!res.ok) throw new Error(`${id}: HTTP ${res.status} for ${spec.url}`);
+  const buf = Buffer.from(await res.arrayBuffer());
+  const file = path.join(dir, `${safeId(id)}.raw`);
+  writeFileSync(file, buf);
+  return {
+    text: readFileSync(file, 'utf8'),
+    rawSha256: createHash('sha256').update(buf).digest('hex'),
+    rawBytes: buf.length,
+  };
+}
+
+/* ═══════════════════ stored files ═══════════════════ */
+
+const sortKeys = (v) => {
+  if (Array.isArray(v)) return v.map(sortKeys);
+  if (v && typeof v === 'object') return Object.fromEntries(Object.keys(v).sort().map((k) => [k, sortKeys(v[k])]));
+  return v;
+};
+const serialize = (v) => JSON.stringify(sortKeys(v), null, 2) + '\n';
+
+const readStored = (file) => (existsSync(file) ? JSON.parse(readFileSync(file, 'utf8').replace(/\r/g, '')) : null);
+
+function writeIfChanged(file, content) {
+  const before = existsSync(file) ? readFileSync(file, 'utf8').replace(/\r/g, '') : null;
+  if (before === content) return false;
+  mkdirSync(path.dirname(file), { recursive: true });
+  writeFileSync(file, content);
+  return true;
+}
+
+function today() {
+  const d = new Date();
+  const p = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+
+/* ═══════════════════ main ═══════════════════ */
+
+async function main(argv) {
+  const check = argv.includes('--check');
+  const extra = argv.filter((a) => a !== '--check');
+  if (extra.length) throw new Error(`unknown argument: ${extra.join(' ')} (use --check or no argument)`);
+
+  const { CITES, SOURCES } = await import(pathToFileURL(path.join(ROOT, 'src/content/questions.js')).href);
+  const registryFile = path.join(SOURCES_DIR, 'registry.json');
+  const storedRegistry = readStored(registryFile) ?? {};
+
+  // Requested locators come from CITES, per source id.
+  const wanted = {};
+  for (const [, c] of Object.entries(CITES)) (wanted[c.src] ??= new Set()).add(c.loc);
+
+  const problems = [];
+  const lines = [];
+  const date = today();
+  const newRegistry = {};
+  const newExtracts = {};
+
+  // Manual records (copyrighted sources, reference only) are kept as they are.
+  for (const [id, entry] of Object.entries(storedRegistry)) if (entry && entry.manual === true && wanted[id]) newRegistry[id] = entry;
+
+  const dir = mkdtempSync(path.join(tmpdir(), 'ppp-sources-'));
+  try {
+    for (const id of Object.keys(wanted).sort()) {
+      if (newRegistry[id]) continue;
+      safeId(id);
+      const spec = SOURCE_SPECS[id];
+      if (!spec) {
+        problems.push(`FAIL ${id} - no pinned source is defined for this id`);
+        continue;
+      }
+      const sourceDef = SOURCES[id];
+      if (!sourceDef) {
+        problems.push(`FAIL ${id} - SOURCES in questions.js has no entry for this id`);
+        continue;
+      }
+      const locs = [...wanted[id]].sort();
+      let dl;
+      try {
+        dl = await download(id, spec, dir);
+      } catch (err) {
+        problems.push(`FAIL ${id} - ${err.message}`);
+        continue;
+      }
+      const result = EXTRACTORS[spec.extractor](dl.text);
+      problems.push(...checkExtraction(id, result, locs));
+      for (const ch of result.stats.irregular ?? []) lines.push(`NOTE ${id} chapter ${ch} cannot be split into sections (OCR numbering), so none of its sections can be cited`);
+
+      const oldReg = storedRegistry[id];
+      if (check && oldReg && oldReg.rawSha256 !== dl.rawSha256) lines.push(`HASH CHANGED ${id}`);
+
+      const keep = oldReg && oldReg.rawSha256 === dl.rawSha256;
+      newRegistry[id] = {
+        work: spec.work,
+        edition: spec.edition,
+        translator: spec.translator,
+        year: spec.year,
+        rights: spec.rights,
+        url: spec.url,
+        retrievedOn: keep && oldReg.retrievedOn ? oldReg.retrievedOn : date,
+        rawSha256: dl.rawSha256,
+        rawBytes: dl.rawBytes,
+        extractor: spec.extractor,
+        label: sourceDef.label,
+        suffix: sourceDef.suffix,
+        fold: FOLD_NAME,
+        notes: spec.notes,
+      };
+
+      const storedExtract = readStored(path.join(SOURCES_DIR, 'extracts', `${safeId(id)}.json`));
+      const out = { source: id, sections: {} };
+      for (const loc of locs) {
+        const fresh = result.sections.get(loc);
+        const old = storedExtract?.sections?.[loc];
+        if (!fresh) {
+          lines.push(`MISSING ${id} ${loc}`);
+          continue;
+        }
+        const same = old && old.text === fresh.text && JSON.stringify(old.flags) === JSON.stringify(fresh.flags);
+        if (check) {
+          if (!old) lines.push(`MISSING ${id} ${loc}`);
+          else lines.push(`${same ? 'OK' : 'DIFF'} ${id} ${loc}`);
+        }
+        out.sections[loc] = { text: fresh.text, checkedOn: same ? old.checkedOn : date, flags: fresh.flags };
+      }
+      newExtracts[id] = out;
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+
+  for (const l of lines) console.log(l);
+  if (check) {
+    for (const l of lines) if (l.startsWith('DIFF') || l.startsWith('MISSING')) problems.push(l);
+  } else if (problems.length === 0) {
+    if (writeIfChanged(registryFile, serialize(newRegistry))) console.log('wrote sources/registry.json');
+    for (const id of Object.keys(newExtracts).sort()) {
+      const file = path.join(SOURCES_DIR, 'extracts', `${safeId(id)}.json`);
+      if (writeIfChanged(file, serialize(newExtracts[id]))) console.log(`wrote sources/extracts/${id}.json`);
+    }
+    console.log('sources are up to date');
+  }
+
+  const seen = new Set();
+  for (const p of problems) {
+    if (seen.has(p)) continue;
+    seen.add(p);
+    console.error(p);
+  }
+  if (problems.length) process.exitCode = 1;
+}
+
+const isMain = process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url;
+if (isMain) {
+  main(process.argv.slice(2)).catch((err) => {
+    console.error(`ERROR ${err.message}`);
+    process.exitCode = 1;
+  });
+}

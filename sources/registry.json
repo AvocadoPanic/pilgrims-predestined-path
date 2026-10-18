@@ -1,0 +1,50 @@
+{
+  "bsb": {
+    "edition": "Berean Standard Bible (BSB), dedicated to the public domain on 30 April 2023, bereanbible.com plain text",
+    "extractor": "bsb-tsv-v1",
+    "fold": "fold-v1",
+    "label": "",
+    "notes": "Tab-separated \"Book C:V\" lines after a three-line header. The text uses curly quotes; fold-v1 maps them to straight ones.",
+    "rawBytes": 4331393,
+    "rawSha256": "2ac3af1de52d4e68261cba91d85c320b7eadc6560e830d99e591767b8ff5ca96",
+    "retrievedOn": "2026-10-18",
+    "rights": "public-domain",
+    "suffix": "(BSB)",
+    "translator": "Berean Bible Translation Committee",
+    "url": "https://bereanbible.com/bsb.txt",
+    "work": "Berean Standard Bible",
+    "year": 2023
+  },
+  "inst": {
+    "edition": "Calvin Translation Society edition (Edinburgh, 1845), CCEL plain text",
+    "extractor": "inst-txt-v1",
+    "fold": "fold-v1",
+    "label": "Calvin, Institutes",
+    "notes": "Book III only, from the \"BOOK THIRD.\" heading to the \"BOOK FOURTH.\" heading. Footnote markers such as [463] removed. Locators read Book.chapter.section, for example III.24.5.",
+    "rawBytes": 4618688,
+    "rawSha256": "b527a27e234bc4a8cdbbbfb82d9243677d645d35f82d4762faf5e3f8cfc4085e",
+    "retrievedOn": "2026-10-18",
+    "rights": "public-domain",
+    "suffix": "(Beveridge)",
+    "translator": "Henry Beveridge",
+    "url": "https://www.ccel.org/ccel/calvin/institutes/cache/institutes.txt",
+    "work": "Institutes of the Christian Religion",
+    "year": 1845
+  },
+  "wcf": {
+    "edition": "English text of the 1647 second edition (\"The Humble Advice of the Assembly of Divines\", Edinburgh, Evan Tyler, 1647), spelling and punctuation modernized, in Philip Schaff, The Creeds of Christendom, vol. III (1877), CCEL",
+    "extractor": "wcf-thml-v1",
+    "fold": "fold-v1",
+    "label": "WCF",
+    "notes": "ThML div3 iv.xvii.ii of creeds3.xml. English cells only; proof texts, footnotes and footnote marks dropped. The printed English is the 1647 text. Schaff says American changes are italic, but no English section text is italic in this export: the footnotes that read \"Am. ed. ...\" show where the American edition differs, and those sections are flagged americanVariantNoted. Italic section text would be flagged americanAlteration and refused.",
+    "rawBytes": 6107301,
+    "rawSha256": "756adf1ddd466d237221c76b99d25d55cab7e83d08914f28a289c3b90dccddf3",
+    "retrievedOn": "2026-10-18",
+    "rights": "public-domain",
+    "suffix": "",
+    "translator": "None (original English); text edited by Philip Schaff",
+    "url": "https://www.ccel.org/ccel/s/schaff/creeds3.xml",
+    "work": "The Westminster Confession of Faith",
+    "year": 1647
+  }
+}
