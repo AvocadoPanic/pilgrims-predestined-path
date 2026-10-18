@@ -22,14 +22,32 @@ export const CITES = {
   'wcf-18.1': { src: 'wcf', loc: '18.1' },
   'wcf-18.2': { src: 'wcf', loc: '18.2' },
   'wcf-18.3': { src: 'wcf', loc: '18.3' },
+  'wcf-18.4': { src: 'wcf', loc: '18.4', quote: 'shaken, diminished, and intermitted' },
+  'wcf-18.4-seed': { src: 'wcf', loc: '18.4', quote: 'never utterly destitute of that seed of God, and life of faith' },
+  'wcf-5.4': { src: 'wcf', loc: '5.4', quote: 'neither is nor can be the author or approver of sin' },
+  'wcf-5.7': { src: 'wcf', loc: '5.7' },
   'dort-I.12': { src: 'dort', loc: 'I.12', quote: 'not by inquisitively prying into the secret and deep things of God' },
+  'dort-V.6': { src: 'dort', loc: 'V.6' },
   'hc-Q1': { src: 'hc', loc: 'Q1', quote: 'my faithful Saviour Jesus Christ' },
+  'hc-Q26': { src: 'hc', loc: 'Q26', quote: 'he is able to do it, being Almighty God, and willing also, being a faithful Father' },
+  'hc-Q28': { src: 'hc', loc: 'Q28' },
   'inst-III.20.3': { src: 'inst', loc: 'III.20.3', quote: 'It was not so much for his sake as for ours.' },
   'inst-III.24.5': { src: 'inst', loc: 'III.24.5' },
   'bsb-1-john-5-13': {
     src: 'bsb',
     loc: '1 John 5:13',
     quote: 'I have written these things to you who believe in the name of the Son of God, so that you may know that you have eternal life.',
+  },
+  'bsb-genesis-50-20': { src: 'bsb', loc: 'Genesis 50:20' },
+  'bsb-isaiah-42-3': {
+    src: 'bsb',
+    loc: 'Isaiah 42:3',
+    quote: 'A bruised reed He will not break and a smoldering wick He will not extinguish; He will faithfully bring forth justice.',
+  },
+  'bsb-psalm-23-4': {
+    src: 'bsb',
+    loc: 'Psalm 23:4',
+    quote: 'Even though I walk through the valley of the shadow of death, I will fear no evil, for You are with me; Your rod and Your staff, they comfort me.',
   },
   'bsb-acts-27-22': { src: 'bsb', loc: 'Acts 27:22' },
   'bsb-acts-27-31': {
@@ -72,7 +90,7 @@ export const QUESTIONS = {
           '.',
         ],
         [
-          'Calvin said that we should look at Christ: if we are joined to him, we have proof clear enough ',
+          'Calvin said that we should look at Christ: if we are joined to him, we have clear proof that God has chosen us ',
           { cite: 'inst-III.24.5' },
           '. The Heidelberg Catechism starts in the same place. It asks for our only comfort in life and in death, and the first answer points to ',
           { quote: 'hc-Q1' },
@@ -81,6 +99,83 @@ export const QUESTIONS = {
       ],
       verse: 'bsb-1-john-5-13',
       discuss: 'Think of a time you felt unsure about something. Who helped you feel sure again?',
+    },
+    compare: null,
+    exceptions: {},
+  },
+  65: {
+    id: 'fixed.dark-night',
+    voice: 'plain',
+    tone: 'warm',
+    question: 'What if my faith feels dead?',
+    quip: 'Many faithful pilgrims have walked this dark stretch, and the Lord walked it with them.',
+    answer:
+      'A faith that feels dead can still be alive. Our sense of being close to God can fade for a while, but he does not let go of his own, and he keeps the seed of faith in them. When the dark days are long, tell a friend you trust, a parent or a pastor.',
+    deeper: {
+      body: [
+        [
+          'The Westminster Confession is honest about this. It says that true believers may have their assurance ',
+          { quote: 'wcf-18.4' },
+          ', through carelessness, a sin that troubles the conscience, a sudden temptation, or God withdrawing the light of his face so that even people who fear him walk in the dark.',
+        ],
+        [
+          'Yet the same section says such believers are ',
+          { quote: 'wcf-18.4-seed' },
+          '. Out of that seed, by the Spirit, assurance can be revived in time, and until then it supports them so that they do not fall into utter despair.',
+        ],
+        [
+          "The Canons of Dort speak of God's side of it. He does not take his Holy Spirit entirely away from his own people, even when they stumble badly, and he does not let them be completely abandoned ",
+          { cite: 'dort-V.6' },
+          '.',
+        ],
+        [
+          'The name Dark Night of the Soul comes from John of the Cross, a Spanish Carmelite friar of the 1500s who wrote about times when God feels far away. He was not a Reformed writer, but Christians of many traditions use his phrase for a season when faith feels dry.',
+        ],
+        [
+          'A long dark stretch is a good reason to tell someone you trust, such as a parent, a friend or a pastor. If a heavy sadness will not lift, a doctor can help too. Asking for help is not a failure of faith.',
+        ],
+      ],
+      verse: 'bsb-isaiah-42-3',
+      discuss: 'Who could you talk to when things feel dark, and what would you want them to know?',
+    },
+    compare: null,
+    exceptions: {},
+  },
+  98: {
+    id: 'fixed.suffering',
+    voice: 'plain',
+    tone: 'warm',
+    question: 'If God is in control, why does he let terrible things happen?',
+    quip: 'The valley is real, and the Shepherd walks through it with us.',
+    answer:
+      'God rules over hard things as well as good ones, yet he is never the author of evil. He turns what is meant for harm into good for his people, and he stays with them in the valley. The Bible does not explain every sorrow, so you may ask him why, and ask someone you trust to sit with you.',
+    deeper: {
+      body: [
+        [
+          'The Heidelberg Catechism says a believer can trust God to turn whatever hardship comes in this life into good, because ',
+          { quote: 'hc-Q26' },
+          '.',
+        ],
+        [
+          'The catechism also says why this matters to us: so that we may be patient when things go badly and have good confidence that nothing can separate us from his love ',
+          { cite: 'hc-Q28' },
+          '.',
+        ],
+        [
+          "The Westminster Confession is careful at this point. God's rule reaches even to sin, but the sinfulness of it comes only from the creature and not from God, who ",
+          { quote: 'wcf-5.4' },
+          '.',
+        ],
+        [
+          'His care is closest of all for his own people, and he arranges all things for their good ',
+          { cite: 'wcf-5.7' },
+          '. Joseph told the brothers who had wronged him that they meant it for evil, but God meant it for good, to save many lives ',
+          { cite: 'bsb-genesis-50-20' },
+          '.',
+        ],
+      ],
+      verse: 'bsb-psalm-23-4',
+      discuss: 'Who has stayed close to you in a hard time, and what did they do that helped?',
     },
     compare: null,
     exceptions: {},

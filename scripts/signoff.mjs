@@ -50,7 +50,15 @@ const CARD_QUESTIONS = [
   'Q5. Any wording change on the card? Give the exact new wording for each line, or say none. If a line should score above grade 8.0, say so and give the reason, and it is recorded as an exception with the date you approve it.',
 ];
 
-// A batch is { n, spaces, file, title, questions }. Later plans add traps, characters and places.
+// The questions on the trap sheet. The card-behavior decisions (Q1 to Q4 of the tracer sheet) were settled when
+// the tracer was approved, so this sheet asks only about what is new in this batch.
+const TRAP_QUESTIONS = [
+  "Q1. The Heidelberg Catechism is quoted from the English column of Schaff's parallel text (Creeds of Christendom, vol. III, 1877), and Schaff does not name its translator. The Canons of Dort are quoted from the English of the Reformed (Dutch) Church in America that Schaff appends, which holds only the positive articles. Keep both as they are, or name another public-domain translation to open first?",
+  'Q2. The Dark Night of the Soul card credits John of the Cross by name, as a Spanish Carmelite friar of the 1500s who is not a Reformed writer (Go deeper, paragraph 4). Keep that credit line as worded?',
+  'Q3. Any wording change on the three cards? These carry the heaviest questions in the game, so read each quip and plain answer as an anxious child or adult would hear it. Give the exact new wording for each line, or say none. If a line should score above grade 8.0, say so and give the reason, and it is recorded as an exception with the date you approve it.',
+];
+
+// A batch is { n, spaces, file, title, questions, defaults }. Later plans add characters and places.
 export const BATCHES = {
   tracer: {
     n: 1,
@@ -59,6 +67,16 @@ export const BATCHES = {
     title: 'Phase 4 Sign-Off 1: the tracer card (Sea of Providence)',
     questions: CARD_QUESTIONS,
     defaults: 'keep all three card decisions (Q1 to Q3); keep the citation style (Q4); no wording change (Q5)',
+  },
+  traps: {
+    n: 2,
+    spaces: [35, 65, 98],
+    file: '04-SIGNOFF-2-traps.md',
+    title: 'Phase 4 Sign-Off 2: the trap cards (Slough of Despond, Dark Night of the Soul, Valley of the Shadow)',
+    questions: TRAP_QUESTIONS,
+    wordingQ: 'Q3',
+    lastItem: '4. The answers to the three questions at the end. The card behavior and the citation style were settled when the tracer was approved and apply here unchanged.',
+    defaults: "keep Schaff's English for the Heidelberg Catechism and the Canons of Dort (Q1); keep the John of the Cross credit line (Q2); no wording change on any of the three cards (Q3)",
   },
 };
 
@@ -170,7 +188,7 @@ function checksFor(at, card) {
   ];
 }
 
-function cardSection(number, at, view) {
+function cardSection(number, at, view, wordingQ) {
   const card = QUESTIONS[at];
   if (!card) throw new Error(`no card record for space ${at}`);
   const name = spaceName(at);
@@ -220,7 +238,7 @@ function cardSection(number, at, view) {
   L.push(`- Quip: grade ${grade(card.quip)}. Limit ${READABILITY_MAX.toFixed(1)}. Exception: ${exceptionLine(card, 'quip')}.`);
   L.push(`- Plain answer: grade ${grade(card.answer)}. Limit ${READABILITY_MAX.toFixed(1)}. Exception: ${exceptionLine(card, 'answer')}.`);
   L.push('- Go deeper and the discussion prompt are not scored (D-17).');
-  L.push('- Short texts are noisy: a score of 7.9 is not safer than 8.1. If you want a line kept that scores above 8.0, say so in Q5 and it is recorded as an exception.');
+  L.push(`- Short texts are noisy: a score of 7.9 is not safer than 8.1. If you want a line kept that scores above 8.0, say so in ${wordingQ} and it is recorded as an exception.`);
   L.push('');
   L.push('### Check the meaning: card text beside the section it quotes or cites');
   L.push('');
@@ -294,7 +312,7 @@ export function buildBody(batch) {
   L.push('1. The wording of every layer: the question, the quip, the plain answer, and Go deeper (its paragraphs, the Bible verse and the talk-it-over line).');
   L.push('2. That each paraphrase says what the section it cites says. The table under each card prints the whole of every cited section next to the sentence that relies on it, so you judge the meaning yourself. Nobody else has checked the meaning, and a model reading it would not count (D-09).');
   L.push('3. That each quotation is word for word. The build already proves this against the pinned edition; the matched words are in bold so you can see it.');
-  L.push('4. The card behavior and citation style in the questions at the end.');
+  L.push(batch.lastItem ?? '4. The card behavior and citation style in the questions at the end.');
   L.push('');
   L.push('The sheet is regenerated from the shipped data. `node scripts/signoff.mjs ' + batchName(batch) + ' --check` fails if this text no longer matches it, and it is run before every sign-off is offered.');
   L.push('');
@@ -308,7 +326,7 @@ export function buildBody(batch) {
   L.push('Edits are applied word for word to `src/content/questions.js` and must still pass `npm test`. A quotation that no longer matches its source is refused by the build and comes back to you. A line that scores above grade 8.0 needs an exception that you approve here; it is recorded on the card with your reason and the date.');
   L.push('');
   batch.spaces.forEach((at, i) => {
-    L.push(...cardSection(i + 1, at, view));
+    L.push(...cardSection(i + 1, at, view, batch.wordingQ ?? 'Q5'));
     L.push('');
   });
   L.push('## Questions');
