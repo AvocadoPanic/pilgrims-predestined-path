@@ -110,7 +110,7 @@ describe('every shipped quotation and citation is verified (ACC-01, ACC-02, ACC-
 
   it('the real content has Westminster, Heidelberg, Dort, Formula of Concord, Small Catechism, Calvin, Augustine, Trent, the Catechism and BSB cites, so V5 really checked something', () => {
     const srcs = new Set(Object.values(CITES).map((c) => c.src));
-    expect([...srcs].sort()).toEqual(['aug-pred', 'bsb', 'ccc', 'dort', 'fc', 'hc', 'inst', 'sc', 'trent', 'wcf']);
+    expect([...srcs].sort()).toEqual(['aug-pred', 'bsb', 'ccc', 'dort', 'fc', 'hc', 'inst', 'remon', 'sc', 'trent', 'wcf']);
   });
 
   it('the Council of Trent is quoted from Waterworth (1848) on the Hanover page, with its known answers in place (ACC-03)', () => {
@@ -130,6 +130,30 @@ describe('every shipped quotation and citation is verified (ACC-01, ACC-02, ACC-
     for (const [loc, run] of known) expect(matchQuote(run, sectionOf(loaded, 'trent', loc).text).ok, loc).toBe(true);
     // No page marker and no heading is left inside a section.
     for (const [, s] of Object.entries(loaded.extracts.trent.sections)) expect(s.text).not.toMatch(/\[Page \d+\]/);
+  });
+
+  it('the Remonstrance is quoted from Schaff English articles only, with its five articles and known answers in place (ACC-03)', () => {
+    const reg = loaded.registry.remon;
+    expect(new URL(reg.url).hostname).toBe('www.ccel.org');
+    expect(reg.edition).toContain('Schaff');
+    expect(reg.rights).toBe('public-domain');
+    const remon = Object.entries(CITES).filter(([, c]) => c.src === 'remon' && Object.hasOwn(c, 'quote'));
+    expect(remon.length).toBeGreaterThan(0);
+    for (const [id, c] of remon) expect(matchQuote(c.quote, sectionOf(loaded, 'remon', c.loc).text).ok, id).toBe(true);
+    const known = [
+      ['Art. I', 'those who, through the grace of the Holy Ghost, shall believe on this his Son Jesus, and shall persevere in this faith and obedience of faith'],
+      ['Art. IV', 'it is not irresistible'],
+    ];
+    for (const [loc, run] of known) expect(matchQuote(run, sectionOf(loaded, 'remon', loc).text).ok, loc).toBe(true);
+    // The English cell only: no Dutch or Latin word from the other two columns, and nothing after the closing dashes.
+    for (const [loc, s] of Object.entries(loaded.extracts.remon.sections)) {
+      expect(s.text, loc).not.toMatch(/\b(Dat|Deus|eeuwich|statuit|Gheest)\b/);
+      expect(s.text, loc).not.toMatch(/Remonstrants deem/);
+    }
+    // Negative control: a changed word in a Remonstrance quote is reported by name.
+    const doctored = structuredClone({ cites: CITES });
+    doctored.cites['remon-4-resist'].quote = 'it is not resistible';
+    expect(quoteOffenders({ ...ctx, cites: doctored.cites }).join(' ')).toContain('remon-4-resist');
   });
 
   it('the Catechism of the Catholic Church is copyrighted and cited by reference only: no quote, no stored text (Pitfall 8)', () => {

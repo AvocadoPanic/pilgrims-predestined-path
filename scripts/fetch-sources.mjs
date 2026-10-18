@@ -117,6 +117,18 @@ export const SOURCE_SPECS = {
     notes:
       'CCEL plain text of NPNF series 1 vol. 5, from the "a treatise on the predestination of the saints." heading to the "a treatise on the gift of perseverance." heading. Locators are the chapter numbers printed in that text (Chapter 19 is cited as "19"); the bracketed Roman numerals after a chapter number are not used. Footnote markers such as [3484] are removed and footnote definitions are cut off. Never the New Advent text, which is edited.',
   },
+  remon: {
+    url: 'https://www.ccel.org/ccel/s/schaff/creeds3.xml',
+    extractor: 'remon-thml-v1',
+    work: 'The Five Arminian Articles (the Remonstrance of 1610)',
+    edition:
+      'The English translation that Philip Schaff made for The Creeds of Christendom, vol. III (1877), CCEL, from the Dutch text of 1612 and the Latin of Petrus Bertius; the five positive articles only (Schaff omits the preface, the five negative articles and the conclusion)',
+    translator: 'Philip Schaff ("The English translation is made for this edition")',
+    year: 1610,
+    rights: 'public-domain',
+    notes:
+      'ThML div2 iv.xv of creeds3.xml (the same file as wcf, hc, dort, fc and sc). Rows hold three cells, Dutch then Latin then English, and only the English cell is read. Locators read "Art. I" to "Art. V"; an article that the print breaks across two rows is joined. The row of dashes after Article V ends the articles, so the closing line that follows it is not part of Article V. Footnotes and footnote marks dropped. The Dutch and Latin are never read.',
+  },
   trent: {
     url: 'https://history.hanover.edu/texts/trent/ct06.html',
     extractor: 'trent-html-v1',
@@ -165,6 +177,8 @@ const KNOWN = [
   ['fc', 'XI.4', 'But the predestination or eternal election of God extends only to the good and beloved children of God, and this is the cause of their salvation.'],
   ['sc', 'Creed, Third Article', 'I believe that I can not, by my own reason or strength, believe in Jesus Christ my Lord, or come to him'],
   ['aug-pred', '19', 'between grace and predestination there is only this difference, that predestination is the preparation for grace, while grace is the donation itself'],
+  ['remon', 'Art. I', 'those who, through the grace of the Holy Ghost, shall believe on this his Son Jesus, and shall persevere in this faith and obedience of faith'],
+  ['remon', 'Art. IV', 'it is not irresistible'],
   ['trent', 'Session VI, ch. XII', 'except by special revelation, it cannot be known whom God hath chosen unto Himself'],
   ['trent', 'Session VI, canon XVII', 'predestined unto evil'],
   ['trent', 'Session VI, canon IV', 'moved and excited by God'],
@@ -510,6 +524,45 @@ export function extractSc(raw) {
   return { sections: out, stats: { commandments, creed } };
 }
 
+// Schaff, Creeds of Christendom III, the five Arminian Articles of 1610 (div2 iv.xv). Every row has three cells,
+// Dutch, Latin and English, so the third cell is read. A row whose English cell is "Art. N." opens an article;
+// the rows after it hold its text, which the print may break across two rows. Articles must run I, II, ... V in
+// order. A row of dashes closes the articles, and the line after it (the Remonstrants' closing remark) is not read.
+export function extractRemon(raw) {
+  const at = raw.indexOf('id="iv.xv"');
+  if (at < 0) throw new Error('remon: div2 iv.xv not found');
+  const start = raw.lastIndexOf('<div2', at);
+  const end = raw.indexOf('</div2>', at);
+  if (start < 0 || end < 0) throw new Error('remon: div2 bounds not found');
+  const div = raw.slice(start, end);
+
+  const sections = new Map();
+  let articles = 0;
+  let current = null;
+  for (const row of div.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/g)) {
+    const cells = [...row[1].matchAll(/<(td|th)\b([^>]*)>([\s\S]*?)<\/\1>/g)].map((m) => m[3]);
+    if (cells.length !== 3) continue;
+    const text = cellHtmlToText(cells[2]);
+    if (!text) continue;
+    const a = text.match(/^Art\.\s+([IVXL]+)\.$/);
+    if (a) {
+      if (romanToInt(a[1]) !== articles + 1) throw new Error(`remon: article ${a[1]} follows article ${articles}`);
+      articles += 1;
+      current = { text: '' };
+      sections.set(`Art. ${a[1]}`, current);
+      continue;
+    }
+    if (/^[—-]{3,}$/.test(text)) {
+      current = null; // the dashes close the articles
+      continue;
+    }
+    if (current) current.text = current.text ? current.text + ' ' + text : text;
+  }
+  const out = new Map();
+  for (const [key, s] of sections) out.set(key, { text: fold(s.text), flags: [] });
+  return { sections: out, stats: { articles } };
+}
+
 // Augustine, On the Predestination of the Saints, in NPNF series 1 vol. 5 (CCEL plain text). The treatise sits
 // between two headings written in lower case. Each chapter opens with a "Chapter N" line (the title may wrap over
 // several lines, up to the first blank line); its text runs to the next underline of underscores, where the
@@ -679,6 +732,7 @@ const EXTRACTORS = {
   'dort-thml-v1': extractDort,
   'fc-thml-v1': extractFc,
   'sc-thml-v1': extractSc,
+  'remon-thml-v1': extractRemon,
   'aug-pred-txt-v1': extractAugPred,
   'trent-html-v1': extractTrent,
   'ccc-ref-v1': extractCcc,
@@ -718,6 +772,10 @@ function checkExtraction(id, result, wanted) {
   if (id === 'aug-pred') {
     if (stats.chapters !== 43) fail('-', `expected 43 chapters in the first book, found ${stats.chapters}`);
     for (const [loc, s] of sections) if (!s.text) fail(loc, 'chapter has no text');
+  }
+  if (id === 'remon') {
+    if (stats.articles !== 5) fail('-', `expected 5 articles in the Remonstrance, found ${stats.articles}`);
+    for (const [loc, s] of sections) if (!s.text) fail(loc, 'article has no text');
   }
   if (id === 'trent') {
     if (stats.chapters !== 16) fail('-', `expected 16 chapters in the Decree on Justification, found ${stats.chapters}`);

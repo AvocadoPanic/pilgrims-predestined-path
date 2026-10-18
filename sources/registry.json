@@ -38,7 +38,7 @@
     "label": "Catechism of the Catholic Church",
     "notes": "Reference only. Copyright (c) Libreria Editrice Vaticana. The page for Part One, Section Two, Chapter Three, Article 12, IV is downloaded to confirm that paragraph 1037 is on it, and its hash and size are recorded. No text of the Catechism is stored in the repository, quoted on a card, or written into any note. A card may paraphrase paragraph 1037 and cite it; the user compares the paraphrase with the printed page at sign-off.",
     "rawBytes": 113147,
-    "rawSha256": "6c2fdf586c3054b21d365219a88857f66da49c49deef7f62fd0213684ceb14c3",
+    "rawSha256": "d82d75ea51e73026523af3db201337b12f6cdbbb3b7d8f1151992020420a4c7b",
     "retrievedOn": "2026-10-18",
     "rights": "copyrighted",
     "suffix": "",
@@ -110,6 +110,22 @@
     "url": "https://www.ccel.org/ccel/calvin/institutes/cache/institutes.txt",
     "work": "Institutes of the Christian Religion",
     "year": 1845
+  },
+  "remon": {
+    "edition": "The English translation that Philip Schaff made for The Creeds of Christendom, vol. III (1877), CCEL, from the Dutch text of 1612 and the Latin of Petrus Bertius; the five positive articles only (Schaff omits the preface, the five negative articles and the conclusion)",
+    "extractor": "remon-thml-v1",
+    "fold": "fold-v1",
+    "label": "Remonstrance",
+    "notes": "ThML div2 iv.xv of creeds3.xml (the same file as wcf, hc, dort, fc and sc). Rows hold three cells, Dutch then Latin then English, and only the English cell is read. Locators read \"Art. I\" to \"Art. V\"; an article that the print breaks across two rows is joined. The row of dashes after Article V ends the articles, so the closing line that follows it is not part of Article V. Footnotes and footnote marks dropped. The Dutch and Latin are never read.",
+    "rawBytes": 6107301,
+    "rawSha256": "756adf1ddd466d237221c76b99d25d55cab7e83d08914f28a289c3b90dccddf3",
+    "retrievedOn": "2026-10-18",
+    "rights": "public-domain",
+    "suffix": "",
+    "translator": "Philip Schaff (\"The English translation is made for this edition\")",
+    "url": "https://www.ccel.org/ccel/s/schaff/creeds3.xml",
+    "work": "The Five Arminian Articles (the Remonstrance of 1610)",
+    "year": 1610
   },
   "sc": {
     "edition": "Luther's Small Catechism (1529), German text of the 1531 edition with Schaff's parallel English, in Philip Schaff, The Creeds of Christendom, vol. III (1877), CCEL; English column only",

@@ -24,7 +24,7 @@ import { gradeRounded, READABILITY_MAX } from '../test-utils/readability.js';
 
 // The spaces that open a real card so far. Each batch plan extends this list; plan 04-13 replaces it with the
 // list derived from board.js, so that all 18 special spaces must have a record.
-const READY = [8, 24, 35, 42, 65, 74, 90, 98, 103, 108, 118];
+const READY = [8, 24, 35, 42, 48, 65, 74, 85, 90, 98, 103, 108, 118];
 
 const BOARD_SPECIAL = [...NAMED_IDX, ...Object.keys(DOT_IDX).map(Number), ...Object.keys(SHORTCUT_IDX).map(Number), ...LANDMARK_IDX].sort((a, b) => a - b);
 
@@ -698,7 +698,10 @@ describe('the six character cards (QST-02, QST-10, D-05, D-11)', () => {
 const NOOP = () => {};
 function seen(at, shortcut) {
   const props = { at, card: QUESTIONS[at], again: false, shortcut, revealed: true, deeperOpen: true, onReveal: NOOP, onToggleDeeper: NOOP, onContinue: NOOP };
-  return renderToString(createElement(QuestionView, props)).replace(/<!--[\s\S]*?-->/g, '');
+  return renderToString(createElement(QuestionView, props))
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .replace(/&#x27;|&#39;/g, "'")
+    .replace(/&quot;/g, '"');
 }
 
 describe('the Castle of Rome card (QST-06, ACC-08, D-13, D-14)', () => {
@@ -762,6 +765,68 @@ describe('the Castle of Rome card (QST-06, ACC-08, D-13, D-14)', () => {
     const at = (s) => html.indexOf(s);
     expect(at(QUESTION_UI.tradition.catholic)).toBeGreaterThan(at('The second difference'));
     expect(at(QUESTION_UI.tradition.catholic)).toBeLessThan(at(CITES[card.deeper.verse].quote));
+  });
+});
+
+describe('the Path of Election and The Narrow Way cards (QST-06, QST-09, ACC-07, ACC-08, D-13)', () => {
+  const segsOf = (body) => body.flat().filter((s) => typeof s === 'object');
+  const idOf = (s) => s.quote ?? s.cite;
+
+  it('Path of Election states the Arminian position from the Remonstrance, fairly, including salvation by grace', () => {
+    const card = QUESTIONS[85];
+    expect(card.compare.tradition).toBe('arminian');
+    const quoted = segsOf(card.compare.body).filter((s) => 'quote' in s).map((s) => CITES[s.quote]);
+    expect(quoted.length).toBeGreaterThanOrEqual(1);
+    expect(quoted.length).toBeLessThanOrEqual(2);
+    for (const c of quoted) expect(c.src).toBe('remon');
+    expect(quoted.map((c) => c.loc)).toEqual(['Art. I', 'Art. IV']);
+    const cited = segsOf(card.compare.body).map((s) => CITES[idOf(s)].loc);
+    expect(cited).toContain('Art. III');
+    const text = card.compare.body.flat().filter((s) => typeof s === 'string').join(' ');
+    expect(text).toContain('no one is saved without grace');
+    expect(text).toContain('agree that no one comes to God without grace');
+  });
+
+  it('Path of Election answers from Dort and the Confession, and cites WCF 3.7 only in Go deeper', () => {
+    const card = QUESTIONS[85];
+    const deeper = segsOf(card.deeper.body).map((s) => `${CITES[idOf(s)].src} ${CITES[idOf(s)].loc}`);
+    expect(deeper).toEqual(expect.arrayContaining(['dort I.1', 'dort I.7', 'dort I.18', 'wcf 3.5', 'wcf 3.7']));
+    const shown = JSON.stringify([card.question, card.quip, card.answer]);
+    expect(shown).not.toMatch(/3\.7|reprobat|dishonor|wrath/i);
+  });
+
+  it('The Narrow Way keeps the Confession condemnation line out of the card and cites WCF 10.3 for what it says', () => {
+    const card = QUESTIONS[48];
+    expect(card.compare).toBe(null);
+    const cited = segsOf(card.deeper.body).map((s) => CITES[idOf(s)]);
+    expect(cited.some((c) => c.src === 'wcf' && c.loc === '10.4')).toBe(false);
+    expect(cited.some((c) => c.src === 'wcf' && c.loc === '10.3')).toBe(true);
+    expect(Object.values(CITES).filter((c) => c.src === 'wcf' && c.loc === '10.4' && Object.hasOwn(c, 'quote'))).toEqual([]);
+    expect(JSON.stringify(card)).not.toMatch(/detested|pernicious/);
+  });
+
+  it('The Narrow Way names Christ alone and the sending of messengers, and avoids heavy-topic words in its quip and answer', () => {
+    const card = QUESTIONS[48];
+    expect(card.answer).toContain('through Christ alone');
+    expect(card.answer).toContain('send messengers');
+    expect(toneOffenders(QUESTIONS).filter((l) => l.startsWith('space 48 '))).toEqual([]);
+  });
+
+  it('both shortcut cards show the shortcut note above Continue, and the Castle of Rome does not', () => {
+    for (const at of [48, 85]) {
+      const html = seen(at, true);
+      expect(html, `space ${at}`).toContain(QUESTION_UI.shortcutNote);
+      expect(html.indexOf(QUESTION_UI.shortcutNote), `space ${at}`).toBeLessThan(html.indexOf('>' + QUESTION_UI.continue + '<'));
+      expect(seen(at, false), `space ${at}`).not.toContain(QUESTION_UI.shortcutNote);
+    }
+    expect(seen(118, false)).not.toContain(QUESTION_UI.shortcutNote);
+  });
+
+  it('Path of Election opens its Arminian comparison under the Arminian label, after the Reformed explanation', () => {
+    const html = seen(85, true);
+    expect(html).toContain(QUESTION_UI.tradition.arminian);
+    expect(html.indexOf(QUESTION_UI.tradition.arminian)).toBeGreaterThan(html.indexOf('Paul raises this very objection'));
+    expect(html.indexOf(QUESTION_UI.tradition.arminian)).toBeLessThan(html.indexOf(CITES['bsb-romans-9-16'].quote));
   });
 });
 

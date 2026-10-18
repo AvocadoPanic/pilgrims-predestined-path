@@ -13,6 +13,7 @@ export const SOURCES = {
   inst: { label: 'Calvin, Institutes', suffix: '(Beveridge)' },
   'aug-pred': { label: 'Augustine, On the Predestination of the Saints', suffix: '(NPNF)' },
   trent: { label: 'Council of Trent', suffix: '(Waterworth)' },
+  remon: { label: 'Remonstrance', suffix: '' },
   ccc: { label: 'Catechism of the Catholic Church', suffix: '' },
   bsb: { label: '', suffix: '(BSB)' },
 };
@@ -156,6 +157,38 @@ export const CITES = {
   'trent-can-4': { src: 'trent', loc: 'Session VI, canon IV' },
   'trent-can-17': { src: 'trent', loc: 'Session VI, canon XVII' },
   'ccc-1037': { src: 'ccc', loc: '1037' },
+  // Path of Election. The Reformed layer cites Dort and the Confession; the Arminian side is the Remonstrance of 1610
+  // in Schaff's English, never a later summary.
+  'dort-I.1-injustice': { src: 'dort', loc: 'I.1', quote: 'God would have done no injustice by leaving them all to perish' },
+  'dort-I.7': { src: 'dort', loc: 'I.7' },
+  'dort-I.7-deserving': { src: 'dort', loc: 'I.7', quote: 'neither better nor more deserving than others' },
+  'dort-I.18': { src: 'dort', loc: 'I.18' },
+  'wcf-3.5': { src: 'wcf', loc: '3.5' },
+  'wcf-3.7': { src: 'wcf', loc: '3.7' },
+  'bsb-romans-9-14': { src: 'bsb', loc: 'Romans 9:14' },
+  'bsb-romans-9-16': {
+    src: 'bsb',
+    loc: 'Romans 9:16',
+    quote: "So then, it does not depend on man's desire or effort, but on God's mercy.",
+  },
+  'remon-1': {
+    src: 'remon',
+    loc: 'Art. I',
+    quote: 'those who, through the grace of the Holy Ghost, shall believe on this his Son Jesus, and shall persevere in this faith and obedience of faith, through this grace, even to the end',
+  },
+  'remon-3': { src: 'remon', loc: 'Art. III' },
+  'remon-4': { src: 'remon', loc: 'Art. IV' },
+  'remon-4-resist': { src: 'remon', loc: 'Art. IV', quote: 'it is not irresistible' },
+  // The Narrow Way. WCF 10.4 is not cited at all; 10.3 is cited for exactly what it says.
+  'wcf-10.3': { src: 'wcf', loc: '10.3' },
+  'bsb-matthew-7-14': { src: 'bsb', loc: 'Matthew 7:14' },
+  'bsb-acts-4-12': { src: 'bsb', loc: 'Acts 4:12' },
+  'bsb-genesis-18-25': { src: 'bsb', loc: 'Genesis 18:25' },
+  'bsb-romans-10-15': {
+    src: 'bsb',
+    loc: 'Romans 10:15',
+    quote: 'And how can they preach unless they are sent? As it is written: "How beautiful are the feet of those who bring good news!"',
+  },
 };
 
 // The text shown for one citation, for example "WCF 5.3" or "Acts 27:31 (BSB)". Never typed by hand on a card.
@@ -667,6 +700,129 @@ export const QUESTIONS = {
         ],
       ],
     },
+    exceptions: {},
+  },
+  85: {
+    id: 'fixed.fairness',
+    voice: 'plain',
+    tone: 'wry',
+    question: "Isn't it unfair that God chooses some and not others?",
+    quip: 'Free shortcut, no line. Complaints go to Romans 9.',
+    answer:
+      'No one deserves to be saved, because everyone has sinned. So God does no wrong when he shows mercy to some, and no one is left out who was owed a place. Election is a gift, not a prize for being better.',
+    deeper: {
+      body: [
+        [
+          'The Canons of Dort start with the human problem. Everyone has sinned in Adam and lies under the curse, and on that ground the Canons say that ',
+          { quote: 'dort-I.1-injustice' },
+          '.',
+        ],
+        [
+          "So election is not a payment God owes. The Canons call it God's unchangeable purpose to choose a certain number of people to redemption in Christ, out of mere grace, from a human race that had fallen into sin through its own fault ",
+          { cite: 'dort-I.7' },
+          '. Those chosen are, by nature, ',
+          { quote: 'dort-I.7-deserving' },
+          '.',
+        ],
+        [
+          'The Westminster Confession says the same about why God chooses. He chose his people in Christ out of his mere free grace and love, without any foresight of faith or good works, or anything else in the creature as a condition or cause moving him to it ',
+          { cite: 'wcf-3.5' },
+          '.',
+        ],
+        [
+          'The Confession also speaks, with care, about those who are not chosen. It says God was pleased to pass by the rest of mankind and to ordain them to dishonor and wrath for their sin, to the praise of his glorious justice ',
+          { cite: 'wcf-3.7' },
+          '. The reason it names is their sin.',
+        ],
+        [
+          'Paul raises this very objection in his letter to the Romans. He asks whether God is unjust, and answers that he is not ',
+          { cite: 'bsb-romans-9-14' },
+          ". Dort does not claim to explain every part of it. To those who object, it answers with Paul's words, and then it joins him in wonder at the depth of the riches of God's wisdom and knowledge ",
+          { cite: 'dort-I.18' },
+          '.',
+        ],
+      ],
+      verse: 'bsb-romans-9-16',
+      discuss: 'Think of a time someone was kind to you when you had not earned it. What did it make you want to do?',
+    },
+    compare: {
+      tradition: 'arminian',
+      body: [
+        [
+          'The Arminian position was set out in the Remonstrance of 1610, a statement of five articles by a group of Dutch ministers who became known as the Remonstrants. The Canons of Dort were written in answer to it. The quotations below are the Remonstrance in its own words, in the English that Philip Schaff made for his edition. It is a statement from 1610, so Arminian churches today may put things in their own words.',
+        ],
+        [
+          "Arminians confess that no one is saved without grace, and the Remonstrance says so from the start. Article I says that God, by an eternal and unchangeable purpose in Jesus Christ, decided before the foundation of the world to save in Christ, for Christ's sake and through Christ, ",
+          { quote: 'remon-1' },
+          '.',
+        ],
+        [
+          'Article III says that man has no saving grace of himself or from the energy of his free will, and that, in the state of apostasy and sin, he can neither think, will nor do anything truly good by himself. He must be born again of God in Christ, through his Holy Spirit ',
+          { cite: 'remon-3' },
+          '.',
+        ],
+        [
+          'Article IV calls this grace the beginning, continuance and accomplishment of all good, so that every good deed must be credited to the grace of God in Christ ',
+          { cite: 'remon-4' },
+          '. But about the way this grace works, it says that ',
+          { quote: 'remon-4-resist' },
+          ', since it is written of many that they have resisted the Holy Ghost ',
+          { cite: 'remon-4' },
+          '.',
+        ],
+        [
+          'So Arminian Christians and Reformed Christians agree that no one comes to God without grace. They part ways on the place of faith in God\'s choice, and on whether grace can be resisted. Those are longer conversations than a game card.',
+        ],
+      ],
+    },
+    exceptions: {},
+  },
+  48: {
+    id: 'fixed.unreached',
+    voice: 'plain',
+    tone: 'wry',
+    question: 'What about people who never hear the gospel?',
+    quip: 'The way is narrow, so God keeps sending messengers to point at it.',
+    answer:
+      'The Bible says that salvation comes through Christ alone, and it also says that the Judge of all the earth does what is right. It does not tell us how God deals with each person who has never heard, so we should not pretend to know. It does tell us to send messengers with the good news, and that part is ours.',
+    deeper: {
+      body: [
+        [
+          "This space is named for the narrow way. Jesus spoke of a small gate and a narrow way that leads to life ",
+          { cite: 'bsb-matthew-7-14' },
+          '. The Bible also says that salvation is found in no one but Christ ',
+          { cite: 'bsb-acts-4-12' },
+          '.',
+        ],
+        [
+          'How does anyone come to faith? The Westminster Confession says that faith is the work of the Spirit of Christ in the hearts of the elect, and that it is ',
+          { quote: 'wcf-14.1-ministry' },
+          '.',
+        ],
+        [
+          'Ordinarily does not mean always. The Confession says that elect infants who die in infancy are regenerated and saved by Christ through the Spirit, who works when, where and how he pleases, and so are all other elect persons who cannot be called outwardly by the ministry of the Word ',
+          { cite: 'wcf-10.3' },
+          '. It does not say who those other persons are, and this card will not guess.',
+        ],
+        [
+          'Abraham once asked whether the Judge of all the earth would not do what is right ',
+          { cite: 'bsb-genesis-18-25' },
+          ". Reformed Christians trust that he does. The Canons of Dort say that those who have received this grace should acknowledge it with humble and grateful hearts, and not pry curiously into God's judgments on others ",
+          { cite: 'dort-III/IV.7' },
+          '.',
+        ],
+        [
+          'What we are told to do is send messengers. Dort says that God mercifully sends the messengers of the good news to whom he will, and at what time he pleases, and that through their ministry people are called to repentance and faith in Christ crucified ',
+          { cite: 'dort-I.3' },
+          '. Paul asks how people can believe in someone they have never heard of, and how they can hear without someone to preach ',
+          { cite: 'bsb-romans-10-14' },
+          '. His next question, shown below, is how anyone can preach unless they are sent.',
+        ],
+      ],
+      verse: 'bsb-romans-10-15',
+      discuss: 'Who first told you about Jesus? Who could you tell, or send a note to, this week?',
+    },
+    compare: null,
     exceptions: {},
   },
 };
