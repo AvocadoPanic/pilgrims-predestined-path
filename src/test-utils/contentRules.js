@@ -2,6 +2,11 @@
 // The record-shape rule for question cards (QST-02, QST-05). shapeOffenders reads QUESTIONS and CITES and returns
 // a sorted list of messages, each naming the space and the field, or an empty list when every record is well
 // formed. Like the citation checks in verify.js it never passes by checking nothing: no cards is an offender.
+//
+// The words and sentences of a text are counted in readability.js, which the reading-level rule below also
+// uses; they are re-exported here so the shape rule and its tests keep one import path.
+import { words, sentences, gradeRounded, READABILITY_MAX } from './readability.js';
+export { words, sentences };
 
 const VOICES = ['plain', 'first-person', 'narrated'];
 const TONES = ['wry', 'warm'];
@@ -11,19 +16,6 @@ const ID_PATTERN = /^fixed\.[a-z-]+$/;
 
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const nonEmptyString = (v) => typeof v === 'string' && v.trim().length > 0;
-
-// The words of a text: runs of letters that may hold an apostrophe or a hyphen.
-export function words(text) {
-  return String(text).match(/[A-Za-z][A-Za-z'-]*/g) || [];
-}
-
-// The sentences of a text: split after . ! or ? when whitespace and then a capital letter, quote or parenthesis follow.
-export function sentences(text) {
-  return String(text)
-    .trim()
-    .split(/(?<=[.!?])\s+(?=[A-Z"'(])/)
-    .filter((s) => s.trim().length > 0);
-}
 
 // One line: not empty, no line break, no more than MAX_LINE_WORDS words. Returns a reason or null.
 function oneLineProblem(v) {
@@ -123,7 +115,70 @@ export function shapeOffenders(questions, cites) {
   return out.sort();
 }
 
-// Placeholder for the RED commit of plan 04-04 Task 1; the real rule arrives in the next commit.
-export function readabilityOffenders() {
-  return [];
+/* ═══════════════════ reading level (ACC-07, D-17) ═══════════════════ */
+
+function isIsoDate(s) {
+  if (typeof s !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
+  const t = Date.parse(`${s}T00:00:00Z`);
+  return !Number.isNaN(t) && new Date(t).toISOString().slice(0, 10) === s;
+}
+
+const GATED_FIELDS = ['quip', 'answer'];
+const cardKeysOf = (questions) => Object.keys(questions).sort((a, b) => Number(a) - Number(b) || a.localeCompare(b));
+
+// A quip or plain answer must score at most READABILITY_MAX, rounded to one decimal, unless the card records
+// exceptions.readability.<field> = { allow, why, approvedOn }. An exception needs a number, a reason and an ISO
+// approval date (written only at sign-off); it must be in use (a stale one fails) and must cover the score.
+export function readabilityOffenders(questions) {
+  if (!isObject(questions)) return ['questions: QUESTIONS is not an object'];
+  const keys = cardKeysOf(questions);
+  if (keys.length === 0) return ['questions: there are no cards to check'];
+  const out = [];
+  for (const k of keys) {
+    const card = questions[k];
+    if (!isObject(card)) continue; // shapeOffenders reports a card that is not a record
+    const bad = (field, why) => out.push(`space ${k} ${field}: ${why}`);
+    const table = card.exceptions?.readability;
+    if (table !== undefined && !isObject(table)) {
+      bad('exceptions.readability', 'must be an object keyed by quip or answer');
+      continue;
+    }
+    for (const name of Object.keys(table ?? {})) {
+      if (!GATED_FIELDS.includes(name)) bad(`exceptions.readability.${name}`, 'is not a gated field; use quip or answer');
+    }
+    for (const field of GATED_FIELDS) {
+      const text = card[field];
+      if (typeof text !== 'string') {
+        bad(field, 'is not text, so its reading level cannot be scored');
+        continue;
+      }
+      const score = gradeRounded(text);
+      const ex = table?.[field];
+      if (ex === undefined) {
+        if (score > READABILITY_MAX) bad(field, `grade ${score.toFixed(1)} is above ${READABILITY_MAX.toFixed(1)} and has no approved exception`);
+        continue;
+      }
+      if (!isObject(ex)) {
+        bad(field, 'exception must be { allow, why, approvedOn }');
+        continue;
+      }
+      let valid = true;
+      if (typeof ex.allow !== 'number' || !Number.isFinite(ex.allow)) {
+        bad(field, 'exception allow must be a number');
+        valid = false;
+      }
+      if (!nonEmptyString(ex.why)) {
+        bad(field, 'exception needs a why');
+        valid = false;
+      }
+      if (!isIsoDate(ex.approvedOn)) {
+        bad(field, `exception approvedOn must be the ISO date the user approved it (${JSON.stringify(ex.approvedOn)})`);
+        valid = false;
+      }
+      if (!valid) continue;
+      if (score <= READABILITY_MAX) bad(field, `exception is stale: grade ${score.toFixed(1)} is at or below ${READABILITY_MAX.toFixed(1)}, so remove it`);
+      else if (score > ex.allow) bad(field, `grade ${score.toFixed(1)} is above the allowed ${ex.allow.toFixed(1)}`);
+    }
+  }
+  return out.sort();
 }
