@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 04
 current_phase_name: Hard Questions on the Special Spaces
 status: executing
-stopped_at: Completed 04-11-PLAN.md
-last_updated: "2026-10-18T23:33:32.958Z"
+stopped_at: Completed 04-12-PLAN.md
+last_updated: "2026-10-18T23:56:46.034Z"
 last_activity: 2026-10-18
 last_activity_desc: Phase 04 execution started
-state_head: 16644e25ddf6325f453e82b7a2b3aaa3223a2d43
+state_head: 396125a8d30634fed266b3bc3385272c657ddb60
 progress:
   total_phases: 7
   completed_phases: 2
   total_plans: 36
-  completed_plans: 32
+  completed_plans: 33
   percent: 29
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-10-04)
 ## Current Position
 
 Phase: 04 (Hard Questions on the Special Spaces) — EXECUTING
-Plan: 12 of 15
+Plan: 13 of 15
 Status: Ready to execute
 Last activity: 2026-10-18 — Phase 04 execution started
 
@@ -91,6 +91,7 @@ Progress: [███░░░░░░░] 29%
 | Phase 04 P09 | 25min | 2 tasks | 14 files |
 | Phase 04 P10 | 10min | 2 tasks | 1 files |
 | Phase 04 P11 | 50 min | 2 tasks | 14 files |
+| Phase 04 P12 | 30 min | 2 tasks | 12 files |
 
 ## Accumulated Context
 
@@ -155,6 +156,7 @@ Recent decisions affecting current work:
 - [Phase 04]: 04-10: character cards 8, 24, 42, 74, 90, 108 and the Martin Luther description approved as drafted; Luther quoted nowhere (ACC-03 unchanged)
 - [Phase 04]: 04-11: Trent is one registry id (trent) from the Hanover Waterworth page; the Castle of Rome block quotes Session VI ch. VIII and ch. XII and cites canon IV, canon XVII and ch. V and VII; the Catechism of the Catholic Church is a reference-only copyrighted record (no text stored, V2 enforces it)
 - [Phase 04]: 04-11: WCF 10.4 is not cited on The Narrow Way (WCF 10.3 is, for exactly what it says); WCF 21.2 is left out of the Castle of Rome Reformed layer; the ccc registry year is 1992 pending the user's sign-off check
+- [Phase 04]: 04-12: the Confessions locator is the book and chapter as NPNF numbers them (X.29), with chapter counts pinned to NPNF (book I 18, book XII 32); the Forest verse block is Romans 8:29 because the BSB section for Ephesians 1:4 ends with the next verse's opening words; The Cloister's quip leaves out 'supererogate' (11.3 with it, over 8.0) and aims at Calvinist vocabulary
 
 ### Pending Todos
 
@@ -179,6 +181,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-10-18T23:33:31.174Z
-Stopped at: Completed 04-11-PLAN.md
+Last session: 2026-10-18T23:56:41.777Z
+Stopped at: Completed 04-12-PLAN.md
 Resume file: None

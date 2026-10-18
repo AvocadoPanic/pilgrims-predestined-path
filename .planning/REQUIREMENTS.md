@@ -69,7 +69,7 @@ Requirements for the initial release. Each maps to a roadmap phase.
 
 - [ ] **ACC-01**: Every quotation and citation in shipped content has a verification record (edition, source URL, date checked), and the build fails if any is missing
 - [x] **ACC-02**: Quotations from public-domain texts are checked mechanically against the source text (exact substring match)
-- [ ] **ACC-03**: Confessions and theologians are quoted from named public-domain editions: Westminster Confession original 1646/1647 text, a public-domain English Canons of Dort, a public-domain Heidelberg Catechism translation, Calvin's Institutes in Beveridge's 1845 translation, Luther in Cole's translation
+- [x] **ACC-03**: Confessions and theologians are quoted from named public-domain editions: Westminster Confession original 1646/1647 text, a public-domain English Canons of Dort, a public-domain Heidelberg Catechism translation, Calvin's Institutes in Beveridge's 1845 translation, Luther in Cole's translation
 - [x] **ACC-04**: The setup-screen epigraph (currently misattributed to Institutes III.21.5) is replaced with a verified quotation
 - [x] **ACC-05**: Rules text, TULIP summary, taglines, buttons and end screen no longer imply fatalism, and a test blocks the old fatalist phrases from returning
 - [x] **ACC-06**: No screen labels a real player as elect, reprobate or passed over
@@ -144,7 +144,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | BIB-06 | Phase 7 | Pending |
 | ACC-01 | Phase 4 | Pending |
 | ACC-02 | Phase 4 | Complete |
-| ACC-03 | Phase 4 | Pending |
+| ACC-03 | Phase 4 | Complete |
 | ACC-04 | Phase 3 | Complete |
 | ACC-05 | Phase 3 | Complete |
 | ACC-06 | Phase 3 | Complete |
