@@ -2,17 +2,17 @@
 gsd_state_version: "1.0"
 current_phase: 03
 current_phase_name: Honest Copy on a Tested Engine
-status: verifying
-stopped_at: Completed 03-08-PLAN.md
-last_updated: "2026-10-05T17:25:32.388Z"
-last_activity: 2026-10-04
+status: executing
+stopped_at: Completed 03-09-PLAN.md
+last_updated: "2026-10-18T01:41:50.644Z"
+last_activity: 2026-10-17
 last_activity_desc: Phase 03 execution started
-state_head: 083e9146dea2439a283ecdcf1baeb11a08722848
+state_head: 8789aeedcc0e6fccee329e86bca5becd10a7abb1
 progress:
   total_phases: 7
   completed_phases: 2
-  total_plans: 20
-  completed_plans: 20
+  total_plans: 21
+  completed_plans: 21
   percent: 29
 ---
 
@@ -28,9 +28,9 @@ See: .planning/PROJECT.md (updated 2026-10-04)
 ## Current Position
 
 Phase: 03 (Honest Copy on a Tested Engine) — EXECUTING
-Plan: 8 of 8
-Status: Phase complete — ready for verification
-Last activity: 2026-10-04 — Phase 03 execution started
+Plan: 2 of 9
+Status: Ready to execute
+Last activity: 2026-10-17 — Phase 03 execution started
 
 Progress: [███░░░░░░░] 29%
 
@@ -79,6 +79,7 @@ Progress: [███░░░░░░░] 29%
 | Phase 03 P06 | 12 min | 3 tasks | 8 files |
 | Phase 03 P07 | n/a (checkpointed) | 3 tasks | 1 files |
 | Phase 03 P08 | 20 min | 2 tasks | 0 files |
+| Phase 03 P09 | 14 min | 3 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -120,6 +121,7 @@ Recent decisions affecting current work:
 - [Phase 03]: 03-06: TULIP rows are copy-module data rendered as one run after the bold letter; anchors stay off screen and make no Catholic doctrine claims — Keeps the guard able to see each gloss whole and keeps unverified claims out of the record
 - [Phase 03]: 03-07: D-13 copy sign-off approved ('Approve', 2026-10-05); drafted copy ships as written, Path of Election kept (Phase 4 owns special-space pass), anchors off screen, legacy em-dashes left as is
 - [Phase 03]: [Phase 03] 03-08: Phase 3 release (083e914) pushed to origin/main after the user's 'Push' reply; live two-deploy check passed on GitHub Pages (update offered on setup, mid-game tab never reloaded, new names/copy/epigraph live, seed 226K78 replays card for card); B deploy run 37348020895 passed incl. live PWA smoke step
+- [Phase 03]: 03-09: Start fallback is progress-aware (4 s first check, 500 ms rechecks while the new worker is waiting or activating, 15 s hard cap) instead of a larger fixed budget
 
 ### Pending Todos
 
@@ -144,6 +146,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-10-05T17:25:32.053Z
-Stopped at: Completed 03-08-PLAN.md
+Last session: 2026-10-18T01:41:49.317Z
+Stopped at: Completed 03-09-PLAN.md
 Resume file: None
