@@ -10,7 +10,7 @@ requires:
 provides:
   - src/test-utils/readability.js with an in-repo syllable counter, an OVERRIDES map, fkGrade with an injectable counter, gradeRounded and READABILITY_MAX
   - readabilityOffenders, toneOffenders, fairnessOffenders, voiceOffenders, compareOffenders, quoteCountOffenders and retiredPhraseOffenders in src/test-utils/contentRules.js, with the VOICES, WARM and COMPARE_HOMES tables
-  - 77 new tests in src/content/questions.test.js and 17 in src/test-utils/readability.test.js, each rule with negative controls
+  - 63 new tests in src/content/questions.test.js and 16 in src/test-utils/readability.test.js, each rule with negative controls
   - scripts/signoff.mjs (BATCHES, generated markers, --check) and the tracer sheet 04-SIGNOFF-1-tracer.md
 affects: [04-05 tracer sign-off, 04-06 to 04-13 card batches, 04-14 and 04-15 close-out, phase 5 pool]
 
@@ -139,7 +139,7 @@ status: complete
 
 - A quip or plain answer above grade 8.0 now fails `npm test` unless the card records `exceptions.readability.<field> = { allow, why, approvedOn }`; the gate also fails a stale exception, a missing or non-ISO approval date, a missing reason, a non-numeric allowance, an unknown field name and a score above the allowance.
 - The syllable counter is written in the repo (no package added), with an `OVERRIDES` map and a 56-word gold list; the formula is tested with known answers (-3.01, -1.45, 0) through an injected counter.
-- Six more rules every later card must pass: `toneOffenders`, `fairnessOffenders`, `voiceOffenders`, `compareOffenders`, `quoteCountOffenders` and `retiredPhraseOffenders`, with `VOICES`, `WARM` and `COMPARE_HOMES` as fixed tables. All return `[]` on the real data and each has negative controls (77 tests in `questions.test.js` beyond the shape gate, well over the 15 asked for).
+- Six more rules every later card must pass: `toneOffenders`, `fairnessOffenders`, `voiceOffenders`, `compareOffenders`, `quoteCountOffenders` and `retiredPhraseOffenders`, with `VOICES`, `WARM` and `COMPARE_HOMES` as fixed tables. All return `[]` on the real data and each has negative controls (63 new tests in `questions.test.js` beyond the shape gate, well over the 15 controls asked for).
 - `scripts/signoff.mjs tracer` prints `04-SIGNOFF-1-tracer.md`: every layer as players see it, both grades, the table that puts each paraphrase paragraph beside the whole text of every section it cites and each quotation beside its section with the matched run in bold, the automatic checks, Q1 to Q5 and a seeded preview link. `--check` rebuilds the body in memory and exits 1 with "out of date" on any drift.
 
 ## Measured Results

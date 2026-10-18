@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 04
 current_phase_name: Hard Questions on the Special Spaces
 status: executing
-stopped_at: Completed 04-03-PLAN.md
-last_updated: "2026-10-18T18:05:41.642Z"
+stopped_at: Completed 04-04-PLAN.md
+last_updated: "2026-10-18T18:29:15.270Z"
 last_activity: 2026-10-18
 last_activity_desc: Phase 04 execution started
-state_head: 2e0df6aedf378ff3bff11d3b53de550985b22015
+state_head: 911077d72793902af0c5e84d49aa4c5df915a64d
 progress:
   total_phases: 7
   completed_phases: 2
   total_plans: 36
-  completed_plans: 24
+  completed_plans: 25
   percent: 29
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-10-04)
 ## Current Position
 
 Phase: 04 (Hard Questions on the Special Spaces) — EXECUTING
-Plan: 4 of 15
+Plan: 5 of 15
 Status: Ready to execute
 Last activity: 2026-10-18 — Phase 04 execution started
 
@@ -83,6 +83,7 @@ Progress: [███░░░░░░░] 29%
 | Phase 04 P01 | 9 min | 2 tasks | 9 files |
 | Phase 04 P02 | 27min | 2 tasks | 11 files |
 | Phase 04 P03 | 8 min | 3 tasks | 8 files |
+| Phase 04 P04 | 18 min | 3 tasks | 7 files |
 
 ## Accumulated Context
 
@@ -132,6 +133,9 @@ Recent decisions affecting current work:
 - [Phase 04]: 04-02: Institutes Book III chapter 22 cannot be split into sections (OCR damage), so no III.22.x section can be cited until the extractor learns it — Section 2 is merged into section 1 in institutes.txt; emitting merged text would let a section 2 quote pass under locator 22.1
 - [Phase 04]: 04-03: the fallback render test passes card undefined at space 35 instead of reading QUESTIONS[35], and READY in questions.test.js is extended by each batch plan until 04-13 derives it from board.js — The fallback must stay tested after every space has a record; a hand-kept list that can lag the cards is replaced by the board-derived list at the end
 - [Phase 04]: 04-03: EPIGRAPH_SOURCE retired; the epigraph's verification record is the inst III.24.5 extract checked by V10, the same kind as every card quote — One kind of record for every quotation (ACC-01); no rendered string changed
+- [Phase 04]: 04-04: words and sentences live in readability.js and contentRules.js re-exports them; readabilityOffenders needs gradeRounded, so the plan's import direction would have been a circular import
+- [Phase 04]: 04-04: the sign-off sheet repeats QuestionView's join rules in scripts/signoff.mjs because plain Node cannot import JSX; no test compares the two yet
+- [Phase 04]: 04-04: tracer preview is deck 2222JC, 2 pilgrims, Sea of Providence on draw 7 (fewest draws over seeds 1 to 5000); the tone rule checks quip and answer only, an unused tone allowance is not reported as stale
 
 ### Pending Todos
 
@@ -156,6 +160,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-10-18T18:05:39.695Z
-Stopped at: Completed 04-03-PLAN.md
+Last session: 2026-10-18T18:29:13.497Z
+Stopped at: Completed 04-04-PLAN.md
 Resume file: None
