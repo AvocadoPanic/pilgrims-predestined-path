@@ -196,7 +196,68 @@ Plans:
   4. Every quotation and citation that ships (including the Phase 3 epigraph) has a verification record with edition, source URL and date checked; the build fails if one is missing; public-domain quotations match their source text word for word; confessions and theologians are quoted from the named public-domain editions.
   5. Quips and plain answers read at about a grade 6 to 8 level; heavy topics use warm, non-graphic wording; the Slough of Despond, Dark Night of the Soul and Valley of the Shadow cards are warm rather than satirical.
 
-**Plans:** TBD
+**Plans:** 15 plans
+
+Plans:
+**Wave 1**
+
+- [ ] 04-01-PLAN.md - Tracer: Sea of Providence opens a card over the dimmed board; asked map, question record and CONTINUE in the reducer; one-tap Continue; drivers settle the card so the legacy race is unchanged; engine rules pinned
+
+**Wave 2** *(blocked on Wave 1 completion)*
+
+- [ ] 04-02-PLAN.md - Tracer: card 103's quotes and the epigraph verified against pinned Schaff (WCF 1647), Beveridge and BSB excerpts in sources/; checks V1 to V10 with negative controls; idempotent refresh
+
+**Wave 3** *(blocked on Wave 2 completion)*
+
+- [ ] 04-03-PLAN.md - Tracer: a malformed card record fails npm test; card-view render tests; EPIGRAPH_SOURCE retired; rights notes and refresh guide
+
+**Wave 4** *(blocked on Wave 3 completion)*
+
+- [ ] 04-04-PLAN.md - Tracer: grade-8 reading-level gate with approval-only exceptions; tone, voice, fairness and comparison rules; sign-off generator and the tracer sheet
+
+**Wave 5** *(blocked on Wave 4 completion)*
+
+- [ ] 04-05-PLAN.md - Edge check of the tracer card, then the blocking D-15 tracer sign-off and its edits
+
+**Wave 6** *(blocked on Wave 5 completion)*
+
+- [ ] 04-06-PLAN.md - Trap cards (Slough, Dark Night, Valley), warm, with Heidelberg and Dort sources; trap sheet
+
+**Wave 7** *(blocked on Wave 6 completion)*
+
+- [ ] 04-07-PLAN.md - Blocking trap batch sign-off and its edits
+
+**Wave 8** *(blocked on Wave 7 completion)*
+
+- [ ] 04-08-PLAN.md - Martin Luther (Lutheran comparison in Lutheran sources, no Luther quotation), Brother Adam and John Knox cards; Luther board description fixed
+
+**Wave 9** *(blocked on Wave 8 completion)*
+
+- [ ] 04-09-PLAN.md - Augustine (NPNF), Lady Geneva and Queen Wisdom cards; character sheet for all six
+
+**Wave 10** *(blocked on Wave 9 completion)*
+
+- [ ] 04-10-PLAN.md - Blocking character batch sign-off, including how Luther is quoted (ACC-03)
+
+**Wave 11** *(blocked on Wave 10 completion)*
+
+- [ ] 04-11-PLAN.md - Castle of Rome (Trent, CCC by reference), Path of Election (Remonstrance) and Narrow Way cards
+
+**Wave 12** *(blocked on Wave 11 completion)*
+
+- [ ] 04-12-PLAN.md - Mount Sinai (Confessions, NPNF), Forest of Scripture and Cloister cards
+
+**Wave 13** *(blocked on Wave 12 completion)*
+
+- [ ] 04-13-PLAN.md - Every ANCHORS citation resolves; Dark Wood and Celestial City cards; all 18 special spaces required by test; shortcut and landmark sheet
+
+**Wave 14** *(blocked on Wave 13 completion)*
+
+- [ ] 04-14-PLAN.md - Blocking shortcut and landmark sign-off, the CCC paraphrase check and the Path of Election name
+
+**Wave 15** *(blocked on Wave 14 completion)*
+
+- [ ] 04-15-PLAN.md - Full-card Edge check, STOP go-ahead, one push, live two-deploy check with the seeded carry-through
 **UI hint**: yes
 
 **Notes:**
@@ -285,7 +346,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7
 | 1. Live on GitHub Pages | 5/5 | Complete    | 2026-09-30 |
 | 2. Installable, With Safe Updates | 7/7 | Complete    | 2026-10-04 |
 | 3. Honest Copy on a Tested Engine | 9/9 | In Progress|  |
-| 4. Hard Questions on the Special Spaces | 0/TBD | Not started | - |
+| 4. Hard Questions on the Special Spaces | 0/15 | Not started | - |
 | 5. A Question Every Third Draw | 0/TBD | Not started | - |
 | 6. Phone and Projector Play | 0/TBD | Not started | - |
 | 7. Your Translation, Even Offline | 0/TBD | Not started | - |
