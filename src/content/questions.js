@@ -35,6 +35,14 @@ export const CITES = {
   'hc-Q28': { src: 'hc', loc: 'Q28' },
   'inst-III.20.3': { src: 'inst', loc: 'III.20.3', quote: 'It was not so much for his sake as for ours.' },
   'inst-III.24.5': { src: 'inst', loc: 'III.24.5' },
+  'wcf-3.6-means': { src: 'wcf', loc: '3.6', quote: 'foreordained all the means thereunto' },
+  'wcf-9.1': { src: 'wcf', loc: '9.1' },
+  'wcf-9.3-lost': { src: 'wcf', loc: '9.3', quote: 'wholly lost all ability of will to any spiritual good accompanying salvation' },
+  'wcf-9.4': { src: 'wcf', loc: '9.4' },
+  'wcf-14.1-ministry': { src: 'wcf', loc: '14.1', quote: 'ordinarily wrought by the ministry of the Word' },
+  'dort-I.3': { src: 'dort', loc: 'I.3' },
+  'dort-III/IV.3': { src: 'dort', loc: 'III/IV.3', quote: 'neither able nor willing' },
+  'dort-III/IV.10': { src: 'dort', loc: 'III/IV.10' },
   'wcf-11.1-gift': { src: 'wcf', loc: '11.1', quote: 'which faith they have not of themselves, it is the gift of God' },
   'wcf-11.2': { src: 'wcf', loc: '11.2' },
   'wcf-14.1': { src: 'wcf', loc: '14.1' },
@@ -65,6 +73,19 @@ export const CITES = {
     loc: 'Psalm 23:4',
     quote: 'Even though I walk through the valley of the shadow of death, I will fear no evil, for You are with me; Your rod and Your staff, they comfort me.',
   },
+  'bsb-acts-18-9': { src: 'bsb', loc: 'Acts 18:9' },
+  'bsb-acts-18-10': { src: 'bsb', loc: 'Acts 18:10' },
+  'bsb-john-6-44': {
+    src: 'bsb',
+    loc: 'John 6:44',
+    quote: '"No one can come to Me unless the Father who sent Me draws him, and I will raise him up at the last day.',
+  },
+  'bsb-romans-5-12': { src: 'bsb', loc: 'Romans 5:12' },
+  'bsb-romans-10-14': {
+    src: 'bsb',
+    loc: 'Romans 10:14',
+    quote: 'How then can they call on the One in whom they have not believed? And how can they believe in the One of whom they have not heard? And how can they hear without someone to preach?',
+  },
   'bsb-acts-27-22': { src: 'bsb', loc: 'Acts 27:22' },
   'bsb-acts-27-31': {
     src: 'bsb',
@@ -82,6 +103,90 @@ export function citeLabel(citeId) {
 
 // One record per special space, keyed by space index. A Segment is a string, { cite: citeId } or { quote: citeId }.
 export const QUESTIONS = {
+  8: {
+    id: 'fixed.free-will',
+    voice: 'first-person',
+    tone: 'wry',
+    question: "Can't I just choose God whenever I like?",
+    quip: 'I was free to eat from every tree in the garden but one. Guess which one I picked.',
+    answer:
+      'You really do choose, and nobody drags you. But since Adam sinned, we have all been turned away from God, so left alone we are neither willing nor able to come to him. When God changes the heart, you choose him gladly.',
+    deeper: {
+      body: [
+        [
+          'The Westminster Confession begins with what is true of every person. God gave the will a natural liberty that is not forced, and that is not fixed by any necessity of nature toward good or toward evil ',
+          { cite: 'wcf-9.1' },
+          '.',
+        ],
+        [
+          'Paul traces the trouble back to Adam. Sin entered the world through one man, and death through sin, and death was passed on to all, because all sinned ',
+          { cite: 'bsb-romans-5-12' },
+          '.',
+        ],
+        [
+          'The Confession then says what the fall into sin did to the will. A person who has fallen into sin has ',
+          { quote: 'wcf-9.3-lost' },
+          ', and being dead in sin and turned away from that good, such a person cannot convert or prepare themselves.',
+        ],
+        [
+          'The Canons of Dort say the same about turning back to God. Without the regenerating grace of the Holy Spirit, people are ',
+          { quote: 'dort-III/IV.3' },
+          '.',
+        ],
+        [
+          'That is not the end of the story. When God converts a sinner, the Confession says, he frees that person from the bondage of sin, and by his grace alone enables them freely to will and to do what is spiritually good, though not perfectly, because some corruption remains ',
+          { cite: 'wcf-9.4' },
+          '. Dort says that when people who hear the gospel obey and are converted, this is not to be credited to a free will by which one person sets themselves above others. The credit belongs wholly to God ',
+          { cite: 'dort-III/IV.10' },
+          '.',
+        ],
+      ],
+      verse: 'bsb-john-6-44',
+      discuss: 'Think of something that is good for you that you still do not feel like doing. What could help you want it?',
+    },
+    compare: null,
+    exceptions: {},
+  },
+  24: {
+    id: 'fixed.evangelism',
+    voice: 'narrated',
+    tone: 'wry',
+    question: 'If God has already chosen who is saved, why bother telling anyone?',
+    quip: 'Knox climbs the pulpit stairs anyway. God planned the sermon too, so nobody may say it ran long.',
+    answer:
+      'God chooses the way people are saved as well as who is saved. He brings people to faith through the good news, and he sends messengers to tell it. So telling someone is not wasted breath; it is one of the ways God saves.',
+    deeper: {
+      body: [
+        ['John Knox was a Scottish minister and reformer of the 1500s, best known as a preacher, so this question was close to his own work.'],
+        [
+          'The Westminster Confession says that God, who has appointed the elect to glory, has also ',
+          { quote: 'wcf-3.6-means' },
+          ', and among those means is being called to faith in Christ by his Spirit.',
+        ],
+        [
+          'That faith is the work of the Spirit of Christ in the hearts of the elect, the Confession says, and it is ',
+          { quote: 'wcf-14.1-ministry' },
+          '.',
+        ],
+        [
+          'The Canons of Dort give the same pattern. So that people may come to believe, God mercifully sends the messengers of the good news to whom he will, and when he pleases, and through their ministry people are called to repentance and faith in Christ crucified ',
+          { cite: 'dort-I.3' },
+          ". The Canons then ask Paul's questions from Romans, shown below.",
+        ],
+        [
+          'The Lord encouraged Paul in the same way. In Corinth he told him to keep on speaking and not be silent ',
+          { cite: 'bsb-acts-18-9' },
+          ', because he had many people in that city ',
+          { cite: 'bsb-acts-18-10' },
+          '.',
+        ],
+      ],
+      verse: 'bsb-romans-10-14',
+      discuss: 'Who first told you about God, and what did they say that stayed with you?',
+    },
+    compare: null,
+    exceptions: {},
+  },
   35: {
     id: 'fixed.assurance',
     voice: 'plain',

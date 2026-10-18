@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { fileURLToPath } from 'node:url';
 import { CITES, QUESTIONS, SOURCES } from './questions.js';
+import * as copy from './copy.js';
 import { SETUP } from './copy.js';
 import { fold, matchQuote, loadSources, sectionOf } from '../test-utils/sources.js';
 import {
@@ -35,6 +36,17 @@ function referenceOnlyOffenders(cites, src) {
     .map(([id]) => `${id}: a "${src}" cite may not carry a quote`)
     .sort();
 }
+
+// Every string reachable from the copy module's data exports: objects and arrays are walked, functions are
+// skipped (they build text from arguments and hold no saying of their own). SPACE_TEXT names and descriptions,
+// SETUP, END, PLAY, QUESTION_UI and ANCHORS are all reached this way.
+function collectStrings(v, out = []) {
+  if (typeof v === 'string') out.push(v);
+  else if (Array.isArray(v)) v.forEach((x) => collectStrings(x, out));
+  else if (v && typeof v === 'object') Object.values(v).forEach((x) => collectStrings(x, out));
+  return out;
+}
+const copyStrings = collectStrings(Object.fromEntries(Object.entries(copy).filter(([, v]) => typeof v !== 'function')));
 
 const ctx = { cites: CITES, questions: QUESTIONS, sources: SOURCES, registry: loaded.registry, extracts: loaded.extracts, today: TODAY, setup: SETUP };
 
@@ -85,6 +97,15 @@ describe('every shipped quotation and citation is verified (ACC-01, ACC-02, ACC-
     expect(BANNED_QUOTES).toContain('here i stand');
     expect(lengthOffenders(ctx)).toEqual([]);
     expect(misattributionOffenders(ctx)).toEqual([]);
+  });
+
+  it('no misattributed saying is in any string of the copy module, board descriptions included (V9, Pitfall 7)', () => {
+    // It must read a real amount of text and reach the strings that were once at fault.
+    expect(copyStrings.length).toBeGreaterThan(60);
+    expect(copyStrings).toContain(copy.SPACE_TEXT.named[42].desc);
+    expect(copyStrings).toContain(copy.SETUP.epigraph.quote);
+    expect(copyStrings).toContain(copy.ANCHORS['space.42.desc'].why);
+    expect(misattributionOffenders(ctx, copyStrings)).toEqual([]);
   });
 
   it('the real content has Westminster, Heidelberg, Dort, Formula of Concord, Small Catechism, Calvin and BSB cites, so V5 really checked something', () => {
@@ -289,6 +310,14 @@ describe('negative controls: every check fails on the mistake it exists to catch
     expect(names(misattributionOffenders(doctor((x) => x.questions[103].deeper.body[0].push('Sin boldly, he said.'))), 'card 103')).toBe(true);
     expect(names(misattributionOffenders(doctor((x) => (x.cites['wcf-5.3'].quote = 'Pray as if everything depended on God'))), 'wcf-5.3')).toBe(true);
     expect(misattributionOffenders(ctx, [`He said ${chars(0x201c)}I can do no other${chars(0x201d)}`]).length).toBeGreaterThan(0);
+  });
+
+  it('V9 reports a misattributed saying hidden in a nested copy string', () => {
+    const nested = collectStrings({ named: { 42: { name: 'Martin Luther', desc: 'Here I stand. Sola fide.' } }, list: [['Plain.', ['I can do no other']]], fn: () => 'Sin boldly' });
+    expect(nested).toEqual(['Martin Luther', 'Here I stand. Sola fide.', 'Plain.', 'I can do no other']);
+    const list = misattributionOffenders(ctx, nested);
+    expect(list.some((line) => line.includes('here i stand'))).toBe(true);
+    expect(list.some((line) => line.includes('i can do no other'))).toBe(true);
   });
 
   it('V9 cannot pass by reading nothing (Edge QST-10 empty)', () => {

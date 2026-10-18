@@ -26,7 +26,7 @@ vi.mock('./game/rng.js', async (importOriginal) => {
 });
 
 import App from './App.jsx';
-import { PLAYER_NAMES, END, PLAY, SETUP, narrate } from './content/copy.js';
+import { PLAYER_NAMES, END, PLAY, SETUP, SPACE_TEXT, narrate } from './content/copy.js';
 
 // Characterization of the legacy App (commit 04ee760). The recorder only runs while src/App.jsx
 // is the untouched legacy file, so the fixture can never be re-recorded from refactored code.
@@ -68,6 +68,14 @@ export const INTENTIONAL_COPY_CHANGES = [
   },
   { id: 'setup-tulip-label', where: 'screen', legacy: null, current: exact(SETUP.tulipLabel) },
   { id: 'setup-overshoot', where: 'screen', legacy: null, current: exact(SETUP.overshoot) },
+  // QST-10, Pitfall 7: the Martin Luther landing message no longer carries a saying that scholars doubt he spoke.
+  // The legacy side is the whole old message (any pilgrim name); the current side is built from the copy module.
+  {
+    id: 'luther-desc',
+    where: 'trace',
+    legacy: /^.+ → Martin Luther\. Here I stand\. Sola fide\.$/,
+    current: new RegExp('^.+ → Martin Luther\\. ' + escapeRe(SPACE_TEXT.named[42].desc) + '$'),
+  },
 ];
 
 const FIXTURE_URL = new URL('./__fixtures__/legacy-trace.json', import.meta.url);

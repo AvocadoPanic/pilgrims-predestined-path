@@ -11,7 +11,7 @@ export const SPACE_TEXT = {
   named: {
     8: { name: 'Brother Adam', icon: '🍎', desc: 'Total Depravity — in Adam all die.' },
     24: { name: 'John Knox', icon: '🔥', desc: 'The Word preached is the means of grace.' },
-    42: { name: 'Martin Luther', icon: '📜', desc: 'Here I stand. Sola fide.' },
+    42: { name: 'Martin Luther', icon: '📜', desc: 'Sola fide: by faith alone.' },
     74: { name: 'Augustine', icon: '📖', desc: 'Doctor of Grace, hammer of Pelagius.' },
     90: { name: 'Lady Geneva', icon: '⛪', desc: "Calvin's city on a hill." },
     108: { name: 'Queen Wisdom', icon: '👑', desc: 'The fear of the Lord is the beginning.' },
@@ -196,5 +196,6 @@ export const ANCHORS = {
   'tulip.P': { anchors: ['WCF 17.1', 'WCF 17.3'], why: 'God keeps his people through real falls. Others hold that a believer may finally fall away, so "brings them home" is the distinctive claim.' },
   'rules.shortcuts': { anchors: ['WCF 3.5'], why: 'Nobody earns the shortcuts, which matches election without conditions. Replaces a line that implied some pilgrims are favored.' },
   'rules.overshoot': { anchors: [], why: 'plain: states the overshoot rule (D-02) so the game explains what the engine does.' },
+  'space.42.desc': { anchors: [], why: 'plain: the line names the Reformation slogan sola fide (faith alone) instead of a saying that scholars doubt Luther ever spoke. No quotation of Luther is on the board or on his card.' },
   'play.logTitle': { anchors: [], why: 'plain: a neutral title, so the log is no longer named after the heavenly register.' },
 };
