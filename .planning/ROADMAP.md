@@ -196,12 +196,12 @@ Plans:
   4. Every quotation and citation that ships (including the Phase 3 epigraph) has a verification record with edition, source URL and date checked; the build fails if one is missing; public-domain quotations match their source text word for word; confessions and theologians are quoted from the named public-domain editions.
   5. Quips and plain answers read at about a grade 6 to 8 level; heavy topics use warm, non-graphic wording; the Slough of Despond, Dark Night of the Soul and Valley of the Shadow cards are warm rather than satirical.
 
-**Plans:** 15 plans
+**Plans:** 1/15 plans executed
 
 Plans:
 **Wave 1**
 
-- [ ] 04-01-PLAN.md - Tracer: Sea of Providence opens a card over the dimmed board; asked map, question record and CONTINUE in the reducer; one-tap Continue; drivers settle the card so the legacy race is unchanged; engine rules pinned
+- [x] 04-01-PLAN.md - Tracer: Sea of Providence opens a card over the dimmed board; asked map, question record and CONTINUE in the reducer; one-tap Continue; drivers settle the card so the legacy race is unchanged; engine rules pinned
 
 **Wave 2** *(blocked on Wave 1 completion)*
 
@@ -258,6 +258,7 @@ Plans:
 **Wave 15** *(blocked on Wave 14 completion)*
 
 - [ ] 04-15-PLAN.md - Full-card Edge check, STOP go-ahead, one push, live two-deploy check with the seeded carry-through
+
 **UI hint**: yes
 
 **Notes:**
@@ -346,7 +347,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7
 | 1. Live on GitHub Pages | 5/5 | Complete    | 2026-09-30 |
 | 2. Installable, With Safe Updates | 7/7 | Complete    | 2026-10-04 |
 | 3. Honest Copy on a Tested Engine | 9/9 | In Progress|  |
-| 4. Hard Questions on the Special Spaces | 0/15 | Not started | - |
+| 4. Hard Questions on the Special Spaces | 1/15 | In Progress | - |
 | 5. A Question Every Third Draw | 0/TBD | Not started | - |
 | 6. Phone and Projector Play | 0/TBD | Not started | - |
 | 7. Your Translation, Even Offline | 0/TBD | Not started | - |

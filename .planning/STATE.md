@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 04
 current_phase_name: Hard Questions on the Special Spaces
 status: executing
-stopped_at: Phase 4 UI-SPEC approved
-last_updated: "2026-10-18T15:56:51.834Z"
-last_activity: 2026-10-17
-last_activity_desc: Phase 03 execution started
-state_head: 354abebba8c9a722cfadfb6ee90f57668faf804b
+stopped_at: Completed 04-01-PLAN.md
+last_updated: "2026-10-18T17:19:07.297Z"
+last_activity: 2026-10-18
+last_activity_desc: Phase 04 execution started
+state_head: ea7fe798b7d8670cbd8f38dd45bbebda52e2929d
 progress:
   total_phases: 7
   completed_phases: 2
   total_plans: 36
-  completed_plans: 21
+  completed_plans: 22
   percent: 29
 ---
 
@@ -23,14 +23,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-10-04)
 
 **Core value:** Every hard question the game raises gets an answer that is both funny and correct, with Scripture and confession citations anyone can check.
-**Current focus:** Phase 03 — Honest Copy on a Tested Engine
+**Current focus:** Phase 04 — Hard Questions on the Special Spaces
 
 ## Current Position
 
-Phase: 04 (Hard Questions on the Special Spaces) — READY TO EXECUTE
-Plan: 2 of 9
+Phase: 04 (Hard Questions on the Special Spaces) — EXECUTING
+Plan: 2 of 15
 Status: Ready to execute
-Last activity: 2026-10-17 — Phase 03 execution started
+Last activity: 2026-10-18 — Phase 04 execution started
 
 Progress: [███░░░░░░░] 29%
 
@@ -80,6 +80,7 @@ Progress: [███░░░░░░░] 29%
 | Phase 03 P07 | n/a (checkpointed) | 3 tasks | 1 files |
 | Phase 03 P08 | 20 min | 2 tasks | 0 files |
 | Phase 03 P09 | 14 min | 3 tasks | 5 files |
+| Phase 04 P01 | 9 min | 2 tasks | 9 files |
 
 ## Accumulated Context
 
@@ -122,6 +123,8 @@ Recent decisions affecting current work:
 - [Phase 03]: 03-07: D-13 copy sign-off approved ('Approve', 2026-10-05); drafted copy ships as written, Path of Election kept (Phase 4 owns special-space pass), anchors off screen, legacy em-dashes left as is
 - [Phase 03]: [Phase 03] 03-08: Phase 3 release (083e914) pushed to origin/main after the user's 'Push' reply; live two-deploy check passed on GitHub Pages (update offered on setup, mid-game tab never reloaded, new names/copy/epigraph live, seed 226K78 replays card for card); B deploy run 37348020895 passed incl. live PWA smoke step
 - [Phase 03]: 03-09: Start fallback is progress-aware (4 s first check, 500 ms rechecks while the new worker is waiting or activating, 15 s hard cap) instead of a larger fixed budget
+- [Phase 04]: Shortcut landings emit land at DRAW and shortcut at CONTINUE; the pilgrim waits on 48 or 85 while the card is open (04-01)
+- [Phase 04]: Continue is one tap (CONTINUE then NEXT); the card shell guards it with a once-only flag (04-01)
 
 ### Pending Todos
 
@@ -146,6 +149,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-10-18T13:55:54.817Z
-Stopped at: Phase 4 UI-SPEC approved
-Resume file: .planning/phases/04-hard-questions-on-the-special-spaces/04-UI-SPEC.md
+Last session: 2026-10-18T17:19:05.541Z
+Stopped at: Completed 04-01-PLAN.md
+Resume file: None
