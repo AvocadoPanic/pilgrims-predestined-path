@@ -149,6 +149,23 @@ export const PLAY = {
   logTitle: "The Pilgrim's Journal",
 };
 
+// Labels on the question card (Phase 4). Strings only. The card text itself lives in questions.js.
+export const QUESTION_UI = {
+  continue: 'Continue',
+  showAnswer: 'Show the answer',
+  showAnswerAgain: 'Show answer again',
+  goDeeper: 'Go deeper',
+  showLess: 'Show less',
+  frame: 'What Reformed Christians say',
+  talkItOver: 'Talk it over',
+  shortcutNote: 'Continue, and your pilgrim takes the shortcut.',
+  tradition: {
+    catholic: 'What Catholic Christians say',
+    lutheran: 'What Lutheran Christians say',
+    arminian: 'What Arminian Christians say',
+  },
+};
+
 // End screen. `lines` render one under the other.
 export const END = {
   title: 'SOLI DEO GLORIA',

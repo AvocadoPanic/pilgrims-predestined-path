@@ -16,7 +16,7 @@ export function canonicalDeck() {
 }
 
 export function initialState() {
-  return { phase: 'setup', players: [], deck: [], di: 0, cur: 0, card: null, ts: 'draw', stuck: {}, winner: null, rng: 0, seed: null, events: [] };
+  return { phase: 'setup', players: [], deck: [], di: 0, cur: 0, card: null, ts: 'draw', stuck: {}, asked: {}, question: null, winner: null, rng: 0, seed: null, events: [] };
 }
 
 function start(state, { numP, seed }) {
@@ -32,6 +32,8 @@ function start(state, { numP, seed }) {
     card: null,
     ts: 'draw',
     stuck: {},
+    asked: {},
+    question: null,
     winner: null,
     rng,
     seed,
@@ -77,20 +79,35 @@ function draw(state) {
     return done({ players: placed(state.players, FINAL_IDX), phase: 'end', winner: who, ts: 'done' });
   }
   const landed = SPACES[to];
+  // Every special space opens a question card (D-05). A space asked earlier this game, by anyone, opens the repeat view (D-04).
+  const special = landed.type !== 'normal';
+  const again = special && state.asked[to] === true;
+  const asked = special ? { ...state.asked, [to]: true } : state.asked;
   if (landed.type === 'shortcut' && card.type !== 'location') {
-    events.push({ type: 'shortcut', player: who, at: to, to: landed.to });
-    return done({ players: placed(state.players, landed.to), ts: 'next' });
+    // The pilgrim waits on the shortcut space while the card is open; CONTINUE makes the hop (QST-09).
+    events.push({ type: 'land', player: who, at: to });
+    return done({ players: placed(state.players, to), asked, ts: 'question', question: { at: to, again, to: landed.to } });
   }
   if (landed.type === 'dot') {
     events.push({ type: 'trap', player: who, at: to, color: landed.trap });
-    return done({ players: placed(state.players, to), stuck: { ...stuck, [who]: landed.trap }, ts: 'next' });
+    return done({ players: placed(state.players, to), stuck: { ...stuck, [who]: landed.trap }, asked, ts: 'question', question: { at: to, again, to: null } });
   }
   events.push({ type: 'land', player: who, at: to });
-  return done({ players: placed(state.players, to), ts: 'next' });
+  return done({ players: placed(state.players, to), asked, ...(special ? { ts: 'question', question: { at: to, again, to: null } } : { ts: 'next' }) });
+}
+
+// Closes the open card: makes the shortcut hop if the card sat on a shortcut space, then waits for NEXT.
+function continueQuestion(state) {
+  if (state.phase !== 'play' || state.ts !== 'question' || !state.question) return state;
+  const { at, to } = state.question;
+  if (typeof to !== 'number') return { ...state, ts: 'next', question: null };
+  const who = state.cur;
+  const players = state.players.map((p, i) => (i === who ? { ...p, position: to } : p));
+  return { ...state, players, ts: 'next', question: null, events: [...state.events, { type: 'shortcut', player: who, at, to }] };
 }
 
 function next(state) {
-  if (state.phase !== 'play') return state;
+  if (state.phase !== 'play' || state.ts === 'question') return state;
   let { deck, di, rng } = state;
   const events = [...state.events];
   if (di >= deck.length - 2) {
@@ -111,6 +128,8 @@ export function reducer(state, action) {
       return draw(state);
     case 'NEXT':
       return next(state);
+    case 'CONTINUE':
+      return continueQuestion(state);
     case 'RESET':
       return { ...state, phase: 'setup' };
     default:

@@ -147,6 +147,13 @@ function playGame(numP, seed) {
       act = 'next';
     }
     tree = render(App);
+    // A special space opens a question card the legacy game never had. Settle it with CONTINUE alone
+    // (the shortcut hop happens here), so the step pairs with the legacy step and "Next Pilgrim" is still pressed next.
+    const qc = find(tree, (e) => typeof e.type === 'function' && 'onContinue' in e.props && 'onNext' in e.props);
+    if (qc) {
+      qc.props.onContinue();
+      tree = render(App);
+    }
     if (act === 'draw' && trees.firstDraw === null) trees.firstDraw = tree;
     trees.last = tree;
     record(act);

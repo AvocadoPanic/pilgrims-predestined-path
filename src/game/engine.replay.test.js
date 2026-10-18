@@ -42,6 +42,8 @@ function playGame(numP, seed) {
   for (let n = 0; s.phase === 'play'; n++) {
     if (n >= MAX_ACTIONS) throw new Error(`game ${seed}/${numP} did not finish in ${MAX_ACTIONS} actions`);
     s = reducer(s, { type: s.ts === 'draw' ? 'DRAW' : 'NEXT' });
+    // A special space opens a question card; the legacy games had none, so the card is settled inside the draw step.
+    if (s.ts === 'question') s = reducer(s, { type: 'CONTINUE' });
     out.push(structure(s));
   }
   return out;

@@ -6,6 +6,7 @@ import { SPACES } from "./game/board.js";
 import { reducer, initialState } from "./game/engine.js";
 import { PLAYER_NAMES, SPACE_TEXT, FLAVORS, cardLabel, narrate, CARD, BOARD, SETUP, UPDATE, INSTALL, PLAY, END } from "./content/copy.js";
 import { freshSeed, encodeSeed, decodeSeed, readSeedParam, withoutSeedParam } from "./game/seedCode.js";
+import QuestionCard from "./QuestionCard.jsx";
 
 /* ═══════════════════ CONSTANTS ═══════════════════ */
 const CHX = {red:"#D94F4F",green:"#3EA55E",blue:"#4A90D9",yellow:"#E8C840",orange:"#E07830",purple:"#9055C8",pink:"#D98AAA"};
@@ -250,7 +251,7 @@ function SVGBoard({spaces,players,cur,pts}){
 /* ═══════════════════ CARD COMPONENT ═══════════════════ */
 function CardView({card,drawn,onDraw,stuckColor}){
   if(!drawn)return(
-    <button onClick={onDraw} style={{width:"100%",maxWidth:"190px",minHeight:"150px",background:"linear-gradient(135deg,#1a0a1a,#2a1a2a)",border:"2px solid #4a3a42",borderRadius:"12px",cursor:"pointer",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",gap:"6px",boxShadow:"0 4px 12px rgba(0,0,0,0.5)",fontFamily:"'EB Garamond',Georgia,serif",position:"relative",overflow:"hidden"}}>
+    <button id="draw-card" onClick={onDraw} style={{width:"100%",maxWidth:"190px",minHeight:"150px",background:"linear-gradient(135deg,#1a0a1a,#2a1a2a)",border:"2px solid #4a3a42",borderRadius:"12px",cursor:"pointer",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",gap:"6px",boxShadow:"0 4px 12px rgba(0,0,0,0.5)",fontFamily:"'EB Garamond',Georgia,serif",position:"relative",overflow:"hidden"}}>
       <div style={{position:"absolute",inset:0,opacity:0.05,background:"repeating-linear-gradient(45deg,transparent,transparent 8px,rgba(218,165,32,0.3) 8px,rgba(218,165,32,0.3) 9px)"}}/>
       <span style={{fontSize:"26px",color:"#daa520"}}>✠</span>
       <span style={{fontSize:"11px",color:"#8a7a6a",letterSpacing:"2px",textTransform:"uppercase"}}>{CARD.draw}</span>
@@ -319,6 +320,7 @@ export default function App(){
 
   const draw=useCallback(()=>dispatch({type:"DRAW"}),[]);
   const next=()=>dispatch({type:"NEXT"});
+  const settle=()=>dispatch({type:"CONTINUE"});
 
   /* ─── SETUP ─── */
   if(phase==="setup")return(
@@ -413,6 +415,7 @@ export default function App(){
           </div>
         </div>
       </div>
+      {phase==="play"&&ts==="question"&&g.question&&<QuestionCard key={"q"+g.events.length+"-"+g.question.at} question={g.question} onContinue={settle} onNext={next}/>}
     </div>
   );
 }

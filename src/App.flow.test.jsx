@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { storeState, resetHooks, render, find, textRuns } from './test-utils/hookHarness.js';
+import { continueTurn } from './QuestionCard.jsx';
 
 vi.mock('react', async (importOriginal) => (await import('./test-utils/hookHarness.js')).mockReact(await importOriginal()));
 vi.mock('./pwa/store.js', async () => (await import('./test-utils/hookHarness.js')).mockStore());
@@ -57,6 +58,7 @@ afterEach(() => {
 
 const buttonByText = (tree, pred) => find(tree, (e) => e.type === 'button' && pred(textRuns(e).join('')));
 const cardView = (tree) => find(tree, (e) => typeof e.type === 'function' && 'onDraw' in e.props && 'drawn' in e.props);
+const questionCard = (tree) => find(tree, (e) => typeof e.type === 'function' && 'onContinue' in e.props && 'onNext' in e.props);
 
 function open() {
   resetHooks();
@@ -74,15 +76,27 @@ function startGame(tree, numP = 2) {
   return click(tree, (t) => t === 'Submit to Providence');
 }
 // Draws and advances until the end screen; returns the end tree and every card drawn, in order.
+// An open question card is settled with one Continue tap (CONTINUE then NEXT), the way a player passes the turn.
 function playToEnd(tree) {
   const cards = [];
   for (let n = 0; n < MAX_ACTIONS; n++) {
+    const open = questionCard(tree);
+    if (open) {
+      continueTurn(open.props.onContinue, open.props.onNext);
+      tree = render(App);
+      continue;
+    }
     const cv = cardView(tree);
     if (cv && typeof cv.props.onDraw === 'function') {
       cv.props.onDraw();
       tree = render(App);
       const shown = cardView(tree); // gone once the winning card ends the game
       if (shown) cards.push(shown.props.card);
+      const qc = questionCard(tree);
+      if (qc) {
+        continueTurn(qc.props.onContinue, qc.props.onNext);
+        tree = render(App);
+      }
       continue;
     }
     const nb = buttonByText(tree, (t) => t.startsWith('Next Pilgrim'));

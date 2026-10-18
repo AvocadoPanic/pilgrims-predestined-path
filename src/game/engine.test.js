@@ -52,11 +52,14 @@ const loc = (target) => ({ type: 'location', target });
 const at = (positions) => positions.map((position, id) => ({ id, position }));
 const newEvents = (before, after) => after.events.slice(before.events.length);
 
+// The action that moves a game on from its current turn state.
+const stepOf = (s) => (s.ts === 'draw' ? 'DRAW' : s.ts === 'question' ? 'CONTINUE' : 'NEXT');
+
 function playOut(state, hook = (s) => s) {
   let s = state;
   for (let n = 0; s.phase === 'play'; n++) {
     if (n >= 3000) throw new Error('game did not finish in 3000 actions');
-    s = reducer(hook(s), { type: s.ts === 'draw' ? 'DRAW' : 'NEXT' });
+    s = reducer(hook(s), { type: stepOf(s) });
   }
   return s;
 }
@@ -218,7 +221,8 @@ describe('DRAW rules pinned from the code', () => {
       { type: 'land', player: 0, at: 42 },
     ]);
     expect(after.players[0].position).toBe(42);
-    expect(after).toMatchObject({ ts: 'next', di: 1, card: loc(42) });
+    expect(after).toMatchObject({ ts: 'question', di: 1, card: loc(42), question: { at: 42, again: false, to: null } });
+    expect(after.asked[42]).toBe(true);
   });
 
   it('a character card moves forward or BACKWARD to its space', () => {
@@ -283,22 +287,27 @@ describe('DRAW rules pinned from the code', () => {
     expect(after).toMatchObject({ phase: 'end', winner: 1 });
   });
 
-  it('landing on 48 by a color card ends on 60 with a shortcut event', () => {
+  it('landing on 48 by a color card waits on 48 with a card open, then CONTINUE hops to 60 with a shortcut event', () => {
     const before = withTop(scripted({ players: at([40, 0]) }), single('red'));
     const after = reducer(before, { type: 'DRAW' });
     expect(newEvents(before, after)).toEqual([
       { type: 'move', player: 0, card: single('red'), to: 48 },
-      { type: 'shortcut', player: 0, at: 48, to: 60 },
+      { type: 'land', player: 0, at: 48 },
     ]);
-    expect(after.players[0].position).toBe(60);
-    expect(after.ts).toBe('next');
+    expect(after.players[0].position).toBe(48);
+    expect(after).toMatchObject({ ts: 'question', question: { at: 48, again: false, to: 60 } });
+    const hopped = reducer(after, { type: 'CONTINUE' });
+    expect(newEvents(after, hopped)).toEqual([{ type: 'shortcut', player: 0, at: 48, to: 60 }]);
+    expect(hopped.players[0].position).toBe(60);
+    expect(hopped).toMatchObject({ ts: 'next', question: null });
   });
 
   it('landing on 85 ends on 97', () => {
     const from = 79;
     expect(LEGACY_ORACLE.findNext(from, 'green', 0)).toBe(85);
     const after = reducer(withTop(scripted({ players: at([from, 0]) }), single('green')), { type: 'DRAW' });
-    expect(after.players[0].position).toBe(97);
+    expect(after.players[0].position).toBe(85);
+    expect(reducer(after, { type: 'CONTINUE' }).players[0].position).toBe(97);
   });
 
   it('landing on 35 sets stuck to orange with a trap event and no land event', () => {
@@ -444,7 +453,7 @@ describe('purity and determinism (ENG-02)', () => {
       let s = deepFreeze(equalTwice(deepFreeze(initialState()), { type: 'START', numP, seed }));
       let steps = 0;
       while (s.phase === 'play') {
-        s = deepFreeze(equalTwice(s, { type: s.ts === 'draw' ? 'DRAW' : 'NEXT' }));
+        s = deepFreeze(equalTwice(s, { type: stepOf(s) }));
         if (++steps > 3000) throw new Error('did not finish');
       }
       expect(s.phase).toBe('end');
