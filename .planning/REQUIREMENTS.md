@@ -46,7 +46,7 @@ Requirements for the initial release. Each maps to a roadmap phase.
 - [ ] **QST-07**: A second landing on an already-asked fixed space shows the quip and a "Show answer again" button, with no quiz and no bonus
 - [ ] **QST-08**: A trap space's question appears once when the pilgrim lands there, not on each turn spent stuck
 - [ ] **QST-09**: Landing on a shortcut shows that space's question first, then moves the pilgrim along the shortcut
-- [ ] **QST-10**: The six character spaces (Brother Adam, John Knox, Martin Luther, Augustine, Lady Geneva, Queen Wisdom) deliver their quip in character, and no invented quotation is attributed to a real person
+- [x] **QST-10**: The six character spaces (Brother Adam, John Knox, Martin Luther, Augustine, Lady Geneva, Queen Wisdom) deliver their quip in character, and no invented quotation is attributed to a real person
 
 ### Quiz
 
@@ -130,7 +130,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | QST-07 | Phase 4 | Pending |
 | QST-08 | Phase 4 | Pending |
 | QST-09 | Phase 4 | Pending |
-| QST-10 | Phase 4 | Pending |
+| QST-10 | Phase 4 | Complete |
 | QUIZ-01 | Phase 5 | Pending |
 | QUIZ-02 | Phase 5 | Pending |
 | QUIZ-03 | Phase 5 | Pending |
