@@ -255,4 +255,36 @@ Of the games with seeds 1 to 5000 for 2, 3 and 4 pilgrims, this one reaches Vall
 
 ## Your reply
 
-Status: awaiting sign-off
+Date: 2026-10-18. Given by the user at the blocking-human checkpoint of plan 04-07 (Task 1). Nothing else stood in for it: no agent message, auto-advance setting or earlier approval was counted.
+
+The reply, verbatim:
+
+> Approve
+
+### Answers to Q1 to Q3
+
+The reply is `approve`, so the defaults printed above stand.
+
+| Question | Decision |
+|---|---|
+| Q1. Heidelberg Catechism and Canons of Dort English | Keep Schaff's English for both. No other translation was opened and no source file changed. |
+| Q2. John of the Cross credit line | Keep as worded. |
+| Q3. Wording changes on the three cards | None. No line was read as a joke at someone who is struggling. |
+
+### Edits and exceptions
+
+- Applied edits: none. No file under `src/`, `scripts/` or `sources/` changed for this sign-off.
+- Exceptions: none. All six scored lines pass the 8.0 limit (Slough quip 1.5, plain answer 6.0; Dark Night quip 4.4, plain answer 4.2; Valley quip 2.9, plain answer 6.6).
+
+### Raised at the checkpoint, approved as printed
+
+Six citation notes were put to the user before the reply. They are notes, not changes. The user approved the cards without asking for any to change, so the text stands as printed. They are recorded here so the later batch plans see them.
+
+1. Card 35 (Slough of Despond), plain answer, "faith and love growing". The Dort I.12 list of fruits omits love (love comes from WCF 18.1 and 18.3), and "growing" is the card's own word. It could invite self-inspection in an anxious reader. Raised, user approved as printed.
+2. Card 35, Go deeper paragraph 3. The long-wait sentence ("It can take a long time and a hard struggle to reach") comes from WCF 18.3 but sits before the 18.3 citation. Raised, user approved as printed.
+3. Card 65 (Dark Night of the Soul). WCF 18.4 concerns assurance being shaken, and the card applies it to felt faith. Canons of Dort V.6 concerns falls into sin rather than dryness. Raised, user approved as printed.
+4. Card 98 (Valley of the Shadow), paragraph 1. Heidelberg Q26 says "whatever evil he sends upon me", and the card paraphrases it as "hardship", next to "never the author of evil" (WCF 5.4) with no sentence bridging the two. Raised, user approved as printed.
+5. Card 98, paragraph 2. Heidelberg Q28 says "no creature shall separate us from his love", and the card widens it to "nothing". Raised, user approved as printed.
+6. Source note: Schaff names no translator for the Heidelberg English, and the Dort English is the abridged Reformed (Dutch) Church in America text with the positive articles only. Q1 kept both. Raised, user approved as printed.
+
+Status: approved
