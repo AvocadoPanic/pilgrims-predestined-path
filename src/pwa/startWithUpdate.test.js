@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { createStartWithUpdate, UPDATE_FALLBACK_MS, UPDATE_MAX_WAIT_MS } from './startWithUpdate.js';
+import { createStartWithUpdate, UPDATE_FALLBACK_MS, UPDATE_MAX_WAIT_MS, UPDATE_RECHECK_MS } from './startWithUpdate.js';
 import { saveStartHandoff, clearStartHandoff } from './startHandoff.js';
 
 const setup = (opts = {}) => {
@@ -270,5 +270,157 @@ describe('start with update: slow activation (G-03-2)', () => {
     expect(save).toHaveBeenCalledTimes(1);
     expect(save).toHaveBeenCalledWith({ numP: 3, seed: '226K78' });
     expect(updates.apply).toHaveBeenCalledTimes(1);
+  });
+
+  it('begins once the worker is gone mid-wait, marking the page unsafe first', () => {
+    const { flow, updates, clear, begin, onApplyingChange } = setup();
+    let t = 0;
+    updates.isActivationPending.mockImplementation(() => t < 6000);
+    flow.start({ waiting: true, getNumP: () => 3, begin });
+    for (; t < 5999; t += 1) vi.advanceTimersByTime(1);
+    expect(begin).not.toHaveBeenCalled();
+    t = 6000;
+    vi.advanceTimersByTime(1000);
+    expect(begin).toHaveBeenCalledTimes(1);
+    expect(begin).toHaveBeenCalledWith(3);
+    expect(clear).toHaveBeenCalledTimes(1);
+    expect(updates.setSafeToReload).toHaveBeenCalledWith(false);
+    expect(updates.setSafeToReload.mock.invocationCallOrder[0]).toBeLessThan(begin.mock.invocationCallOrder[0]);
+    expect(flow.isApplying()).toBe(false);
+    expect(onApplyingChange).toHaveBeenLastCalledWith(false);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('begins at exactly the cap when the worker never finishes, with the count current at that moment', () => {
+    const { flow, updates, save, clear, begin } = setup();
+    updates.isActivationPending.mockReturnValue(true);
+    let n = 2;
+    flow.start({ waiting: true, getNumP: () => n, begin });
+    vi.advanceTimersByTime(10000);
+    expect(vi.getTimerCount()).toBe(1);
+    n = 4;
+    vi.advanceTimersByTime(UPDATE_MAX_WAIT_MS - 10000 - 1);
+    expect(begin).not.toHaveBeenCalled();
+    expect(updates.setSafeToReload).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(begin).toHaveBeenCalledTimes(1);
+    expect(begin).toHaveBeenCalledWith(4);
+    expect(save).toHaveBeenCalledWith({ numP: 2 });
+    expect(clear).toHaveBeenCalledTimes(1);
+    expect(updates.setSafeToReload).toHaveBeenCalledWith(false);
+    expect(updates.setSafeToReload.mock.invocationCallOrder[0]).toBeLessThan(begin.mock.invocationCallOrder[0]);
+    expect(vi.getTimerCount()).toBe(0);
+    vi.advanceTimersByTime(60000);
+    expect(begin).toHaveBeenCalledTimes(1);
+  });
+
+  it('stops polling and leaves the page alone when a reload starts during the wait', () => {
+    const { flow, updates, clear, begin } = setup();
+    updates.isActivationPending.mockReturnValue(true);
+    flow.start({ waiting: true, getNumP: () => 3, begin });
+    vi.advanceTimersByTime(7000);
+    updates.isReloading.mockReturnValue(true);
+    vi.advanceTimersByTime(UPDATE_RECHECK_MS);
+    expect(vi.getTimerCount()).toBe(0);
+    vi.advanceTimersByTime(UPDATE_MAX_WAIT_MS);
+    expect(begin).not.toHaveBeenCalled();
+    expect(clear).not.toHaveBeenCalled();
+    expect(updates.setSafeToReload).not.toHaveBeenCalled();
+    expect(flow.isApplying()).toBe(true);
+  });
+
+  it('does not extend the wait when apply throws synchronously', () => {
+    const { flow, updates, begin } = setup();
+    updates.isActivationPending.mockReturnValue(true);
+    updates.apply.mockImplementation(() => {
+      throw new Error('apply failed');
+    });
+    flow.start({ waiting: true, getNumP: () => 3, begin });
+    vi.advanceTimersByTime(UPDATE_FALLBACK_MS - 1);
+    expect(begin).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(begin).toHaveBeenCalledTimes(1);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('does not extend the wait when apply rejects', async () => {
+    const { flow, updates, begin } = setup();
+    updates.isActivationPending.mockReturnValue(true);
+    updates.apply.mockImplementation(() => Promise.reject(new Error('apply rejected')));
+    flow.start({ waiting: true, getNumP: () => 3, begin });
+    await vi.advanceTimersByTimeAsync(UPDATE_FALLBACK_MS - 1);
+    expect(begin).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(begin).toHaveBeenCalledTimes(1);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('falls back at the first check when the progress check throws', () => {
+    const { flow, updates, begin } = setup();
+    updates.isActivationPending.mockImplementation(() => {
+      throw new Error('boom');
+    });
+    flow.start({ waiting: true, getNumP: () => 3, begin });
+    vi.advanceTimersByTime(UPDATE_FALLBACK_MS);
+    expect(begin).toHaveBeenCalledTimes(1);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('falls back at the first check when the updates object has no progress check', () => {
+    const { flow, updates, begin } = setup();
+    delete updates.isActivationPending;
+    flow.start({ waiting: true, getNumP: () => 3, begin });
+    vi.advanceTimersByTime(UPDATE_FALLBACK_MS);
+    expect(begin).toHaveBeenCalledTimes(1);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it.each([[1], ['yes']])('falls back at the first check when the progress check returns %j (not exactly true)', (value) => {
+    const { flow, updates, begin } = setup();
+    updates.isActivationPending.mockReturnValue(value);
+    flow.start({ waiting: true, getNumP: () => 3, begin });
+    vi.advanceTimersByTime(UPDATE_FALLBACK_MS);
+    expect(begin).toHaveBeenCalledTimes(1);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('cancel during the wait clears the timer and nothing begins afterwards', () => {
+    const { flow, updates, clear, begin } = setup();
+    updates.isActivationPending.mockReturnValue(true);
+    flow.start({ waiting: true, getNumP: () => 3, begin });
+    vi.advanceTimersByTime(6000);
+    flow.cancel();
+    expect(vi.getTimerCount()).toBe(0);
+    vi.advanceTimersByTime(30000);
+    expect(begin).not.toHaveBeenCalled();
+    expect(clear).not.toHaveBeenCalled();
+    expect(flow.isApplying()).toBe(false);
+  });
+
+  it('ignores a second press during the wait', () => {
+    const { flow, updates, save, begin } = setup();
+    updates.isActivationPending.mockReturnValue(true);
+    flow.start({ waiting: true, getNumP: () => 3, begin });
+    vi.advanceTimersByTime(6000);
+    flow.start({ waiting: true, getNumP: () => 3, begin });
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(updates.apply).toHaveBeenCalledTimes(1);
+    expect(vi.getTimerCount()).toBe(1);
+  });
+
+  it('honours custom timings and clamps the last delay to the cap', () => {
+    const { flow, updates, begin } = setup({ timeoutMs: 4000, recheckMs: 1500, maxWaitMs: 8000 });
+    updates.isActivationPending.mockReturnValue(true);
+    flow.start({ waiting: true, getNumP: () => 3, begin });
+    vi.advanceTimersByTime(7999);
+    expect(begin).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(begin).toHaveBeenCalledTimes(1);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('pins the default timings', () => {
+    expect(UPDATE_MAX_WAIT_MS).toBe(15000);
+    expect(UPDATE_RECHECK_MS).toBe(500);
   });
 });

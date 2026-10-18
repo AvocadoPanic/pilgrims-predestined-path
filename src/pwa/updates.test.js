@@ -153,3 +153,62 @@ describe('update controller: visibility check (D-05)', () => {
     expect(update).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('update controller: activation progress (G-03-2)', () => {
+  const withReg = (reg) => {
+    const s = setup();
+    s.c.start(s.registerSW);
+    s.cb().onRegisteredSW('/sw.js', reg);
+    return s;
+  };
+
+  it('is false before any registration is known', () => {
+    const { c, registerSW } = setup();
+    c.start(registerSW);
+    expect(c.isActivationPending()).toBe(false);
+  });
+
+  it('is false when onRegisteredSW passes undefined', () => {
+    expect(withReg(undefined).c.isActivationPending()).toBe(false);
+  });
+
+  it('is true while a worker is waiting', () => {
+    const { c } = withReg({ waiting: { state: 'installed' }, active: { state: 'activated' } });
+    expect(c.isActivationPending()).toBe(true);
+  });
+
+  it('is true while the active worker is activating', () => {
+    const { c } = withReg({ waiting: null, active: { state: 'activating' } });
+    expect(c.isActivationPending()).toBe(true);
+  });
+
+  it.each([
+    [{ waiting: null, active: { state: 'activated' } }],
+    [{ waiting: null, active: null }],
+  ])('is false for a settled registration %j', (reg) => {
+    expect(withReg(reg).c.isActivationPending()).toBe(false);
+  });
+
+  it('reads the registration live on every call', () => {
+    const reg = { waiting: { state: 'installed' }, active: { state: 'activated' } };
+    const { c } = withReg(reg);
+    expect(c.isActivationPending()).toBe(true);
+    reg.waiting = null;
+    reg.active = { state: 'activating' };
+    expect(c.isActivationPending()).toBe(true);
+    reg.active.state = 'activated';
+    expect(c.isActivationPending()).toBe(false);
+  });
+
+  it('has no side effects: no notification, no reload, no snapshot change', () => {
+    const { c, reload } = withReg({ waiting: { state: 'installed' }, active: null });
+    const l = vi.fn();
+    c.subscribe(l);
+    const before = c.getSnapshot();
+    c.isActivationPending();
+    c.isActivationPending();
+    expect(l).not.toHaveBeenCalled();
+    expect(reload).not.toHaveBeenCalled();
+    expect(c.getSnapshot()).toBe(before);
+  });
+});
