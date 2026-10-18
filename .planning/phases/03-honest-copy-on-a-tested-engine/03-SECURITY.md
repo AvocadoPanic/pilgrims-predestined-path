@@ -64,6 +64,13 @@ created: "2026-10-16"
 | T-03-23 | Denial of service | deploy reloading a game in progress | high | mitigate | Reload gated to the setup screen (src/App.jsx:303, src/pwa/updates.js onNeedReload); live two-deploy check and UAT test 3 passed | closed |
 | T-03-24 | Tampering | scratch script pushing early, twice or with force | medium | mitigate | Single `git push origin main` after "A-READY"; origin/main matched main (03-08-SUMMARY) | closed |
 | T-03-25 | Information disclosure | pushing untracked files | medium | mitigate | Only commits pushed; no `.claude/plans` path in origin/main (git ls-tree check, 2026-10-16) | closed |
+| T-03-26 | Denial of service | Start recheck loop held forever by a stuck progress check | high | mitigate | Hard cap UPDATE_MAX_WAIT_MS 15000 from summed scheduled delays (src/pwa/startWithUpdate.js:4, :41-45); cap tests (src/pwa/startWithUpdate.test.js:294, :411); 20 s Chrome hold began at 15131 ms (03-09-SUMMARY) | closed |
+| T-03-27 | Tampering | late takeover reloading a game in progress after the longer wait | high | mitigate | Every begin path runs clear() then setSafeToReload(false) before begin (src/pwa/startWithUpdate.js:47-56); call-order asserts (src/pwa/startWithUpdate.test.js:75, :288, :311) | closed |
+| T-03-28 | Elevation of privilege | worker takeover settings | high | mitigate | vite.config.js unchanged since bb34ee0; build-output guards against clientsClaim and unconditional skipWaiting (src/build-output.test.js:147-148) | closed |
+| T-03-29 | Denial of service | progress input from the browser or an injected updates object | low | mitigate | Only an exact true from a function counts; throw or absent falls back (src/pwa/startWithUpdate.js:26-33); tests at src/pwa/startWithUpdate.test.js:358, :369, :378 | closed |
+| T-03-30 | Information disclosure | start handoff held during the longer wait | low | accept | Contents unchanged; 15 s cap inside the 2-minute MAX_AGE_MS (src/pwa/startHandoff.js:4); see Accepted Risks | closed |
+| T-03-31 | Tampering | scratch rehearsal harness and its processes | low | accept | Localhost builds in a throwaway profile, never committed; processes ended after each run (03-09-SUMMARY); see Accepted Risks | closed |
+| T-03-SC (03-09) | Tampering | npm installs | high | mitigate | No package installed; package.json and package-lock.json unchanged since bb34ee0 | closed |
 
 *Status: open · closed · open, below high threshold (non-blocking)*
 *Severity: critical > high > medium > low; only open threats at or above workflow.security_block_on count toward threats_open*
@@ -77,6 +84,8 @@ created: "2026-10-16"
 |---------|------------|-----------|-------------|------|
 | AR-03-01 | T-03-SC (03-01) | Plan 03-01 installs no package; package.json and package-lock.json unchanged since 954afec | Phase 3 plan 03-01 threat model | 2026-10-04 |
 | AR-03-02 | T-03-04 | A deck code reveals only the card order of a finished game; no personal or secret data | Phase 3 plan 03-02 threat model | 2026-10-04 |
+| AR-03-03 | T-03-30 | Handoff contents unchanged ({numP} or {numP, seed}); no new storage key; the 15 s cap is inside the 2-minute expiry | Phase 3 plan 03-09 threat model | 2026-10-17 |
+| AR-03-04 | T-03-31 | Rehearsal tooling runs only against localhost builds in a throwaway Chrome profile and is never committed | Phase 3 plan 03-09 threat model | 2026-10-17 |
 
 *Accepted risks do not resurface in future audit runs.*
 
@@ -97,4 +106,12 @@ created: "2026-10-16"
 - [x] `threats_open: 0` confirmed
 - [x] `status: verified` set in frontmatter
 
-**Approval:** verified 2026-10-16
+**Approval:** verified 2026-10-17 (re-audit after gap plan 03-09)
+
+## Security Audit 2026-10-18
+
+| Metric | Count |
+|---|---|
+| Threats found | 34 |
+| Closed | 34 |
+| Open | 0 |
