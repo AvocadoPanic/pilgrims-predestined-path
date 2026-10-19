@@ -44,7 +44,7 @@ Scores are not averaged upward. Every pillar below 4 carries a specific finding.
 
 **Gaps:**
 - `src/content/copy.js:64`, `:66`, `:75`, `:78`, `:87`: em-dashes in the message bar and log lines. These appear on the play screen during the card, and `:82` shows the space description in the message bar on every landing. These are not card copy, but they break the project rule and they sit beside the card.
-- `src/content/copy.js:12` and `:39`: em-dashes inside `SPACE_TEXT.desc` and `FLAVORS` (`'Common grace. rain on just and unjust.'`).
+- `src/content/copy.js:12` and `:39`: em-dashes inside `SPACE_TEXT.desc` and `FLAVORS` (`'Common grace [em-dash] rain on just and unjust.'`).
 - `src/content/copy.js:75`, `:66`, `:78`: exclamation marks in log and message text ("freed!", "shortcut to #N!", "trapped!"). The contract forbids exclamation marks on the card only, so this is informational.
 - Fallback copy (`src/QuestionCard.jsx:112` and `:151`, the branch with `card` undefined) renders only the name, Continue, and the shortcut note when applicable. It matches the contract's Error state.
 
