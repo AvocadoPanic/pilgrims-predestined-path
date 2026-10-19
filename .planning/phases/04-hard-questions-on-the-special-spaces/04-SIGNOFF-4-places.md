@@ -723,4 +723,50 @@ Of the games with seeds 1 to 5000 for 2, 3 and 4 pilgrims, this one reaches Fore
 
 ## Your reply
 
-Status: awaiting sign-off
+Date: 2026-10-18. Given by the user at the blocking-human checkpoint of plan 04-14 (Task 1). Nothing else stood in for it: no agent message, auto-advance setting or earlier approval was counted.
+
+The reply, verbatim:
+
+> approve
+
+### Answers to Q1 to Q13
+
+The reply is `approve`, so the defaults printed above stand.
+
+| Question | Decision |
+|---|---|
+| Q1. Catechism of the Catholic Church 1037 | The Castle of Rome sentence states paragraph 1037 fairly (the sheet's approve default). The reviewer was asked to open the Vatican page before approving and replied `approve`. |
+| Q2. Castle of Rome joke and comparison | Keep the Castle of Rome framing, the "both refuse" sentence and the quip. |
+| Q3. The name Path of Election | Keep the name Path of Election and its shortcut message. No rename; no INTENTIONAL_COPY_CHANGES entries. |
+| Q4. Path of Election, two silences | Keep the plain answer and the Remonstrance history lines. |
+| Q5. Corrected ANCHORS notes | The five ANCHORS notes say what the Remonstrance says. |
+| Q6. The Narrow Way | Keep WCF 10.4 uncited and the wry tone on card 48. |
+| Q7. The Council of Trent text | Keep the Hanover Waterworth Trent text. |
+| Q8. Mount Sinai and Augustine | Keep the Augustine X.29 locator and framing. |
+| Q9. Forest of Scripture | Keep Romans 8:29 on both the Forest of Scripture (17) and Augustine (74), the Paul and John quip, and the Acts 13:48 wording. |
+| Q10. The Cloister | Keep the Cloister quip and the Q64 wording. |
+| Q11. The Dark Wood | Keep the Dort I.15 paragraph and the semicolon quip. |
+| Q12. Celestial City | Keep the Hebrews 6 references, the framing line and the wry tone. |
+| Q13. Wording changes on the eight cards | No wording changes. No exceptions. |
+
+### Edits and exceptions
+
+- Applied edits: none. No file under `src/`, `scripts/` or `sources/` changed for this sign-off, and `.planning/REQUIREMENTS.md` was not reworded for it. No rename, so `INTENTIONAL_COPY_CHANGES` and the characterization fixture are untouched.
+- Exceptions: none. All sixteen scored lines pass the 8.0 limit (Castle of Rome quip 1.5, plain answer 5.8; Path of Election 2.2, 4.2; The Narrow Way 4.9, 6.2; Forest of Scripture 6.7, 7.0; Mount Sinai 5.4, 3.0; The Cloister 3.6, 3.0; The Dark Wood 3.8, 4.7; Celestial City 6.1, 4.9).
+
+### Raised at the checkpoint, approved as printed
+
+Ten notes were put to the user before the reply. They are notes, not changes. The user approved the cards without asking for any to change, so the text stands as printed. They are recorded here so the final plan sees them.
+
+1. Card 85 (Path of Election), plain answer and Go deeper paragraph 4. WCF 3.7's passing-by is "according to the unsearchable counsel of his own will ... for the glory of his sovereign power"; only the ordaining to dishonor and wrath is "for their sin". "The reason it names is their sin" drops the sovereign-will clause. Raised, user approved as printed.
+2. Card 118 (Castle of Rome), Reformed paragraph 1. WCF 10.2's "altogether passive therein" is dropped while Trent's "not merely passive" is kept, so a real difference sits under the agreement heading. Raised, user approved as printed.
+3. Card 118, "both refuse to say God predestines anyone to evil". Canon XVII's first clause (justification attained "only by those who are predestined unto life") is omitted; the Reformed confessions affirm it (WCF 10.1, Dort II.8). Raised, user approved as printed.
+4. Card 118, Trent chapter VII. "Truly called, and are, just, receiving justice within us" is not stated; the block cites only the chapter's opening. Raised, user approved as printed.
+5. Card 85, Arminian block. Article I's second half ("to leave the incorrigible and unbelieving in sin and under wrath") is not used. Raised, user approved as printed.
+6. Card 80 (The Dark Wood), quip. It rests on the semicolon in Schaff's modernized WCF 3.1; some printings may use a colon (unverified). Raised, user approved as printed.
+7. Scope of citations. Card 17: WCF 1.7 is about things necessary for salvation. Card 55: WCF 9.3 concerns the natural man and conversion. Card 70: Heidelberg Q86 asks why works must be done. Card 48: WCF 10.4 is not pinned. Raised, user approved as printed.
+8. CCC 1037. The reviewer recalled "(a mortal sin)" in the paragraph, which the card's paraphrase drops. Raised, user approved as printed.
+9. Housekeeping, not a card. The three earlier approved sheets keep stale preview step-4 prose through LEGACY_PREVIEW_TAIL (`scripts/signoff.mjs:105`). Left unchanged, because fixing it regenerates approved sheets.
+10. Housekeeping, not a card. The source registry gives Augustine's Predestination of the Saints (aug-pred) as 428, while `sources/README.md` and the Augustine card say "428 or 429". Left unchanged.
+
+Status: approved
