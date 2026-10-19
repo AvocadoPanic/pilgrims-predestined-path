@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join, resolve } from 'node:path';
 
 import { QUESTIONS, CITES, citeLabel } from '../src/content/questions.js';
-import { SPACE_TEXT, QUESTION_UI, SETUP, CARD, PLAY, PLAYER_NAMES } from '../src/content/copy.js';
+import { SPACE_TEXT, QUESTION_UI, SETUP, CARD, PLAY, PLAYER_NAMES, ANCHORS } from '../src/content/copy.js';
 import { SHORTCUT_IDX } from '../src/game/board.js';
 import { reducer, initialState } from '../src/game/engine.js';
 import { encodeSeed } from '../src/game/seedCode.js';
@@ -40,6 +40,8 @@ export const MARK_END = '<!-- signoff:generated:end -->';
 
 const PREVIEW_URL = 'http://localhost:5173/pilgrims-predestined-path/';
 const PREVIEW_SEEDS = 5000;
+// Every special space now opens its own card, so any other one landed on first opens a card too.
+const CURRENT_PREVIEW_TAIL = `Any other special space landed on before then opens its own card; close it with "${QUESTION_UI.continue}", which also passes the turn.`;
 
 // The questions every sheet asks about the card behavior. Later batches add their own after these.
 const CARD_QUESTIONS = [
@@ -73,9 +75,39 @@ const CHARACTER_QUESTIONS = [
   'Q9. Any wording change on the six cards? Give the exact new wording for each line, or say none. If a line should score above grade 8.0, say so and give the reason, and it is recorded as an exception with the date you approve it.',
 ];
 
-// A batch is { n, spaces, file, title, questions, defaults }, with optional wordingQ, lastItem and extras.
+// The questions on the places sheet: the two shortcuts and six landmarks. Cards 118, 85 and 48 were written in plan
+// 04-11, cards 55, 17 and 70 in plan 04-12 and cards 80 and 127 in plan 04-13, because D-15 groups the 2 shortcuts
+// and the remaining landmarks into one batch. The card-behavior decisions were settled when the tracer was
+// approved, so this sheet asks only about what is new in this batch.
+const cccParagraph = () => {
+  const para = QUESTIONS[118]?.compare?.body.find((p) => p.some((s) => typeof s === 'object' && s.cite === 'ccc-1037'));
+  return para ? renderSegs(para) : '[MISSING the ccc-1037 paragraph]';
+};
+const PLACES_QUESTIONS = [
+  `Q1. Catechism of the Catholic Church 1037. The Catechism is copyrighted, so none of its wording is kept in the repository or on the card. The Castle of Rome comparison states what paragraph 1037 teaches in its own words, in this paragraph: "${cccParagraph()}" Open the vatican.va page linked in the table under the Castle of Rome card, read paragraph 1037, and say whether the card's sentence about it states it fairly. Nobody else has compared them. (The registry dates this source 1992, the year the Catechism was promulgated, only because the page names no edition year.)`,
+  "Q2. The Castle of Rome card, joke and comparison. Does it read as fair to a practicing Catholic? Three points are yours to judge. (a) Some framing is not taken from a cited section: that Trent was a general council of the Catholic Church in the 1500s whose sixth session set out teaching on justification, and that the Catechism is the Church's catechism today. Each is uncontroversial; say if you want any cut. (b) The card says both traditions refuse to say that God predestines anyone to evil. The Catholic side rests on Trent canon XVII and on CCC 1037 (which speaks of hell, not of sin); the Reformed side rests on WCF 3.1 and 5.4 (which speak of the author of sin). The two traditions word this differently, and the Reformed confessions also teach reprobation (WCF 3.7, Dort I.15), which this card does not repeat. Keep the sentence? (c) Is the quip kind enough?",
+  'Q3. The name Path of Election. The Phase 3 sign-off deferred this question to Phase 4: the space is named "Path of Election", the rules sentence says "the Narrow Way and the Path of Election", and the game log says the pilgrim finds "Path of Election" and takes a shortcut. "Election" is allowed, and the name is the space\'s, not a player\'s, but "finds" can read as a pilgrim being elect. Keep the name and the shortcut message, or rename the space? (A rename changes the board label, the rules sentence and the shortcut message.)',
+  'Q4. Path of Election, two silences. (a) The plain answer does not mention those who are not chosen. Go deeper cites WCF 3.7 ("pass by ... ordain them to dishonor and wrath for their sin") and says the reason it names is their sin; Dort I.15 is not cited at all. Keep the plain answer as it is? (b) The Remonstrance block opens with two sentences of history that no cited section states: that the Remonstrance was written by Dutch ministers who became known as the Remonstrants, and that the Canons of Dort were written in answer to it. Keep them?',
+  'Q5. The corrected notes in the section "Changes outside the cards". Phase 3 flagged the notes behind the five TULIP lines as unsourced where they speak of the Remonstrants. Each now cites the Remonstrance article it describes and says only what that article says; the article text is printed beside it. In particular, the note on Perseverance says that Art. V leaves a fall from grace open and does not affirm one. Do the five notes say what the Remonstrance says?',
+  'Q6. The Narrow Way. (a) The plain answer says the Bible "does not tell us how God deals with each person who has never heard". WCF 10.4\'s last clause is the Confession\'s most direct statement on the subject and is deliberately not cited; a gentler paraphrase of it can be added on request. Keep it uncited? (b) The quip is wry and gentle. Keep it, or make the card warm?',
+  "Q7. The Council of Trent text. Trent is quoted and cited from J. Waterworth's 1848 translation as scanned on the Hanover College page, which is a student transcription and the registry's pinned edition. The scan carries artifacts: the table prints chapter VII ending in the middle of a line (\"This faith, Catechumen's beg of the Church-\"), and the card cites only that chapter's opening. Chapters VIII and XII carry the two quotations. Do the quoted words and the cited sections match Trent as you know it, or should another public-domain text be named?",
+  "Q8. Mount Sinai and Augustine. The quotation is cited as Augustine, Confessions X.29 (NPNF), using the book and chapter numbers printed in NPNF volume 1 (other editions number books I and XII differently). The table prints chapter XXIX in full: find \"Give what Thou commandest, and command what Thou wilt.\" in it and confirm it sits in Book X, chapter XXIX. The introduction to the quotation says Augustine, a bishop in the early church, prayed about God's command of continency, which the card glosses as self-control; the first clause is unsourced and the gloss is the card's own. Keep both?",
+  'Q9. Three small judgments on the landmark cards. (a) Romans 8:29 is the verse block on both the Forest of Scripture (17) and Augustine (74). Keep it on both, or replace the Forest\'s with John 15:16 or Jeremiah 1:5? (Ephesians 1:4 cannot be used in full, because the BSB section ends "In love", the start of the next verse.) (b) The Forest quip says "Paul and John planted several" although the card also cites Acts and the confessions. It is a joke, not a count; keep it, or name Luke too? (c) Acts 13:48 appears as "all who were appointed for eternal life believed", close to the BSB wording and unquoted. Which English translation the game shows for such verses is left to Phase 7. Keep it for now?',
+  'Q10. The Cloister. (a) The Confession\'s word for doing more than God requires is "supererogate". In the quip it scores grade 11.3, over the 8.0 limit, so the quip does not use it; the word sits in Go deeper beside the quotation that uses it. Keep that, or approve an exception that puts it in the quip? (b) The Heidelberg Q64 paragraph says "this doctrine" because the Catechism\'s question does, without naming which doctrine; the paragraphs before it supply the context. Keep it?',
+  'Q11. The Dark Wood. (a) The Dort I.15 paragraph says plainly that God has decreed to leave some in the common misery and at last to condemn and punish them, for their unbelief and all their other sins, and then that this does not make God the author of sin. Keeping it keeps the card faithful to the Canons. Cutting it would make the card lighter for children, and the card would then say less than Dort does. Keep it? (b) The quip rests on a semicolon in WCF 3.1 (God ordains whatsoever comes to pass; yet so as neither is God the author of sin). Does the joke land, and is it kind enough for a question this heavy?',
+  'Q12. Celestial City. (a) Hebrews 6 and 1 John 2:19 appear as references with no stated Reformed reading, because the sources this card may use (WCF 17 and Dort V) do not name those passages. The card sets the passages beside what the Confession and the Canons teach and lets the reader weigh them. Keep that, or name a source for a reading? (b) The card introduces Hebrews 6 with "Then there is Hebrews 6.", which is the card\'s own framing. Keep it? (c) The tone is wry on a question that troubles some people. Keep wry, or make the card warm? (d) No Trent: the contrast with Trent canon 16 that the planning notes first listed was moved out of this card.',
+  'Q13. Any wording change on the eight cards? Give the exact new wording for each line, or say none. If a line should score above grade 8.0, say so and give the reason, and it is recorded as an exception with the date you approve it.',
+];
+
+// The preview step 4 sentence the first three sheets were approved with. It said the other cards were not written
+// yet, which was true then and is not now. Those sheets are approved and their generated text is checked byte for
+// byte, so they keep it; every later sheet uses the current sentence in buildBody.
+const LEGACY_PREVIEW_TAIL = `A card that opens before then closes with "${QUESTION_UI.continue}", which also passes the turn; until the other cards are written, those spaces open only their name and "${QUESTION_UI.continue}".`;
+
+// A batch is { n, spaces, file, title, questions, defaults }, with optional wordingQ, lastItem, extras, extrasNote and
+// previewTail.
 // extras is a list of { label, where, old, new }: a change outside the cards that the sheet prints beside the old
-// text. Later plans add places.
+// text. An extra may also carry oldAnchors, newAnchors and articles ({ src, loc } sections printed in full).
 export const BATCHES = {
   tracer: {
     n: 1,
@@ -83,6 +115,7 @@ export const BATCHES = {
     file: '04-SIGNOFF-1-tracer.md',
     title: 'Phase 4 Sign-Off 1: the tracer card (Sea of Providence)',
     questions: CARD_QUESTIONS,
+    previewTail: LEGACY_PREVIEW_TAIL,
     defaults: 'keep all three card decisions (Q1 to Q3); keep the citation style (Q4); no wording change (Q5)',
   },
   traps: {
@@ -92,6 +125,7 @@ export const BATCHES = {
     title: 'Phase 4 Sign-Off 2: the trap cards (Slough of Despond, Dark Night of the Soul, Valley of the Shadow)',
     questions: TRAP_QUESTIONS,
     wordingQ: 'Q3',
+    previewTail: LEGACY_PREVIEW_TAIL,
     lastItem: '4. The answers to the three questions at the end. The card behavior and the citation style were settled when the tracer was approved and apply here unchanged.',
     defaults: "keep Schaff's English for the Heidelberg Catechism and the Canons of Dort (Q1); keep the John of the Cross credit line (Q2); no wording change on any of the three cards (Q3)",
   },
@@ -102,6 +136,7 @@ export const BATCHES = {
     title: 'Phase 4 Sign-Off 3: the character cards (Brother Adam, John Knox, Martin Luther, Augustine, Lady Geneva, Queen Wisdom)',
     questions: CHARACTER_QUESTIONS,
     wordingQ: 'Q9',
+    previewTail: LEGACY_PREVIEW_TAIL,
     lastItem: '4. The answers to the nine questions at the end. The card behavior and the citation style were settled when the tracer was approved and apply here unchanged.',
     extras: [
       {
@@ -116,9 +151,80 @@ export const BATCHES = {
     defaults:
       'keep the Small Catechism as a reference only and quote no Luther (Q1); keep the new Martin Luther description (Q2); keep the Knox card as written (Q3); keep the Lady Geneva explanation (Q4); keep the Luther quip and the unsourced last sentence (Q5); keep the John 6:44 verse block (Q6); keep the Augustine sourcing and the thousand-year wording (Q7); keep the Queen Wisdom quip (Q8); no wording change on any of the six cards (Q9)',
   },
+  places: {
+    n: 4,
+    spaces: [118, 85, 48, 17, 55, 70, 80, 127],
+    file: '04-SIGNOFF-4-places.md',
+    title: 'Phase 4 Sign-Off 4: the shortcut and landmark cards (Castle of Rome, Path of Election, The Narrow Way, Forest of Scripture, Mount Sinai, The Cloister, The Dark Wood, Celestial City)',
+    questions: PLACES_QUESTIONS,
+    wordingQ: 'Q13',
+    lastItem: '4. The five corrected notes in "Changes outside the cards", and your answers to the thirteen questions at the end. The card behavior and the citation style were settled when the tracer was approved and apply here unchanged.',
+    extrasNote: 'Question Q5 asks about these five notes. They sit in the table of anchors behind the TULIP lines on the setup screen; players never see them.',
+    extras: [
+      {
+        label: 'The note on Total Depravity (ANCHORS, tulip.T)',
+        where: 'the ANCHORS table in src/content/copy.js, row tulip.T. The table is never shown on screen; it is the written basis for the Total Depravity line on the setup screen',
+        // The old row is copied from src/content/copy.js as it stood before this plan (the parent of the commit whose
+        // subject starts "feat(04-13): every doctrinal anchor resolves"). scripts/ is outside the source guard.
+        oldAnchors: ["Dort III/IV.3", "WCF 9.1"],
+        old: "Dort says people are neither willing nor able to return to God without regenerating grace. Inability is partly shared with other traditions, so the edge is the Dort claim that people are unwilling as well as unable, and the card joke is aimed at the game.",
+        newAnchors: ANCHORS['tulip.T'].anchors,
+        new: ANCHORS['tulip.T'].why,
+        articles: [{ src: 'remon', loc: 'Art. III' }],
+      },
+      {
+        label: 'The note on Unconditional Election (ANCHORS, tulip.U)',
+        where: 'the ANCHORS table in src/content/copy.js, row tulip.U. The table is never shown on screen; it is the written basis for the Unconditional Election line on the setup screen',
+        // The old row is copied from src/content/copy.js as it stood before this plan (the parent of the commit whose
+        // subject starts "feat(04-13): every doctrinal anchor resolves"). scripts/ is outside the source guard.
+        oldAnchors: ["WCF 3.5"],
+        old: "Election is without any foresight of faith or good works. The Remonstrants held that foreseen faith matters, which is the point Dort denies, so the gloss names it.",
+        newAnchors: ANCHORS['tulip.U'].anchors,
+        new: ANCHORS['tulip.U'].why,
+        articles: [{ src: 'remon', loc: 'Art. I' }],
+      },
+      {
+        label: 'The note on Limited Atonement (ANCHORS, tulip.L)',
+        where: 'the ANCHORS table in src/content/copy.js, row tulip.L. The table is never shown on screen; it is the written basis for the Limited Atonement line on the setup screen',
+        // The old row is copied from src/content/copy.js as it stood before this plan (the parent of the commit whose
+        // subject starts "feat(04-13): every doctrinal anchor resolves"). scripts/ is outside the source guard.
+        oldAnchors: ["Dort II.3", "Dort II.8"],
+        old: "Sufficient for the world and effective for those given to Christ. The Remonstrants said it is effective for all who believe, so \"given to him\" is the distinctive claim.",
+        newAnchors: ANCHORS['tulip.L'].anchors,
+        new: ANCHORS['tulip.L'].why,
+        articles: [{ src: 'remon', loc: 'Art. II' }],
+      },
+      {
+        label: 'The note on Irresistible Grace (ANCHORS, tulip.I)',
+        where: 'the ANCHORS table in src/content/copy.js, row tulip.I. The table is never shown on screen; it is the written basis for the Irresistible Grace line on the setup screen',
+        // The old row is copied from src/content/copy.js as it stood before this plan (the parent of the commit whose
+        // subject starts "feat(04-13): every doctrinal anchor resolves"). scripts/ is outside the source guard.
+        oldAnchors: ["WCF 10.1", "Dort III/IV.16"],
+        old: "The call is effectual and also free: made willing, not forced. The Remonstrants said grace can be resisted, so \"does not fail\" is the distinctive claim.",
+        newAnchors: ANCHORS['tulip.I'].anchors,
+        new: ANCHORS['tulip.I'].why,
+        articles: [{ src: 'remon', loc: 'Art. IV' }],
+      },
+      {
+        label: 'The note on Perseverance (ANCHORS, tulip.P)',
+        where: 'the ANCHORS table in src/content/copy.js, row tulip.P. The table is never shown on screen; it is the written basis for the Perseverance line on the setup screen',
+        // The old row is copied from src/content/copy.js as it stood before this plan (the parent of the commit whose
+        // subject starts "feat(04-13): every doctrinal anchor resolves"). scripts/ is outside the source guard.
+        oldAnchors: ["WCF 17.1", "WCF 17.3"],
+        old: "God keeps his people through real falls. Others hold that a believer may finally fall away, so \"brings them home\" is the distinctive claim.",
+        newAnchors: ANCHORS['tulip.P'].anchors,
+        new: ANCHORS['tulip.P'].why,
+        articles: [{ src: 'remon', loc: 'Art. V' }],
+      },
+    ],
+    defaults:
+      'yes, the Catechism sentence states paragraph 1037 fairly (Q1); the Castle of Rome is fair to a practicing Catholic and its framing stays (Q2); keep the name Path of Election and its shortcut message (Q3); keep the Path of Election plain answer and the Remonstrance history lines (Q4); yes, the five notes say what the Remonstrance says (Q5); keep the Narrow Way quip and leave WCF 10.4 uncited (Q6); keep the Trent text (Q7); keep the Augustine locator and framing (Q8); keep Romans 8:29 on both cards, the Paul and John quip and the Acts 13:48 wording (Q9); keep the Cloister quip and the Q64 wording (Q10); keep the Dort I.15 paragraph and the semicolon quip (Q11); keep the Hebrews 6 references, the framing line and the wry tone (Q12); no wording change on any of the eight cards (Q13)',
+  },
 };
 
 /* ═══════════════════ small helpers ═══════════════════ */
+
+const SOURCE_NAMES = { remon: 'Remonstrance' };
 
 const oneLine = (s) => String(s).replace(/\s*\n\s*/g, ' ').trim();
 const cell = (s) => String(s).replace(/\|/g, '\\|').replace(/\r?\n/g, '<br>');
@@ -173,6 +279,11 @@ function makeSourceView(sources) {
     const reg = sources.registry[rec.src];
     const sec = sectionOf(sources, rec.src, rec.loc);
     if (!reg || !sec) return { text: `**${citeLabel(id)}**: NO STORED SECTION. Run npm run sources:refresh.`, flags: [] };
+    if (sec.referenceOnly) {
+      // A copyrighted work: no text is stored, so the sheet sends the reader to the page itself.
+      const refHead = `**${citeLabel(id)}** (${oneLine(reg.edition)}; retrieved ${reg.retrievedOn}; reference only, section checked ${sec.checkedOn})`;
+      return { text: `${refHead}: this work is copyrighted, so none of its text is stored or printed here. Open this page and confirm the paraphrase: ${sec.url} (${oneLine(sec.note)}).`, flags: [] };
+    }
     const body = rec.quote ? boldRuns(sec.text, rec.quote) : fold(sec.text);
     const head = `**${citeLabel(id)}** (${oneLine(reg.edition)}; retrieved ${reg.retrievedOn}; section checked ${sec.checkedOn})`;
     const kind = rec.quote ? 'quoted words in bold' : 'cited as support; full section';
@@ -376,8 +487,19 @@ export function buildBody(batch) {
       L.push(`### ${x.label}`);
       L.push('');
       L.push(`- Where it shows: ${x.where}.`);
+      if (x.oldAnchors) L.push(`- Old anchors: ${x.oldAnchors.join('; ')}`);
       L.push(`- Old wording: ${x.old}`);
+      if (x.newAnchors) L.push(`- New anchors: ${x.newAnchors.join('; ')}`);
       L.push(`- New wording: ${x.new}`);
+      for (const a of x.articles ?? []) {
+        const sec = sectionOf(sources, a.src, a.loc);
+        const reg = sources.registry[a.src];
+        L.push(`- ${SOURCE_NAMES[a.src] ?? a.src} ${a.loc}, the article the new wording rests on (${reg ? oneLine(reg.edition) : 'no registry entry'}), in full: ${sec?.text ? fold(sec.text) : 'NO STORED SECTION. Run npm run sources:refresh.'}`);
+      }
+      L.push('');
+    }
+    if (batch.extrasNote) {
+      L.push(batch.extrasNote);
       L.push('');
     }
   }
@@ -401,7 +523,7 @@ export function buildBody(batch) {
     L.push('1. In the project folder run `npm run dev`.');
     L.push(`2. Open ${PREVIEW_URL}?seed=${code}`);
     L.push(`3. Choose ${p.numP} pilgrims and tap "${SETUP.start}". The setup screen says "${SETUP.replaying(code)}".`);
-    L.push(`4. Tap "${CARD.draw}" ${p.draws} time${p.draws === 1 ? '' : 's'}, tapping "${PLAY.next}" after each draw that does not open a card. Draw number ${p.draws} (${PLAYER_NAMES[p.pilgrim]}) lands on ${spaceName(p.space)} and opens this card. A card that opens before then closes with "${QUESTION_UI.continue}", which also passes the turn; until the other cards are written, those spaces open only their name and "${QUESTION_UI.continue}".`);
+    L.push(`4. Tap "${CARD.draw}" ${p.draws} time${p.draws === 1 ? '' : 's'}, tapping "${PLAY.next}" after each draw that does not open a card. Draw number ${p.draws} (${PLAYER_NAMES[p.pilgrim]}) lands on ${spaceName(p.space)} and opens this card. ${batch.previewTail ?? CURRENT_PREVIEW_TAIL}`);
     L.push(`5. Deck code ${code}, ${p.numP} pilgrims, draw ${p.draws}.`);
   }
   return L.join('\n');
@@ -439,7 +561,7 @@ export function run(argv) {
   }
   const batch = Object.hasOwn(BATCHES, name) ? BATCHES[name] : null;
   if (!batch) {
-    console.error(`unknown batch "${name}". Defined: ${Object.keys(BATCHES).join(', ')}. Later plans add traps, characters and places.`);
+    console.error(`unknown batch "${name}". Defined: ${Object.keys(BATCHES).join(', ')}.`);
     return 2;
   }
   const body = buildBody(batch);

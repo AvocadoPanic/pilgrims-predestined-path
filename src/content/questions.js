@@ -92,7 +92,7 @@ export const CITES = {
     quote: 'How then can they call on the One in whom they have not believed? And how can they believe in the One of whom they have not heard? And how can they hear without someone to preach?',
   },
   'bsb-acts-27-22': { src: 'bsb', loc: 'Acts 27:22' },
-  // Augustine, in the 1887 NPNF text on CCEL (never the edited New Advent text). The locator is the chapter number.
+  // Augustine, in the 1886 NPNF text on CCEL (never the edited New Advent text). The locator is the chapter number.
   'aug-pred-19': {
     src: 'aug-pred',
     loc: '19',
@@ -233,6 +233,40 @@ export const CITES = {
     quote: "For we are God's workmanship, created in Christ Jesus to do good works, which God prepared in advance as our way of life.",
   },
   'bsb-titus-3-8': { src: 'bsb', loc: 'Titus 3:8' },
+  // The Dark Wood. WCF 3.1 and 5.4 are the two quotations; WCF 6.1 and Dort I.5 and I.15 are cited by what they say.
+  'wcf-3.1-author': { src: 'wcf', loc: '3.1', quote: 'neither is God the author of sin, nor is violence offered to the will of the creatures' },
+  'wcf-5.4-providence': { src: 'wcf', loc: '5.4' },
+  'wcf-6.1': { src: 'wcf', loc: '6.1' },
+  'dort-I.5': { src: 'dort', loc: 'I.5' },
+  'dort-I.15': { src: 'dort', loc: 'I.15' },
+  'bsb-acts-2-23': {
+    src: 'bsb',
+    loc: 'Acts 2:23',
+    quote: "He was delivered up by God's set plan and foreknowledge, and you, by the hands of the lawless, put Him to death by nailing Him to the cross.",
+  },
+  'bsb-james-1-13': { src: 'bsb', loc: 'James 1:13' },
+  // Celestial City. The Confession (17.1 to 17.3) and the Canons of Dort (V.3, V.6 to V.8) only; Hebrews 6 and
+  // 1 John 2:19 are references. No Trent (D-13).
+  'wcf-17.1-persevere': { src: 'wcf', loc: '17.1', quote: 'can neither totally nor finally fall away from the state of grace' },
+  'wcf-17.2': { src: 'wcf', loc: '17.2' },
+  'wcf-17.3': { src: 'wcf', loc: '17.3' },
+  'dort-V.3': { src: 'dort', loc: 'V.3' },
+  'dort-V.7': { src: 'dort', loc: 'V.7' },
+  'dort-V.8': { src: 'dort', loc: 'V.8' },
+  'dort-V.8-mercy': {
+    src: 'dort',
+    loc: 'V.8',
+    quote: "it is not in consequence of their own merits or strength, but of God's free mercy, that they do not totally fall from faith and grace",
+  },
+  'bsb-john-10-28': {
+    src: 'bsb',
+    loc: 'John 10:28',
+    quote: 'I give them eternal life, and they will never perish. No one can snatch them out of My hand.',
+  },
+  'bsb-hebrews-6-4': { src: 'bsb', loc: 'Hebrews 6:4' },
+  'bsb-hebrews-6-6': { src: 'bsb', loc: 'Hebrews 6:6' },
+  'bsb-hebrews-6-9': { src: 'bsb', loc: 'Hebrews 6:9' },
+  'bsb-1-john-2-19': { src: 'bsb', loc: '1 John 2:19' },
 };
 
 // The text shown for one citation, for example "WCF 5.3" or "Acts 27:31 (BSB)". Never typed by hand on a card.
@@ -1019,6 +1053,117 @@ export const QUESTIONS = {
       ],
       verse: 'bsb-ephesians-2-10',
       discuss: 'Think of a gift you were given. How could you say thank you with something you do, not to pay it back, but because you are glad?',
+    },
+    compare: null,
+    exceptions: {},
+  },
+  80: {
+    id: 'fixed.author-of-sin',
+    voice: 'plain',
+    tone: 'wry',
+    question: 'Is God the author of sin?',
+    quip: 'The Confession turns on one semicolon. God ordains all that comes to pass before it. He is not the author of sin after it.',
+    answer:
+      'No. God ordains all that comes to pass, yet he is not the author of sin, and his plan does no violence to the will of his creatures. The Confession says the sinfulness of any sin comes only from the creature, and not from God.',
+    deeper: {
+      body: [
+        [
+          'The Westminster Confession says that God freely and unchangeably ordains whatever comes to pass, and in the same sentence it adds that this is done in such a way that ',
+          { quote: 'wcf-3.1-author' },
+          '.',
+        ],
+        [
+          'It does not leave sin outside his providence. The Confession says God\'s providence reaches even to the first fall and all other sins of angels and men, and that this is not by a bare permission, but with a most wise and powerful bounding and ordering of them ',
+          { cite: 'wcf-5.4-providence' },
+          '. It then adds that the sinfulness of those sins proceeds only from the creature, and not from God, who, being most holy and righteous, ',
+          { quote: 'wcf-5.4' },
+          '.',
+        ],
+        [
+          'On the first fall, the Confession says that our first parents were seduced by the subtlety and temptation of Satan, and sinned in eating the forbidden fruit. This sin, it says, God was pleased to permit, having purposed to order it to his own glory ',
+          { cite: 'wcf-6.1' },
+          '.',
+        ],
+        [
+          'The Canons of Dort say that the cause or guilt of unbelief, and of all other sins, is nowise in God, but in man himself ',
+          { cite: 'dort-I.5' },
+          '. They also teach that God has decreed to leave some in the common misery into which they have willfully plunged themselves, and at last to condemn and punish them forever, not only for their unbelief but for all their other sins. They say this decree of reprobation by no means makes God the author of sin, and that the very thought of that is blasphemy ',
+          { cite: 'dort-I.15' },
+          '.',
+        ],
+        [
+          'Scripture puts God\'s plan and a wrong act side by side. In Acts, the verse shown below says that Jesus was delivered up by God\'s set plan and foreknowledge, and that the lawless put him to death.',
+        ],
+        [
+          'James writes that no one who is tempted should say God is tempting them, because God cannot be tempted by evil and does not tempt anyone ',
+          { cite: 'bsb-james-1-13' },
+          '.',
+        ],
+      ],
+      verse: 'bsb-acts-2-23',
+      discuss: "The verse says two things about one event: God's plan and human wrong. Why might people want to drop one of them? What would be lost?",
+    },
+    compare: null,
+    exceptions: {},
+  },
+  127: {
+    id: 'fixed.perseverance',
+    voice: 'plain',
+    tone: 'wry',
+    question: 'Can a real Christian lose their salvation?',
+    quip: 'Nobody reaches the Celestial City on their own strength. The Confession says God keeps his people, stumbles and all.',
+    answer:
+      'No. True believers can fall into grievous sins and stay in them for a time, but they cannot fall away totally or finally. God keeps them, and it rests on his love and on Christ and the Spirit, not on their own free will.',
+    deeper: {
+      body: [
+        [
+          'The Westminster Confession says that those whom God has accepted in his Beloved, effectually called and sanctified by his Spirit, ',
+          { quote: 'wcf-17.1-persevere' },
+          '.',
+        ],
+        [
+          'That does not say believers never fall. The Confession says they may, through the temptations of Satan and of the world, the prevalence of the corruption remaining in them, and neglect of the means of their preservation, fall into grievous sins and for a time continue in them. Among the results, they incur God\'s displeasure, grieve his Holy Spirit, and come to be deprived of some measure of their graces and comforts ',
+          { cite: 'wcf-17.3' },
+          '.',
+        ],
+        [
+          'The reason is not the believer\'s grip. The Confession says this perseverance depends not upon their own free will, but upon the unchangeable decree of election, flowing from the free and unchangeable love of God the Father; upon the merit and intercession of Jesus Christ; and upon the abiding of the Spirit and of the seed of God within them ',
+          { cite: 'wcf-17.2' },
+          '.',
+        ],
+        [
+          'The Canons of Dort say that, because of remaining sin, and the temptations of sin and of the world, those who are converted could not persevere in a state of grace if left to their own strength. But God is faithful, and having conferred grace, he mercifully confirms and powerfully preserves them in it to the end ',
+          { cite: 'dort-V.3' },
+          '.',
+        ],
+        [
+          'Dort also describes what God does in their falls. He does not wholly withdraw the Holy Spirit from his people, even in their melancholy falls, nor suffer them to proceed so far as to lose the grace of adoption and forfeit the state of justification ',
+          { cite: 'dort-V.6' },
+          '. In those falls he preserves in them the incorruptible seed of regeneration from perishing or being totally lost, and renews them to repentance ',
+          { cite: 'dort-V.7' },
+          '. Dort concludes that ',
+          { quote: 'dort-V.8-mercy' },
+          '. It adds that a final falling away, with respect to themselves, is not only possible but would undoubtedly happen, while with respect to God it is utterly impossible, since his counsel cannot be changed nor his promise fail ',
+          { cite: 'dort-V.8' },
+          '.',
+        ],
+        [
+          'Then there is Hebrews 6. It says it is impossible for those who have once been enlightened, who have tasted the heavenly gift and shared in the Holy Spirit, and then have fallen away, to be restored to repentance ',
+          { cite: 'bsb-hebrews-6-4' },
+          ' ',
+          { cite: 'bsb-hebrews-6-6' },
+          '. A few verses later the writer tells his readers that, even though he speaks like this, he is convinced of better things in their case, things that accompany salvation ',
+          { cite: 'bsb-hebrews-6-9' },
+          '.',
+        ],
+        [
+          'John writes of some who went out from his own company without belonging to it, and says that if they had belonged to it, they would have remained with it ',
+          { cite: 'bsb-1-john-2-19' },
+          '. The verse shown below is from John\'s Gospel, where Jesus speaks of his sheep.',
+        ],
+      ],
+      verse: 'bsb-john-10-28',
+      discuss: "Think of a child crossing a busy street holding a parent's hand. Whose grip matters more? What changes if the child is the only one holding on?",
     },
     compare: null,
     exceptions: {},

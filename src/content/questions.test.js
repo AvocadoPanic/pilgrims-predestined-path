@@ -22,11 +22,10 @@ import {
 } from '../test-utils/contentRules.js';
 import { gradeRounded, READABILITY_MAX } from '../test-utils/readability.js';
 
-// The spaces that open a real card so far. Each batch plan extends this list; plan 04-13 replaces it with the
-// list derived from board.js, so that all 18 special spaces must have a record.
-const READY = [8, 17, 24, 35, 42, 48, 55, 65, 70, 74, 85, 90, 98, 103, 108, 118];
-
+// The special spaces on the board, derived from board.js: the character, trap, shortcut and landmark lists. Every
+// one must open its own card, so no board can ship where only some special spaces ask a question (D-18).
 const BOARD_SPECIAL = [...NAMED_IDX, ...Object.keys(DOT_IDX).map(Number), ...Object.keys(SHORTCUT_IDX).map(Number), ...LANDMARK_IDX].sort((a, b) => a - b);
+const READY = BOARD_SPECIAL;
 
 // A doctored deep copy: the callback edits the copy, never the real records.
 function doctored(edit) {
@@ -37,13 +36,27 @@ function doctored(edit) {
 }
 
 describe('which spaces open a card (QST-02)', () => {
-  it('the written cards are exactly the READY spaces, compared as whole numbers', () => {
+  it('the written cards are exactly the special spaces of the board, compared as whole numbers (D-18)', () => {
     const written = Object.keys(QUESTIONS).map(Number).sort((a, b) => a - b);
     expect(written).toEqual(READY);
   });
 
-  it('the board has the 18 special spaces', () => {
+  it('the board has the 18 special spaces: 6 characters, 3 traps, 2 shortcuts and 7 landmarks', () => {
+    expect(NAMED_IDX).toHaveLength(6);
+    expect(Object.keys(DOT_IDX)).toHaveLength(3);
+    expect(Object.keys(SHORTCUT_IDX)).toHaveLength(2);
+    expect(LANDMARK_IDX).toHaveLength(7);
     expect(BOARD_SPECIAL).toHaveLength(18);
+    expect(new Set(BOARD_SPECIAL).size).toBe(18);
+  });
+
+  it('fails if a special space has no card or a card sits on an ordinary space', () => {
+    const written = new Set(Object.keys(QUESTIONS).map(Number));
+    expect(BOARD_SPECIAL.filter((at) => !written.has(at))).toEqual([]);
+    expect([...written].filter((at) => !BOARD_SPECIAL.includes(at))).toEqual([]);
+    // The check is real: drop one record and it reports that space.
+    const missing = Object.keys(QUESTIONS).map(Number).filter((at) => at !== 127);
+    expect(BOARD_SPECIAL.filter((at) => !missing.includes(at))).toEqual([127]);
   });
 
   it('every READY space is a special space on the board', () => {
@@ -915,6 +928,96 @@ describe('the landmark cards: Mount Sinai, Forest of Scripture and The Cloister 
     const card = QUESTIONS[55];
     expect(shownOf(card)).not.toMatch(/Catholic|Rome|Roman|Trent/);
     expect(JSON.stringify([card.quip, card.answer])).not.toMatch(/Catholic|Rome|Roman/);
+  });
+});
+
+describe('the last two landmark cards: The Dark Wood and Celestial City (QST-02, ACC-02, ACC-07, D-13, D-18)', () => {
+  const segsOf = (body) => body.flat().filter((s) => typeof s === 'object');
+  const idOf = (s) => s.quote ?? s.cite;
+  const locsOf = (card) => segsOf(card.deeper.body).map((s) => `${CITES[idOf(s)].src} ${CITES[idOf(s)].loc}`);
+
+  it('The Dark Wood asks whether God is the author of sin, plain and wry, with no comparison', () => {
+    const card = QUESTIONS[80];
+    expect(card.id).toBe('fixed.author-of-sin');
+    expect(card.question).toBe('Is God the author of sin?');
+    expect(card.voice).toBe('plain');
+    expect(card.tone).toBe('wry');
+    expect(card.compare).toBe(null);
+    expect(card.quip).toContain('semicolon');
+  });
+
+  it('The Dark Wood rests on WCF 3.1, 5.4 and 6.1 and Dort I.5 and I.15, with Acts 2:23 in full and James 1:13 by reference', () => {
+    const card = QUESTIONS[80];
+    expect(locsOf(card)).toEqual(expect.arrayContaining(['wcf 3.1', 'wcf 5.4', 'wcf 6.1', 'dort I.5', 'dort I.15', 'bsb James 1:13']));
+    expect(CITES[card.deeper.verse].loc).toBe('Acts 2:23');
+    const james = segsOf(card.deeper.body).find((s) => CITES[idOf(s)].loc === 'James 1:13');
+    expect('cite' in james).toBe(true);
+    for (const src of new Set(segsOf(card.deeper.body).map((s) => CITES[idOf(s)].src))) expect(['wcf', 'dort', 'bsb'], src).toContain(src);
+  });
+
+  it('The Dark Wood says that the sinfulness of sin comes from the creature and that God is not the author, and does not hide reprobation', () => {
+    const card = QUESTIONS[80];
+    const text = JSON.stringify(card);
+    expect(card.answer).toMatch(/not the author of sin/);
+    expect(text).toMatch(/proceeds only from the creature/);
+    expect(text).toMatch(/blasphemy/);
+    expect(text).toMatch(/reprobation/);
+  });
+
+  it('Celestial City asks whether a real Christian can lose their salvation, plain and wry, with no comparison', () => {
+    const card = QUESTIONS[127];
+    expect(card.id).toBe('fixed.perseverance');
+    expect(card.question).toBe('Can a real Christian lose their salvation?');
+    expect(card.voice).toBe('plain');
+    expect(card.tone).toBe('wry');
+    expect(card.compare).toBe(null);
+  });
+
+  it('Celestial City answers from WCF 17 and Dort V only, with Hebrews 6 and 1 John 2:19 as references and John 10:28 in full', () => {
+    const card = QUESTIONS[127];
+    const locs = locsOf(card);
+    expect(locs).toEqual(expect.arrayContaining(['wcf 17.1', 'wcf 17.2', 'wcf 17.3', 'dort V.3', 'dort V.6', 'dort V.7', 'dort V.8', 'bsb Hebrews 6:4', 'bsb Hebrews 6:6', 'bsb Hebrews 6:9', 'bsb 1 John 2:19']));
+    for (const src of new Set(segsOf(card.deeper.body).map((s) => CITES[idOf(s)].src))) expect(['wcf', 'dort', 'bsb'], src).toContain(src);
+    for (const s of segsOf(card.deeper.body).filter((x) => CITES[idOf(x)].src === 'bsb')) expect('cite' in s, CITES[idOf(s)].loc).toBe(true);
+    expect(CITES[card.deeper.verse].loc).toBe('John 10:28');
+    // No Council of Trent, Catechism or other tradition source anywhere on the card (FEATURES F18's canon 16 note moved out under D-13).
+    expect(JSON.stringify(card)).not.toMatch(/trent|catechism of the catholic/i);
+  });
+
+  it('Celestial City keeps the qualifiers: not totally or finally, and the grievous falls the Confession allows', () => {
+    const card = QUESTIONS[127];
+    expect(card.answer).toMatch(/totally or finally/);
+    expect(card.answer).toMatch(/grievous sins/);
+    expect(CITES['wcf-17.1-persevere'].quote).toBe('can neither totally nor finally fall away from the state of grace');
+  });
+
+  it('both cards are under the reading limit with no exception, and carry no Catholic or Lutheran or Arminian source', () => {
+    for (const at of [80, 127]) {
+      const card = QUESTIONS[at];
+      expect(card.exceptions).toEqual({});
+      expect(gradeRounded(card.quip), `${at} quip`).toBeLessThanOrEqual(READABILITY_MAX);
+      expect(gradeRounded(card.answer), `${at} answer`).toBeLessThanOrEqual(READABILITY_MAX);
+      expect(locsOf(card).filter((l) => /^(trent|ccc|fc|sc|remon) /.test(l))).toEqual([]);
+    }
+    expect(readabilityOffenders(QUESTIONS)).toEqual([]);
+    expect(fairnessOffenders(QUESTIONS)).toEqual([]);
+  });
+
+  it('comparison blocks exist on the Castle of Rome, Martin Luther and the Path of Election only (QST-06)', () => {
+    const withBlock = Object.keys(QUESTIONS)
+      .filter((k) => QUESTIONS[k].compare !== null)
+      .map(Number)
+      .sort((a, b) => a - b);
+    expect(withBlock).toEqual([42, 85, 118]);
+    expect(compareOffenders(QUESTIONS, CITES)).toEqual([]);
+  });
+
+  it('every one of the 18 special spaces has a card that asks a question', () => {
+    for (const at of BOARD_SPECIAL) {
+      expect(QUESTIONS[at], `space ${at}`).toBeTruthy();
+      expect(QUESTIONS[at].question.length, `space ${at}`).toBeGreaterThan(0);
+    }
+    expect(BOARD_SPECIAL).toHaveLength(18);
   });
 });
 
