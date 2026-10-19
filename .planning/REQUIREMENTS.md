@@ -73,7 +73,7 @@ Requirements for the initial release. Each maps to a roadmap phase.
 - [x] **ACC-04**: The setup-screen epigraph (currently misattributed to Institutes III.21.5) is replaced with a verified quotation
 - [x] **ACC-05**: Rules text, TULIP summary, taglines, buttons and end screen no longer imply fatalism, and a test blocks the old fatalist phrases from returning
 - [x] **ACC-06**: No screen labels a real player as elect, reprobate or passed over
-- [ ] **ACC-07**: Quips and plain answers are readable by children (about grade 6 to 8); heavy topics (reprobation, infants who die, people who never hear) use warm, non-graphic wording; quips on doubt and suffering spaces are warm rather than satirical
+- [x] **ACC-07**: Quips and plain answers are readable by children (about grade 6 to 8); heavy topics (reprobation, infants who die, people who never hear) use warm, non-graphic wording; quips on doubt and suffering spaces are warm rather than satirical
 - [ ] **ACC-08**: Satire is aimed mainly at Calvinists; ribbing of Catholics stays good-natured and at the level of culture, never the Mass, Mary or the pope as a person, and never misstates Catholic teaching
 
 ## v2 Requirements
@@ -148,7 +148,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | ACC-04 | Phase 3 | Complete |
 | ACC-05 | Phase 3 | Complete |
 | ACC-06 | Phase 3 | Complete |
-| ACC-07 | Phase 4 | Pending |
+| ACC-07 | Phase 4 | Complete |
 | ACC-08 | Phase 4 | Pending |
 
 **Coverage:**

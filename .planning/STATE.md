@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 04
 current_phase_name: Hard Questions on the Special Spaces
 status: executing
-stopped_at: Completed 04-12-PLAN.md
-last_updated: "2026-10-18T23:56:46.034Z"
+stopped_at: Completed 04-13-PLAN.md
+last_updated: "2026-10-19T00:20:37.678Z"
 last_activity: 2026-10-18
 last_activity_desc: Phase 04 execution started
-state_head: 396125a8d30634fed266b3bc3385272c657ddb60
+state_head: 5cc23a28c2b27db08ac4d8cd057ab72f4cd6771a
 progress:
   total_phases: 7
   completed_phases: 2
   total_plans: 36
-  completed_plans: 33
+  completed_plans: 34
   percent: 29
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-10-04)
 ## Current Position
 
 Phase: 04 (Hard Questions on the Special Spaces) — EXECUTING
-Plan: 13 of 15
+Plan: 14 of 15
 Status: Ready to execute
 Last activity: 2026-10-18 — Phase 04 execution started
 
@@ -92,6 +92,7 @@ Progress: [███░░░░░░░] 29%
 | Phase 04 P10 | 10min | 2 tasks | 1 files |
 | Phase 04 P11 | 50 min | 2 tasks | 14 files |
 | Phase 04 P12 | 30 min | 2 tasks | 12 files |
+| Phase 04 P13 | 60min | 2 tasks | 13 files |
 
 ## Accumulated Context
 
@@ -157,6 +158,7 @@ Recent decisions affecting current work:
 - [Phase 04]: 04-11: Trent is one registry id (trent) from the Hanover Waterworth page; the Castle of Rome block quotes Session VI ch. VIII and ch. XII and cites canon IV, canon XVII and ch. V and VII; the Catechism of the Catholic Church is a reference-only copyrighted record (no text stored, V2 enforces it)
 - [Phase 04]: 04-11: WCF 10.4 is not cited on The Narrow Way (WCF 10.3 is, for exactly what it says); WCF 21.2 is left out of the Castle of Rome Reformed layer; the ccc registry year is 1992 pending the user's sign-off check
 - [Phase 04]: 04-12: the Confessions locator is the book and chapter as NPNF numbers them (X.29), with chapter counts pinned to NPNF (book I 18, book XII 32); the Forest verse block is Romans 8:29 because the BSB section for Ephesians 1:4 ends with the next verse's opening words; The Cloister's quip leaves out 'supererogate' (11.3 with it, over 8.0) and aims at Calvinist vocabulary
+- [Phase 04]: 04-13: the five Remonstrant notes in ANCHORS say only what Remonstrance Art. I to V say (Art. V leaves a fall from grace open); Celestial City answers from WCF 17 and Dort V only with Hebrews 6 as reference; all 18 special-space cards are required by a board-derived test
 
 ### Pending Todos
 
@@ -181,6 +183,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-10-18T23:56:41.777Z
-Stopped at: Completed 04-12-PLAN.md
+Last session: 2026-10-19T00:20:35.760Z
+Stopped at: Completed 04-13-PLAN.md
 Resume file: None
