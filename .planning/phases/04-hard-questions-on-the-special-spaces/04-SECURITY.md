@@ -70,9 +70,9 @@ created: "2026-10-18"
 | T-04-36 | Repudiation | anchor names an unextracted section, or a Remonstrant note overclaims | medium | mitigate | anchorOffenders (`src/test-utils/verify.js`) with negative controls; notes shown beside article text on the places sheet | closed |
 | T-04-SC | Tampering | npm installs; scratch playwright-core | high | mitigate | package-lock.json unchanged in Phase 4; fetch script uses Node built-ins; playwright-core 1.63.0 only in the scratchpad, no install scripts | closed |
 
-*Status: open · closed · open — below high threshold (non-blocking)*
-*Severity: critical > high > medium > low — only open threats at or above workflow.security_block_on count toward threats_open*
-*Disposition: mitigate (implementation required) · accept (documented risk) · transfer (third-party)*
+*Status: open , closed , open, below high threshold (non-blocking)*
+*Severity: critical > high > medium > low; only open threats at or above workflow.security_block_on count toward threats_open*
+*Disposition: mitigate (implementation required) , accept (documented risk) , transfer (third-party)*
 
 Notes:
 - T-04-07 and T-04-21: the replaced sentence remains in git history and in commits already on origin/main. The user chose not to rewrite history (2026-10-18).
