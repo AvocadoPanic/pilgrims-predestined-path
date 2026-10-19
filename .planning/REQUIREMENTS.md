@@ -42,7 +42,7 @@ Requirements for the initial release. Each maps to a roadmap phase.
 - [ ] **QST-03**: Generic question spaces draw from a pool with no repeats within a game; each game deals a core set first (fatalism, why pray, why evangelize, how can I know I'm elect, each worded differently from its fixed-space version); if the pool runs out the space acts as a rest stop
 - [ ] **QST-04**: The pool is large enough that fewer than 1% of 4-player games run out (simulation-checked; expected 40 or more questions)
 - [ ] **QST-05**: Every question card shows a one-line quip, a plain two-to-three sentence answer, and an expandable "Go deeper" with fuller explanation, citations and a one-line discussion prompt
-- [ ] **QST-06**: Cards are framed as "What Reformed Christians say"; comparison cards state Catholic, Lutheran and Arminian positions from those traditions' own sources
+- [x] **QST-06**: Cards are framed as "What Reformed Christians say"; comparison cards state Catholic, Lutheran and Arminian positions from those traditions' own sources
 - [ ] **QST-07**: A second landing on an already-asked fixed space shows the quip and a "Show answer again" button, with no quiz and no bonus
 - [ ] **QST-08**: A trap space's question appears once when the pilgrim lands there, not on each turn spent stuck
 - [ ] **QST-09**: Landing on a shortcut shows that space's question first, then moves the pilgrim along the shortcut
@@ -74,7 +74,7 @@ Requirements for the initial release. Each maps to a roadmap phase.
 - [x] **ACC-05**: Rules text, TULIP summary, taglines, buttons and end screen no longer imply fatalism, and a test blocks the old fatalist phrases from returning
 - [x] **ACC-06**: No screen labels a real player as elect, reprobate or passed over
 - [x] **ACC-07**: Quips and plain answers are readable by children (about grade 6 to 8); heavy topics (reprobation, infants who die, people who never hear) use warm, non-graphic wording; quips on doubt and suffering spaces are warm rather than satirical
-- [ ] **ACC-08**: Satire is aimed mainly at Calvinists; ribbing of Catholics stays good-natured and at the level of culture, never the Mass, Mary or the pope as a person, and never misstates Catholic teaching
+- [x] **ACC-08**: Satire is aimed mainly at Calvinists; ribbing of Catholics stays good-natured and at the level of culture, never the Mass, Mary or the pope as a person, and never misstates Catholic teaching
 
 ## v2 Requirements
 
@@ -126,7 +126,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | QST-03 | Phase 5 | Pending |
 | QST-04 | Phase 5 | Pending |
 | QST-05 | Phase 4 | Pending |
-| QST-06 | Phase 4 | Pending |
+| QST-06 | Phase 4 | Complete |
 | QST-07 | Phase 4 | Pending |
 | QST-08 | Phase 4 | Pending |
 | QST-09 | Phase 4 | Pending |
@@ -149,7 +149,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | ACC-05 | Phase 3 | Complete |
 | ACC-06 | Phase 3 | Complete |
 | ACC-07 | Phase 4 | Complete |
-| ACC-08 | Phase 4 | Pending |
+| ACC-08 | Phase 4 | Complete |
 
 **Coverage:**
 
