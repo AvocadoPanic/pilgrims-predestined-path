@@ -16,7 +16,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [x] **Phase 1: Live on GitHub Pages** - The existing game builds, tests and deploys on every push to `main` (completed 2026-09-30)
 - [x] **Phase 2: Installable, With Safe Updates** - Install the game on Android, desktop Chromium or iPhone; new versions are offered between games, never mid-game (completed 2026-10-04)
 - [ ] **Phase 3: Honest Copy on a Tested Engine** - Same race, pinned by tests and replayable from a seed, with rules and jokes that no longer teach fatalism
-- [ ] **Phase 4: Hard Questions on the Special Spaces** - The 18 named, trap, shortcut and landmark spaces each ask and answer a verified question
+- [x] **Phase 4: Hard Questions on the Special Spaces** - The 18 named, trap, shortcut and landmark spaces each ask and answer a verified question (completed 2026-10-19)
 - [ ] **Phase 5: A Question Every Third Draw** - New question spaces deal from a verified pool, with an optional quiz and a small bonus
 - [ ] **Phase 6: Phone and Projector Play** - Readable on one phone passed around a table and on a screen across a room
 - [ ] **Phase 7: Your Translation, Even Offline** - Choose BSB, ESV, KJV or NET with proper credit; play the whole game with no network
@@ -196,7 +196,7 @@ Plans:
   4. Every quotation and citation that ships (including the Phase 3 epigraph) has a verification record with edition, source URL and date checked; the build fails if one is missing; public-domain quotations match their source text word for word; confessions and theologians are quoted from the named public-domain editions.
   5. Quips and plain answers read at about a grade 6 to 8 level; heavy topics use warm, non-graphic wording; the Slough of Despond, Dark Night of the Soul and Valley of the Shadow cards are warm rather than satirical.
 
-**Plans:** 15/15 plans executed
+**Plans:** 15/15 plans complete
 
 Plans:
 **Wave 1**
@@ -347,7 +347,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7
 | 1. Live on GitHub Pages | 5/5 | Complete    | 2026-09-30 |
 | 2. Installable, With Safe Updates | 7/7 | Complete    | 2026-10-04 |
 | 3. Honest Copy on a Tested Engine | 9/9 | In Progress|  |
-| 4. Hard Questions on the Special Spaces | 15/15 | In Progress | - |
+| 4. Hard Questions on the Special Spaces | 15/15 | Complete    | 2026-10-19 |
 | 5. A Question Every Third Draw | 0/TBD | Not started | - |
 | 6. Phone and Projector Play | 0/TBD | Not started | - |
 | 7. Your Translation, Even Offline | 0/TBD | Not started | - |

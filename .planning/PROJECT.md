@@ -25,6 +25,8 @@ Every hard question the game raises gets an answer that is both funny and correc
 - ✓ The game builds with Vite and loads without errors (component moved to `src/App.jsx`, React plugin added; shipped on React 19 with `createRoot` in `StrictMode` and Vite 8 rather than React 18), Phase 1
 - ✓ The game is live at https://avocadopanic.github.io/pilgrims-predestined-path/, deployed by a working GitHub Actions workflow on push to `main` (tests gate the deploy; fonts self-hosted, no Google requests), Phase 1
 - ✓ Installable as an app (Install button on Chromium, Share then Add to Home Screen instructions on iPhone and iPad, gold cross icons) with new versions applied only when a game starts, never mid-game (PWA-01, PWA-02, PWA-04; confirmed on real devices), Phase 2
+- ✓ The 18 named, trap, shortcut and landmark spaces each open a card with a fixed question that fits the space, signed off card by card (QST-02, QST-05 to QST-10), Phase 4
+- ✓ Each card is layered: a one-line quip, a plain answer behind "Show the answer", and a "Go deeper" section with citations; every quotation has a verification record and the build fails without one (ACC-01 to ACC-03, ACC-07, ACC-08; device, keyboard and screen-reader UAT passed), Phase 4
 
 ### Active
 
@@ -36,9 +38,7 @@ Every hard question the game raises gets an answer that is both funny and correc
 
 **Hard questions**
 - [ ] About one draw in three lands a player on a question space (roughly 40-45 question spaces on the path, per research simulation)
-- [ ] The 18 existing named, trap, shortcut and landmark spaces each carry a fixed question that fits the space (e.g. Slough of Despond: "How can I know I'm elect?"; Sea of Providence: "If the elect are predestined, why pray?")
 - [ ] New generic question spaces draw from a pool of further questions, with no repeats within a game
-- [ ] Each question is layered: a one-line satirical quip, a plain two-to-three sentence answer, and a "Go deeper" section with fuller explanation and citations
 - [ ] Optional quiz mode, toggled at setup: a multiple-choice prompt before the answer; a correct answer earns a small movement bonus
 - [ ] Players can choose the Bible translation for quoted verses: BSB, ESV, KJV or NET, each shown with a link and the attribution its license requires
 
@@ -83,17 +83,17 @@ Every hard question the game raises gets an answer that is both funny and correc
 | Satirical but accurate voice | User's choice; keeps the game's character while fixing its theology | Pending |
 | Calvinists are the main butt of the satire; good-natured pokes at Catholics allowed | Mixed audience includes Catholics and outsiders; user added on 2026-09-29 that Catholics can be ribbed if good-natured | Pending |
 | Rewrite fatalist jokes rather than annotate them | User's choice; Reformed confessions reject fatalism (WCF 3.1) | Pending |
-| Hybrid question mapping: 18 fixed themed spaces plus a pool for new spaces | Keeps thematic links (Slough = assurance) and gives replay variety | Pending |
-| Layered answers: quip, plain answer, "Go deeper" | One format serves kids, outsiders and seminary grads | Pending |
+| Hybrid question mapping: 18 fixed themed spaces plus a pool for new spaces | Keeps thematic links (Slough = assurance) and gives replay variety | ◐ 18 fixed spaces shipped Phase 4; pool pending (Phase 5) |
+| Layered answers: quip, plain answer, "Go deeper" | One format serves kids, outsiders and seminary grads | ✓ Phase 4 (18 special-space cards) |
 | Optional quiz with small movement bonus | Adds real decisions to play, which also undercuts the old "no decisions" fatalism joke | Pending |
 | Selectable translation: BSB, ESV, KJV, NET with link and attribution | User's choice | Pending |
-| Verification by citation checking, no human theology reviewer | User's choice | Pending |
+| Verification by citation checking, no human theology reviewer | User's choice | ✓ Phase 4; source registry with edition, URL and date, exact-substring checks in `npm test`, user sign-off per card batch |
 | True 1-in-3 question density (~40-45 spaces), enforced by seeded simulation test | User's choice after research showed 33 spaces gives ~1 in 4 | Pending |
 | Core-first pool guarantees headline questions each game | "Why pray?" space alone is reached in only ~20% of 4-player games | Pending |
 | Quiz: active player only, 3 options, +2 quiet-walk bonus capped at 132, no penalty | User's choices during requirements | Pending |
 | No family filter; heavy topics included with warm wording | User's choice | Pending |
 | Ship ESV on our reading of the "commentary" clause | User's choice; ESV notice and verse limits still enforced by tests | ⚠️ Revisit if Crossway objects |
-| Quote the original 1646/1647 Westminster Confession | User's choice; research verified refs against the American text, so section numbers need re-checking | Pending |
+| Quote the original 1646/1647 Westminster Confession | User's choice; research verified refs against the American text, so section numbers need re-checking | ✓ Phase 4; cited from the 1647 text in Schaff vol. III, American-altered sections refused |
 | Ship as a PWA (installable, offline) | User requirement added 2026-09-29; suits phones passed around in rooms with poor Wi-Fi | ◐ Install and safe updates shipped Phase 2; offline pending (Phase 7) |
 | Switch GitHub Pages source from legacy branch to GitHub Actions | Legacy mode serves unbuilt source; repo setting change needs user go-ahead when executed | ✓ Switched 2026-09-30 on the user's "flip-now"; legacy build had kept serving raw source even after a green Actions deploy |
 | React 19 + Vite 8 instead of React 18 (D-01) | Current majors; pins vetted at a package-legitimacy gate before the first install | ✓ Phase 1; Windows lockfile works under Linux `npm ci` |
@@ -122,4 +122,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-10-04 after Phase 2*
+*Last updated: 2026-10-19 after Phase 4*
