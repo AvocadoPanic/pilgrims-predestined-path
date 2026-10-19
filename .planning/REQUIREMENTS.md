@@ -44,7 +44,7 @@ Requirements for the initial release. Each maps to a roadmap phase.
 - [x] **QST-05**: Every question card shows a one-line quip, a plain two-to-three sentence answer, and an expandable "Go deeper" with fuller explanation, citations and a one-line discussion prompt
 - [x] **QST-06**: Cards are framed as "What Reformed Christians say"; comparison cards state Catholic, Lutheran and Arminian positions from those traditions' own sources
 - [x] **QST-07**: A second landing on an already-asked fixed space shows the quip and a "Show answer again" button, with no quiz and no bonus
-- [ ] **QST-08**: A trap space's question appears once when the pilgrim lands there, not on each turn spent stuck
+- [x] **QST-08**: A trap space's question appears once when the pilgrim lands there, not on each turn spent stuck
 - [x] **QST-09**: Landing on a shortcut shows that space's question first, then moves the pilgrim along the shortcut
 - [x] **QST-10**: The six character spaces (Brother Adam, John Knox, Martin Luther, Augustine, Lady Geneva, Queen Wisdom) deliver their quip in character, and no invented quotation is attributed to a real person
 
@@ -128,7 +128,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | QST-05 | Phase 4 | Complete |
 | QST-06 | Phase 4 | Complete |
 | QST-07 | Phase 4 | Complete |
-| QST-08 | Phase 4 | Pending |
+| QST-08 | Phase 4 | Complete |
 | QST-09 | Phase 4 | Complete |
 | QST-10 | Phase 4 | Complete |
 | QUIZ-01 | Phase 5 | Pending |
