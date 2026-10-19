@@ -38,14 +38,14 @@ Requirements for the initial release. Each maps to a roadmap phase.
 ### Questions
 
 - [ ] **QST-01**: About one draw in three lands on a question space (a seeded simulation test enforces 0.30 to 0.36 questions per draw); question spaces carry a visible marker and keep their color, so card movement is unchanged
-- [ ] **QST-02**: Each of the 18 named, trap, shortcut and landmark spaces shows its own themed question (e.g. Sea of Providence: "If God has already decided everything, why pray?"; Slough of Despond: "How can I know I'm elect?")
+- [x] **QST-02**: Each of the 18 named, trap, shortcut and landmark spaces shows its own themed question (e.g. Sea of Providence: "If God has already decided everything, why pray?"; Slough of Despond: "How can I know I'm elect?")
 - [ ] **QST-03**: Generic question spaces draw from a pool with no repeats within a game; each game deals a core set first (fatalism, why pray, why evangelize, how can I know I'm elect, each worded differently from its fixed-space version); if the pool runs out the space acts as a rest stop
 - [ ] **QST-04**: The pool is large enough that fewer than 1% of 4-player games run out (simulation-checked; expected 40 or more questions)
-- [ ] **QST-05**: Every question card shows a one-line quip, a plain two-to-three sentence answer, and an expandable "Go deeper" with fuller explanation, citations and a one-line discussion prompt
+- [x] **QST-05**: Every question card shows a one-line quip, a plain two-to-three sentence answer, and an expandable "Go deeper" with fuller explanation, citations and a one-line discussion prompt
 - [x] **QST-06**: Cards are framed as "What Reformed Christians say"; comparison cards state Catholic, Lutheran and Arminian positions from those traditions' own sources
-- [ ] **QST-07**: A second landing on an already-asked fixed space shows the quip and a "Show answer again" button, with no quiz and no bonus
+- [x] **QST-07**: A second landing on an already-asked fixed space shows the quip and a "Show answer again" button, with no quiz and no bonus
 - [ ] **QST-08**: A trap space's question appears once when the pilgrim lands there, not on each turn spent stuck
-- [ ] **QST-09**: Landing on a shortcut shows that space's question first, then moves the pilgrim along the shortcut
+- [x] **QST-09**: Landing on a shortcut shows that space's question first, then moves the pilgrim along the shortcut
 - [x] **QST-10**: The six character spaces (Brother Adam, John Knox, Martin Luther, Augustine, Lady Geneva, Queen Wisdom) deliver their quip in character, and no invented quotation is attributed to a real person
 
 ### Quiz
@@ -67,7 +67,7 @@ Requirements for the initial release. Each maps to a roadmap phase.
 
 ### Accuracy and tone
 
-- [ ] **ACC-01**: Every quotation and citation in shipped content has a verification record (edition, source URL, date checked), and the build fails if any is missing
+- [x] **ACC-01**: Every quotation and citation in shipped content has a verification record (edition, source URL, date checked), and the build fails if any is missing
 - [x] **ACC-02**: Quotations from public-domain texts are checked mechanically against the source text (exact substring match)
 - [x] **ACC-03**: Confessions and theologians are quoted from named public-domain editions: Westminster Confession original 1646/1647 text, a public-domain English Canons of Dort, a public-domain Heidelberg Catechism translation, Calvin's Institutes in Beveridge's 1845 translation, Luther in Cole's translation
 - [x] **ACC-04**: The setup-screen epigraph (currently misattributed to Institutes III.21.5) is replaced with a verified quotation
@@ -122,14 +122,14 @@ Which phases cover which requirements. Updated during roadmap creation.
 | LAY-05 | Phase 6 | Pending |
 | LAY-06 | Phase 6 | Pending |
 | QST-01 | Phase 5 | Pending |
-| QST-02 | Phase 4 | Pending |
+| QST-02 | Phase 4 | Complete |
 | QST-03 | Phase 5 | Pending |
 | QST-04 | Phase 5 | Pending |
-| QST-05 | Phase 4 | Pending |
+| QST-05 | Phase 4 | Complete |
 | QST-06 | Phase 4 | Complete |
-| QST-07 | Phase 4 | Pending |
+| QST-07 | Phase 4 | Complete |
 | QST-08 | Phase 4 | Pending |
-| QST-09 | Phase 4 | Pending |
+| QST-09 | Phase 4 | Complete |
 | QST-10 | Phase 4 | Complete |
 | QUIZ-01 | Phase 5 | Pending |
 | QUIZ-02 | Phase 5 | Pending |
@@ -142,7 +142,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | BIB-04 | Phase 7 | Pending |
 | BIB-05 | Phase 7 | Pending |
 | BIB-06 | Phase 7 | Pending |
-| ACC-01 | Phase 4 | Pending |
+| ACC-01 | Phase 4 | Complete |
 | ACC-02 | Phase 4 | Complete |
 | ACC-03 | Phase 4 | Complete |
 | ACC-04 | Phase 3 | Complete |
