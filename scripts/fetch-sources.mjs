@@ -14,7 +14,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { fold, FOLD_NAME } from '../src/test-utils/sources.js';
+import { fold, FOLD_NAME, parseAnchor } from '../src/test-utils/sources.js';
 
 const ROOT = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
 const SOURCES_DIR = path.join(ROOT, 'sources');
@@ -941,9 +941,18 @@ async function main(argv) {
   const registryFile = path.join(SOURCES_DIR, 'registry.json');
   const storedRegistry = readStored(registryFile) ?? {};
 
-  // Requested locators come from CITES, per source id.
+  // Requested locators come from CITES, per source id, and from the ANCHORS table in the copy module: every
+  // anchor that names a section of a registered source is requested too (ACC-01).
+  const { ANCHORS } = await import(pathToFileURL(path.join(ROOT, 'src/content/copy.js')).href);
   const wanted = {};
   for (const [, c] of Object.entries(CITES)) (wanted[c.src] ??= new Set()).add(c.loc);
+  for (const [id, a] of Object.entries(ANCHORS)) {
+    for (const anchor of a.anchors) {
+      const at = parseAnchor(anchor);
+      if (!at) throw new Error(`ANCHORS ${id}: "${anchor}" is not a recognised source and section`);
+      if (at.src) (wanted[at.src] ??= new Set()).add(at.loc);
+    }
+  }
 
   const problems = [];
   const lines = [];

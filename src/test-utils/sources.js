@@ -72,3 +72,23 @@ export function sectionOf(loaded, src, loc) {
   const sections = loaded?.extracts?.[src]?.sections;
   return sections && Object.hasOwn(sections, loc) ? sections[loc] : undefined;
 }
+
+// One anchor string from the copy module's ANCHORS table, read as a source and a section locator. Returns
+//   { src, loc }   a section of a registered source (wcf, dort, inst, remon)
+//   { work }       a registered work as a whole ('Dort, the five heads of doctrine')
+//   null           anything else, which is an offender
+// scripts/fetch-sources.mjs uses this to request the sections the anchors name, and anchorOffenders in
+// verify.js uses it to check that they were extracted.
+export function parseAnchor(anchor) {
+  if (typeof anchor !== 'string') return null;
+  let m = /^WCF (\d+\.\d+)$/.exec(anchor);
+  if (m) return { src: 'wcf', loc: m[1] };
+  m = /^Dort (I|II|III\/IV|V)\.(\d+)$/.exec(anchor);
+  if (m) return { src: 'dort', loc: `${m[1]}.${m[2]}` };
+  m = /^Calvin, Institutes (III\.\d+\.\d+) \(Beveridge 1845\)$/.exec(anchor);
+  if (m) return { src: 'inst', loc: m[1] };
+  m = /^Remonstrance Art\. (I|II|III|IV|V)$/.exec(anchor);
+  if (m) return { src: 'remon', loc: `Art. ${m[1]}` };
+  if (anchor === 'Dort, the five heads of doctrine') return { work: 'dort' };
+  return null;
+}

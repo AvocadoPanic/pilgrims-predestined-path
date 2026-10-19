@@ -4,7 +4,7 @@
 // and returns a list of offender strings, empty when the content is clean. Each string names the check, the
 // cite id (or source id, or card) and the reason. The list is sorted, so two runs can be compared line by
 // line. A check never passes by checking nothing: empty input is itself an offender.
-import { fold, matchQuote, sectionOf } from './sources.js';
+import { fold, matchQuote, parseAnchor, sectionOf } from './sources.js';
 import { normalize } from './bannedPhrases.js';
 
 const sorted = (list) => [...list].sort();
@@ -389,5 +389,43 @@ export function misattributionOffenders(ctx, extraStrings = []) {
   (Array.isArray(extraStrings) ? extraStrings : []).forEach((s, i) => {
     for (const b of hits(String(s))) out.push(`V9 extra string ${i}: holds "${b}"`);
   });
+  return sorted(out);
+}
+
+/* ═══════════════════ V11: every doctrinal anchor resolves ═══════════════════ */
+
+// The ANCHORS table in the copy module is never rendered, but it ships in the bundle and it names the sections
+// the shipped lines rest on. Each anchor string is read by parseAnchor into a source and a section (or a
+// registered work) and must exist in the stored extracts (or the registry). Any string parseAnchor cannot read is an
+// offender, and so is a parsed anchor whose section is missing. `anchors` is the ANCHORS table, `loaded` is
+// { registry, extracts }. Empty input is an offender, so the check cannot pass by reading nothing.
+export function anchorOffenders(anchors, loaded) {
+  const out = [];
+  const entries = isObject(anchors) ? Object.entries(anchors) : [];
+  if (entries.length === 0) out.push('V11 anchors: there are no anchors to check');
+  let seen = 0;
+  for (const [id, a] of entries) {
+    const list = isObject(a) && Array.isArray(a.anchors) ? a.anchors : null;
+    if (!list) {
+      out.push(`V11 ${id}: the entry has no anchors list`);
+      continue;
+    }
+    for (const anchor of list) {
+      seen += 1;
+      const at = parseAnchor(anchor);
+      if (!at) {
+        out.push(`V11 ${id}: anchor "${anchor}" is not a recognised source and section`);
+      } else if (at.work) {
+        const e = hasOwn(loaded?.registry, at.work) ? loaded.registry[at.work] : undefined;
+        if (!e) out.push(`V11 ${id}: anchor "${anchor}" names work "${at.work}", which has no registry entry`);
+        else if (!hasOwn(loaded?.extracts, at.work)) out.push(`V11 ${id}: anchor "${anchor}" names work "${at.work}", which has no stored extract`);
+      } else {
+        const s = sectionOf(loaded, at.src, at.loc);
+        if (!s) out.push(`V11 ${id}: anchor "${anchor}" is section ${at.src} ${at.loc}, which is not in the stored extracts`);
+        else if (typeof s.text !== 'string' || !s.text.trim()) out.push(`V11 ${id}: anchor "${anchor}" is section ${at.src} ${at.loc}, which has no text`);
+      }
+    }
+  }
+  if (entries.length > 0 && seen === 0) out.push('V11 anchors: no entry names an anchor');
   return sorted(out);
 }

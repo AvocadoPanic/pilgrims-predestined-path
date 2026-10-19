@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { CITES, QUESTIONS, SOURCES } from './questions.js';
 import * as copy from './copy.js';
 import { SETUP } from './copy.js';
-import { fold, matchQuote, loadSources, sectionOf } from '../test-utils/sources.js';
+import { fold, matchQuote, loadSources, parseAnchor, sectionOf } from '../test-utils/sources.js';
 import {
   registryOffenders,
   sectionOffenders,
@@ -15,6 +15,7 @@ import {
   lengthOffenders,
   misattributionOffenders,
   epigraphOffenders,
+  anchorOffenders,
   BANNED_QUOTES,
 } from '../test-utils/verify.js';
 
@@ -111,6 +112,37 @@ describe('every shipped quotation and citation is verified (ACC-01, ACC-02, ACC-
   it('the real content has Westminster, Heidelberg, Dort, Formula of Concord, Small Catechism, Calvin, Augustine, Trent, the Catechism and BSB cites, so V5 really checked something', () => {
     const srcs = new Set(Object.values(CITES).map((c) => c.src));
     expect([...srcs].sort()).toEqual(['aug-conf', 'aug-pred', 'bsb', 'ccc', 'dort', 'fc', 'hc', 'inst', 'remon', 'sc', 'trent', 'wcf']);
+  });
+
+  it('every doctrinal anchor in the shipped ANCHORS table resolves to an extracted section (V11, ACC-01)', () => {
+    expect(anchorOffenders(copy.ANCHORS, loaded)).toEqual([]);
+    // It read a real amount: the table names confession, Institutes and Remonstrance sections.
+    const all = Object.values(copy.ANCHORS).flatMap((a) => a.anchors);
+    expect(all.length).toBeGreaterThan(20);
+    for (const want of ['WCF 17.1', 'Dort II.8', 'Dort III/IV.16', 'Remonstrance Art. I', 'Remonstrance Art. II', 'Remonstrance Art. III', 'Remonstrance Art. IV', 'Remonstrance Art. V']) {
+      expect(all, want).toContain(want);
+    }
+  });
+
+  it('the Remonstrant notes in ANCHORS say only what their article says (ACC-01)', () => {
+    const art = (n) => sectionOf(loaded, 'remon', `Art. ${n}`).text;
+    const note = (id) => copy.ANCHORS[id];
+    // Each note on the five points names the Remonstrance article it rests on.
+    expect(note('tulip.T').anchors).toContain('Remonstrance Art. III');
+    expect(note('tulip.U').anchors).toContain('Remonstrance Art. I');
+    expect(note('tulip.L').anchors).toContain('Remonstrance Art. II');
+    expect(note('tulip.I').anchors).toContain('Remonstrance Art. IV');
+    expect(note('tulip.P').anchors).toContain('Remonstrance Art. V');
+    // Art. V leaves a fall from grace open, so the note must not say the Remonstrants held one.
+    expect(art('V')).toContain('must be more particularly determined out of the Holy Scripture');
+    expect(note('tulip.P').why).toContain('leaves that question open');
+    expect(note('tulip.P').why).not.toMatch(/Others hold|Remonstrants (held|said) that a believer/);
+    // Art. II says forgiveness was obtained for all and is enjoyed only by the believer.
+    expect(art('II')).toContain('no one actually enjoys this forgiveness of sins except the believer');
+    expect(note('tulip.L').why).not.toContain('effective for all who believe');
+    // Art. IV: not irresistible, as to the mode of operation.
+    expect(art('IV')).toContain('it is not irresistible');
+    expect(note('tulip.I').why).toContain('not irresistible');
   });
 
   it('the Council of Trent is quoted from Waterworth (1848) on the Hanover page, with its known answers in place (ACC-03)', () => {
@@ -442,6 +474,59 @@ describe('negative controls: every check fails on the mistake it exists to catch
     const c = doctor((x) => (x.questions[999] = {}));
     expect(names(misattributionOffenders(c), 'card 999')).toBe(true);
     expect(misattributionOffenders(doctor((x) => (x.questions = {}))).length).toBeGreaterThan(0);
+  });
+});
+
+describe('V11 anchorOffenders catches an anchor that points at nothing', () => {
+  const entry = (...anchors) => ({ 'x.line': { anchors, why: 'test' } });
+
+  it('passes each recognised shape when its section is extracted', () => {
+    const anchors = entry('WCF 3.5', 'Dort III/IV.3', 'Dort II.8', 'Calvin, Institutes III.24.5 (Beveridge 1845)', 'Remonstrance Art. V', 'Dort, the five heads of doctrine');
+    expect(anchorOffenders(anchors, loaded)).toEqual([]);
+  });
+
+  it('reports an anchor string it cannot read', () => {
+    const list = anchorOffenders(entry('Westminster Confession, chapter 3'), loaded);
+    expect(list).toHaveLength(1);
+    expect(list[0]).toContain('x.line');
+    expect(list[0]).toContain('not a recognised source');
+  });
+
+  it('reports a recognised anchor whose section was never extracted', () => {
+    const list = anchorOffenders(entry('WCF 99.9', 'Dort V.99', 'Remonstrance Art. VI'), loaded);
+    expect(list.filter((l) => l.includes('not in the stored extracts'))).toHaveLength(2);
+    expect(list.filter((l) => l.includes('not a recognised source'))).toHaveLength(1);
+  });
+
+  it('reports a work anchor with no registry entry or no extract', () => {
+    const noRegistry = { registry: {}, extracts: loaded.extracts };
+    expect(anchorOffenders(entry('Dort, the five heads of doctrine'), noRegistry).some((l) => l.includes('no registry entry'))).toBe(true);
+    const noExtract = { registry: loaded.registry, extracts: {} };
+    expect(anchorOffenders(entry('Dort, the five heads of doctrine'), noExtract).some((l) => l.includes('no stored extract'))).toBe(true);
+  });
+
+  it('reports a section that exists but holds no text', () => {
+    const blank = structuredClone(loaded);
+    blank.extracts.wcf.sections['3.5'].text = '';
+    expect(anchorOffenders(entry('WCF 3.5'), blank).some((l) => l.includes('has no text'))).toBe(true);
+  });
+
+  it('cannot pass by reading nothing', () => {
+    expect(anchorOffenders({}, loaded).length).toBeGreaterThan(0);
+    expect(anchorOffenders(undefined, loaded).length).toBeGreaterThan(0);
+    expect(anchorOffenders({ 'x.line': { anchors: [], why: 'plain: nothing' } }, loaded).length).toBeGreaterThan(0);
+    expect(anchorOffenders({ 'x.line': { why: 'no list' } }, loaded).some((l) => l.includes('no anchors list'))).toBe(true);
+  });
+
+  it('the anchor parser reads the shapes the fetch script requests', () => {
+    expect(parseAnchor('WCF 17.1')).toEqual({ src: 'wcf', loc: '17.1' });
+    expect(parseAnchor('Dort III/IV.16')).toEqual({ src: 'dort', loc: 'III/IV.16' });
+    expect(parseAnchor('Calvin, Institutes III.24.5 (Beveridge 1845)')).toEqual({ src: 'inst', loc: 'III.24.5' });
+    expect(parseAnchor('Remonstrance Art. IV')).toEqual({ src: 'remon', loc: 'Art. IV' });
+    expect(parseAnchor('Dort, the five heads of doctrine')).toEqual({ work: 'dort' });
+    expect(parseAnchor('Remonstrance Art. VI')).toBeNull();
+    expect(parseAnchor('WCF 3')).toBeNull();
+    expect(parseAnchor(42)).toBeNull();
   });
 });
 
