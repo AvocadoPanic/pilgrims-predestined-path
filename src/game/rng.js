@@ -38,3 +38,30 @@ export function shuffle(arr, state) {
   };
   return [fisherYates(arr, rand), s];
 }
+
+// Salted streams (D-09). These are the streams the header (lines 8-11) asks for: they derive their own state from
+// the seed and a salt, call this module's own nextFloat and fisherYates and never the exported shuffle, so the
+// suites that replace shuffle with a scripted stream leave them alone. Once released they are frozen like the rest
+// of this file, because changing them changes the questions behind every shared deck code.
+
+// A uint32 state mixed from the seed and a salt: the murmur3 32-bit finalizer over (seed ^ salt).
+export function saltedState(seed, salt) {
+  let h = (seed ^ salt) >>> 0;
+  h ^= h >>> 16;
+  h = Math.imul(h, 0x85ebca6b);
+  h ^= h >>> 13;
+  h = Math.imul(h, 0xc2b2ae35);
+  h ^= h >>> 16;
+  return h >>> 0;
+}
+
+// A shuffled copy of arr from the stream started at saltedState(seed, salt). Never reads the deck stream.
+export function saltedShuffle(arr, seed, salt) {
+  let s = saltedState(seed, salt);
+  const rand = () => {
+    const [f, n] = nextFloat(s);
+    s = n;
+    return f;
+  };
+  return fisherYates(arr, rand);
+}

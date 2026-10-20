@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { COLORS, NAMED_IDX, DOT_IDX, SHORTCUT_IDX, LANDMARK_IDX } from '../game/board.js';
+import { COLORS, NAMED_IDX, DOT_IDX, SHORTCUT_IDX, LANDMARK_IDX, QUESTION_IDX, SPACES } from '../game/board.js';
 import * as copy from './copy.js';
 import { PLAYER_NAMES, SPACE_TEXT, FLAVORS, CARD, BOARD, SETUP, UPDATE, INSTALL, PLAY, END, QUESTION_UI, ANCHORS, narrate, cardLabel } from './copy.js';
 import { QUESTIONS } from './questions.js';
@@ -191,6 +191,7 @@ function sampleEvents() {
     Object.entries(SHORTCUT_IDX).forEach(([at, to]) => ev.push({ type: 'shortcut', player, at: Number(at), to }));
     Object.entries(DOT_IDX).forEach(([at, color]) => ev.push({ type: 'trap', player, at: Number(at), color }));
     SPECIAL_AT.forEach((at) => ev.push({ type: 'land', player, at }));
+    ev.push({ type: 'wayside', player, at: 5 }, { type: 'rest', player, at: 5 });
   });
   return ev;
 }
@@ -204,6 +205,10 @@ const FUNCTION_SAMPLES = {
   replaying: (f) => [f(SAMPLE_CODE)],
   winner: (f) => PLAYER_NAMES.map((n) => f(n)),
   deck: (f) => [f(SAMPLE_CODE)],
+  markerLabel: (f) => QUESTION_IDX.map((i) => f(i, SPACES[i].color)),
+  landMsg: (f) => PLAYER_NAMES.map((n) => f(n, 5)),
+  landLog: (f) => PLAYER_NAMES.map((n) => f(n)),
+  restMsg: (f) => PLAYER_NAMES.map((n) => f(n)),
 };
 
 // Every string reachable from a copy export. Functions are called with sample arguments; a function with

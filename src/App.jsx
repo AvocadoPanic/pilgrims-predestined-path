@@ -4,9 +4,11 @@ import { saveStartHandoff, consumeStartHandoff, clearStartHandoff } from "./pwa/
 import { createStartWithUpdate } from "./pwa/startWithUpdate.js";
 import { SPACES } from "./game/board.js";
 import { reducer, initialState } from "./game/engine.js";
-import { PLAYER_NAMES, SPACE_TEXT, FLAVORS, cardLabel, narrate, CARD, BOARD, SETUP, UPDATE, INSTALL, PLAY, END } from "./content/copy.js";
+import { PLAYER_NAMES, SPACE_TEXT, FLAVORS, cardLabel, narrate, CARD, BOARD, SETUP, UPDATE, INSTALL, PLAY, END, WAYSIDE } from "./content/copy.js";
+import { POOL, POOL_CORE } from "./content/questions.js";
 import { freshSeed, encodeSeed, decodeSeed, readSeedParam, withoutSeedParam } from "./game/seedCode.js";
 import QuestionCard from "./QuestionCard.jsx";
+import QuestionMarker from "./QuestionMarker.jsx";
 
 /* ═══════════════════ CONSTANTS ═══════════════════ */
 const CHX = {red:"#D94F4F",green:"#3EA55E",blue:"#4A90D9",yellow:"#E8C840",orange:"#E07830",purple:"#9055C8",pink:"#D98AAA"};
@@ -20,7 +22,7 @@ const VIEW_SPACES=SPACES.map(s=>{
   else if(s.type==="shortcut")special={to:s.to,...SPACE_TEXT.shortcut[s.i]};
   else if(s.type==="landmark")special=SPACE_TEXT.landmark[s.i];
   else if(s.type==="final")special=SPACE_TEXT.final;
-  return {i:s.i,color:s.color,type:s.type,special};
+  return {i:s.i,color:s.color,type:s.type,special,question:s.question===true};
 });
 
 /* ═══════════════════ PATH GEOMETRY ═══════════════════ */
@@ -178,12 +180,13 @@ function SVGBoard({spaces,players,cur,pts}){
 
         return <g key={i}>
           {/* Space circle */}
-          <circle cx={p[0]} cy={p[1]} r={r+1} fill="rgba(0,0,0,0.3)"/>
-          <circle cx={p[0]} cy={p[1]} r={r} fill={bg}
+          {sp.question&&<QuestionMarker x={p[0]} y={p[1]} fill={bg} label={WAYSIDE.markerLabel(i,sp.color)}/>}
+          {!sp.question&&<circle cx={p[0]} cy={p[1]} r={r+1} fill="rgba(0,0,0,0.3)"/>}
+          {!sp.question&&<circle cx={p[0]} cy={p[1]} r={r} fill={bg}
             stroke={sp.type==="dot"?"#fff":sp.type==="final"?"#f5d76e":sp.type==="shortcut"?"rgba(255,255,255,0.6)":"rgba(0,0,0,0.25)"}
             strokeWidth={sp.type==="dot"?2.5:sp.type==="final"?2:sp.type==="shortcut"?1.5:0.8}
             strokeDasharray={sp.type==="shortcut"?"3,2":"none"}
-          />
+          />}
 
           {/* Dot indicator */}
           {sp.type==="dot"&&<circle cx={p[0]} cy={p[1]} r={3} fill="#fff"/>}
@@ -306,7 +309,7 @@ export default function App(){
   const[startFlow]=useState(()=>createStartWithUpdate({updates,save:saveStartHandoff,clear:clearStartHandoff,onApplyingChange:setApplying}));
   useEffect(()=>()=>startFlow.cancel(),[startFlow]);
 
-  const begin=(n,code=replaySeed)=>{const s=decodeSeed(code);dispatch({type:"START",numP:n,seed:s===null?freshSeed():s});};
+  const begin=(n,code=replaySeed)=>{const s=decodeSeed(code);dispatch({type:"START",numP:n,seed:s===null?freshSeed():s,pool:{size:POOL.length,core:Math.min(POOL_CORE,POOL.length)}});};
   const playAgain=()=>{
     setReplaySeed(null);
     try{
@@ -338,6 +341,7 @@ export default function App(){
           <p style={{color:"#9a8a7a",fontSize:"11px",lineHeight:1.6,margin:"0 0 6px"}}>{rich(SETUP.rules[0])}</p>
           <p style={{color:"#9a8a7a",fontSize:"11px",lineHeight:1.6,margin:"0 0 6px"}}>{rich(SETUP.rules[1])}</p>
           <p style={{color:"#9a8a7a",fontSize:"11px",lineHeight:1.6,margin:"0 0 6px"}}>{SETUP.overshoot}</p>
+          <p style={{color:"#9a8a7a",fontSize:"11px",lineHeight:1.6,margin:"0 0 6px"}}>{WAYSIDE.rulesLine}</p>
           <p style={{color:"#7a6a5a",fontSize:"10px",lineHeight:1.6,margin:0,fontStyle:"italic"}}>{SETUP.note}</p>
         </div>
         <div style={{background:"rgba(255,255,255,0.03)",borderRadius:"10px",border:"1px solid rgba(255,255,255,0.06)",padding:"10px 14px",marginBottom:"14px",textAlign:"left"}}>
@@ -415,7 +419,7 @@ export default function App(){
           </div>
         </div>
       </div>
-      {phase==="play"&&ts==="question"&&g.question&&<QuestionCard key={"q"+g.events.length+"-"+g.question.at} question={g.question} onContinue={settle} onNext={next}/>}
+      {phase==="play"&&ts==="question"&&g.question&&<QuestionCard key={"q"+g.question.qn} question={g.question} onContinue={settle} onNext={next}/>}
     </div>
   );
 }

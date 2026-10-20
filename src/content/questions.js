@@ -1169,3 +1169,9 @@ export const QUESTIONS = {
     exceptions: {},
   },
 };
+
+// The question pool (Phase 5, D-02 to D-04): pool cards are dealt in this order on the question spaces, the core
+// set first and the fatalism question at index 0. It stays empty until plan 05-06 writes the first card, which
+// D-02 allows only after the line-up sheet (plan 05-02) is approved.
+export const POOL = [];
+export const POOL_CORE = 4;

@@ -1,10 +1,13 @@
 // The race rules as a pure reducer. No React, no text, no clock, no unseeded randomness: the deck comes
 // from the seed in the START action and every reshuffle continues the same seeded stream (ENG-02).
 // The reducer never mutates its input, so React StrictMode can call it twice safely.
-import { shuffle } from './rng.js';
+import { shuffle, saltedShuffle } from './rng.js';
 import { COLORS, NAMED_IDX, SPACES, FINAL_IDX, findNext } from './board.js';
 
 const MAX_SEED = 4294967295;
+// ASCII "POOL". The core part of the question pool uses this salt and the rest uses SALT_POOL + 1; neither
+// ever touches the deck stream, so the pool cannot change a deck (D-09).
+export const SALT_POOL = 0x504f4f4c;
 
 // Legacy push order: 10 singles of each color, 2 doubles of each color, then the six location cards.
 export function canonicalDeck() {
@@ -16,12 +19,23 @@ export function canonicalDeck() {
 }
 
 export function initialState() {
-  return { phase: 'setup', players: [], deck: [], di: 0, cur: 0, card: null, ts: 'draw', stuck: {}, asked: {}, question: null, winner: null, rng: 0, seed: null, events: [] };
+  return { phase: 'setup', players: [], deck: [], di: 0, cur: 0, card: null, ts: 'draw', stuck: {}, asked: {}, question: null, winner: null, rng: 0, seed: null, events: [], pool: { order: [], next: 0 }, qn: 0 };
 }
 
-function start(state, { numP, seed }) {
+const range = (from, to) => Array.from({ length: Math.max(0, to - from) }, (_, k) => from + k);
+
+// The order pool cards are dealt in (D-04): index 0 first, then the other core indexes in seeded order, then the
+// rest in seeded order. A permutation of 0..size-1 that depends only on the seed and the two sizes.
+function poolOrder(size, core, seed) {
+  if (size === 0) return [];
+  return [0, ...saltedShuffle(range(1, core), seed, SALT_POOL), ...saltedShuffle(range(core, size), seed, SALT_POOL + 1)];
+}
+
+function start(state, { numP, seed, pool }) {
   if (![2, 3, 4].includes(numP)) return state;
   if (!Number.isInteger(seed) || seed < 0 || seed > MAX_SEED) return state;
+  const size = pool && Number.isInteger(pool.size) && pool.size >= 0 && pool.size <= 999 ? pool.size : 0;
+  const core = size > 0 ? (Number.isInteger(pool.core) ? Math.max(1, Math.min(size, pool.core)) : 1) : 0;
   const [deck, rng] = shuffle(canonicalDeck(), seed);
   return {
     phase: 'play',
@@ -38,6 +52,8 @@ function start(state, { numP, seed }) {
     rng,
     seed,
     events: [{ type: 'deal', player: 0 }],
+    pool: { order: poolOrder(size, core, seed), next: 0 },
+    qn: 0,
   };
 }
 
@@ -86,14 +102,31 @@ function draw(state) {
   if (landed.type === 'shortcut' && card.type !== 'location') {
     // The pilgrim waits on the shortcut space while the card is open; CONTINUE makes the hop (QST-09).
     events.push({ type: 'land', player: who, at: to });
-    return done({ players: placed(state.players, to), asked, ts: 'question', question: { at: to, again, to: landed.to } });
+    return done({ players: placed(state.players, to), asked, qn: state.qn + 1, ts: 'question', question: { qn: state.qn + 1, at: to, kind: 'fixed', pid: null, again, to: landed.to } });
   }
   if (landed.type === 'dot') {
     events.push({ type: 'trap', player: who, at: to, color: landed.trap });
-    return done({ players: placed(state.players, to), stuck: { ...stuck, [who]: landed.trap }, asked, ts: 'question', question: { at: to, again, to: null } });
+    return done({ players: placed(state.players, to), stuck: { ...stuck, [who]: landed.trap }, asked, qn: state.qn + 1, ts: 'question', question: { qn: state.qn + 1, at: to, kind: 'fixed', pid: null, again, to: null } });
   }
   events.push({ type: 'land', player: who, at: to });
-  return done({ players: placed(state.players, to), asked, ...(special ? { ts: 'question', question: { at: to, again, to: null } } : { ts: 'next' }) });
+  // A question space is a normal space with an overlay flag (D-05). With pool cards left it deals the next one in
+  // the seeded order; with none left it is a rest stop that opens no card and never reshuffles the pool (D-07).
+  if (landed.question === true) {
+    if (state.pool.next >= state.pool.order.length) {
+      events.push({ type: 'rest', player: who, at: to });
+      return done({ players: placed(state.players, to), asked, ts: 'next' });
+    }
+    events.push({ type: 'wayside', player: who, at: to });
+    return done({
+      players: placed(state.players, to),
+      asked,
+      pool: { order: state.pool.order, next: state.pool.next + 1 },
+      qn: state.qn + 1,
+      ts: 'question',
+      question: { qn: state.qn + 1, at: to, kind: 'pool', pid: state.pool.order[state.pool.next], again: false, to: null },
+    });
+  }
+  return done({ players: placed(state.players, to), asked, ...(special ? { qn: state.qn + 1, ts: 'question', question: { qn: state.qn + 1, at: to, kind: 'fixed', pid: null, again, to: null } } : { ts: 'next' }) });
 }
 
 // Closes the open card: makes the shortcut hop if the card sat on a shortcut space, then waits for NEXT.

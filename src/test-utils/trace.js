@@ -130,6 +130,9 @@ function compareText(out, where, field, legacyStr, currentStr, opts) {
     if (legacyStr !== currentStr) out.push(`${where} ${field}: legacy ${JSON.stringify(legacyStr)} vs current ${JSON.stringify(currentStr)}`);
     return;
   }
+  // trace-pair: a legacy string and a current string that both match one entry (the plain-landing message and the
+  // wayside or rest message that replaces it). A current string that does not match falls through to the equality check.
+  if (changes.some((ch) => ch.where === 'trace-pair' && matches(ch.legacy, legacyStr) && matches(ch.current, currentStr))) return;
   const exempt = changes.some((ch) => ch.where === 'trace' && matches(ch.legacy, legacyStr));
   if (exempt) {
     if (currentStr.length === 0) out.push(`${where} ${field}: exempt legacy line has an empty current line`);
@@ -155,13 +158,24 @@ export function compareTrace(legacy, current, { legacyNames = [], currentNames =
       out.push(`${where} structure: legacy ${JSON.stringify(structureOf(l))} vs current ${JSON.stringify(structureOf(c))}`);
     }
     compareText(out, where, 'msg', l.msg, c.msg, opts);
-    if (l.log.length !== c.log.length) {
-      out.push(`${where} new log lines: legacy ${l.log.length} vs current ${c.log.length}`);
+    // trace-added-log: current lines the new rules add (the wayside and rest journal lines) are dropped before the
+    // comparison. The entry may only add lines, so a legacy line that matches one is itself a mismatch.
+    const added = changes.filter((ch) => ch.where === 'trace-added-log');
+    let curLog = c.log;
+    if (added.length > 0) {
+      l.log.forEach((line, j) => {
+        const hit = added.find((ch) => matches(ch.current, line.text));
+        if (hit) out.push(`${where} log[${j}].text: legacy line matches added-log exemption ${hit.id}`);
+      });
+      curLog = c.log.filter((line) => !added.some((ch) => matches(ch.current, line.text)));
+    }
+    if (l.log.length !== curLog.length) {
+      out.push(`${where} new log lines: legacy ${l.log.length} vs current ${curLog.length}`);
     } else {
       l.log.forEach((line, j) => {
-        compareText(out, where, `log[${j}].text`, line.text, c.log[j].text, opts);
-        if (line.color !== c.log[j].color) out.push(`${where} log[${j}].color: legacy ${line.color} vs current ${c.log[j].color}`);
-        if (line.italic !== c.log[j].italic) out.push(`${where} log[${j}].italic: legacy ${line.italic} vs current ${c.log[j].italic}`);
+        compareText(out, where, `log[${j}].text`, line.text, curLog[j].text, opts);
+        if (line.color !== curLog[j].color) out.push(`${where} log[${j}].color: legacy ${line.color} vs current ${curLog[j].color}`);
+        if (line.italic !== curLog[j].italic) out.push(`${where} log[${j}].italic: legacy ${line.italic} vs current ${curLog[j].italic}`);
       });
     }
     if (l.cardText.length !== c.cardText.length) {

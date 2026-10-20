@@ -54,6 +54,17 @@ function specialAt(at) {
   return SPACE_TEXT.named[at] || SPACE_TEXT.dot[at] || SPACE_TEXT.shortcut[at] || SPACE_TEXT.landmark[at] || null;
 }
 
+// The wayside question space (Phase 5, D-05 to D-07). The wording settles at the tracer sign-off (plan 05-09).
+export const WAYSIDE = {
+  name: 'A Wayside Question',
+  markerLabel: (n, color) => `Space ${n}, ${color}, question space`,
+  rulesLine: 'A gold ? on a space is a wayside question. Land there and the game asks one of the hard questions people put to Calvinists, then answers it.',
+  landMsg: (name, at) => `${name} → space #${at}: a wayside question.`,
+  landLog: (name) => `${name}: A Wayside Question`,
+  restMsg: (name) => `${name} stops at a wayside space. A quiet stretch of road. Rest a moment.`,
+  restLog: 'A quiet stretch of road. Rest a moment.',
+};
+
 // Wording for each engine event. Returns { msg, log }; either may be null.
 export function narrate(e, names) {
   const n = names[e.player];
@@ -81,6 +92,10 @@ export function narrate(e, names) {
       const nm = sp?.name?.replace(/\n/g, ' ') || `space #${e.at}`;
       return { msg: `${n} → ${nm}. ${sp?.desc || ''}`, log: null };
     }
+    case 'wayside':
+      return { msg: WAYSIDE.landMsg(n, e.at), log: { text: WAYSIDE.landLog(n), type: 'wayside' } };
+    case 'rest':
+      return { msg: WAYSIDE.restMsg(n), log: { text: WAYSIDE.restLog, type: 'system' } };
     case 'reshuffle':
       return { msg: null, log: { text: '⸭ Deck reshuffled. ⸭', type: 'system' } };
     case 'turn':

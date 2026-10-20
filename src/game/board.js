@@ -7,6 +7,11 @@ export const DOT_IDX = { 35: 'orange', 65: 'blue', 98: 'green' }; // trap space 
 export const SHORTCUT_IDX = { 48: 60, 85: 97 }; // landing space -> destination
 export const LANDMARK_IDX = [17, 55, 70, 80, 103, 118, 127];
 export const FINAL_IDX = 133;
+// Question spaces (Phase 5, QST-01) are an overlay flag, never a color or a type (D-05): a flagged space keeps its
+// color and stays 'normal', so findNext, every card's movement and the deck are unchanged. The set is the 22
+// busiest-per-slice spaces measured on the real reducer in 05-RESEARCH.md "Placement and density". Plan 05-03
+// re-measures it with scripts/simulate.mjs and gates it in src/game/density.test.js.
+export const QUESTION_IDX = [5, 11, 14, 20, 26, 30, 37, 44, 46, 52, 61, 63, 72, 77, 83, 87, 96, 101, 105, 110, 114, 120];
 
 export function buildSpaces() {
   return Array.from({ length: FINAL_IDX + 1 }, (_, i) => {
@@ -24,6 +29,7 @@ export function buildSpaces() {
     } else if (LANDMARK_IDX.includes(i)) {
       s.type = 'landmark';
     }
+    if (QUESTION_IDX.includes(i) && s.type === 'normal') s.question = true;
     if (i === FINAL_IDX) s.type = 'final';
     return s;
   });

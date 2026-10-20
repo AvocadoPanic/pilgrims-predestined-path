@@ -26,7 +26,7 @@ vi.mock('./game/rng.js', async (importOriginal) => {
 });
 
 import App from './App.jsx';
-import { PLAYER_NAMES, END, PLAY, SETUP, SPACE_TEXT, narrate } from './content/copy.js';
+import { PLAYER_NAMES, END, PLAY, SETUP, SPACE_TEXT, WAYSIDE, narrate } from './content/copy.js';
 
 // Characterization of the legacy App (commit 04ee760). The recorder only runs while src/App.jsx
 // is the untouched legacy file, so the fixture can never be re-recorded from refactored code.
@@ -35,14 +35,24 @@ export const LEGACY_NAMES = ['The Elect', 'The Pilgrim', 'The Saint', 'The Vesse
 export const CURRENT_NAMES = PLAYER_NAMES;
 
 // Wording changes the later plans are allowed to make. Entries may be ADDED; the fixture is never re-recorded.
-// Entry shape: { id: string, where: 'trace' | 'screen', legacy: RegExp | null, current: RegExp | null }
-//   trace:  a legacy msg/log/card string matching `legacy` is exempt from equality (the current string must be non-empty)
-//   screen: legacy text runs matching `legacy` and current text runs matching `current` are dropped before comparing
+// Entry shape: { id: string, where: 'trace' | 'trace-pair' | 'trace-added-log' | 'screen', legacy: RegExp | null, current: RegExp | null }
+//   trace:           a legacy msg/log/card string matching `legacy` is exempt from equality (the current string must be non-empty)
+//   trace-pair:      a msg pair is exempt only when the legacy string matches `legacy` AND the current string matches `current`
+//   trace-added-log: current new-log lines matching `current` are dropped before the lines are compared (an entry may only
+//                    add lines, so a legacy line matching `current` is reported as a mismatch)
+//   screen:          legacy text runs matching `legacy` and current text runs matching `current` are dropped before comparing
 // The legacy side is a literal RegExp (legacy text belongs in this test file). The current side is built from
 // the copy module, so a wording edit at sign-off needs no new regex.
 const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const exact = (s) => new RegExp('^' + escapeRe(s) + '$');
 const dealNarration = narrate({ type: 'deal', player: 0 }, PLAYER_NAMES);
+// A current-side RegExp from a copy function: call it with a name sentinel and a space-number sentinel, escape the
+// result, then let the sentinels match any pilgrim name and any space number.
+const NAME_SENTINEL = 'NAMESENTINEL';
+const AT_SENTINEL = 77777;
+const fromCopy = (fn) =>
+  new RegExp('^' + escapeRe(fn(NAME_SENTINEL, AT_SENTINEL)).split(NAME_SENTINEL).join('.+').split(String(AT_SENTINEL)).join('\\d+') + '$');
+const PLAIN_LANDING = /^.+ → space #\d+\. $/;
 
 export const INTENTIONAL_COPY_CHANGES = [
   { id: 'deck-code-end', where: 'screen', legacy: null, current: /^Deck [23456789ABCDEFGHJKMNPQRSTVWXYZ]{6}$/ },
@@ -76,6 +86,15 @@ export const INTENTIONAL_COPY_CHANGES = [
     legacy: /^.+ → Martin Luther\. Here I stand\. Sola fide\.$/,
     current: new RegExp('^.+ → Martin Luther\\. ' + escapeRe(SPACE_TEXT.named[42].desc) + '$'),
   },
+  // QST-01, QST-03, D-06, D-07: a question space replaces the plain landing message with the wayside or rest message and
+  // adds one journal line; the end screen's journal carries those lines and the rules box gains one sentence.
+  { id: 'wayside-msg', where: 'trace-pair', legacy: PLAIN_LANDING, current: fromCopy(WAYSIDE.landMsg) },
+  { id: 'rest-msg', where: 'trace-pair', legacy: PLAIN_LANDING, current: fromCopy(WAYSIDE.restMsg) },
+  { id: 'wayside-log', where: 'trace-added-log', legacy: null, current: fromCopy(WAYSIDE.landLog) },
+  { id: 'rest-log', where: 'trace-added-log', legacy: null, current: exact(WAYSIDE.restLog) },
+  { id: 'wayside-log-screen', where: 'screen', legacy: null, current: fromCopy(WAYSIDE.landLog) },
+  { id: 'rest-log-screen', where: 'screen', legacy: null, current: exact(WAYSIDE.restLog) },
+  { id: 'setup-wayside-rule', where: 'screen', legacy: null, current: exact(WAYSIDE.rulesLine) },
 ];
 
 const FIXTURE_URL = new URL('./__fixtures__/legacy-trace.json', import.meta.url);

@@ -108,7 +108,7 @@ describe('board', () => {
   it('carries trap colors and shortcut destinations and no text', () => {
     for (const [i, color] of Object.entries(DOT_IDX)) expect(SPACES[i]).toMatchObject({ type: 'dot', color, trap: color });
     for (const [i, to] of Object.entries(SHORTCUT_IDX)) expect(SPACES[i]).toMatchObject({ type: 'shortcut', to });
-    SPACES.forEach((s) => expect(Object.keys(s).every((k) => ['i', 'color', 'type', 'to', 'trap'].includes(k))).toBe(true));
+    SPACES.forEach((s) => expect(Object.keys(s).every((k) => ['i', 'color', 'type', 'to', 'trap', 'question'].includes(k))).toBe(true));
     expect(NAMED_IDX.every((i) => SPACES[i].type === 'named')).toBe(true);
     expect(LANDMARK_IDX.every((i) => SPACES[i].type === 'landmark')).toBe(true);
     expect(SPACES[133]).toMatchObject({ type: 'final', color: 'green' });
@@ -266,7 +266,8 @@ describe('DRAW rules pinned from the code', () => {
   it('a freeing double still moves to the second next space of its color', () => {
     const before = withTop(scripted({ players: at([35, 0]), stuck: { 0: 'orange' } }), double('orange'));
     const after = reducer(before, { type: 'DRAW' });
-    expect(types(newEvents(before, after))).toEqual(['freed', 'land']);
+    // Space 46 is a question space (QST-01); with no pool in this START it is a rest stop.
+    expect(types(newEvents(before, after))).toEqual(['freed', 'land', 'rest']);
     expect(after.players[0].position).toBe(LEGACY_ORACLE.findNext(35, 'orange', 1));
   });
 
@@ -469,7 +470,7 @@ describe('question cards (QST-07, QST-08, QST-09, D-04, D-05)', () => {
 
   it('the same pilgrim landing on an asked space again also gets again: true', () => {
     const before = withTop(scripted({ players: at([100, 0]), asked: { 103: true } }), single('green'));
-    expect(draw(before).question).toEqual({ at: 103, again: true, to: null });
+    expect(draw(before).question).toMatchObject({ at: 103, again: true, to: null });
   });
 
   it('a plain space opens no card and asks nothing', () => {
@@ -505,7 +506,7 @@ describe('question cards (QST-07, QST-08, QST-09, D-04, D-05)', () => {
     const freed = draw(withTop(scripted({ players: at([64, 0]), stuck: { 0: 'blue' } }), single('blue')));
     expect(freed).toMatchObject({ ts: 'question', stuck: { 0: 'blue' }, question: { at: 65, again: false, to: null } });
     const later = draw(withTop(scripted({ players: at([0, 64]), cur: 1, asked: { 65: true } }), single('blue')));
-    expect(later.question).toEqual({ at: 65, again: true, to: null });
+    expect(later.question).toMatchObject({ at: 65, again: true, to: null });
   });
 
   it('a shortcut keeps the pilgrim on 48 or 85 while the card is open, and CONTINUE hops even for the repeat view', () => {
@@ -538,7 +539,7 @@ describe('question cards (QST-07, QST-08, QST-09, D-04, D-05)', () => {
     const before = withTop(scripted({ players: at([42, 0]), asked: { 42: true } }), loc(42));
     const after = draw(before);
     expect(newEvents(before, after)[0]).toMatchObject({ type: 'jump', dir: 'nowhere', to: 42 });
-    expect(after.question).toEqual({ at: 42, again: true, to: null });
+    expect(after.question).toMatchObject({ at: 42, again: true, to: null });
   });
 
   it('a winning draw opens no card', () => {
