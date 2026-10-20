@@ -38,21 +38,29 @@ created: "2026-10-20"
 
 ## Per-Task Verification Map
 
-Seeded per requirement from research; task IDs are filled in once plans exist.
+Filled from the 27 plans (2026-10-20). Content batch plans 05-10, 05-12, 05-13 and 05-15 to 05-25 repeat the same two commands per task (`npm run sources:check`, then `npx vitest run src/content src/game src/QuestionCard.test.jsx`); sign-off plans run `node scripts/signoff.mjs <batch> --check && npm test`.
 
 | Task ID | Plan | Wave | Requirement | Threat Ref | Secure Behavior | Test Type | Automated Command | File Exists | Status |
 |---------|------|------|-------------|------------|-----------------|-----------|-------------------|-------------|--------|
-| TBD | TBD | TBD | QST-01 | - | N/A | seeded simulation | `npx vitest run src/game/density.test.js` | ❌ W0 | ⬜ pending |
-| TBD | TBD | TBD | QST-01 | - | N/A | unit + render | `npx vitest run src/game/engine.test.js src/QuestionMarker.test.jsx` | extend / ❌ W0 | ⬜ pending |
-| TBD | TBD | TBD | QST-03 | - | N/A | unit | `npx vitest run src/game/engine.test.js -t "pool"` and `npx vitest run src/content/pool.test.js` | extend / ❌ W0 | ⬜ pending |
-| TBD | TBD | TBD | QST-04 | - | N/A | seeded simulation + unit | `npx vitest run src/game/density.test.js -t "exhaustion"` and `npx vitest run src/content/pool.test.js -t "size"` | ❌ W0 / final plan | ⬜ pending |
-| TBD | TBD | TBD | QUIZ-01 | - | handoff ignores non-boolean `quiz` | render + unit | `npx vitest run src/App.flow.test.jsx src/pwa` | extend | ⬜ pending |
-| TBD | TBD | TBD | QUIZ-02 | - | N/A | render + unit | `npx vitest run src/QuestionCard.test.jsx src/game/engine.test.js -t "quiz"` | extend | ⬜ pending |
-| TBD | TBD | TBD | QUIZ-03 | - | N/A | render + content gate | `npx vitest run src/QuestionCard.test.jsx -t "reveal"` and `npx vitest run src/content/pool.test.js src/content/questions.test.js src/content/verify.test.js` | extend / ❌ W0 | ⬜ pending |
-| TBD | TBD | TBD | QUIZ-04 | - | N/A | unit + seeded property | `npx vitest run src/game/density.test.js src/game/engine.test.js -t "bonus"` | ❌ W0 / extend | ⬜ pending |
-| TBD | TBD | TBD | QUIZ-05 | - | N/A | unit + render | `npx vitest run src/game/engine.test.js src/QuestionCard.test.jsx -t "wrong\|pass"` | extend | ⬜ pending |
-| TBD | TBD | TBD | Guard | - | N/A | integration | `npx vitest run src/App.characterization.test.jsx src/game/engine.replay.test.js src/App.flow.test.jsx` | exists | ⬜ pending |
-| TBD | TBD | TBD | Build | - | bundle holds no `sources/` text | build | `npm run build && npx vitest run src/build-output.test.js` | exists | ⬜ pending |
+| 05-01-T1 | 05-01 | 1 | QST-01, QST-03 | T-05-01, T-05-02 | fixture never re-recorded; a question-space landing always ends in a card or a rest stop | integration | `npx vitest run src/App.characterization.test.jsx src/App.smoke.test.jsx src/App.flow.test.jsx src/game src/content src/QuestionCard.test.jsx` | extend | ⬜ pending |
+| 05-01-T2 | 05-01 | 1 | QST-01, QST-03 | T-05-02 | pool branch pinned (mutation) | unit + render | `npx vitest run src/game src/content src/QuestionCard.test.jsx src/QuestionMarker.test.jsx src/App.flow.test.jsx src/App.characterization.test.jsx` | ❌ W0 (QuestionMarker.test.jsx) | ⬜ pending |
+| 05-02-T1..T3 | 05-02 | 1 | QST-03, QST-04 | T-05-03 | approval only by the user's reply | doc check | node line-up checks in the plan | ❌ W0 (05-LINEUP.md) | ⬜ pending |
+| 05-03-T1 | 05-03 | 2 | QST-01, QST-04 | T-05-04 | shipped placement meets the hard exclusions and the distance-2 preference before the gate is written | seeded simulation | `node scripts/simulate.mjs tables` and the placement check (prints "placement ok") | ❌ W0 | ⬜ pending |
+| 05-03-T2 | 05-03 | 2 | QST-01, QST-04 | T-05-04 | gate size mutation caught | seeded simulation | `npx vitest run src/game/density.test.js src/game/engine.test.js src/content/copy.test.js` | ❌ W0 | ⬜ pending |
+| 05-04-T1 | 05-04 | 2 | QUIZ-03, QST-03 | T-05-05 | no gate skips pool or option text | content gate | `npx vitest run src/content src/test-utils/readability.test.js` | ❌ W0 (pool.test.js) | ⬜ pending |
+| 05-04-T2 | 05-04 | 2 | QUIZ-03 | T-05-05 | each widened rule has a failing control | negative controls | `npx vitest run src/content` | extend | ⬜ pending |
+| 05-04-T3 | 05-04 | 2 | QUIZ-03 | T-05-06 | sheets tied to shipped text (WR-03) | drift gate | `npx vitest run src/content/signoff.test.js src/content` | ❌ W0 (signoff.test.js) | ⬜ pending |
+| 05-05-T1 | 05-05 | 2 | QUIZ-01, QUIZ-02, QUIZ-03, QUIZ-05 | T-05-07, T-05-08, T-05-09 | ANSWER validated and once-only; text nodes only; no soft lock | integration | `npx vitest run src/App.characterization.test.jsx src/App.flow.test.jsx src/App.smoke.test.jsx src/game src/content src/QuestionCard.test.jsx` | extend | ⬜ pending |
+| 05-05-T2 | 05-05 | 2 | QUIZ-02, QUIZ-03, QUIZ-05 | T-05-07 | second ANSWER ignored (mutation) | unit + render | `npx vitest run src/game src/QuestionCard.test.jsx src/content src/App.flow.test.jsx` | extend | ⬜ pending |
+| 05-06-T1..T2 | 05-06 | 3 | QST-03, QUIZ-03 | T-05-10, T-05-11 | quotes exact; no source text in the bundle | content gate | `npm run sources:check` and `npx vitest run src/content/pool.test.js src/content src/QuestionCard.test.jsx` | extend | ⬜ pending |
+| 05-07-T1 | 05-07 | 3 | QUIZ-01 | T-05-12 | handoff quiz only when exactly true | integration | `npx vitest run src/pwa src/App.flow.test.jsx src/App.characterization.test.jsx` | extend | ⬜ pending |
+| 05-07-T2 | 05-07 | 3 | QUIZ-01 | T-05-12, T-05-13 | non-boolean refused (mutation); only numP, seed, quiz saved | unit | `npx vitest run src/pwa` | extend | ⬜ pending |
+| 05-08-T1 | 05-08 | 4 | QUIZ-04, QST-01 | T-05-14 | bonus capped and single | integration | `npx vitest run src/App.flow.test.jsx src/App.characterization.test.jsx src/game src/content src/QuestionCard.test.jsx` | extend | ⬜ pending |
+| 05-08-T2 | 05-08 | 4 | QUIZ-04, QST-01 | T-05-14 | wrong answers earn nothing (mutation) | unit + seeded property | `npx vitest run src/game src/QuestionCard.test.jsx src/content/copy.test.js` | extend | ⬜ pending |
+| 05-09-T1..T3 | 05-09 | 5 | QST-03, QUIZ-02, QUIZ-03, QUIZ-04 | T-05-15, T-05-16, T-05-SC | approval only by the user's reply; scratch install registry-checked | sheet + browser | `node scripts/signoff.mjs p5-tracer --check` and `node "$SCRATCHPAD/ppp-pwacheck/quiz-check.mjs" tracer` | ❌ W0 (sheet) | ⬜ pending |
+| 05-10..05-26 | content and sign-off plans | 6 to 22 | QST-03, QST-04, QUIZ-03 | T-05-17 to T-05-41 | quotes exact; approvals only by the user's reply | content gate + sheet | per-task commands named above | extend | ⬜ pending |
+| 05-27-T1 | 05-27 | 23 | QST-03, QST-04, QUIZ-03 | T-05-SC | size gate mutation caught | release gate + browser | `npx vitest run src/content/pool.test.js src/content/signoff.test.js src/game/density.test.js` and `node "$SCRATCHPAD/ppp-pwacheck/quiz-check.mjs" full` | extend | ⬜ pending |
+| 05-27-T3 | 05-27 | 23 | all eight | T-05-42 to T-05-45 | one push only after the user's push answer; no mid-game reload | build + live | `npm ci && npm test && npm run build` then the live script and `gh run` checks | exists | ⬜ pending |
 
 *Status: ⬜ pending · ✅ green · ❌ red · ⚠️ flaky*
 

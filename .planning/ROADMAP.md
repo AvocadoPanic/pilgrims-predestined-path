@@ -282,7 +282,60 @@ Plans:
   4. The reveal marks the right option with an icon and text (not color alone) and names the misconception behind each wrong option; a wrong answer or Pass costs nothing and the answer is still shown.
   5. A correct answer moves the pilgrim forward 2 plain spaces, skipping traps, shortcuts and question spaces; the bonus never passes space 132, never triggers another question, and is not given while trapped.
 
-**Plans:** TBD
+**Plans:** 27 plans
+
+Plans:
+**Wave 1**
+
+- [ ] 05-01-PLAN.md - Tracer: gold "?" question spaces on the board, a salted seeded pool deal and the rest stop; harness exemptions; phase-wide edge, UI and prohibition ledgers
+- [ ] 05-02-PLAN.md - Line-up sheet (P01 to P25 plus about 15 new, batches, measured pool-size table) and its blocking D-02 sign-off
+
+**Wave 2** *(blocked on Wave 1 completion)*
+
+- [ ] 05-03-PLAN.md - Tracer: scripts/simulate.mjs on the real reducer; density (0.30 to 0.36) and exhaustion (under 1% at the gate) gates in npm test; placement hard exclusions plus the distance-2 preference with a recorded exception list
+- [ ] 05-04-PLAN.md - Tracer: every content gate reads pool records and quiz options, with negative controls; Phase 5 sign-off printing; sheet drift gate (WR-03)
+- [ ] 05-05-PLAN.md - Tracer: pool card header; Quiz mode switch, seeded option order, ANSWER, pick and reveal views
+
+**Wave 3** *(blocked on Wave 2 completion)*
+
+- [ ] 05-06-PLAN.md - Tracer card P01 "Isn't Calvinism just fatalism?" with its quiz options, dealt first in every game
+- [ ] 05-07-PLAN.md - Quiz mode carried through the update handoff and Play Again
+
+**Wave 4** *(blocked on Wave 3 completion)*
+
+- [ ] 05-08-PLAN.md - Tracer: bonus move on Continue (hop first, plain spaces only, cap 132), preview note, journal line, quiz-on rate
+
+**Wave 5** *(blocked on Wave 4 completion)*
+
+- [ ] 05-09-PLAN.md - Tracer sign-off: sheet, Edge check of the whole path, blocking approval of P01 and the UI defaults
+
+**Waves 6 to 10** *(each blocked on the one before)*
+
+- [ ] 05-10-PLAN.md - The other three core-set cards, counterpart tests and the core sheet
+- [ ] 05-11-PLAN.md - Blocking core sign-off
+- [ ] 05-12-PLAN.md - Quiz options for the trap and character cards
+- [ ] 05-13-PLAN.md - Quiz options for the shortcut and landmark cards; all 18 required; fixed-quiz sheet
+- [ ] 05-14-PLAN.md - Blocking fixed-quiz sign-off
+
+**Waves 11 to 22** *(each blocked on the one before)*
+
+- [ ] 05-15-PLAN.md - TULIP batch, first half
+- [ ] 05-16-PLAN.md - TULIP batch, second half and sheet
+- [ ] 05-17-PLAN.md - Blocking TULIP sign-off
+- [ ] 05-18-PLAN.md - Assurance and comfort batch, first half
+- [ ] 05-19-PLAN.md - Assurance and comfort batch, second half and sheet
+- [ ] 05-20-PLAN.md - Blocking comfort sign-off
+- [ ] 05-21-PLAN.md - Heavy questions batch (warm), first half
+- [ ] 05-22-PLAN.md - Heavy questions batch, second half and sheet
+- [ ] 05-23-PLAN.md - Blocking heavy sign-off
+- [ ] 05-24-PLAN.md - Other traditions batch, first half
+- [ ] 05-25-PLAN.md - Other traditions batch, second half, full line-up check and sheet
+- [ ] 05-26-PLAN.md - Blocking traditions sign-off
+
+**Wave 23** *(blocked on Wave 22 completion)*
+
+- [ ] 05-27-PLAN.md - Release gates (pool size, quiz on every record), full Edge check, STOP go-ahead, one push, live two-deploy check
+
 **UI hint**: yes
 
 **Notes:**
@@ -348,6 +401,6 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7
 | 2. Installable, With Safe Updates | 7/7 | Complete    | 2026-10-04 |
 | 3. Honest Copy on a Tested Engine | 9/9 | In Progress|  |
 | 4. Hard Questions on the Special Spaces | 15/15 | Complete    | 2026-10-19 |
-| 5. A Question Every Third Draw | 0/TBD | Not started | - |
+| 5. A Question Every Third Draw | 0/27 | Not started | - |
 | 6. Phone and Projector Play | 0/TBD | Not started | - |
 | 7. Your Translation, Even Offline | 0/TBD | Not started | - |
