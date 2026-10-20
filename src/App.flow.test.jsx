@@ -7,7 +7,7 @@ vi.mock('./pwa/store.js', async () => (await import('./test-utils/hookHarness.js
 
 import App from './App.jsx';
 import QuestionMarker from './QuestionMarker.jsx';
-import { WAYSIDE } from './content/copy.js';
+import { WAYSIDE, QUIZ_UI } from './content/copy.js';
 import { QUESTION_IDX, SPACES } from './game/board.js';
 
 // Flow tests for the seed link UI. The real seeded engine deals the decks (no shuffle mock), and the
@@ -280,5 +280,85 @@ describe('question spaces on the play screen (QST-01, QST-03)', () => {
     const markers = findAll(renderIsolated(board.type, board.props), (e) => e.type === QuestionMarker);
     expect(markers).toHaveLength(QUESTION_IDX.length);
     expect(markers.map((m) => m.props.label)).toEqual(QUESTION_IDX.map((i) => WAYSIDE.markerLabel(i, SPACES[i].color)));
+  });
+});
+
+describe('Quiz mode on the card (QUIZ-01, QUIZ-02)', () => {
+  const quizSwitch = (tree) => find(tree, (e) => e.type === 'button' && e.props.role === 'switch');
+  const clickSwitch = (tree) => {
+    const sw = quizSwitch(tree);
+    expect(sw, 'the switch is on screen').toBeTruthy();
+    sw.props.onClick();
+    return render(App);
+  };
+  // Pick 2 pilgrims, optionally flip the switch, press Start, then draw (and pass the turn) until a card opens.
+  function untilQuestion(tree) {
+    for (let n = 0; n < MAX_ACTIONS; n++) {
+      const qc = questionCard(tree);
+      if (qc) return { tree, qc };
+      const cv = cardView(tree);
+      if (cv && typeof cv.props.onDraw === 'function') {
+        cv.props.onDraw();
+        tree = render(App);
+        continue;
+      }
+      const nb = buttonByText(tree, (t) => t.startsWith('Next Pilgrim'));
+      if (!nb) return { tree, qc: null };
+      nb.props.onClick();
+      tree = render(App);
+    }
+    throw new Error('no question card opened');
+  }
+  function startWith(on) {
+    freshDeckIs222227();
+    let tree = click(open(), (t) => t === '2');
+    if (on) tree = clickSwitch(tree);
+    return click(tree, (t) => t === 'Submit to Providence');
+  }
+
+  it('setup shows an off switch named Quiz mode, and a tap turns it on', () => {
+    let tree = open();
+    const sw = quizSwitch(tree);
+    expect(sw, 'the switch is on screen').toBeTruthy();
+    expect(sw.props['aria-checked']).toBe('false');
+    expect(sw.props['aria-describedby']).toBe('quiz-help');
+    expect(textRuns(sw)).toContain(QUIZ_UI.switchLabel);
+    expect(textRuns(sw)).toContain(QUIZ_UI.off);
+    expect(find(tree, (e) => e.props && e.props.id === 'quiz-help')).toBeTruthy();
+    tree = clickSwitch(tree);
+    expect(quizSwitch(tree).props['aria-checked']).toBe('true');
+    expect(textRuns(quizSwitch(tree))).toContain(QUIZ_UI.on);
+    expect(textRuns(quizSwitch(tree))).not.toContain(QUIZ_UI.off);
+  });
+
+  it('with the switch on, the first card opens with a seeded order and one tap records a result once', () => {
+    const { tree, qc } = untilQuestion(startWith(true));
+    expect(qc, 'a card opened').toBeTruthy();
+    const q = qc.props.question;
+    expect(q.again).toBe(false);
+    expect(q.quiz).toBe(true);
+    expect([...q.order].sort()).toEqual([0, 1, 2]);
+    expect(q.result).toBeNull();
+    expect(typeof qc.props.onAnswer).toBe('function');
+    qc.props.onAnswer(q.order.indexOf(0));
+    const after = questionCard(render(App)).props.question;
+    expect(after.result).toBe('correct');
+    expect(after.order).toEqual(q.order);
+    expect(after.pick).toBe(q.order.indexOf(0));
+    // a second tap on another option changes nothing
+    questionCard(render(App)).props.onAnswer((q.order.indexOf(0) + 1) % 3);
+    expect(questionCard(render(App)).props.question).toEqual(after);
+    expect(tree).toBeTruthy();
+    const played = playToEnd(render(App));
+    expect(has(played.tree, 'Deck 222227')).toBe(true);
+  });
+
+  it('with the switch off, cards open without a quiz and the game plays to the end', () => {
+    const { qc } = untilQuestion(startWith(false));
+    expect(qc, 'a card opened').toBeTruthy();
+    expect(qc.props.question.quiz).toBe(false);
+    expect(qc.props.question.order).toBeNull();
+    const played = playToEnd(render(App));
+    expect(has(played.tree, 'Deck 222227')).toBe(true);
   });
 });

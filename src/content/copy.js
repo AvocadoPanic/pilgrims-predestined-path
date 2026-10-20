@@ -182,6 +182,28 @@ export const QUESTION_UI = {
   },
 };
 
+// Phase 5 quiz labels (strings only in this plan; the wording settles at the tracer sign-off). The trapped lines are
+// keyed by the trap space (35, 65, 98). Nothing here speaks about the player's own standing before God (ACC-06): a
+// result line speaks only about the answer.
+export const QUIZ_UI = {
+  switchLabel: 'Quiz mode',
+  on: 'On',
+  off: 'Off',
+  helper: 'Pick one of three answers before the answer is shown. Talk it over if you like; the pilgrim whose turn it is makes the call. A right answer moves your pilgrim 2 plain spaces ahead. A wrong answer or Pass has no penalty.',
+  prompt: 'Which would Reformed Christians say?',
+  letters: ['A', 'B', 'C'],
+  pass: 'Pass and show the answer',
+  trapped: {
+    35: 'No bonus from the Slough, but give it a try.',
+    65: 'No bonus from the Dark Night, but give it a try.',
+    98: 'No bonus from the Valley, but give it a try.',
+  },
+  result: { correct: 'Correct.', wrong: 'Not this time. No penalty.', pass: 'Passed. No penalty.' },
+  correct: 'Correct answer',
+  yourPick: 'Your pick',
+  notReformed: 'Not the Reformed answer',
+};
+
 // End screen. `lines` render one under the other.
 export const END = {
   title: 'SOLI DEO GLORIA',

@@ -4,7 +4,7 @@ import { saveStartHandoff, consumeStartHandoff, clearStartHandoff } from "./pwa/
 import { createStartWithUpdate } from "./pwa/startWithUpdate.js";
 import { SPACES } from "./game/board.js";
 import { reducer, initialState } from "./game/engine.js";
-import { PLAYER_NAMES, SPACE_TEXT, FLAVORS, cardLabel, narrate, CARD, BOARD, SETUP, UPDATE, INSTALL, PLAY, END, WAYSIDE } from "./content/copy.js";
+import { PLAYER_NAMES, SPACE_TEXT, FLAVORS, cardLabel, narrate, CARD, BOARD, SETUP, UPDATE, INSTALL, PLAY, END, WAYSIDE, QUIZ_UI } from "./content/copy.js";
 import { POOL, POOL_CORE } from "./content/questions.js";
 import { freshSeed, encodeSeed, decodeSeed, readSeedParam, withoutSeedParam } from "./game/seedCode.js";
 import QuestionCard from "./QuestionCard.jsx";
@@ -287,6 +287,7 @@ export default function App(){
   const[g,dispatch]=useReducer(reducer,undefined,initialState);
   const phase=g.phase,cur=g.cur,ts=g.ts,stuck=g.stuck;
   const[numP,setNumP]=useState(2);
+  const[quiz,setQuiz]=useState(false);
   const[replaySeed,setReplaySeed]=useState(()=>readSeedParam(globalThis.location?.search));
   const players=useMemo(()=>g.players.map(p=>({...p,color:PC[p.id],name:PLAYER_NAMES[p.id]})),[g.players]);
   const card=g.card&&g.card.type==="location"?{...g.card,name:SPACE_TEXT.named[g.card.target].name,icon:SPACE_TEXT.named[g.card.target].icon}:g.card;
@@ -309,7 +310,7 @@ export default function App(){
   const[startFlow]=useState(()=>createStartWithUpdate({updates,save:saveStartHandoff,clear:clearStartHandoff,onApplyingChange:setApplying}));
   useEffect(()=>()=>startFlow.cancel(),[startFlow]);
 
-  const begin=(n,code=replaySeed)=>{const s=decodeSeed(code);dispatch({type:"START",numP:n,seed:s===null?freshSeed():s,pool:{size:POOL.length,core:Math.min(POOL_CORE,POOL.length)}});};
+  const begin=(n,code=replaySeed,q=quiz)=>{const s=decodeSeed(code);dispatch({type:"START",numP:n,seed:s===null?freshSeed():s,quiz:q===true,pool:{size:POOL.length,core:Math.min(POOL_CORE,POOL.length)}});};
   const playAgain=()=>{
     setReplaySeed(null);
     try{
@@ -324,6 +325,7 @@ export default function App(){
   const draw=useCallback(()=>dispatch({type:"DRAW"}),[]);
   const next=()=>dispatch({type:"NEXT"});
   const settle=()=>dispatch({type:"CONTINUE"});
+  const answer=(pick)=>dispatch({type:"ANSWER",pick});
 
   /* ─── SETUP ─── */
   if(phase==="setup")return(
@@ -350,12 +352,18 @@ export default function App(){
             {SETUP.tulip.map((t,i)=><Fragment key={t.letter}>{i>0&&<br/>}<b style={{color:"#9a8a7a"}}>{t.letter}</b>{` ${t.name}: ${t.gloss}`}</Fragment>)}
           </p>
         </div>
-        <div style={{display:"flex",alignItems:"center",justifyContent:"center",gap:"10px",marginBottom:"14px"}}>
+        <div style={{display:"flex",alignItems:"center",justifyContent:"center",gap:"10px",marginBottom:0}}>
           <span style={{color:"#9a8a7a",fontSize:"12px"}}>{SETUP.pilgrims}</span>
           {[2,3,4].map(n=>(
             <button key={n} disabled={applying} onClick={()=>setNumP(n)} style={{width:"38px",height:"38px",borderRadius:"50%",background:numP===n?"rgba(218,165,32,0.2)":"rgba(255,255,255,0.03)",border:numP===n?"2px solid #daa520":"1px solid rgba(255,255,255,0.1)",color:numP===n?"#daa520":"#6a5a4a",fontSize:"15px",fontFamily:"'EB Garamond',Georgia,serif",cursor:applying?"default":"pointer",fontWeight:600}}>{n}</button>
           ))}
         </div>
+        <button type="button" role="switch" aria-checked={quiz?"true":"false"} aria-describedby="quiz-help" disabled={applying} onClick={()=>setQuiz(v=>!v)} style={{display:"flex",alignItems:"center",justifyContent:"center",gap:"8px",minHeight:"48px",margin:"16px auto 0",padding:0,background:"transparent",border:"none",fontFamily:"'EB Garamond',Georgia,serif",cursor:applying?"default":"pointer"}}>
+          <span style={{position:"relative",display:"inline-block",flex:"0 0 auto",width:"44px",height:"24px",boxSizing:"border-box",borderRadius:"12px",background:quiz?"rgba(218,165,32,0.2)":"rgba(255,255,255,0.03)",border:quiz?"2px solid #daa520":"1px solid #9a8a7a"}}><span style={{position:"absolute",top:"50%",marginTop:"-8px",left:quiz?"22px":"3px",width:"16px",height:"16px",borderRadius:"50%",background:quiz?"#daa520":"#9a8a7a"}}/></span>
+          <span style={{fontSize:"14px",color:"#9a8a7a"}}>{QUIZ_UI.switchLabel}</span>
+          <span aria-hidden="true" style={{fontSize:"14px",color:quiz?"#daa520":"#9a8a7a"}}>{quiz?QUIZ_UI.on:QUIZ_UI.off}</span>
+        </button>
+        <p id="quiz-help" style={{color:"#9a8a7a",fontSize:"14px",lineHeight:1.4,textAlign:"center",margin:"8px 0 16px",overflowWrap:"break-word"}}>{QUIZ_UI.helper}</p>
         <button onClick={onStart} disabled={applying} style={{padding:"11px 32px",borderRadius:"8px",background:"linear-gradient(135deg,#daa520,#c49520)",border:"none",cursor:applying?"wait":"pointer",opacity:applying?0.6:1,fontFamily:"'EB Garamond',Georgia,serif",fontSize:"14px",fontWeight:700,color:"#1a0a0a",letterSpacing:"2px",textTransform:"uppercase",boxShadow:"0 4px 12px rgba(218,165,32,0.3)"}}>{SETUP.start}</button>
         {updateWaiting&&<p style={{color:"#9a8a7a",fontSize:"11px",fontStyle:"italic",margin:"10px 0 0"}}>{applying?UPDATE.loading:UPDATE.waiting}</p>}
         {installMode==="prompt"&&<button onClick={installs.promptInstall} style={{marginTop:"12px",padding:"7px 20px",borderRadius:"6px",background:"rgba(218,165,32,0.15)",border:"1px solid rgba(218,165,32,0.3)",cursor:"pointer",fontFamily:"'EB Garamond',Georgia,serif",fontSize:"12px",color:"#daa520",letterSpacing:"1px"}}>{INSTALL.button}</button>}
@@ -419,7 +427,7 @@ export default function App(){
           </div>
         </div>
       </div>
-      {phase==="play"&&ts==="question"&&g.question&&<QuestionCard key={"q"+g.question.qn} question={g.question} onContinue={settle} onNext={next}/>}
+      {phase==="play"&&ts==="question"&&g.question&&<QuestionCard key={"q"+g.question.qn} question={g.question} onContinue={settle} onNext={next} onAnswer={answer}/>}
     </div>
   );
 }

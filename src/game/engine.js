@@ -8,6 +8,9 @@ const MAX_SEED = 4294967295;
 // ASCII "POOL". The core part of the question pool uses this salt and the rest uses SALT_POOL + 1; neither
 // ever touches the deck stream, so the pool cannot change a deck (D-09).
 export const SALT_POOL = 0x504f4f4c;
+// ASCII "OPTS". The order a quiz card shows its three options in uses SALT_OPTIONS + qn, so each showing has its own
+// order; like the pool it never touches the deck stream (D-09).
+export const SALT_OPTIONS = 0x4f505453;
 
 // Legacy push order: 10 singles of each color, 2 doubles of each color, then the six location cards.
 export function canonicalDeck() {
@@ -19,7 +22,7 @@ export function canonicalDeck() {
 }
 
 export function initialState() {
-  return { phase: 'setup', players: [], deck: [], di: 0, cur: 0, card: null, ts: 'draw', stuck: {}, asked: {}, question: null, winner: null, rng: 0, seed: null, events: [], pool: { order: [], next: 0 }, qn: 0 };
+  return { phase: 'setup', players: [], deck: [], di: 0, cur: 0, card: null, ts: 'draw', stuck: {}, asked: {}, question: null, winner: null, rng: 0, seed: null, events: [], pool: { order: [], next: 0 }, qn: 0, quiz: false };
 }
 
 const range = (from, to) => Array.from({ length: Math.max(0, to - from) }, (_, k) => from + k);
@@ -31,7 +34,8 @@ function poolOrder(size, core, seed) {
   return [0, ...saltedShuffle(range(1, core), seed, SALT_POOL), ...saltedShuffle(range(core, size), seed, SALT_POOL + 1)];
 }
 
-function start(state, { numP, seed, pool }) {
+function start(state, action) {
+  const { numP, seed, pool } = action;
   if (![2, 3, 4].includes(numP)) return state;
   if (!Number.isInteger(seed) || seed < 0 || seed > MAX_SEED) return state;
   const size = pool && Number.isInteger(pool.size) && pool.size >= 0 && pool.size <= 999 ? pool.size : 0;
@@ -54,7 +58,17 @@ function start(state, { numP, seed, pool }) {
     events: [{ type: 'deal', player: 0 }],
     pool: { order: poolOrder(size, core, seed), next: 0 },
     qn: 0,
+    quiz: action.quiz === true,
   };
+}
+
+// The record of the card a landing opens. A quiz card (Quiz mode on, first landing) stores its seeded option order
+// here so the view never shuffles (D-09); pick and result start empty and ANSWER fills them once.
+function cardRecord(state, { at, kind, pid, again, to, trapped }) {
+  const qn = state.qn + 1;
+  const quiz = state.quiz === true && !again;
+  const order = quiz ? saltedShuffle([0, 1, 2], state.seed, (SALT_OPTIONS + qn) >>> 0) : null;
+  return { qn, at, kind, pid, again, to, quiz, order, pick: null, result: null, trapped };
 }
 
 function draw(state) {
@@ -102,11 +116,11 @@ function draw(state) {
   if (landed.type === 'shortcut' && card.type !== 'location') {
     // The pilgrim waits on the shortcut space while the card is open; CONTINUE makes the hop (QST-09).
     events.push({ type: 'land', player: who, at: to });
-    return done({ players: placed(state.players, to), asked, qn: state.qn + 1, ts: 'question', question: { qn: state.qn + 1, at: to, kind: 'fixed', pid: null, again, to: landed.to } });
+    return done({ players: placed(state.players, to), asked, qn: state.qn + 1, ts: 'question', question: cardRecord(state, { at: to, kind: 'fixed', pid: null, again, to: landed.to, trapped: false }) });
   }
   if (landed.type === 'dot') {
     events.push({ type: 'trap', player: who, at: to, color: landed.trap });
-    return done({ players: placed(state.players, to), stuck: { ...stuck, [who]: landed.trap }, asked, qn: state.qn + 1, ts: 'question', question: { qn: state.qn + 1, at: to, kind: 'fixed', pid: null, again, to: null } });
+    return done({ players: placed(state.players, to), stuck: { ...stuck, [who]: landed.trap }, asked, qn: state.qn + 1, ts: 'question', question: cardRecord(state, { at: to, kind: 'fixed', pid: null, again, to: null, trapped: true }) });
   }
   events.push({ type: 'land', player: who, at: to });
   // A question space is a normal space with an overlay flag (D-05). With pool cards left it deals the next one in
@@ -123,10 +137,10 @@ function draw(state) {
       pool: { order: state.pool.order, next: state.pool.next + 1 },
       qn: state.qn + 1,
       ts: 'question',
-      question: { qn: state.qn + 1, at: to, kind: 'pool', pid: state.pool.order[state.pool.next], again: false, to: null },
+      question: cardRecord(state, { at: to, kind: 'pool', pid: state.pool.order[state.pool.next], again: false, to: null, trapped: false }),
     });
   }
-  return done({ players: placed(state.players, to), asked, ...(special ? { qn: state.qn + 1, ts: 'question', question: { qn: state.qn + 1, at: to, kind: 'fixed', pid: null, again, to: null } } : { ts: 'next' }) });
+  return done({ players: placed(state.players, to), asked, ...(special ? { qn: state.qn + 1, ts: 'question', question: cardRecord(state, { at: to, kind: 'fixed', pid: null, again, to: null, trapped: false }) } : { ts: 'next' }) });
 }
 
 // Closes the open card: makes the shortcut hop if the card sat on a shortcut space, then waits for NEXT.
@@ -137,6 +151,16 @@ function continueQuestion(state) {
   const who = state.cur;
   const players = state.players.map((p, i) => (i === who ? { ...p, position: to } : p));
   return { ...state, players, ts: 'next', question: null, events: [...state.events, { type: 'shortcut', player: who, at, to }] };
+}
+
+// Records the pilgrim's pick once, only while a quiz card is open. The result is 'pass' for a pass, 'correct' when the
+// displayed option is authored index 0 (the right answer), else 'wrong'. No event is appended and nothing else changes,
+// so a wrong answer or Pass costs nothing (QUIZ-05). CONTINUE stays unguarded: an unanswered card just has no result.
+function answer(state, pick) {
+  if (!(state.phase === 'play' && state.ts === 'question' && state.question && state.question.quiz === true && state.question.result === null)) return state;
+  if (pick !== 0 && pick !== 1 && pick !== 2 && pick !== 'pass') return state;
+  const result = pick === 'pass' ? 'pass' : state.question.order[pick] === 0 ? 'correct' : 'wrong';
+  return { ...state, question: { ...state.question, pick, result } };
 }
 
 function next(state) {
@@ -163,6 +187,8 @@ export function reducer(state, action) {
       return next(state);
     case 'CONTINUE':
       return continueQuestion(state);
+    case 'ANSWER':
+      return answer(state, action.pick);
     case 'RESET':
       return { ...state, phase: 'setup' };
     default:

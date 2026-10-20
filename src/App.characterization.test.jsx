@@ -26,7 +26,7 @@ vi.mock('./game/rng.js', async (importOriginal) => {
 });
 
 import App from './App.jsx';
-import { PLAYER_NAMES, END, PLAY, SETUP, SPACE_TEXT, WAYSIDE, narrate } from './content/copy.js';
+import { PLAYER_NAMES, END, PLAY, SETUP, SPACE_TEXT, WAYSIDE, QUIZ_UI, narrate } from './content/copy.js';
 
 // Characterization of the legacy App (commit 04ee760). The recorder only runs while src/App.jsx
 // is the untouched legacy file, so the fixture can never be re-recorded from refactored code.
@@ -95,6 +95,8 @@ export const INTENTIONAL_COPY_CHANGES = [
   { id: 'wayside-log-screen', where: 'screen', legacy: null, current: fromCopy(WAYSIDE.landLog) },
   { id: 'rest-log-screen', where: 'screen', legacy: null, current: exact(WAYSIDE.restLog) },
   { id: 'setup-wayside-rule', where: 'screen', legacy: null, current: exact(WAYSIDE.rulesLine) },
+  // QUIZ-01: the Quiz mode switch on setup adds its label, its state word and its helper line.
+  { id: 'setup-quiz-switch', where: 'screen', legacy: null, current: new RegExp('^(' + [QUIZ_UI.switchLabel, QUIZ_UI.off, QUIZ_UI.helper].map(escapeRe).join('|') + ')$') },
 ];
 
 const FIXTURE_URL = new URL('./__fixtures__/legacy-trace.json', import.meta.url);

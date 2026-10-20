@@ -686,7 +686,7 @@ describe('the question pool (QST-03, D-04, D-07)', () => {
     const before = withTop({ ...s, players: at([3, 0]) }, single('purple'));
     expect(types(newEvents(before, after))).toEqual(['move', 'land', 'wayside']);
     expect(after.ts).toBe('question');
-    expect(after.question).toEqual({ qn: 1, at: 5, kind: 'pool', pid: s.pool.order[0], again: false, to: null });
+    expect(after.question).toMatchObject({ qn: 1, at: 5, kind: 'pool', pid: s.pool.order[0], again: false, to: null });
     expect(after.pool.next).toBe(1);
     expect(after.pool.order).toEqual(s.pool.order);
   });
