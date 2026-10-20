@@ -267,6 +267,16 @@ export const CITES = {
   'bsb-hebrews-6-6': { src: 'bsb', loc: 'Hebrews 6:6' },
   'bsb-hebrews-6-9': { src: 'bsb', loc: 'Hebrews 6:9' },
   'bsb-1-john-2-19': { src: 'bsb', loc: '1 John 2:19' },
+  // Wayside question P01, the fatalism card (Phase 5). WCF 3.1 and Dort III/IV.16 are the two quotations; the
+  // verse block is Philippians 2:13, and Philippians 2:12 is a reference. Acts 27 stays with the providence card.
+  'wcf-3.1-will': { src: 'wcf', loc: '3.1', quote: 'nor is violence offered to the will of the creatures' },
+  'dort-III/IV.16-blocks': { src: 'dort', loc: 'III/IV.16', quote: 'does not treat men as senseless stocks and blocks' },
+  'bsb-philippians-2-12': { src: 'bsb', loc: 'Philippians 2:12' },
+  'bsb-philippians-2-13': {
+    src: 'bsb',
+    loc: 'Philippians 2:13',
+    quote: 'For it is God who works in you to will and to act on behalf of His good purpose.',
+  },
 };
 
 // The text shown for one citation, for example "WCF 5.3" or "Acts 27:31 (BSB)". Never typed by hand on a card.
@@ -1171,7 +1181,67 @@ export const QUESTIONS = {
 };
 
 // The question pool (Phase 5, D-02 to D-04): pool cards are dealt in this order on the question spaces, the core
-// set first and the fatalism question at index 0. It stays empty until plan 05-06 writes the first card, which
-// D-02 allows only after the line-up sheet (plan 05-02) is approved.
-export const POOL = [];
+// set first and the fatalism question at index 0. Plan 05-06 wrote the first card, after the line-up sheet
+// (plan 05-02) was approved (D-02). A pool card is always plain-voiced, carries no comparison block and has a
+// quiz of three options: the right answer first, then two wrong ones (an error with a label, or a tradition).
+export const POOL = [
+  {
+    id: 'pool.fatalism',
+    voice: 'plain',
+    tone: 'wry',
+    question: "Isn't Calvinism just fatalism?",
+    quip: 'A fatalist says why bother. The Confession says God planned the bother, too.',
+    answer:
+      "No. Fatalism says what will be will be, whatever anyone does. The Reformed confessions say God's plan includes our real choices and the means he uses, and he never forces the will, so our choices matter because God uses them.",
+    deeper: {
+      body: [
+        [
+          'The Westminster Confession says that God ordained whatever comes to pass. Then it rules out the fatalist reading. God is not the author of sin, ',
+          { quote: 'wcf-3.1-will' },
+          '. The Confession adds that the liberty or contingency of second causes is not taken away, but established. Second causes are the real people and things that make events happen.',
+        ],
+        [
+          'God plans the means as well as the end. The Confession says he appointed the elect to glory and also ordained everything that leads there ',
+          { cite: 'wcf-3.6' },
+          '. By the same providence he arranges each event to happen according to the kind of cause involved, whether necessarily, freely, or contingently ',
+          { cite: 'wcf-5.2' },
+          '.',
+        ],
+        [
+          'On the will itself, the Confession says God gave it a natural liberty that is not forced ',
+          { cite: 'wcf-9.1' },
+          '. The Canons of Dort say the same about the grace that makes a sinner new. The grace of regeneration, which means new birth, ',
+          { quote: 'dort-III/IV.16-blocks' },
+          ', and it does not take away the will. It heals and bends it, sweetly and powerfully.',
+        ],
+        [
+          'Scripture holds both together. Paul tells the Philippians to continue working out their salvation with fear and trembling ',
+          { cite: 'bsb-philippians-2-12' },
+          '. In the very next verse, shown below, he gives the reason: God is the one at work in them, to will and to act.',
+        ],
+      ],
+      verse: 'bsb-philippians-2-13',
+      discuss: 'A farmer plants seed and trusts God for the harvest. Why does planting still matter?',
+    },
+    compare: null,
+    exceptions: {},
+    quiz: {
+      options: [
+        { text: "No. God's plan includes our real choices and the means he uses." },
+        {
+          text: 'Yes. If God has planned everything, nothing you do changes anything.',
+          kind: 'error',
+          label: 'Fatalism',
+          note: ['Fatalism leaves out the means and the will. God ordains the road as well as the end ', { cite: 'wcf-3.6' }, ', and the will he gave us is neither forced nor fixed by necessity ', { cite: 'wcf-9.1' }, '.'],
+        },
+        {
+          text: 'No. God plans everything, so he makes people sin against their will.',
+          kind: 'error',
+          label: 'Author of sin',
+          note: ['The Confession rules this out. God ordained whatever comes to pass, yet he is not the author of sin, and no violence is done to the will ', { cite: 'wcf-3.1' }, '.'],
+        },
+      ],
+    },
+  },
+];
 export const POOL_CORE = 4;

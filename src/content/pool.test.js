@@ -34,7 +34,7 @@ import {
 // further down are test-local clones: no fake record is ever added to QUESTIONS or POOL.
 
 // Each pool id written so far, in POOL order. Later plans append each id as they write the card.
-export const POOL_IDS = [];
+export const POOL_IDS = ['pool.fatalism'];
 
 // The fixed spaces whose card must carry a quiz. Plans 05-12 and 05-13 grow this until all 18 are listed.
 export const QUIZ_READY = [];
@@ -133,7 +133,7 @@ describe('a clean pool record with a quiz passes every gate a Phase 4 card passe
 
   for (const [id, check] of Object.entries(VERIFY_CHECKS)) {
     it(`${id} ${check.name} finds nothing wrong with a context whose pool holds the clone`, () => {
-      expect(check(ctxFor([poolClone()]))).toEqual([]);
+      expect(check(ctxFor([...POOL, poolClone()]))).toEqual([]);
     });
   }
 

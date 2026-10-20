@@ -443,8 +443,12 @@ describe('negative controls: every check fails on the mistake it exists to catch
     expect(sectionOffenders(doctor((x) => (x.extracts = {}))).length).toBeGreaterThan(0);
     const noCites = doctor((x) => (x.cites = {}));
     for (const check of [registryOffenders, sectionOffenders, quoteOffenders]) expect(check(noCites).length, check.name).toBeGreaterThan(0);
-    expect(segmentOffenders(doctor((x) => (x.questions = {}))).length).toBeGreaterThan(0);
-    expect(verseOffenders(doctor((x) => (x.questions = {}))).length).toBeGreaterThan(0);
+    const noCards = doctor((x) => {
+      x.questions = {};
+      x.pool = [];
+    });
+    expect(segmentOffenders(noCards).length).toBeGreaterThan(0);
+    expect(verseOffenders(noCards).length).toBeGreaterThan(0);
   });
 
   it('V8 reports a quote longer than 40 words but exempts the verse block', () => {
@@ -473,7 +477,11 @@ describe('negative controls: every check fails on the mistake it exists to catch
   it('V9 cannot pass by reading nothing (Edge QST-10 empty)', () => {
     const c = doctor((x) => (x.questions[999] = {}));
     expect(names(misattributionOffenders(c), 'card 999')).toBe(true);
-    expect(misattributionOffenders(doctor((x) => (x.questions = {}))).length).toBeGreaterThan(0);
+    const noCards = doctor((x) => {
+      x.questions = {};
+      x.pool = [];
+    });
+    expect(misattributionOffenders(noCards).length).toBeGreaterThan(0);
   });
 });
 
@@ -504,7 +512,7 @@ describe('negative controls: V6, V7 and V9 read a pool record, its quiz notes an
   const withPool = (edit, cites = CITES) => {
     const card = quizClone();
     edit(card);
-    return { ...ctx, cites, pool: [card] };
+    return { ...ctx, cites, pool: [...POOL, card] };
   };
   const text = (list) => list.join('\n');
 
