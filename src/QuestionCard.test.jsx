@@ -2,9 +2,29 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { renderToString } from 'react-dom/server';
-import QuestionCard, { QuestionView, cardState, continueTurn } from './QuestionCard.jsx';
+import QuestionCard, { QuestionView, cardState, continueTurn, quizReady } from './QuestionCard.jsx';
 import { QUESTIONS, CITES, citeLabel } from './content/questions.js';
-import { QUESTION_UI } from './content/copy.js';
+import { QUESTION_UI, QUIZ_UI, WAYSIDE, SPACE_TEXT } from './content/copy.js';
+
+// The quiz options every test-local record in this file carries: authored index 0 is right, then an error named
+// 'Fatalism' and a position the Arminians hold. They are test data, not content.
+const { LOCAL_QUIZ } = vi.hoisted(() => ({
+  LOCAL_QUIZ: {
+    options: [
+      { text: 'God ordains the means as well as the end.' },
+      { text: 'Nothing we do matters.', kind: 'error', label: 'Fatalism', note: ['Scripture ties the end to the means. ', { cite: 'wcf-3.6' }] },
+      { text: 'God only foresaw who would believe.', kind: 'tradition', tradition: 'arminian', note: ['This is what Arminians teach. ', { cite: 'remon-4' }] },
+    ],
+  },
+}));
+
+// A copy of the content module for this file only: one extra space record (9999) and one pool record, both with a
+// quiz, so the default shell can be rendered through its real record lookup. The real QUESTIONS and POOL are untouched.
+vi.mock('./content/questions.js', async (importOriginal) => {
+  const m = await importOriginal();
+  const local = (question) => ({ ...structuredClone(m.QUESTIONS[103]), question, quiz: structuredClone(LOCAL_QUIZ) });
+  return { ...m, QUESTIONS: { ...m.QUESTIONS, 9999: local('A local space question?') }, POOL: [local('A local pool question?')] };
+});
 
 // Render tests for the question card (QST-05, QST-07, QST-09). The view is pure, so every state renders from
 // props alone under renderToString in the node environment; there is no jsdom.
@@ -319,5 +339,429 @@ describe('the card source (T-04-02, UI-SPEC)', () => {
     expect(/overflowWrap:\s*['"]break-word['"]/.test(card)).toBe(true);
     expect(view({ revealed: true, deeperOpen: true })).toContain('overflow-wrap:break-word');
     expect(/textOverflow|text-overflow|lineClamp|line-clamp|ellipsis|transition|animation/i.test(card)).toBe(false);
+  });
+});
+
+// ─── Phase 5: the quiz views and the pool card header ───
+
+const quizCard = (over = {}) => ({ ...structuredClone(CARD), quiz: structuredClone(LOCAL_QUIZ), ...over });
+const OPT = LOCAL_QUIZ.options;
+// Displayed order [2, 0, 1]: A is the Arminian position, B is the right answer, C is the error.
+const ORDER = [2, 0, 1];
+const QCARD = quizCard();
+const Q = { card: QCARD, quiz: true, order: ORDER };
+const count = (html, needle) => html.split(needle).length - 1;
+const at = (html, needle) => {
+  const i = html.indexOf(needle);
+  expect(i, needle).toBeGreaterThan(-1);
+  return i;
+};
+
+// Every element of a given type in a React element tree, found without rendering (QuestionView holds no hooks).
+function elements(node, type, out = []) {
+  if (Array.isArray(node)) node.forEach((n) => elements(n, type, out));
+  else if (node && typeof node === 'object' && node.props) {
+    if (node.type === type) out.push(node);
+    elements(node.props.children, type, out);
+  }
+  return out;
+}
+
+describe('quizReady and cardState (QUIZ-02)', () => {
+  it('quizReady wants exactly three options, each with some text', () => {
+    expect(quizReady(QCARD)).toBe(true);
+    expect(quizReady(CARD)).toBe(false);
+    expect(quizReady(undefined)).toBe(false);
+    expect(quizReady(null)).toBe(false);
+    expect(quizReady({ quiz: {} })).toBe(false);
+    expect(quizReady({ quiz: { options: OPT.slice(0, 2) } })).toBe(false);
+    expect(quizReady({ quiz: { options: [...OPT, OPT[0]] } })).toBe(false);
+    expect(quizReady({ quiz: { options: [OPT[0], OPT[1], { text: '' }] } })).toBe(false);
+    expect(quizReady({ quiz: { options: [OPT[0], OPT[1], null] } })).toBe(false);
+    expect(quizReady({ quiz: { options: [OPT[0], OPT[1], {}] } })).toBe(false);
+  });
+
+  it('cardState adds pick, and the reveal reuses revealed and deeper', () => {
+    expect(cardState({ again: false, revealed: false, deeperOpen: false, quiz: true, result: null })).toBe('pick');
+    expect(cardState({ again: false, revealed: false, deeperOpen: false, quiz: true, result: 'wrong' })).toBe('revealed');
+    expect(cardState({ again: false, revealed: false, deeperOpen: true, quiz: true, result: 'pass' })).toBe('deeper');
+    expect(cardState({ again: false, revealed: false, deeperOpen: false })).toBe('first');
+    expect(cardState({ again: false, revealed: false, deeperOpen: false, quiz: false, result: 'wrong' })).toBe('first');
+  });
+});
+
+describe('quiz views (QUIZ-02, QUIZ-03)', () => {
+  it('pick: three lettered options in the stored order, the prompt and Pass; no quip, no answer, no Continue', () => {
+    const html = decoded(view(Q));
+    expect(html).toContain('data-card-state="pick"');
+    expect(html).toContain('data-question-kind="fixed"');
+    expect(html).not.toContain('data-quiz-result');
+    expect(html).toContain(QUIZ_UI.prompt);
+    expect(html).toContain('role="group"');
+    expect(html).toContain('aria-labelledby="q-prompt-103"');
+    expect(html).toContain('id="q-prompt-103"');
+    const regions = ['>' + QUIZ_UI.letters[0] + '<', OPT[2].text, '>' + QUIZ_UI.letters[1] + '<', OPT[0].text, '>' + QUIZ_UI.letters[2] + '<', OPT[1].text, '>' + QUIZ_UI.pass + '<'];
+    const idx = regions.map((r) => at(html, r));
+    for (let i = 1; i < idx.length; i++) expect(idx[i], regions[i]).toBeGreaterThan(idx[i - 1]);
+    expect(at(html, QCARD.question)).toBeLessThan(at(html, QUIZ_UI.prompt));
+    expect(count(html, '<button')).toBe(4);
+    expect(html).not.toContain(QCARD.quip);
+    expect(html).not.toContain(QCARD.answer);
+    expect(html).not.toContain('>' + QUESTION_UI.continue + '<');
+    expect(html).not.toContain('>' + QUESTION_UI.showAnswer + '<');
+    expect(html).not.toContain(QUESTION_UI.goDeeper);
+    expect(html).not.toContain('aria-controls');
+    expect(html).not.toContain('<li');
+  });
+
+  it('pick never shows the Correct answer words, a heading or a Your pick tag', () => {
+    const text = plain(view(Q));
+    [QUIZ_UI.correct, QUIZ_UI.yourPick, QUIZ_UI.notReformed, 'Fatalism', ...Object.values(QUIZ_UI.result)].forEach((s) => expect(text, s).not.toContain(s));
+    expect(view(Q)).not.toContain('<svg');
+  });
+
+  it('pick on a trap shows the trap line between the question and the prompt, and still offers the options', () => {
+    const html = decoded(view({ ...Q, at: 35, trapped: true }));
+    const line = QUIZ_UI.trapped[35];
+    expect(at(html, QCARD.question)).toBeLessThan(at(html, line));
+    expect(at(html, line)).toBeLessThan(at(html, QUIZ_UI.prompt));
+    expect(count(html, '<button')).toBe(4);
+    expect(html).toContain('Slough of Despond');
+    [65, 98].forEach((n) => expect(decoded(view({ ...Q, at: n, trapped: true })), 'space ' + n).toContain(QUIZ_UI.trapped[n]));
+    expect(decoded(view({ ...Q, at: 35, trapped: false }))).not.toContain(line);
+    expect(decoded(view({ ...Q }))).not.toContain(line);
+  });
+
+  it('pick on a shortcut space shows no continue note and no Continue, and the note comes back with Continue after the reveal', () => {
+    const pick = decoded(view({ ...Q, at: 48, shortcut: true }));
+    expect(pick).toContain('data-card-state="pick"');
+    expect(pick).not.toContain(QUESTION_UI.shortcutNote);
+    const done = decoded(view({ ...Q, at: 48, shortcut: true, pick: 1, result: 'correct' }));
+    expect(at(done, QUESTION_UI.shortcutNote)).toBeLessThan(at(done, '>' + QUESTION_UI.continue + '<'));
+  });
+
+  it('reveal correct: the check icon, Correct answer and the quip in the right block, Your pick once', () => {
+    const html = decoded(view({ ...Q, pick: 1, result: 'correct' }));
+    expect(html).toContain('data-card-state="revealed"');
+    expect(html).toContain('data-quiz-result="correct"');
+    expect(html).toContain('>' + QUIZ_UI.result.correct + '<');
+    expect(count(html, '<li')).toBe(3);
+    expect(count(html, '<svg')).toBe(1);
+    expect(html).toContain('aria-hidden="true"');
+    expect(count(html, QUIZ_UI.correct)).toBe(1);
+    expect(count(html, QUIZ_UI.yourPick)).toBe(1);
+    expect(at(html, OPT[0].text)).toBeLessThan(at(html, QUIZ_UI.correct));
+    expect(at(html, QUIZ_UI.correct)).toBeLessThan(at(html, QUIZ_UI.yourPick));
+    expect(at(html, QUIZ_UI.yourPick)).toBeLessThan(at(html, QCARD.quip));
+    expect(at(html, QCARD.quip)).toBeLessThan(at(html, OPT[1].text));
+    expect(count(html, QCARD.quip)).toBe(1);
+    expect(html).toContain('border:2px solid #daa520');
+    expect(count(html, 'border:2px solid #daa520')).toBe(1);
+    expect(html).toContain(QCARD.answer);
+    expect(html).toContain('>' + QUESTION_UI.goDeeper + '<');
+    expect(html).toContain('>' + QUESTION_UI.continue + '<');
+    expect(html).not.toContain('>' + QUIZ_UI.pass + '<');
+    expect(html).not.toContain('role="group"');
+  });
+
+  it('reveal correct has no wrong-heading row on the correct block', () => {
+    const html = decoded(view({ ...Q, pick: 1, result: 'correct' }));
+    const rightBlock = html.slice(at(html, OPT[0].text), at(html, OPT[1].text));
+    expect(rightBlock).not.toContain(QUIZ_UI.notReformed);
+    expect(rightBlock).not.toContain('Fatalism');
+  });
+
+  it('reveal wrong: the error heading and its note with the parenthesized citation, Your pick on the wrong block', () => {
+    const html = decoded(view({ ...Q, pick: 2, result: 'wrong' }));
+    expect(html).toContain('data-quiz-result="wrong"');
+    expect(html).toContain('>' + QUIZ_UI.result.wrong + '<');
+    expect(count(html, QUIZ_UI.yourPick)).toBe(1);
+    expect(at(html, OPT[1].text)).toBeLessThan(at(html, QUIZ_UI.yourPick));
+    expect(at(html, QUIZ_UI.yourPick)).toBeLessThan(at(html, 'Fatalism'));
+    expect(at(html, 'Fatalism')).toBeLessThan(at(html, 'Scripture ties the end to the means. '));
+    expect(plain(html)).toContain('Scripture ties the end to the means. (' + citeLabel('wcf-3.6') + ')');
+    expect(count(html, QUIZ_UI.correct)).toBe(1);
+    expect(plain(html)).not.toContain('()');
+  });
+
+  it('reveal of a tradition option: Not the Reformed answer, with the tag ahead of it when it was picked', () => {
+    const html = decoded(view({ ...Q, pick: 0, result: 'wrong' }));
+    expect(count(html, QUIZ_UI.notReformed)).toBe(1);
+    expect(at(html, OPT[2].text)).toBeLessThan(at(html, QUIZ_UI.yourPick));
+    expect(at(html, QUIZ_UI.yourPick)).toBeLessThan(at(html, QUIZ_UI.notReformed));
+    expect(plain(html)).toContain('This is what Arminians teach. (' + citeLabel('remon-4') + ')');
+    const noPick = decoded(view({ ...Q, pick: 2, result: 'wrong' }));
+    expect(count(noPick, QUIZ_UI.notReformed)).toBe(1);
+  });
+
+  it('reveal after Pass: no Your pick, three blocks, the pass result line and the plain answer', () => {
+    const html = decoded(view({ ...Q, pick: 'pass', result: 'pass' }));
+    expect(html).toContain('data-quiz-result="pass"');
+    expect(html).toContain('>' + QUIZ_UI.result.pass + '<');
+    expect(html).not.toContain(QUIZ_UI.yourPick);
+    expect(count(html, '<li')).toBe(3);
+    expect(html).toContain(QCARD.answer);
+    expect(html).toContain('>' + QUESTION_UI.goDeeper + '<');
+  });
+
+  it('the reveal keeps the pick order and the letters, and runs result line, blocks, answer, toggle, Continue', () => {
+    const html = decoded(view({ ...Q, pick: 0, result: 'wrong' }));
+    const regions = [QCARD.question, QUIZ_UI.result.wrong, '>A<', OPT[2].text, '>B<', OPT[0].text, '>C<', OPT[1].text, QCARD.answer, '>' + QUESTION_UI.goDeeper + '<', '>' + QUESTION_UI.continue + '<'];
+    const idx = regions.map((r) => at(html, r));
+    for (let i = 1; i < idx.length; i++) expect(idx[i], regions[i]).toBeGreaterThan(idx[i - 1]);
+    expect(at(html, QUIZ_UI.result.wrong)).toBeLessThan(at(html, '>A<'));
+  });
+
+  it('the result line takes focus through its ref and the answer paragraph does not carry the result ref', () => {
+    const tree = QuestionView({ ...BASE, ...Q, pick: 1, result: 'correct', resultRef: { current: null } });
+    const focusable = elements(tree, 'p').filter((p) => p.props.tabIndex === -1);
+    expect(focusable).toHaveLength(2);
+    expect(focusable[0].props.ref ?? focusable[0].ref).toBeTruthy();
+    expect(focusable[0].props.children).toBe(QUIZ_UI.result.correct);
+  });
+
+  it('reveal with Go deeper open: the panel in Phase 4 order, the toggle reads Show less, state deeper', () => {
+    const html = decoded(view({ ...Q, pick: 1, result: 'correct', deeperOpen: true }));
+    expect(html).toContain('data-card-state="deeper"');
+    expect(html).toContain('>' + QUESTION_UI.showLess + '<');
+    expect(html).toContain('aria-expanded="true"');
+    expect(html).toContain('id="q-deeper-103"');
+    expect(at(html, QCARD.answer)).toBeLessThan(at(html, '>' + QUESTION_UI.showLess + '<'));
+    expect(at(html, '>' + QUESTION_UI.showLess + '<')).toBeLessThan(at(html, QUESTION_UI.talkItOver));
+    expect(at(html, QUESTION_UI.talkItOver)).toBeLessThan(at(html, '>' + QUESTION_UI.continue + '<'));
+    expect(count(html, '<li')).toBe(3);
+    const afterPass = decoded(view({ ...Q, pick: 'pass', result: 'pass', deeperOpen: true }));
+    expect(afterPass).toContain('data-card-state="deeper"');
+    expect(afterPass).toContain(QUESTION_UI.talkItOver);
+  });
+
+  it('a record with fewer than three options renders the Phase 4 first view, with Continue', () => {
+    const two = quizCard({ quiz: { options: OPT.slice(0, 2) } });
+    const html = view({ card: two, quiz: true, order: [1, 0] });
+    expect(html).toBe(view({ card: two, quiz: false }));
+    const text = decoded(html);
+    expect(text).toContain('data-card-state="first"');
+    expect(text).toContain('>' + QUESTION_UI.showAnswer + '<');
+    expect(text).toContain('>' + QUESTION_UI.continue + '<');
+    expect(text).not.toContain('role="group"');
+    expect(text).not.toContain(QUIZ_UI.pass);
+  });
+
+  it('quiz on with no quiz in the record, or a bad order, renders the Phase 4 first view', () => {
+    expect(view({ quiz: true, order: ORDER })).toBe(view());
+    expect(view({ ...Q, order: null })).toBe(view({ card: QCARD }));
+    expect(view({ ...Q, order: [0, 1] })).toBe(view({ card: QCARD }));
+    expect(view({ ...Q, order: [0, 0, 1] })).toBe(view({ card: QCARD }));
+    expect(decoded(view({ ...Q, order: null }))).toContain('data-card-state="first"');
+  });
+
+  it('a repeat landing with quiz on equals the Phase 4 repeat view byte for byte', () => {
+    expect(view({ ...Q, again: true })).toBe(view({ card: QCARD, again: true }));
+    expect(view({ ...Q, again: true, pick: 1, result: 'correct' })).toBe(view({ card: QCARD, again: true }));
+    expect(decoded(view({ ...Q, again: true }))).toContain('data-card-state="again"');
+    expect(decoded(view({ ...Q, again: true }))).not.toContain('role="group"');
+    expect(decoded(view({ ...Q, again: true, revealed: true }))).toBe(decoded(view({ card: QCARD, again: true, revealed: true })));
+  });
+
+  it('quiz off renders the Phase 4 card for card 103, whatever the quiz props say', () => {
+    const states = [{}, { revealed: true }, { revealed: true, deeperOpen: true }, { again: true }];
+    states.forEach((over) => {
+      const off = view({ ...over, quiz: false, order: ORDER, pick: 1, result: 'correct', trapped: true });
+      expect(off).toBe(view(over));
+      const html = decoded(off);
+      expect(html).not.toContain('role="group"');
+      expect(html).not.toContain('data-quiz-result');
+      expect(html).not.toContain(QUIZ_UI.pass);
+      expect(html).not.toContain(QUIZ_UI.prompt);
+    });
+  });
+
+  it('every quiz state has exactly three options or three blocks, and exactly one way forward', () => {
+    const pick = decoded(view(Q));
+    expect(count(pick, '<li')).toBe(0);
+    expect(count(pick, '>' + QUIZ_UI.pass + '<')).toBe(1);
+    [
+      { pick: 0, result: 'wrong' },
+      { pick: 1, result: 'correct' },
+      { pick: 'pass', result: 'pass' },
+      { pick: 1, result: 'correct', deeperOpen: true },
+    ].forEach((over) => {
+      const html = decoded(view({ ...Q, ...over }));
+      expect(count(html, '<li')).toBe(3);
+      expect(count(html, '>' + QUESTION_UI.continue + '<')).toBe(1);
+    });
+  });
+
+  it('long option text and long notes wrap in every state and are never cut off', () => {
+    const long = 'word '.repeat(80).trim();
+    const card = quizCard({ quiz: { options: [{ text: long + ' right' }, { text: long + ' error', kind: 'error', label: 'A very long heading ' + long, note: [long + ' note '] }, { text: long + ' other', kind: 'tradition', note: [long + ' tradition '] }] } });
+    const props = { card, quiz: true, order: ORDER, trapped: true, at: 35 };
+    [{}, { pick: 2, result: 'wrong' }, { pick: 'pass', result: 'pass' }].forEach((over) => {
+      const html = decoded(view({ ...props, ...over }));
+      expect(html).toContain(long + ' right');
+      expect(html).toContain('overflow-wrap:break-word');
+      expect(/text-overflow|line-clamp|ellipsis|white-space:nowrap/i.test(html)).toBe(false);
+    });
+    expect(decoded(view({ ...props, pick: 2, result: 'wrong' }))).toContain('A very long heading ' + long);
+  });
+
+  it('renders the same text on every render of the same props, so a double render or a replay shows the same order', () => {
+    const props = { ...Q, pick: 1, result: 'correct' };
+    expect(view(props)).toBe(view(props));
+    expect(view(Q)).toBe(view({ ...Q }));
+    const a = plain(view({ ...Q, pick: 1, result: 'correct' }));
+    const b = plain(view({ ...Q, pick: 0, result: 'wrong' }));
+    const texts = [OPT[2].text, OPT[0].text, OPT[1].text];
+    [a, b].forEach((t) => {
+      const idx = texts.map((x) => t.indexOf(x));
+      expect(idx).toEqual([...idx].sort((p, q) => p - q));
+    });
+  });
+
+  it('a tap on option i sends i, and Pass sends pass; no element is a link', () => {
+    const calls = [];
+    const tree = QuestionView({ ...BASE, ...Q, onAnswer: (p) => calls.push(p) });
+    const buttons = elements(tree, 'button');
+    expect(buttons).toHaveLength(4);
+    buttons.forEach((b) => b.props.onClick());
+    expect(calls).toEqual([0, 1, 2, 'pass']);
+    const html = view(Q);
+    expect(/<a[\s>]/.test(html)).toBe(false);
+    expect(html).not.toContain('href');
+  });
+
+  it('the pick view lists no quiz option as a link or a disabled control', () => {
+    const html = view(Q);
+    expect(html).not.toContain('disabled');
+    expect(count(html, 'type="button"')).toBe(4);
+  });
+});
+
+describe('pool card header (D-06)', () => {
+  const poolView = (over = {}) => view({ kind: 'pool', card: structuredClone(CARD), ...over });
+
+  it('shows the shared name as the heading, a gold ? icon and no space icon or name', () => {
+    const html = decoded(poolView());
+    expect(html).toContain('data-question-kind="pool"');
+    expect(html).toMatch(/<h2[^>]*id="q-title-103"[^>]*>A Wayside Question<\/h2>/);
+    expect(html).toContain(WAYSIDE.name);
+    expect(html).toMatch(/<span aria-hidden="true"[^>]*color:#daa520[^>]*>\?<\/span>/);
+    expect(html).not.toContain(SPACE_TEXT.landmark[103].icon);
+    expect(html).not.toContain('Sea of Providence');
+    expect(html).toContain(QUESTION_UI.frame);
+    expect(html).toContain(CARD.question);
+    expect(html).toContain('data-card-state="first"');
+  });
+
+  it('with no record it shows the shared name and Continue only', () => {
+    const html = decoded(view({ kind: 'pool', card: undefined }));
+    expect(html).toContain('data-question-kind="pool"');
+    expect(html).toContain('>' + WAYSIDE.name + '<');
+    expect(html).toContain('>' + QUESTION_UI.continue + '<');
+    expect(html).not.toContain(QUESTION_UI.frame);
+    expect(html).not.toContain(QUESTION_UI.showAnswer);
+    expect(html).not.toContain('<h3');
+  });
+
+  it('with kind omitted it is a fixed card with its own icon and name, no ? and no shared name', () => {
+    const html = decoded(view());
+    expect(html).toContain('data-question-kind="fixed"');
+    expect(html).toContain('Sea of Providence');
+    expect(html).toContain(SPACE_TEXT.landmark[103].icon);
+    expect(html).not.toMatch(/>\?</);
+    expect(html).not.toContain(WAYSIDE.name);
+  });
+
+  it('a pool card opens in the quiz pick state under the same header', () => {
+    const html = decoded(view({ kind: 'pool', ...Q }));
+    expect(html).toContain('data-card-state="pick"');
+    expect(html).toContain('data-question-kind="pool"');
+    expect(html).toContain('>' + WAYSIDE.name + '<');
+    expect(html).toContain(QUIZ_UI.prompt);
+    expect(html).not.toContain('Sea of Providence');
+  });
+
+  it('a pool card reveals like any card without a quiz', () => {
+    expect(decoded(poolView({ revealed: true }))).toContain('data-card-state="revealed"');
+  });
+});
+
+describe('the default shell with quiz records (QUIZ-02, D-06)', () => {
+  const shell = (question, extra = {}) => decoded(renderToString(<QuestionCard question={question} onContinue={NOOP} onNext={NOOP} {...extra} />));
+  const rec = { qn: 1, at: 9999, kind: 'fixed', pid: null, again: false, to: null, quiz: true, order: ORDER, pick: null, result: null, trapped: false };
+
+  it('a fixed record with a quiz opens the dialog in the pick state with the question kind hook', () => {
+    const html = shell(rec);
+    expect(html).toMatch(/<dialog[^>]*data-card-state="pick"/);
+    expect(html).toMatch(/<dialog[^>]*data-question-kind="fixed"/);
+    expect(html).not.toMatch(/<dialog[^>]*data-quiz-result/);
+    expect(html).toContain('A local space question?');
+    expect(html).toContain(QUIZ_UI.prompt);
+    expect(count(html, '<button')).toBe(4);
+  });
+
+  it('after the answer the dialog and the card both carry data-quiz-result', () => {
+    const html = shell({ ...rec, pick: 0, result: 'wrong' });
+    expect(html).toMatch(/<dialog[^>]*data-card-state="revealed"/);
+    expect(html).toMatch(/<dialog[^>]*data-quiz-result="wrong"/);
+    expect(count(html, 'data-quiz-result="wrong"')).toBe(2);
+    expect(html).toContain('>' + QUIZ_UI.result.wrong + '<');
+  });
+
+  it('a pool record reads POOL[pid]: the shared name, the ? icon and the pool pick state', () => {
+    const html = shell({ ...rec, at: 5, kind: 'pool', pid: 0 });
+    expect(html).toMatch(/<dialog[^>]*data-question-kind="pool"/);
+    expect(html).toMatch(/<dialog[^>]*data-card-state="pick"/);
+    expect(html).toContain('A local pool question?');
+    expect(html).toContain('>' + WAYSIDE.name + '<');
+    expect(html).toMatch(/<span aria-hidden="true"[^>]*>\?<\/span>/);
+  });
+
+  it('a pool record with no card at its pid shows the shared name and Continue only', () => {
+    const html = shell({ ...rec, at: 5, kind: 'pool', pid: 77, quiz: false, order: null });
+    expect(html).toMatch(/<dialog[^>]*data-question-kind="pool"/);
+    expect(html).toContain('>' + WAYSIDE.name + '<');
+    expect(html).toContain('>' + QUESTION_UI.continue + '<');
+    expect(html).not.toContain(QUESTION_UI.frame);
+  });
+
+  it('a quiz record whose card has no quiz, or a record with quiz false, renders the Phase 4 first state', () => {
+    expect(shell({ ...rec, at: 103 })).toMatch(/<dialog[^>]*data-card-state="first"/);
+    expect(shell({ ...rec, quiz: false, order: null })).toMatch(/<dialog[^>]*data-card-state="first"/);
+    expect(shell({ ...rec, at: 103 })).toContain('>' + QUESTION_UI.continue + '<');
+  });
+
+  it('a repeat record with quiz false opens the Phase 4 repeat state even though the card has a quiz', () => {
+    expect(shell({ ...rec, again: true, quiz: false, order: null })).toMatch(/<dialog[^>]*data-card-state="again"/);
+  });
+
+  it('a record from the earlier shape, without quiz fields, still renders the Phase 4 card', () => {
+    expect(shell({ at: 103, again: false, to: null })).toMatch(/<dialog[^>]*data-card-state="first"/);
+    expect(shell({ at: 103, again: false, to: null })).toMatch(/<dialog[^>]*data-question-kind="fixed"/);
+  });
+});
+
+describe('the card source holds no timer, clock, score or penalty (QUIZ-02, QUIZ-05, Pitfall 12)', () => {
+  const card = read('./QuestionCard.jsx');
+
+  it('has no repeating timer, no clock read and exactly one timeout, the 0 ms focus restore', () => {
+    expect(/setInterval|requestAnimationFrame|Date\.now|new Date|performance\.now/.test(card)).toBe(false);
+    expect(card.match(/setTimeout\(/g)).toHaveLength(1);
+    expect(/setTimeout\([^;]*,\s*0\)/.test(card)).toBe(true);
+  });
+
+  it('keeps no score, tally or countdown', () => {
+    expect(/countdown|score|tally|penalt/i.test(card)).toBe(false);
+  });
+
+  it('reads every quiz label through QUIZ_UI and holds no raw HTML sink', () => {
+    expect(card).toContain('QUIZ_UI.');
+    expect(card).not.toContain('dangerouslySetInnerHTML');
+    expect(card).toContain('POOL[question.pid]');
+  });
+
+  it('never uses outline none on a button, in any rendered state', () => {
+    [Q, { ...Q, pick: 1, result: 'correct' }, { ...Q, pick: 'pass', result: 'pass' }, {}].forEach((over) => expect(/<button[^>]*outline/.test(view(over))).toBe(false));
+    expect(card.match(/outline:\s*'none'/g)).toHaveLength(3);
   });
 });

@@ -3,7 +3,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { COLORS, NAMED_IDX, DOT_IDX, SHORTCUT_IDX, LANDMARK_IDX, QUESTION_IDX, SPACES } from '../game/board.js';
 import * as copy from './copy.js';
-import { PLAYER_NAMES, SPACE_TEXT, FLAVORS, CARD, BOARD, SETUP, UPDATE, INSTALL, PLAY, END, QUESTION_UI, WAYSIDE, ANCHORS, narrate, cardLabel } from './copy.js';
+import { PLAYER_NAMES, SPACE_TEXT, FLAVORS, CARD, BOARD, SETUP, UPDATE, INSTALL, PLAY, END, QUESTION_UI, QUIZ_UI, WAYSIDE, ANCHORS, narrate, cardLabel } from './copy.js';
 import { QUESTIONS } from './questions.js';
 import { BANNED_PHRASES, OLD_PLAYER_NAMES, STATUS_WORDS, normalize } from '../test-utils/bannedPhrases.js';
 
@@ -384,6 +384,13 @@ function questionUiStrings() {
   return out;
 }
 
+// Every string in QUIZ_UI, including the three letters, the trapped lines and the three result lines.
+function quizUiStrings() {
+  const out = [];
+  collect(QUIZ_UI, out);
+  return out;
+}
+
 describe('typography of new and rewritten lines', () => {
   const BAD = /[\u2014\u2013\u2018\u2019\u201C\u201D]/;
   const rewritten = () => {
@@ -411,6 +418,7 @@ describe('typography of new and rewritten lines', () => {
       ...PLAYER_NAMES,
       ...SETUP.tulip.flatMap((r) => [r.name, r.gloss]),
       ...questionUiStrings(),
+      ...quizUiStrings(),
     ];
     Object.values(ANCHORS).forEach((a) => out.push(a.why, ...a.anchors));
     return out;
@@ -528,5 +536,74 @@ describe('the wayside narration (D-05 to D-07)', () => {
     expect(WAYSIDE.restMsg('Hopeful')).toBe('Hopeful stops at a wayside space. A quiet stretch of road. Rest a moment.');
     expect(WAYSIDE.restLog).toBe('A quiet stretch of road. Rest a moment.');
     expect(WAYSIDE.landLog('Hopeful')).toBe('Hopeful: A Wayside Question');
+  });
+});
+
+// ─── The quiz labels (Phase 5, QUIZ-01 to QUIZ-05) ───
+
+describe('QUIZ_UI holds the UI-SPEC wording', () => {
+  it('is exactly the Copywriting Contract strings', () => {
+    expect(QUIZ_UI).toEqual({
+      switchLabel: 'Quiz mode',
+      on: 'On',
+      off: 'Off',
+      helper: 'Pick one of three answers before the answer is shown. Talk it over if you like; the pilgrim whose turn it is makes the call. A right answer moves your pilgrim 2 plain spaces ahead. A wrong answer or Pass has no penalty.',
+      prompt: 'Which would Reformed Christians say?',
+      letters: ['A', 'B', 'C'],
+      pass: 'Pass and show the answer',
+      trapped: {
+        35: 'No bonus from the Slough, but give it a try.',
+        65: 'No bonus from the Dark Night, but give it a try.',
+        98: 'No bonus from the Valley, but give it a try.',
+      },
+      result: { correct: 'Correct.', wrong: 'Not this time. No penalty.', pass: 'Passed. No penalty.' },
+      correct: 'Correct answer',
+      yourPick: 'Your pick',
+      notReformed: 'Not the Reformed answer',
+    });
+  });
+
+  it('keeps the trapped lines on exactly the three trap spaces', () => {
+    expect(Object.keys(QUIZ_UI.trapped).map(Number)).toEqual(Object.keys(DOT_IDX).map(Number).sort((a, b) => a - b));
+  });
+
+  it('is strings only, with no exclamation mark, em-dash, en-dash or curly quote', () => {
+    const strings = quizUiStrings();
+    expect(strings).toHaveLength(18);
+    strings.forEach((s) => expect(typeof s).toBe('string'));
+    expect(strings.filter((s) => /[—–‘’“”!]/.test(s))).toEqual([]);
+  });
+
+  it('passes the retired-phrase scan, and no line labels the player (ACC-06)', () => {
+    const strings = quizUiStrings();
+    expect(offenders(strings)).toEqual([]);
+    expect(strings.filter((s) => STATUS_WORDS.test(s))).toEqual([]);
+  });
+
+  it('is part of what the copy-wide scan reads', () => {
+    expect(flattenCopy()).toContain(QUIZ_UI.prompt);
+    expect(flattenCopy()).toContain(QUIZ_UI.trapped[98]);
+  });
+});
+
+describe('the play screen and the card hold none of the quiz labels', () => {
+  const app = read('../App.jsx');
+  const card = read('../QuestionCard.jsx');
+  // The letters and the state words On and Off are too short to search for.
+  const LABELS = quizUiStrings().filter((s) => s.length > 3 && !['On', 'Off'].includes(s));
+
+  it('searches for the whole set of long labels', () => {
+    expect(LABELS).toHaveLength(quizUiStrings().length - 5);
+  });
+
+  it.each(LABELS)('App.jsx and QuestionCard.jsx hold no copy of %j', (text) => {
+    expect(app.includes(text)).toBe(false);
+    expect(card.includes(text)).toBe(false);
+  });
+
+  it('QuestionCard.jsx and App.jsx read the labels through QUIZ_UI', () => {
+    expect(card).toContain('QUIZ_UI.');
+    expect(app).toContain('QUIZ_UI.');
+    expect(card).toContain("from './content/copy.js'");
   });
 });

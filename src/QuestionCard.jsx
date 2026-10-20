@@ -276,7 +276,7 @@ export function QuestionView({ at, card, again, shortcut, revealed, deeperOpen, 
   );
 }
 
-// The 16px check that marks the right option together with the words "Correct answer"; decorative, so aria-hidden.
+// The 16px check that marks the right option together with the correct-answer words; decorative, so aria-hidden.
 function CheckIcon() {
   return (
     <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke={ACCENT} strokeWidth="2" style={{ flex: '0 0 auto' }}>

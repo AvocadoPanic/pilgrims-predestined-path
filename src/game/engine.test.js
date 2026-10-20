@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { canonicalDeck, initialState, reducer } from './engine.js';
+import { canonicalDeck, initialState, reducer, SALT_OPTIONS } from './engine.js';
 import { COLORS, NAMED_IDX, DOT_IDX, SHORTCUT_IDX, LANDMARK_IDX, QUESTION_IDX, SPACES, findNext } from './board.js';
-import { nextFloat } from './rng.js';
+import { nextFloat, saltedShuffle } from './rng.js';
 import { decodeSeed } from './seedCode.js';
 
 // No module mocks here: the real mulberry32 deals every deck.
@@ -801,5 +801,211 @@ describe('the question pool (QST-03, D-04, D-07)', () => {
     const pooled = turns(startPool(40, 4, 3, seed));
     expect(plain.length).toBeGreaterThan(10);
     expect(pooled).toEqual(plain);
+  });
+});
+
+describe('quiz records and ANSWER (QUIZ-02, QUIZ-03, QUIZ-05, D-09)', () => {
+  const POOL_SIZE = { size: 8, core: 4 };
+  const startQ = (quiz, seed = 0, numP = 2, pool = POOL_SIZE) => reducer(initialState(), { type: 'START', numP, seed, quiz, pool });
+  const dr = (s) => reducer(s, { type: 'DRAW' });
+  const cont = (s) => reducer(s, { type: 'CONTINUE' });
+  const nx = (s) => reducer(s, { type: 'NEXT' });
+  const answer = (s, pick) => reducer(s, { type: 'ANSWER', pick });
+  const perm = (order) => [...order].sort();
+  // A first landing on Brother Adam (8), a fixed card, for the pilgrim on 5.
+  const fixedFrom = (s, positions = [5, 0], cur = 0) => dr(withTop({ ...s, players: at(positions), cur }, loc(8)));
+  // A pilgrim on 3 who draws purple lands on 5, a question space that deals the next pool card.
+  const poolFrom = (s) => dr(withTop({ ...s, players: at([3, 0]), cur: 0 }, single('purple')));
+  const openQuiz = (seed = 0) => fixedFrom(startQ(true, seed));
+
+  it('START with quiz true sets state.quiz, and only exactly true does', () => {
+    expect(startQ(true).quiz).toBe(true);
+    expect(startQ(false).quiz).toBe(false);
+    ['true', 1, null, undefined, 'yes', {}].forEach((q) => expect(startQ(q).quiz, String(q)).toBe(false));
+    expect(start().quiz).toBe(false);
+    expect(initialState().quiz).toBe(false);
+  });
+
+  it('START takes quiz from its own action after RESET', () => {
+    const on = startQ(true);
+    const off = reducer(reducer(on, { type: 'RESET' }), { type: 'START', numP: 2, seed: 0 });
+    expect(off.quiz).toBe(false);
+    const back = reducer(reducer(off, { type: 'RESET' }), { type: 'START', numP: 2, seed: 0, quiz: true });
+    expect(back.quiz).toBe(true);
+  });
+
+  it('a first fixed landing with quiz on opens a record with a seeded order of 0, 1, 2 and no pick or result', () => {
+    const open = openQuiz(7);
+    const q = open.question;
+    expect(open.ts).toBe('question');
+    expect(q).toMatchObject({ at: 8, kind: 'fixed', again: false, quiz: true, pick: null, result: null, trapped: false });
+    expect(perm(q.order)).toEqual([0, 1, 2]);
+    expect(q.order).toEqual(saltedShuffle([0, 1, 2], 7, (SALT_OPTIONS + q.qn) >>> 0));
+  });
+
+  it('a pool landing with quiz on opens a record with the same kind of order, salted by its own qn', () => {
+    const open = poolFrom(startQ(true, 11));
+    const q = open.question;
+    expect(q).toMatchObject({ kind: 'pool', quiz: true, again: false, pick: null, result: null, trapped: false });
+    expect(perm(q.order)).toEqual([0, 1, 2]);
+    expect(q.order).toEqual(saltedShuffle([0, 1, 2], 11, (SALT_OPTIONS + q.qn) >>> 0));
+  });
+
+  it('a repeat landing has quiz false and no order, even with quiz on', () => {
+    const first = fixedFrom(startQ(true, 3));
+    expect(first.question.quiz).toBe(true);
+    const second = fixedFrom(nx(cont(first)));
+    expect(second.question).toMatchObject({ at: 8, again: true, quiz: false, order: null, pick: null, result: null });
+  });
+
+  it('a trap landing records trapped true and a space with no trap records false', () => {
+    const trap = dr(withTop({ ...startQ(true, 5), players: at([34, 0]), cur: 0 }, single(SPACES[35].color)));
+    expect(trap.players[0].position).toBe(35);
+    expect(trap.question).toMatchObject({ at: 35, quiz: true, trapped: true });
+    expect(perm(trap.question.order)).toEqual([0, 1, 2]);
+    expect(openQuiz(5).question.trapped).toBe(false);
+  });
+
+  it('a shortcut landing opens a quiz record that still carries its destination', () => {
+    const open = dr(withTop({ ...startQ(true, 5), players: at([47, 0]), cur: 0 }, single(SPACES[48].color)));
+    expect(open.question).toMatchObject({ at: 48, to: 60, quiz: true, trapped: false });
+    expect(perm(open.question.order)).toEqual([0, 1, 2]);
+  });
+
+  it('with quiz off every record has quiz false and order null', () => {
+    const fixed = fixedFrom(startQ(false, 4));
+    const pool = poolFrom(startQ(false, 4));
+    [fixed, pool].forEach((s) => expect(s.question).toMatchObject({ quiz: false, order: null, pick: null, result: null }));
+  });
+
+  it('ANSWER with the right option gives correct, any other gives wrong, and pass gives pass', () => {
+    const open = openQuiz(2);
+    const right = open.question.order.indexOf(0);
+    const ok = answer(open, right);
+    expect(ok.question).toMatchObject({ pick: right, result: 'correct' });
+    [0, 1, 2].filter((i) => i !== right).forEach((i) => expect(answer(open, i).question, 'pick ' + i).toMatchObject({ pick: i, result: 'wrong' }));
+    expect(answer(open, 'pass').question).toMatchObject({ pick: 'pass', result: 'pass' });
+  });
+
+  it('ANSWER appends no event and changes nothing but the pick and the result', () => {
+    const open = openQuiz(2);
+    const after = answer(open, 1);
+    expect(after.events).toBe(open.events);
+    expect({ ...after, question: null }).toEqual({ ...open, question: null });
+    expect({ ...after.question, pick: null, result: null }).toEqual(open.question);
+  });
+
+  it('a second ANSWER returns the same state object, whatever it carries', () => {
+    const open = openQuiz(2);
+    const once = answer(open, open.question.order.indexOf(0));
+    [0, 1, 2, 'pass'].forEach((p) => expect(answer(once, p), 'second pick ' + p).toBe(once));
+    const passed = answer(open, 'pass');
+    expect(answer(passed, 0)).toBe(passed);
+  });
+
+  it.each([3, -1, 1.5, 'x', undefined, null, '1', NaN])('ANSWER with the invalid pick %j returns the same state', (pick) => {
+    const open = openQuiz(2);
+    expect(answer(open, pick)).toBe(open);
+  });
+
+  it('ANSWER outside a quiz card returns the same state', () => {
+    const open = openQuiz(2);
+    expect(answer({ ...open, ts: 'draw' }, 0)).toEqual({ ...open, ts: 'draw' });
+    const drawing = { ...open, ts: 'draw' };
+    expect(answer(drawing, 0)).toBe(drawing);
+    const noQuiz = fixedFrom(startQ(false, 2));
+    expect(answer(noQuiz, 0)).toBe(noQuiz);
+    const settled = nx(cont(open));
+    expect(answer(settled, 0)).toBe(settled);
+    const setup = initialState();
+    expect(answer(setup, 0)).toBe(setup);
+    const repeat = fixedFrom(nx(cont(fixedFrom(startQ(true, 3)))));
+    expect(answer(repeat, 0)).toBe(repeat);
+  });
+
+  it('a wrong answer or Pass costs nothing: positions and the stuck map are what CONTINUE would leave anyway', () => {
+    const open = openQuiz(9);
+    const base = cont(open);
+    [answer(open, (open.question.order.indexOf(0) + 1) % 3), answer(open, 'pass')].forEach((a) => {
+      const closed = cont(a);
+      expect(closed.players).toEqual(base.players);
+      expect(closed.stuck).toEqual(base.stuck);
+      expect(closed.events).toEqual(base.events);
+      expect(closed).toMatchObject({ ts: 'next', question: null });
+    });
+  });
+
+  it('a wrong answer on a trap leaves the pilgrim trapped', () => {
+    const trap = dr(withTop({ ...startQ(true, 5), players: at([34, 0]), cur: 0 }, single(SPACES[35].color)));
+    expect(trap.stuck[0]).toBe('orange');
+    const wrong = answer(trap, (trap.question.order.indexOf(0) + 1) % 3);
+    const closed = cont(wrong);
+    expect(closed.stuck).toEqual(trap.stuck);
+    expect(closed.players[0].position).toBe(35);
+  });
+
+  it('CONTINUE with no answer closes the card', () => {
+    const open = openQuiz(2);
+    expect(open.question.result).toBeNull();
+    expect(cont(open)).toMatchObject({ ts: 'next', question: null });
+  });
+
+  it('applying the same action twice to the same state gives deep-equal results, and a frozen state is not mutated', () => {
+    const open = deepFreeze(openQuiz(2));
+    const a = answer(open, 0);
+    const b = answer(open, 0);
+    expect(a).toEqual(b);
+    expect(a).not.toBe(open);
+    expect(open.question.result).toBeNull();
+  });
+
+  it('a whole quiz game replays exactly from its seed, answers included', () => {
+    const play = () => {
+      let s = startQ(true, 31, 3);
+      for (let n = 0; s.phase === 'play'; n++) {
+        if (n >= 3000) throw new Error('game did not finish in 3000 actions');
+        if (s.ts === 'question' && s.question.quiz) s = answer(s, n % 4 === 0 ? 'pass' : n % 3);
+        s = reducer(s, { type: stepOf(s) });
+      }
+      return s;
+    };
+    const a = play();
+    expect(a.phase).toBe('end');
+    expect(play()).toEqual(a);
+  });
+
+  it('over 3000 seeds the right option is shown in each of the three positions between 28% and 39% of the time', () => {
+    const seen = [0, 0, 0];
+    for (let seed = 1; seed <= 3000; seed++) seen[fixedFrom(startQ(true, seed)).question.order.indexOf(0)]++;
+    seen.forEach((n, pos) => {
+      expect(n / 3000, 'position ' + pos).toBeGreaterThan(0.28);
+      expect(n / 3000, 'position ' + pos).toBeLessThan(0.39);
+    });
+  });
+
+  it('the option order is the same for a fixed seed and the pool order is the same with quiz on and off', () => {
+    expect(openQuiz(12).question.order).toEqual(openQuiz(12).question.order);
+    for (const seed of [1, 2, 3, 99]) {
+      const on = startQ(true, seed);
+      const off = startQ(false, seed);
+      expect(on.pool).toEqual(off.pool);
+      expect(on.deck).toEqual(off.deck);
+      expect(on.rng).toBe(off.rng);
+    }
+  });
+
+  it('quiz on does not change a deck, a position or the stream across a whole game', () => {
+    const run = (quiz) => {
+      let s = startQ(quiz, 123456, 3);
+      const out = [];
+      for (let n = 0; s.phase === 'play'; n++) {
+        if (n >= 3000) throw new Error('game did not finish in 3000 actions');
+        const was = s.ts;
+        s = reducer(s, { type: stepOf(s) });
+        if (was === 'draw') out.push({ card: s.card, positions: s.players.map((p) => p.position), di: s.di, rng: s.rng });
+      }
+      return out;
+    };
+    expect(run(true)).toEqual(run(false));
   });
 });
