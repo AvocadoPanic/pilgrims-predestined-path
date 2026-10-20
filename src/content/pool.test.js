@@ -1,7 +1,12 @@
 import { describe, it, expect } from 'vitest';
 import { fileURLToPath } from 'node:url';
-import { QUESTIONS, CITES, POOL, SOURCES } from './questions.js';
-import { SETUP, ANCHORS } from './copy.js';
+import { createElement } from 'react';
+import { renderToString } from 'react-dom/server';
+import { QUESTIONS, CITES, POOL, POOL_CORE, SOURCES, citeLabel } from './questions.js';
+import { SETUP, ANCHORS, QUIZ_UI } from './copy.js';
+import { reducer, initialState } from '../game/engine.js';
+import { QuestionView } from '../QuestionCard.jsx';
+import { normalize } from '../test-utils/bannedPhrases.js';
 import { loadSources } from '../test-utils/sources.js';
 import { gradeRounded, READABILITY_MAX } from '../test-utils/readability.js';
 import {
@@ -469,5 +474,123 @@ describe('negative controls: pool records and quiz options', () => {
     q[42].quiz.options[0].text = "He said 'grace alone' and meant it.";
     const list = voiceOffenders(q, CITES, []);
     expect(list).toEqual(['space 42 quiz.0.text: a narrated card may not hold an opening single quote; real words go in a { quote } segment']);
+  });
+});
+
+/* ═══════════════════ the fatalism tracer card (P01) ═══════════════════ */
+
+// The first pool landing of a game: the open pool card record, or null when the game ends before any pilgrim lands
+// on a question space with a pool card left. Fixed cards are closed with CONTINUE and the turn is passed with NEXT.
+function firstPoolLanding(numP, seed, pool) {
+  let s = reducer(initialState(), { type: 'START', numP, seed, pool });
+  for (let step = 0; step < 2000 && s.phase === 'play'; step += 1) {
+    if (s.ts === 'draw') s = reducer(s, { type: 'DRAW' });
+    else if (s.ts === 'question') {
+      if (s.question.kind === 'pool') return s.question;
+      s = reducer(s, { type: 'CONTINUE' });
+    } else s = reducer(s, { type: 'NEXT' });
+  }
+  return null;
+}
+
+// The HTML of a view with React's text-node markers removed and its entities decoded, tags kept.
+const decoded = (html) =>
+  html
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .replace(/&#x27;|&#39;/g, "'")
+    .replace(/&quot;/g, '"')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&amp;/g, '&');
+
+const NOOP = () => {};
+const poolView = (over) =>
+  decoded(
+    renderToString(
+      createElement(QuestionView, {
+        at: 5,
+        card: POOL[0],
+        kind: 'pool',
+        again: false,
+        shortcut: false,
+        revealed: false,
+        deeperOpen: false,
+        onReveal: NOOP,
+        onToggleDeeper: NOOP,
+        onContinue: NOOP,
+        quiz: true,
+        order: [2, 0, 1],
+        pick: null,
+        result: null,
+        ...over,
+      }),
+    ),
+  );
+
+describe('the fatalism tracer card (P01)', () => {
+  const sizes = [
+    { size: POOL.length, core: Math.min(POOL_CORE, POOL.length) },
+    { size: 40, core: POOL_CORE },
+  ];
+
+  it('is POOL[0], and the first pool landing of 50 seeded games with 2 to 4 pilgrims deals it', () => {
+    expect(POOL[0].id).toBe('pool.fatalism');
+    for (const pool of sizes) {
+      let landed = 0;
+      for (let seed = 1; seed <= 50; seed += 1) {
+        const numP = 2 + (seed % 3);
+        const q = firstPoolLanding(numP, seed, pool);
+        if (q === null) continue;
+        landed += 1;
+        expect(q, `seed ${seed}, ${numP} pilgrims, pool ${pool.size}`).toMatchObject({ kind: 'pool', pid: 0, again: false });
+      }
+      expect(landed, `pool ${pool.size}: games that reached a pool landing`).toBeGreaterThanOrEqual(45);
+    }
+  });
+
+  it('renders the prompt and its three options in the stored order, with no quip, while the pilgrim picks', () => {
+    const html = poolView({});
+    const card = POOL[0];
+    expect(html).toContain(card.question);
+    expect(html).toContain(QUIZ_UI.prompt);
+    const at = [2, 0, 1].map((src) => html.indexOf(card.quiz.options[src].text));
+    expect(at.every((i) => i >= 0)).toBe(true);
+    expect(at).toEqual([...at].sort((a, b) => a - b));
+    expect(html).not.toContain(card.quip);
+    expect(html).not.toContain(card.answer);
+    expect(html).toContain('data-card-state="pick"');
+  });
+
+  it('reveals the right option with the quip, both labels, both notes with their citations, and one Your pick', () => {
+    const html = poolView({ result: 'correct', pick: 1 });
+    const card = POOL[0];
+    const blocks = html.split('<li').slice(1);
+    expect(blocks).toHaveLength(3);
+    const right = blocks.filter((b) => b.includes(QUIZ_UI.correct));
+    expect(right).toHaveLength(1);
+    expect(right[0]).toContain(card.quiz.options[0].text);
+    expect(right[0]).toContain(card.quip);
+    expect(card.quiz.options[1].label).toBe('Fatalism');
+    expect(card.quiz.options[2].label).toBe('Author of sin');
+    expect(html).toContain(card.quiz.options[1].label);
+    expect(html).toContain(card.quiz.options[2].label);
+    for (const opt of [card.quiz.options[1], card.quiz.options[2]]) {
+      const cites = opt.note.filter((x) => typeof x !== 'string');
+      expect(cites.length).toBeGreaterThan(0);
+      for (const seg of cites) expect(html).toContain('(' + citeLabel(seg.cite) + ')');
+    }
+    expect(html.split(QUIZ_UI.yourPick)).toHaveLength(2);
+    expect(html).toContain(card.answer);
+  });
+
+  it('differs from every fixed card in question, quip and plain answer, and its verse block is not the providence card verse', () => {
+    const p = POOL[0];
+    for (const [k, q] of Object.entries(QUESTIONS)) {
+      expect(normalize(p.question), `space ${k} question`).not.toBe(normalize(q.question));
+      expect(normalize(p.quip), `space ${k} quip`).not.toBe(normalize(q.quip));
+      expect(normalize(p.answer), `space ${k} answer`).not.toBe(normalize(q.answer));
+    }
+    expect(p.deeper.verse).toBe('bsb-philippians-2-13');
+    expect(p.deeper.verse).not.toBe(QUESTIONS[103].deeper.verse);
   });
 });
