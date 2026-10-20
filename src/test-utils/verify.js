@@ -1,6 +1,8 @@
 // Test support, not app source: the source scan skips src/test-utils, and the app never imports this file.
 // The pure citation checks behind npm test (ACC-01 to ACC-03, QST-10). Every check takes one context
-//   ctx = { cites, questions, sources, registry, extracts, today, setup }
+//   ctx = { cites, questions, pool, sources, registry, extracts, today, setup }
+// questions is QUESTIONS (the fixed cards, keyed by space index) and pool is POOL (the pool cards, default []);
+// every check reads both, and walks a card's quiz notes and option strings as well as its other layers.
 // and returns a list of offender strings, empty when the content is clean. Each string names the check, the
 // cite id (or source id, or card) and the reason. The list is sorted, so two runs can be compared line by
 // line. A check never passes by checking nothing: empty input is itself an offender.
@@ -21,7 +23,8 @@ function isIsoDate(s) {
 
 /* ═══════════════════ walking a card ═══════════════════ */
 
-// Every paragraph of a card's Go deeper body and comparison body, as { where, segs }.
+// Every paragraph of a card's Go deeper body, comparison body and quiz notes, as { where, segs }. A quiz note is
+// one paragraph, at quiz.<i>.note.
 function paragraphsOf(card) {
   const out = [];
   const take = (where, body) => {
@@ -30,10 +33,20 @@ function paragraphsOf(card) {
   };
   take('deeper.body', card?.deeper?.body);
   take('compare.body', card?.compare?.body);
+  quizOptions(card).forEach(({ i, option }) => {
+    if (Array.isArray(option.note)) out.push({ where: `quiz.${i}.note`, segs: option.note });
+  });
   return out;
 }
 
-// Every plain string a card shows: question, quip, answer, discussion prompt and the plain segments.
+// The options of a card's quiz that are records, as { i, option }.
+function quizOptions(card) {
+  if (!Array.isArray(card?.quiz?.options)) return [];
+  return card.quiz.options.map((option, i) => ({ i, option })).filter((o) => isObject(o.option));
+}
+
+// Every plain string a card shows: question, quip, answer, discussion prompt, the plain segments, and each quiz
+// option text and error label (the plain segments of a note come with the paragraphs).
 function plainStringsOf(card) {
   const out = [];
   const add = (where, v) => {
@@ -44,16 +57,28 @@ function plainStringsOf(card) {
   add('answer', card?.answer);
   add('deeper.discuss', card?.deeper?.discuss);
   for (const p of paragraphsOf(card)) p.segs.forEach((s, i) => add(`${p.where}.${i}`, s));
+  quizOptions(card).forEach(({ i, option }) => {
+    add(`quiz.${i}.text`, option.text);
+    add(`quiz.${i}.label`, option.label);
+  });
   return out;
 }
 
-const cardKeys = (ctx) => Object.keys(isObject(ctx.questions) ? ctx.questions : {}).sort((a, b) => Number(a) - Number(b) || a.localeCompare(b));
+// Every card the checks read, as { key, card }: the fixed cards by numeric key, then the pool cards in array order
+// (keyed by id, or #index when the card has none). Messages read "card <key>".
+function cardRecords(ctx) {
+  const out = [];
+  const questions = isObject(ctx.questions) ? ctx.questions : {};
+  for (const k of Object.keys(questions).sort((a, b) => Number(a) - Number(b) || a.localeCompare(b))) out.push({ key: k, card: questions[k] });
+  (Array.isArray(ctx.pool) ? ctx.pool : []).forEach((card, i) => out.push({ key: typeof card?.id === 'string' ? card.id : `#${i}`, card }));
+  return out;
+}
 
 // Cite ids that a card uses as its full-verse block.
 function verseIds(ctx) {
   const ids = new Set();
-  for (const k of cardKeys(ctx)) {
-    const v = ctx.questions[k]?.deeper?.verse;
+  for (const { card } of cardRecords(ctx)) {
+    const v = card?.deeper?.verse;
     if (typeof v === 'string') ids.add(v);
   }
   return ids;
@@ -234,8 +259,8 @@ export function editionOffenders(ctx) {
 export function verseOffenders(ctx) {
   const out = [];
   let checked = 0;
-  for (const k of cardKeys(ctx)) {
-    const v = ctx.questions[k]?.deeper?.verse;
+  for (const { key: k, card } of cardRecords(ctx)) {
+    const v = card?.deeper?.verse;
     if (typeof v !== 'string') continue;
     checked += 1;
     const c = hasOwn(ctx.cites, v) ? ctx.cites[v] : undefined;
@@ -264,13 +289,12 @@ const BIBLE_REFERENCE = /\b(?:[1-3] )?[A-Z][a-z]+(?: of [A-Z][a-z]+)? \d{1,3}:\d
 
 export function segmentOffenders(ctx) {
   const out = [];
-  const keys = cardKeys(ctx);
-  if (keys.length === 0) out.push('V7 questions: there are no cards to check');
+  const records = cardRecords(ctx);
+  if (records.length === 0) out.push('V7 questions: there are no cards to check');
   const used = new Set();
   const verses = verseIds(ctx);
 
-  for (const k of keys) {
-    const card = ctx.questions[k];
+  for (const { key: k, card } of records) {
     for (const p of paragraphsOf(card)) {
       p.segs.forEach((seg, i) => {
         if (typeof seg === 'string') return;
@@ -375,10 +399,10 @@ export function misattributionOffenders(ctx, extraStrings = []) {
     const n = normalize(text);
     return BANNED_QUOTES.filter((b) => n.includes(b));
   };
-  const keys = cardKeys(ctx);
-  if (keys.length === 0) out.push('V9 questions: there are no cards to read');
-  for (const k of keys) {
-    const strings = plainStringsOf(ctx.questions[k]);
+  const records = cardRecords(ctx);
+  if (records.length === 0) out.push('V9 questions: there are no cards to read');
+  for (const { key: k, card } of records) {
+    const strings = plainStringsOf(card);
     if (strings.length === 0) out.push(`V9 card ${k}: no text was read from this card`);
     for (const s of strings) for (const b of hits(s.text)) out.push(`V9 card ${k}: ${s.where} holds "${b}"`);
   }

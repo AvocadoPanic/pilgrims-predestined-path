@@ -3,6 +3,12 @@
 // a sorted list of messages, each naming the space and the field, or an empty list when every record is well
 // formed. Like the citation checks in verify.js it never passes by checking nothing: no cards is an offender.
 //
+// Phase 5 widens every rule from the 18 fixed cards to a record: a fixed card (keyed by space index in QUESTIONS)
+// or a pool card (an entry of the ordered POOL array, id pool.some-name). recordsOf lists both, and each rule
+// reads the list, so one set of gates covers both kinds. A record may carry a quiz of three options; quizOffenders
+// owns the quiz shape and the citations in option notes, and the gated reading fields include the option text and
+// the notes of the two wrong options (RESEARCH Pitfall 8).
+//
 // The words and sentences of a text are counted in readability.js, which the reading-level rule below also
 // uses; they are re-exported here so the shape rule and its tests keep one import path.
 import { words, sentences, gradeRounded, READABILITY_MAX } from './readability.js';
@@ -13,10 +19,16 @@ const VOICE_NAMES = ['plain', 'first-person', 'narrated'];
 const TONES = ['wry', 'warm'];
 const TRADITIONS = ['catholic', 'lutheran', 'arminian'];
 const MAX_LINE_WORDS = 30;
-const ID_PATTERN = /^fixed\.[a-z-]+$/;
+export const FIXED_ID_PATTERN = /^fixed\.[a-z-]+$/;
+export const POOL_ID_PATTERN = /^pool\.[a-z-]+$/;
 
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const nonEmptyString = (v) => typeof v === 'string' && v.trim().length > 0;
+const sameKeys = (o, keys) => {
+  const have = Object.keys(o).sort();
+  const want = [...keys].sort();
+  return have.length === want.length && have.every((k, i) => k === want[i]);
+};
 
 // One line: not empty, no line break, no more than MAX_LINE_WORDS words. Returns a reason or null.
 function oneLineProblem(v) {
@@ -27,8 +39,28 @@ function oneLineProblem(v) {
   return null;
 }
 
-// A body is a non-empty array of paragraphs; a paragraph is a non-empty array of segments. A segment is a
-// string, { cite: id } or { quote: id }, and the id must resolve in cites (a quote segment needs a quote).
+// The problems of one paragraph of segments, as { at, why } where at is the segment index. A segment is a string,
+// { cite: id } or { quote: id }, and the id must resolve in cites (a quote segment needs a quote).
+function segmentProblems(para, cites) {
+  const out = [];
+  para.forEach((seg, j) => {
+    if (typeof seg === 'string') return;
+    const keys = isObject(seg) ? Object.keys(seg) : [];
+    if (keys.length !== 1 || (keys[0] !== 'cite' && keys[0] !== 'quote')) {
+      out.push({ at: j, why: 'is not a string, { cite } or { quote }' });
+      return;
+    }
+    const id = seg[keys[0]];
+    if (typeof id !== 'string' || !Object.hasOwn(cites, id)) {
+      out.push({ at: j, why: `names a ${keys[0]} id that does not resolve (${JSON.stringify(id)})` });
+      return;
+    }
+    if (keys[0] === 'quote' && !Object.hasOwn(cites[id], 'quote')) out.push({ at: j, why: `is a quote segment but cite ${id} has no quote` });
+  });
+  return out;
+}
+
+// A body is a non-empty array of paragraphs; a paragraph is a non-empty array of segments.
 function bodyProblems(body, cites) {
   const out = [];
   if (!Array.isArray(body) || body.length === 0) return ['is not a non-empty list of paragraphs'];
@@ -37,47 +69,60 @@ function bodyProblems(body, cites) {
       out.push(`[${i}] is not a non-empty paragraph`);
       return;
     }
-    para.forEach((seg, j) => {
-      const where = `[${i}].${j}`;
-      if (typeof seg === 'string') return;
-      const keys = isObject(seg) ? Object.keys(seg) : [];
-      if (keys.length !== 1 || (keys[0] !== 'cite' && keys[0] !== 'quote')) {
-        out.push(`${where} is not a string, { cite } or { quote }`);
-        return;
-      }
-      const id = seg[keys[0]];
-      if (typeof id !== 'string' || !Object.hasOwn(cites, id)) {
-        out.push(`${where} names a ${keys[0]} id that does not resolve (${JSON.stringify(id)})`);
-        return;
-      }
-      if (keys[0] === 'quote' && !Object.hasOwn(cites[id], 'quote')) out.push(`${where} is a quote segment but cite ${id} has no quote`);
-    });
+    for (const p of segmentProblems(para, cites)) out.push(`[${i}].${p.at} ${p.why}`);
   });
   return out;
 }
 
-export function shapeOffenders(questions, cites) {
+/* ═══════════════════ records: fixed cards and pool cards ═══════════════════ */
+
+const cardKeysOf = (questions) => Object.keys(questions).sort((a, b) => Number(a) - Number(b) || a.localeCompare(b));
+
+// Every question record as { key, label, kind, card }: the fixed cards in numeric key order (label "space 103"),
+// then the pool cards in array order (label "pool pool.some-name", or "pool #2" when the id is not a string).
+export function recordsOf(questions, pool = []) {
+  const out = [];
+  if (isObject(questions)) {
+    for (const k of cardKeysOf(questions)) out.push({ key: k, label: `space ${k}`, kind: 'fixed', card: questions[k] });
+  }
+  if (Array.isArray(pool)) {
+    pool.forEach((card, i) => {
+      const named = isObject(card) && typeof card.id === 'string';
+      out.push({ key: named ? card.id : `#${i}`, label: `pool ${named ? card.id : `#${i}`}`, kind: 'pool', card });
+    });
+  }
+  return out;
+}
+
+// The pool argument of a rule: tone, fairness and voice may be called as (questions, cites, pool) like the others,
+// or as (questions, pool).
+const poolFrom = (...args) => args.find(Array.isArray) ?? [];
+
+export function shapeOffenders(questions, cites, pool = []) {
   const out = [];
   if (!isObject(questions)) return ['questions: QUESTIONS is not an object'];
   if (!isObject(cites)) return ['questions: CITES is not an object'];
-  const keys = Object.keys(questions);
-  if (keys.length === 0) out.push('questions: there are no cards to check');
+  if (!Array.isArray(pool)) return ['pool: POOL is not an array'];
+  const records = recordsOf(questions, pool);
+  if (records.length === 0) out.push('questions: there are no cards to check');
 
   const owners = new Map();
-  for (const k of keys) {
-    const card = questions[k];
-    const bad = (field, why) => out.push(`space ${k} ${field}: ${why}`);
-    if (!/^\d+$/.test(k)) bad('key', 'a card is keyed by its space index, a whole number');
+  for (const { key: k, label, kind, card } of records) {
+    const bad = (field, why) => out.push(`${label} ${field}: ${why}`);
+    if (kind === 'fixed' && !/^\d+$/.test(k)) bad('key', 'a card is keyed by its space index, a whole number');
     if (!isObject(card)) {
       bad('record', 'is not an object');
       continue;
     }
 
-    if (typeof card.id !== 'string' || !ID_PATTERN.test(card.id)) bad('id', `must look like fixed.some-name (${JSON.stringify(card.id)})`);
-    else if (owners.has(card.id)) bad('id', `${card.id} is already used by space ${owners.get(card.id)}`);
-    else owners.set(card.id, k);
+    const pattern = kind === 'fixed' ? FIXED_ID_PATTERN : POOL_ID_PATTERN;
+    const example = kind === 'fixed' ? 'fixed.some-name' : 'pool.some-name';
+    if (typeof card.id !== 'string' || !pattern.test(card.id)) bad('id', `must look like ${example} (${JSON.stringify(card.id)})`);
+    else if (owners.has(card.id)) bad('id', `${card.id} is already used by ${owners.get(card.id)}`);
+    else owners.set(card.id, label);
 
     if (!VOICE_NAMES.includes(card.voice)) bad('voice', `must be one of ${VOICE_NAMES.join(', ')} (${JSON.stringify(card.voice)})`);
+    else if (kind === 'pool' && card.voice !== 'plain') bad('voice', `a pool card speaks in the plain voice (${JSON.stringify(card.voice)})`);
     if (!TONES.includes(card.tone)) bad('tone', `must be one of ${TONES.join(', ')} (${JSON.stringify(card.tone)})`);
 
     if (!nonEmptyString(card.question)) bad('question', 'is empty');
@@ -105,7 +150,11 @@ export function shapeOffenders(questions, cites) {
       if (discuss) bad('deeper.discuss', discuss);
     }
 
-    if (card.compare !== null) {
+    if (kind === 'pool') {
+      // The line-up (Q3) keeps comparison blocks off pool cards: other traditions appear in option notes instead.
+      if (card.compare !== null) bad('compare', 'a pool card carries no comparison block (compare must be null)');
+      if (card.quiz === undefined) bad('quiz', 'is missing; every pool card has a quiz');
+    } else if (card.compare !== null) {
       if (!isObject(card.compare)) bad('compare', 'must be null or { tradition, body }');
       else {
         if (!TRADITIONS.includes(card.compare.tradition)) bad('compare.tradition', `must be one of ${TRADITIONS.join(', ')} (${JSON.stringify(card.compare.tradition)})`);
@@ -125,30 +174,48 @@ function isIsoDate(s) {
 }
 
 const GATED_FIELDS = ['quip', 'answer'];
-const cardKeysOf = (questions) => Object.keys(questions).sort((a, b) => Number(a) - Number(b) || a.localeCompare(b));
+// The reading text of a quiz: the text of all three options, and the note of each wrong option.
+export const QUIZ_GATED_FIELDS = ['quiz.0.text', 'quiz.1.text', 'quiz.1.note', 'quiz.2.text', 'quiz.2.note'];
+export const ALL_GATED_FIELDS = [...GATED_FIELDS, ...QUIZ_GATED_FIELDS];
 
-// A quip or plain answer must score at most READABILITY_MAX, rounded to one decimal, unless the card records
-// exceptions.readability.<field> = { allow, why, approvedOn }. An exception needs a number, a reason and an ISO
-// approval date (written only at sign-off); it must be in use (a stale one fails) and must cover the score.
-export function readabilityOffenders(questions) {
+// A note scored as text: its string segments joined. The cite and quote segments add no words of their own here.
+export const noteText = (note) => (Array.isArray(note) ? note.filter((s) => typeof s === 'string').join('') : undefined);
+
+// The text of one gated field of a card, or undefined when the card has no such text (no quiz, a malformed option).
+export function gatedText(card, field) {
+  if (GATED_FIELDS.includes(field)) return card[field];
+  const m = /^quiz\.(\d)\.(text|note)$/.exec(field);
+  if (!m) return undefined;
+  const option = Array.isArray(card.quiz?.options) ? card.quiz.options[Number(m[1])] : undefined;
+  if (!isObject(option)) return undefined;
+  return m[2] === 'text' ? option.text : noteText(option.note);
+}
+
+// A quip, plain answer or quiz option text or note must score at most READABILITY_MAX, rounded to one decimal,
+// unless the record has exceptions.readability.<field> = { allow, why, approvedOn }. An exception needs a number,
+// a reason and an ISO approval date (written only at sign-off); it must be in use (a stale one fails) and must
+// cover the score. The quiz fields are scored only when the record has a quiz; quizOffenders reports a malformed one.
+export function readabilityOffenders(questions, pool = []) {
   if (!isObject(questions)) return ['questions: QUESTIONS is not an object'];
-  const keys = cardKeysOf(questions);
-  if (keys.length === 0) return ['questions: there are no cards to check'];
+  const records = recordsOf(questions, pool);
+  if (records.length === 0) return ['questions: there are no cards to check'];
   const out = [];
-  for (const k of keys) {
-    const card = questions[k];
+  for (const { label, card } of records) {
     if (!isObject(card)) continue; // shapeOffenders reports a card that is not a record
-    const bad = (field, why) => out.push(`space ${k} ${field}: ${why}`);
+    const bad = (field, why) => out.push(`${label} ${field}: ${why}`);
     const table = card.exceptions?.readability;
     if (table !== undefined && !isObject(table)) {
-      bad('exceptions.readability', 'must be an object keyed by quip or answer');
+      bad('exceptions.readability', 'must be an object keyed by a gated field');
       continue;
     }
     for (const name of Object.keys(table ?? {})) {
-      if (!GATED_FIELDS.includes(name)) bad(`exceptions.readability.${name}`, 'is not a gated field; use quip or answer');
+      if (!ALL_GATED_FIELDS.includes(name)) bad(`exceptions.readability.${name}`, `is not a gated field; use quip, answer or a quiz field (${QUIZ_GATED_FIELDS.join(', ')})`);
     }
-    for (const field of GATED_FIELDS) {
-      const text = card[field];
+    for (const field of ALL_GATED_FIELDS) {
+      const isQuiz = field.startsWith('quiz.');
+      if (isQuiz && card.quiz === undefined) continue;
+      const text = gatedText(card, field);
+      if (isQuiz && !nonEmptyString(text)) continue; // quizOffenders reports a missing or empty option
       if (typeof text !== 'string') {
         bad(field, 'is not text, so its reading level cannot be scored');
         continue;
@@ -193,7 +260,8 @@ export function readabilityOffenders(questions) {
 export const VOICES = { 8: 'first-person', 90: 'first-person', 108: 'first-person', 24: 'narrated', 42: 'narrated', 74: 'narrated' };
 // The three trap spaces, which must read warm (ACC-07, Pitfall 17).
 export const WARM = [35, 65, 98];
-// The only spaces that carry a comparison block, and the tradition each one states (QST-06, D-13).
+// The only spaces that carry a comparison block, and the tradition each one states (QST-06, D-13). No pool card
+// carries one (line-up Q3).
 export const COMPARE_HOMES = { 118: 'catholic', 42: 'lutheran', 85: 'arminian' };
 // Each tradition's own sources, by registry id. trent-canons is listed now so the Trent chapters and canons can
 // be split across two registry ids later without editing this file; an unused id is harmless.
@@ -213,9 +281,9 @@ const hitsOf = (re, text) => [...String(text).matchAll(re)].map((m) => m[0].toLo
 const unique = (list) => [...new Set(list)];
 
 // null when there is something to check, else the list to return.
-function noCards(questions) {
+function noCards(questions, pool = []) {
   if (!isObject(questions)) return ['questions: QUESTIONS is not an object'];
-  if (Object.keys(questions).length === 0) return ['questions: there are no cards to check'];
+  if (recordsOf(questions, pool).length === 0) return ['questions: there are no cards to check'];
   return null;
 }
 
@@ -226,7 +294,14 @@ function paragraphsOf(card, name) {
   return body.map((para, i) => ({ where: `${name === 'compare' ? 'compare' : 'deeper'}.body[${i}]`, segs: Array.isArray(para) ? para : [para] }));
 }
 
-// Every plain string a card shows, as { where, text }: question, quip, answer, discussion prompt, plain segments.
+// The options of a card's quiz that are records, as { i, option }. A card with no quiz, or a malformed one, has none.
+function optionsOf(card) {
+  if (!Array.isArray(card.quiz?.options)) return [];
+  return card.quiz.options.map((option, i) => ({ i, option })).filter((o) => isObject(o.option));
+}
+
+// Every plain string a card shows, as { where, text }: question, quip, answer, discussion prompt, plain segments,
+// and for a quiz each option text, each error label and each plain segment of each note.
 function plainStrings(card) {
   const out = [];
   const add = (where, v) => {
@@ -237,6 +312,11 @@ function plainStrings(card) {
   add('answer', card.answer);
   add('deeper.discuss', card.deeper?.discuss);
   for (const name of ['deeper', 'compare']) for (const p of paragraphsOf(card, name)) p.segs.forEach((s, j) => add(`${p.where}.${j}`, s));
+  for (const { i, option } of optionsOf(card)) {
+    add(`quiz.${i}.text`, option.text);
+    add(`quiz.${i}.label`, option.label);
+    if (Array.isArray(option.note)) option.note.forEach((s, j) => add(`quiz.${i}.note.${j}`, s));
+  }
   return out;
 }
 
@@ -268,8 +348,8 @@ function allowedWords(card, bad) {
       bad(where, 'needs a word');
       valid = false;
     }
-    if (!GATED_FIELDS.includes(a.field)) {
-      bad(where, `field must be quip or answer (${JSON.stringify(a.field)})`);
+    if (!ALL_GATED_FIELDS.includes(a.field)) {
+      bad(where, `field must be quip, answer or a quiz field (${JSON.stringify(a.field)})`);
       valid = false;
     }
     if (!nonEmptyString(a.why)) {
@@ -285,26 +365,37 @@ function allowedWords(card, bad) {
   return allowed;
 }
 
-// Trap cards read warm; a warm quip has no exclamation mark and no satire word; a heavy-topic word in any quip or
-// plain answer needs an allowance the user approved at sign-off (ACC-07, Pitfall 17).
-export function toneOffenders(questions) {
-  const stop = noCards(questions);
+// Trap cards read warm; a warm quip has no exclamation mark and no satire word, and neither does a warm card's
+// option text or note; a heavy-topic word in any quip, plain answer, option text or note needs an allowance the
+// user approved at sign-off (ACC-07, Pitfall 17).
+export function toneOffenders(questions, ...rest) {
+  const pool = poolFrom(...rest);
+  const stop = noCards(questions, pool);
   if (stop) return stop;
   const out = [];
-  for (const k of cardKeysOf(questions)) {
-    const card = questions[k];
+  for (const { key: k, label, kind, card } of recordsOf(questions, pool)) {
     if (!isObject(card)) continue;
-    const bad = (field, why) => out.push(`space ${k} ${field}: ${why}`);
-    const trap = WARM.includes(Number(k));
+    const bad = (field, why) => out.push(`${label} ${field}: ${why}`);
+    const trap = kind === 'fixed' && WARM.includes(Number(k));
     if (trap && card.tone !== 'warm') bad('tone', `a trap card must be warm (found ${JSON.stringify(card.tone)})`);
-    if ((trap || card.tone === 'warm') && typeof card.quip === 'string') {
+    const warm = trap || card.tone === 'warm';
+    if (warm && typeof card.quip === 'string') {
       if (card.quip.includes('!')) bad('quip', 'a warm quip may not use an exclamation mark');
       for (const w of unique(hitsOf(SATIRE_WORDS, card.quip))) bad('quip', `a warm quip may not use the satire word "${w}"`);
     }
+    if (warm) {
+      for (const field of QUIZ_GATED_FIELDS) {
+        const text = gatedText(card, field);
+        if (typeof text !== 'string') continue;
+        if (text.includes('!')) bad(field, 'a warm option may not use an exclamation mark');
+        for (const w of unique(hitsOf(SATIRE_WORDS, text))) bad(field, `a warm option may not use the satire word "${w}"`);
+      }
+    }
     const allowed = allowedWords(card, bad);
-    for (const field of GATED_FIELDS) {
-      if (typeof card[field] !== 'string') continue;
-      for (const w of unique(hitsOf(HEAVY_WORDS, card[field]))) {
+    for (const field of ALL_GATED_FIELDS) {
+      const text = gatedText(card, field);
+      if (typeof text !== 'string') continue;
+      for (const w of unique(hitsOf(HEAVY_WORDS, text))) {
         if (!allowed.has(`${field}:${w}`)) bad(field, `heavy-topic word "${w}" needs a tone allowance the user approved`);
       }
     }
@@ -314,20 +405,20 @@ export function toneOffenders(questions) {
 
 /* fairness -------------------------------------------------------- */
 
-// No card string, in any layer, uses a word on the Catholic denylist; the Castle of Rome quip and answer also avoid
-// purgatory and indulgences (ACC-08, D-14).
-export function fairnessOffenders(questions) {
-  const stop = noCards(questions);
+// No card string, in any layer or option, uses a word on the Catholic denylist; the Castle of Rome quip and answer
+// also avoid purgatory and indulgences (ACC-08, D-14).
+export function fairnessOffenders(questions, ...rest) {
+  const pool = poolFrom(...rest);
+  const stop = noCards(questions, pool);
   if (stop) return stop;
   const out = [];
-  for (const k of cardKeysOf(questions)) {
-    const card = questions[k];
+  for (const { key: k, label, kind, card } of recordsOf(questions, pool)) {
     if (!isObject(card)) continue;
-    const bad = (field, why) => out.push(`space ${k} ${field}: ${why}`);
+    const bad = (field, why) => out.push(`${label} ${field}: ${why}`);
     for (const s of plainStrings(card)) {
       for (const w of unique(hitsOf(CATHOLIC_DENY, s.text))) bad(s.where, `"${w}" is on the Catholic denylist (ACC-08)`);
     }
-    if (Number(k) === CASTLE || card.compare?.tradition === 'catholic') {
+    if ((kind === 'fixed' && Number(k) === CASTLE) || card.compare?.tradition === 'catholic') {
       for (const field of GATED_FIELDS) {
         if (typeof card[field] !== 'string') continue;
         for (const w of unique(hitsOf(CASTLE_EXTRA, card[field]))) bad(field, `"${w}" may not appear in the Castle of Rome quip or answer`);
@@ -339,17 +430,18 @@ export function fairnessOffenders(questions) {
 
 /* voice ----------------------------------------------------------- */
 
-// Each card speaks in its fixed voice, and a narrated card carries no single-quoted span: any words in quotation
-// marks on it must be a verified { quote } segment (QST-10, D-12).
-export function voiceOffenders(questions) {
-  const stop = noCards(questions);
+// Each card speaks in its fixed voice (a pool card is always plain), and a narrated card carries no single-quoted
+// span, in any layer or option: any words in quotation marks on it must be a verified { quote } segment (QST-10,
+// D-12).
+export function voiceOffenders(questions, ...rest) {
+  const pool = poolFrom(...rest);
+  const stop = noCards(questions, pool);
   if (stop) return stop;
   const out = [];
-  for (const k of cardKeysOf(questions)) {
-    const card = questions[k];
+  for (const { key: k, label, kind, card } of recordsOf(questions, pool)) {
     if (!isObject(card)) continue;
-    const bad = (field, why) => out.push(`space ${k} ${field}: ${why}`);
-    const expected = Object.hasOwn(VOICES, k) ? VOICES[k] : 'plain';
+    const bad = (field, why) => out.push(`${label} ${field}: ${why}`);
+    const expected = kind === 'fixed' && Object.hasOwn(VOICES, k) ? VOICES[k] : 'plain';
     if (card.voice !== expected) bad('voice', `expected ${expected}, found ${JSON.stringify(card.voice)}`);
     if (card.voice === 'narrated' || expected === 'narrated') {
       for (const s of plainStrings(card)) {
@@ -364,17 +456,16 @@ export function voiceOffenders(questions) {
 
 // A comparison block sits only on its home space, states that home's tradition, uses only that tradition's own
 // sources plus Scripture, and carries one or two quotations from them. Those sources are cited nowhere else
-// (QST-06, D-13). cites is CITES.
-export function compareOffenders(questions, cites = {}) {
-  const stop = noCards(questions);
+// in the Reformed layers (QST-06, D-13). A pool card carries no comparison block. cites is CITES.
+export function compareOffenders(questions, cites = {}, pool = []) {
+  const stop = noCards(questions, pool);
   if (stop) return stop;
   const out = [];
   const srcOf = (id) => (isObject(cites) && isObject(cites[id]) ? cites[id].src : undefined);
   const homes = Object.keys(COMPARE_HOMES).sort((a, b) => Number(a) - Number(b)).join(', ');
-  for (const k of cardKeysOf(questions)) {
-    const card = questions[k];
+  for (const { key: k, label, kind, card } of recordsOf(questions, pool)) {
     if (!isObject(card)) continue;
-    const bad = (field, why) => out.push(`space ${k} ${field}: ${why}`);
+    const bad = (field, why) => out.push(`${label} ${field}: ${why}`);
 
     // A tradition's source cited in the Reformed layers, including the full-verse block.
     for (const p of paragraphsOf(card, 'deeper')) {
@@ -389,6 +480,10 @@ export function compareOffenders(questions, cites = {}) {
 
     const cmp = card.compare;
     if (cmp === null || cmp === undefined) continue;
+    if (kind === 'pool') {
+      bad('compare', 'a pool card carries no comparison block');
+      continue;
+    }
     if (!Object.hasOwn(COMPARE_HOMES, k)) {
       bad('compare', `no comparison block belongs on this space; the homes are ${homes}`);
       continue;
@@ -427,13 +522,13 @@ export function compareOffenders(questions, cites = {}) {
 /* quotation count in the Reformed layer ----------------------------- */
 
 // Go deeper quotes one or two short phrases from a confession or theologian. The full Bible verse is separate
-// (card.deeper.verse), and a Scripture quotation inside the body is not counted (D-07, D-08).
-export function quoteCountOffenders(questions, cites = {}) {
-  const stop = noCards(questions);
+// (card.deeper.verse), and a Scripture quotation inside the body is not counted (D-07, D-08). Option notes are
+// not counted here: quizOffenders owns their citations.
+export function quoteCountOffenders(questions, cites = {}, pool = []) {
+  const stop = noCards(questions, pool);
   if (stop) return stop;
   const out = [];
-  for (const k of cardKeysOf(questions)) {
-    const card = questions[k];
+  for (const { label, card } of recordsOf(questions, pool)) {
     if (!isObject(card)) continue;
     let n = 0;
     for (const p of paragraphsOf(card, 'deeper')) {
@@ -443,32 +538,140 @@ export function quoteCountOffenders(questions, cites = {}) {
         if (isObject(rec) && typeof rec.quote === 'string' && rec.src !== 'bsb') n += 1;
       }
     }
-    if (n < 1 || n > 2) out.push(`space ${k} deeper.body: ${n} quotation${n === 1 ? '' : 's'} from a confession or theologian, it needs one or two`);
+    if (n < 1 || n > 2) out.push(`${label} deeper.body: ${n} quotation${n === 1 ? '' : 's'} from a confession or theologian, it needs one or two`);
   }
   return out.sort();
 }
 
 /* retired phrases --------------------------------------------------- */
 
-// Card text and cite quotes pass the same retired-phrase list as the copy module, the source files and the bundle
-// (RESEARCH Pitfall 4). Both sides are normalized first, so case, curly quotes and spacing do not hide a phrase.
-export function retiredPhraseOffenders(questions, cites = {}) {
-  const stop = noCards(questions);
+// Card text (every layer and every quiz option) and cite quotes pass the same retired-phrase list as the copy
+// module, the source files and the bundle (RESEARCH Pitfall 4). Both sides are normalized first, so case, curly
+// quotes and spacing do not hide a phrase.
+export function retiredPhraseOffenders(questions, cites = {}, pool = []) {
+  const stop = noCards(questions, pool);
   if (stop) return stop;
   const out = [];
   const found = (text) => {
     const n = normalize(text);
     return BANNED_PHRASES.filter((p) => n.includes(p));
   };
-  for (const k of cardKeysOf(questions)) {
-    const card = questions[k];
+  for (const { label, card } of recordsOf(questions, pool)) {
     if (!isObject(card)) continue;
-    for (const s of plainStrings(card)) for (const p of found(s.text)) out.push(`space ${k} ${s.where}: holds the retired phrase "${p}"`);
+    for (const s of plainStrings(card)) for (const p of found(s.text)) out.push(`${label} ${s.where}: holds the retired phrase "${p}"`);
   }
   if (isObject(cites)) {
     for (const id of Object.keys(cites).sort()) {
       const q = cites[id]?.quote;
       if (typeof q === 'string') for (const p of found(q)) out.push(`cite ${id}: the quote holds the retired phrase "${p}"`);
+    }
+  }
+  return out.sort();
+}
+
+/* ═══════════════════ the quiz (QUIZ-03, D-11) ═══════════════════ */
+
+const ERROR_KEYS = ['text', 'kind', 'label', 'note'];
+const TRADITION_KEYS = ['text', 'kind', 'tradition', 'note'];
+
+// A quiz is exactly three options. The first authored option is the right answer and holds only its text. Each
+// wrong option is either kind error (a named label of one to four words and a one-line note) or kind tradition (a
+// tradition and a note that cites at least one of that tradition's own sources and nothing but those and
+// Scripture). An error note may not cite any tradition's own source. A pool record must have a quiz; a fixed
+// record needs one only when its space is in fixedRequired. Returns a sorted list of messages.
+export function quizOffenders(questions, cites, pool = [], { fixedRequired = [] } = {}) {
+  if (!isObject(questions)) return ['questions: QUESTIONS is not an object'];
+  if (!isObject(cites)) return ['questions: CITES is not an object'];
+  if (!Array.isArray(pool)) return ['pool: POOL is not an array'];
+  const records = recordsOf(questions, pool);
+  if (records.length === 0) return ['questions: there are no cards to check'];
+  const out = [];
+  const required = new Set((Array.isArray(fixedRequired) ? fixedRequired : []).map(String));
+  for (const k of [...required].sort((a, b) => Number(a) - Number(b))) {
+    if (!Object.hasOwn(questions, k)) out.push(`space ${k} quiz: is missing`);
+  }
+
+  for (const { key, label, kind, card } of records) {
+    if (!isObject(card)) continue; // shapeOffenders reports a card that is not a record
+    const bad = (field, why) => out.push(`${label} ${field}: ${why}`);
+    if (card.quiz === undefined) {
+      if (kind === 'pool' || required.has(key)) bad('quiz', 'is missing');
+      continue;
+    }
+    const quiz = card.quiz;
+    if (!isObject(quiz) || !sameKeys(quiz, ['options']) || !Array.isArray(quiz.options)) {
+      bad('quiz', 'must be { options: [right, wrong, wrong] }');
+      continue;
+    }
+    const options = quiz.options;
+    if (options.length !== 3) {
+      bad('quiz', `has ${options.length} option${options.length === 1 ? '' : 's'}, it needs exactly 3`);
+      continue;
+    }
+
+    const texts = [];
+    options.forEach((option, i) => {
+      const at = `quiz.${i}`;
+      if (!isObject(option)) {
+        bad(at, 'is not an option record');
+        texts.push(null);
+        return;
+      }
+      const textProblem = oneLineProblem(option.text);
+      if (textProblem) bad(`${at}.text`, textProblem);
+      texts.push(typeof option.text === 'string' ? normalize(option.text) : null);
+      if (typeof option.text === 'string' && typeof card.question === 'string' && normalize(option.text) === normalize(card.question) && option.text.trim()) {
+        bad(`${at}.text`, "repeats the card's question");
+      }
+
+      if (i === 0) {
+        if (!sameKeys(option, ['text'])) bad(at, 'the right answer is { text } only');
+        return;
+      }
+
+      if (option.kind !== 'error' && option.kind !== 'tradition') {
+        bad(`${at}.kind`, `kind must be error or tradition (${JSON.stringify(option.kind)})`);
+        return;
+      }
+      if (!sameKeys(option, option.kind === 'error' ? ERROR_KEYS : TRADITION_KEYS)) {
+        bad(at, option.kind === 'error' ? 'an error option is { text, kind, label, note } only' : 'a tradition option is { text, kind, tradition, note } only');
+      }
+
+      if (option.kind === 'error') {
+        const n = typeof option.label === 'string' ? words(option.label).length : 0;
+        if (!nonEmptyString(option.label)) bad(`${at}.label`, 'is empty; an error option is named');
+        else if (/[\r\n]/.test(option.label)) bad(`${at}.label`, 'is not one line');
+        else if (n < 1 || n > 4) bad(`${at}.label`, `is ${n} words, a label is one to four words`);
+        else if (/[.:]\s*$/.test(option.label)) bad(`${at}.label`, 'may not end with a period or a colon');
+      } else if (!TRADITIONS.includes(option.tradition)) {
+        bad(`${at}.tradition`, `must be one of ${TRADITIONS.join(', ')} (${JSON.stringify(option.tradition)})`);
+      }
+
+      // The note: one non-empty paragraph of segments.
+      if (!Array.isArray(option.note) || option.note.length === 0) {
+        bad(`${at}.note`, 'is not a non-empty paragraph');
+        return;
+      }
+      for (const p of segmentProblems(option.note, cites)) bad(`${at}.note.${p.at}`, p.why);
+      const refs = option.note.map(refOf).filter(Boolean).filter((r) => Object.hasOwn(cites, r.id));
+      const srcOf = (r) => cites[r.id]?.src;
+      if (option.kind === 'error') {
+        for (const r of refs) {
+          if (ALL_TRADITION_SOURCES.has(srcOf(r))) bad(`${at}.note`, `${r.id} is from "${srcOf(r)}", a tradition's own source; an error note may not cite it (D-11)`);
+        }
+      } else if (TRADITIONS.includes(option.tradition)) {
+        const own = TRADITION_SOURCES[option.tradition];
+        if (!refs.some((r) => own.includes(srcOf(r)))) bad(`${at}.note`, `a ${option.tradition} note must cite at least one ${option.tradition} source (${own.join(', ')})`);
+        for (const r of refs) {
+          if (!own.includes(srcOf(r)) && srcOf(r) !== 'bsb') bad(`${at}.note`, `${r.id} is from "${srcOf(r)}", which is neither a ${option.tradition} source nor Scripture`);
+        }
+      }
+    });
+
+    for (let a = 0; a < texts.length; a += 1) {
+      for (let b = a + 1; b < texts.length; b += 1) {
+        if (texts[a] !== null && texts[a] !== '' && texts[a] === texts[b]) bad('quiz', `two options have the same text (options ${a} and ${b})`);
+      }
     }
   }
   return out.sort();

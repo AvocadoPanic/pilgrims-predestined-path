@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { fileURLToPath } from 'node:url';
-import { CITES, QUESTIONS, SOURCES } from './questions.js';
+import { CITES, QUESTIONS, POOL, SOURCES } from './questions.js';
 import * as copy from './copy.js';
 import { SETUP } from './copy.js';
 import { fold, matchQuote, loadSources, parseAnchor, sectionOf } from '../test-utils/sources.js';
@@ -49,7 +49,7 @@ function collectStrings(v, out = []) {
 }
 const copyStrings = collectStrings(Object.fromEntries(Object.entries(copy).filter(([, v]) => typeof v !== 'function')));
 
-const ctx = { cites: CITES, questions: QUESTIONS, sources: SOURCES, registry: loaded.registry, extracts: loaded.extracts, today: TODAY, setup: SETUP };
+const ctx = { cites: CITES, questions: QUESTIONS, pool: POOL, sources: SOURCES, registry: loaded.registry, extracts: loaded.extracts, today: TODAY, setup: SETUP };
 
 const CHECKS = {
   V1: registryOffenders,
