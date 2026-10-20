@@ -44,11 +44,18 @@ export function consumeStartHandoff(storage = defaultStorage(), now = Date.now) 
     if (n !== 2 && n !== 3 && n !== 4) return null;
     // A bad seed is dropped without rejecting the count: another project on this origin may have written it.
     const code = v.settings.seed;
+    // Quiz mode comes back on only for an exact true: another project's value ('true', 1, {}) starts with it off.
+    const quiz = v.settings.quiz === true;
     if (typeof code === 'string' && code.length <= MAX_SEED_CHARS && decodeSeed(code) !== null) {
-      return { numP: n, seed: code.trim().toUpperCase() };
+      return quiz ? { numP: n, seed: code.trim().toUpperCase(), quiz: true } : { numP: n, seed: code.trim().toUpperCase() };
     }
-    return { numP: n };
+    return quiz ? { numP: n, quiz: true } : { numP: n };
   } catch {
     return null;
   }
+}
+
+// App's mount effect maps a consumed handoff to begin's arguments through this helper (the hook harness cannot run effects).
+export function handoffStart(h, fallbackSeed) {
+  return { numP: h.numP, code: h.seed || fallbackSeed, quiz: h.quiz === true };
 }

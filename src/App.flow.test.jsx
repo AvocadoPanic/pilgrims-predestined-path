@@ -1,5 +1,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { storeState, resetHooks, render, renderIsolated, find, findAll, textRuns } from './test-utils/hookHarness.js';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { continueTurn } from './QuestionCard.jsx';
 
 vi.mock('react', async (importOriginal) => (await import('./test-utils/hookHarness.js')).mockReact(await importOriginal()));
@@ -108,6 +110,31 @@ function playToEnd(tree) {
     tree = render(App);
   }
   throw new Error('game did not finish');
+}
+const quizSwitch = (tree) => find(tree, (e) => e.type === 'button' && e.props.role === 'switch');
+const clickSwitch = (tree) => {
+  const sw = quizSwitch(tree);
+  expect(sw, 'the switch is on screen').toBeTruthy();
+  sw.props.onClick();
+  return render(App);
+};
+// Draw (and pass the turn) until a question card opens.
+function untilQuestion(tree) {
+  for (let n = 0; n < MAX_ACTIONS; n++) {
+    const qc = questionCard(tree);
+    if (qc) return { tree, qc };
+    const cv = cardView(tree);
+    if (cv && typeof cv.props.onDraw === 'function') {
+      cv.props.onDraw();
+      tree = render(App);
+      continue;
+    }
+    const nb = buttonByText(tree, (t) => t.startsWith('Next Pilgrim'));
+    if (!nb) return { tree, qc: null };
+    nb.props.onClick();
+    tree = render(App);
+  }
+  throw new Error('no question card opened');
 }
 const has = (tree, run) => textRuns(tree).includes(run);
 const hasReplayLine = (tree) => textRuns(tree).some((r) => r.startsWith('Replaying deck'));
@@ -261,6 +288,86 @@ describe('Start with an update waiting carries the seed into the handoff', () =>
 
     expect(JSON.parse(storage.getItem(KEY)).settings).toEqual({ numP: 2 });
   });
+
+  it('with the switch on, saves quiz: true and the game begun by the fallback has Quiz mode on (QUIZ-01)', () => {
+    vi.useFakeTimers();
+    const storage = memoryStorage();
+    stubGlobal('sessionStorage', storage);
+    stubLocation('');
+    stubHistory();
+    storeState.waiting = true;
+
+    let tree = click(open(), (t) => t === '2');
+    tree = clickSwitch(tree);
+    tree = click(tree, (t) => t === 'Submit to Providence');
+
+    expect(JSON.parse(storage.getItem(KEY)).settings).toEqual({ numP: 2, quiz: true });
+    expect(cardView(tree)).toBeNull();
+
+    vi.advanceTimersByTime(4000);
+    tree = render(App);
+    const { qc } = untilQuestion(tree);
+    expect(qc, 'a card opened').toBeTruthy();
+    expect(qc.props.question.quiz).toBe(true);
+  });
+
+  it('with the switch on and a seed link, saves { numP, seed, quiz: true }', () => {
+    vi.useFakeTimers();
+    const storage = memoryStorage();
+    stubGlobal('sessionStorage', storage);
+    stubLocation('?seed=226K78');
+    stubHistory();
+    storeState.waiting = true;
+
+    let tree = click(open(), (t) => t === '2');
+    tree = clickSwitch(tree);
+    click(tree, (t) => t === 'Submit to Providence');
+
+    expect(JSON.parse(storage.getItem(KEY)).settings).toEqual({ numP: 2, seed: '226K78', quiz: true });
+  });
+
+  it('with the switch left off, a game begun by the fallback has Quiz mode off', () => {
+    vi.useFakeTimers();
+    stubGlobal('sessionStorage', memoryStorage());
+    stubLocation('');
+    stubHistory();
+    storeState.waiting = true;
+
+    let tree = click(open(), (t) => t === '2');
+    tree = click(tree, (t) => t === 'Submit to Providence');
+    vi.advanceTimersByTime(4000);
+    const { qc } = untilQuestion(render(App));
+    expect(qc, 'a card opened').toBeTruthy();
+    expect(qc.props.question.quiz).toBe(false);
+  });
+
+  it('the mount effect maps the consumed handoff through handoffStart and begins with its quiz flag', () => {
+    const source = readFileSync(fileURLToPath(new URL('./App.jsx', import.meta.url)), 'utf8').replace(/\r/g, '');
+    const effect = source.split('\n').find((l) => l.includes('consumeStartHandoff()'));
+    expect(effect, 'the mount effect is in App.jsx').toBeTruthy();
+    expect(effect).toContain('handoffStart(h,replaySeed)');
+    expect(effect).toContain('begin(a.numP,a.code,a.quiz)');
+  });
+});
+
+describe('Play Again keeps the Quiz mode switch where the table left it (QUIZ-01)', () => {
+  it('setup after a finished quiz game still shows the switch on', () => {
+    freshDeckIs222227();
+    let tree = click(open(), (t) => t === '2');
+    tree = clickSwitch(tree);
+    tree = click(tree, (t) => t === 'Submit to Providence');
+    const played = playToEnd(tree);
+    tree = click(played.tree, (t) => t.startsWith('Play Again'));
+    expect(quizSwitch(tree).props['aria-checked']).toBe('true');
+    expect(textRuns(quizSwitch(tree))).toContain(QUIZ_UI.on);
+  });
+
+  it('setup after a finished game with the switch off still shows it off', () => {
+    freshDeckIs222227();
+    const played = playToEnd(startGame(open(), 2));
+    const tree = click(played.tree, (t) => t.startsWith('Play Again'));
+    expect(quizSwitch(tree).props['aria-checked']).toBe('false');
+  });
 });
 
 describe('question spaces on the play screen (QST-01, QST-03)', () => {
@@ -284,31 +391,6 @@ describe('question spaces on the play screen (QST-01, QST-03)', () => {
 });
 
 describe('Quiz mode on the card (QUIZ-01, QUIZ-02)', () => {
-  const quizSwitch = (tree) => find(tree, (e) => e.type === 'button' && e.props.role === 'switch');
-  const clickSwitch = (tree) => {
-    const sw = quizSwitch(tree);
-    expect(sw, 'the switch is on screen').toBeTruthy();
-    sw.props.onClick();
-    return render(App);
-  };
-  // Pick 2 pilgrims, optionally flip the switch, press Start, then draw (and pass the turn) until a card opens.
-  function untilQuestion(tree) {
-    for (let n = 0; n < MAX_ACTIONS; n++) {
-      const qc = questionCard(tree);
-      if (qc) return { tree, qc };
-      const cv = cardView(tree);
-      if (cv && typeof cv.props.onDraw === 'function') {
-        cv.props.onDraw();
-        tree = render(App);
-        continue;
-      }
-      const nb = buttonByText(tree, (t) => t.startsWith('Next Pilgrim'));
-      if (!nb) return { tree, qc: null };
-      nb.props.onClick();
-      tree = render(App);
-    }
-    throw new Error('no question card opened');
-  }
   function startWith(on) {
     freshDeckIs222227();
     let tree = click(open(), (t) => t === '2');

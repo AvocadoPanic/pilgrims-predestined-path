@@ -1,6 +1,6 @@
 import { Fragment, useState, useEffect, useRef, useCallback, useMemo, useReducer, useSyncExternalStore } from "react";
 import { updates, installs } from "./pwa/store.js";
-import { saveStartHandoff, consumeStartHandoff, clearStartHandoff } from "./pwa/startHandoff.js";
+import { saveStartHandoff, consumeStartHandoff, clearStartHandoff, handoffStart } from "./pwa/startHandoff.js";
 import { createStartWithUpdate } from "./pwa/startWithUpdate.js";
 import { SPACES } from "./game/board.js";
 import { reducer, initialState } from "./game/engine.js";
@@ -319,8 +319,8 @@ export default function App(){
     }catch{/* a blocked history API leaves the address bar as it was */}
     dispatch({type:"RESET"});
   };
-  useEffect(()=>{const h=consumeStartHandoff();if(h){setNumP(h.numP);if(h.seed)setReplaySeed(h.seed);begin(h.numP,h.seed||replaySeed);}},[]);
-  const onStart=()=>startFlow.start({waiting:updateWaiting,getNumP:()=>numP,getSeed:()=>replaySeed,begin});
+  useEffect(()=>{const h=consumeStartHandoff();if(h){const a=handoffStart(h,replaySeed);setNumP(a.numP);if(h.seed)setReplaySeed(h.seed);if(a.quiz)setQuiz(true);begin(a.numP,a.code,a.quiz);}},[]);
+  const onStart=()=>startFlow.start({waiting:updateWaiting,getNumP:()=>numP,getSeed:()=>replaySeed,getQuiz:()=>quiz,begin});
 
   const draw=useCallback(()=>dispatch({type:"DRAW"}),[]);
   const next=()=>dispatch({type:"NEXT"});
