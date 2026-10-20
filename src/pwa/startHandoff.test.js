@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { saveStartHandoff, clearStartHandoff, consumeStartHandoff } from './startHandoff.js';
+import { saveStartHandoff, clearStartHandoff, consumeStartHandoff, handoffStart } from './startHandoff.js';
 
 const KEY = 'ppp:start-after-update';
 
@@ -191,5 +191,84 @@ describe('start handoff with a seed', () => {
     expect(consumeStartHandoff(s, () => 2 * 60 * 1000 + 1)).toBeNull();
     s.setItem(KEY, JSON.stringify({ at: 1000, settings: { seed: '226K78' } }));
     expect(consumeStartHandoff(s, () => 2000)).toBeNull();
+  });
+});
+
+describe('Quiz mode in the handoff (QUIZ-01)', () => {
+  it('reads a saved { numP, quiz: true } back with the flag, once', () => {
+    const s = memoryStorage();
+    saveStartHandoff({ numP: 3, quiz: true }, s, () => 1000);
+    expect(consumeStartHandoff(s, () => 2000)).toEqual({ numP: 3, quiz: true });
+    expect(consumeStartHandoff(s, () => 2000)).toBeNull();
+  });
+
+  it('reads the count, the seed and the flag together', () => {
+    const s = memoryStorage();
+    saveStartHandoff({ numP: 3, seed: '226K78', quiz: true }, s, () => 1000);
+    expect(consumeStartHandoff(s, () => 2000)).toEqual({ numP: 3, seed: '226K78', quiz: true });
+  });
+
+  it('keeps the flag when the seed is bad and dropped', () => {
+    const s = memoryStorage();
+    saveStartHandoff({ numP: 3, seed: '0F2A9K', quiz: true }, s, () => 1000);
+    expect(consumeStartHandoff(s, () => 2000)).toEqual({ numP: 3, quiz: true });
+  });
+
+  it.each([['true'], [1], [{}], [false], [null], [[true]], ['yes']])('reads quiz %j back without a quiz key', (quiz) => {
+    const s = memoryStorage();
+    saveStartHandoff({ numP: 3, quiz }, s, () => 1000);
+    const got = consumeStartHandoff(s, () => 2000);
+    expect(got).toEqual({ numP: 3 });
+    expect('quiz' in got).toBe(false);
+  });
+
+  it.each([['true'], [1], [{}]])('reads quiz %j with a good seed as the seed result alone', (quiz) => {
+    const s = memoryStorage();
+    saveStartHandoff({ numP: 4, seed: '226K78', quiz }, s, () => 1000);
+    const got = consumeStartHandoff(s, () => 2000);
+    expect(got).toEqual({ numP: 4, seed: '226K78' });
+    expect('quiz' in got).toBe(false);
+  });
+
+  it('reads an old-format { numP: 3 } as { numP: 3 }', () => {
+    const s = memoryStorage();
+    s.setItem(KEY, JSON.stringify({ at: 1000, settings: { numP: 3 } }));
+    const got = consumeStartHandoff(s, () => 2000);
+    expect(got).toEqual({ numP: 3 });
+    expect('quiz' in got).toBe(false);
+  });
+
+  it('does not let a true flag rescue a bad count or an old entry', () => {
+    const s = memoryStorage();
+    saveStartHandoff({ numP: 5, quiz: true }, s, () => 1000);
+    expect(consumeStartHandoff(s, () => 2000)).toBeNull();
+    saveStartHandoff({ numP: 3, quiz: true }, s, () => 0);
+    expect(consumeStartHandoff(s, () => 2 * 60 * 1000 + 1)).toBeNull();
+  });
+
+  it('removes the key on the first read, so a second read of a quiz handoff returns nothing', () => {
+    const s = memoryStorage();
+    saveStartHandoff({ numP: 2, quiz: true }, s, () => 1000);
+    consumeStartHandoff(s, () => 2000);
+    expect(s.raw.has(KEY)).toBe(false);
+    expect(consumeStartHandoff(s, () => 2000)).toBeNull();
+  });
+});
+
+describe('handoffStart maps a handoff to begin arguments (QUIZ-01)', () => {
+  it('uses the handoff seed and flag', () => {
+    expect(handoffStart({ numP: 4, seed: 'ABCDEF', quiz: true }, null)).toEqual({ numP: 4, code: 'ABCDEF', quiz: true });
+  });
+
+  it('falls back to the page seed and turns the flag off when the handoff has none', () => {
+    expect(handoffStart({ numP: 2 }, '226K78')).toEqual({ numP: 2, code: '226K78', quiz: false });
+  });
+
+  it('prefers the handoff seed over the page seed', () => {
+    expect(handoffStart({ numP: 3, seed: 'ABCDEF' }, '226K78')).toEqual({ numP: 3, code: 'ABCDEF', quiz: false });
+  });
+
+  it.each([['true'], [1], [{}], [false]])('maps a flag of %j to false (only an exact true turns it on)', (quiz) => {
+    expect(handoffStart({ numP: 3, quiz }, null).quiz).toBe(false);
   });
 });

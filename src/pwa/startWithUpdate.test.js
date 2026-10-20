@@ -424,3 +424,93 @@ describe('start with update: slow activation (G-03-2)', () => {
     expect(UPDATE_RECHECK_MS).toBe(500);
   });
 });
+
+describe('start with update carrying the Quiz mode flag (QUIZ-01)', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('saves { numP, quiz: true } when getQuiz returns true', () => {
+    const { flow, save, begin } = setup();
+    flow.start({ waiting: true, getNumP: () => 3, getQuiz: () => true, begin });
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(save).toHaveBeenCalledWith({ numP: 3, quiz: true });
+  });
+
+  it('saves the seed and the flag together', () => {
+    const { flow, save, begin } = setup();
+    flow.start({ waiting: true, getNumP: () => 3, getSeed: () => '226K78', getQuiz: () => true, begin });
+    expect(save).toHaveBeenCalledWith({ numP: 3, seed: '226K78', quiz: true });
+  });
+
+  it.each([[() => false], [() => undefined], [() => 'true'], [() => 1], [() => ({})], ['true'], [undefined]])(
+    'saves exactly { numP } when getQuiz is %s',
+    (getQuiz) => {
+      const { flow, save, begin } = setup();
+      flow.start({ waiting: true, getNumP: () => 3, getQuiz, begin });
+      expect(save.mock.calls[0][0]).toEqual({ numP: 3 });
+      expect('quiz' in save.mock.calls[0][0]).toBe(false);
+    },
+  );
+
+  it('still begins after the fallback when getQuiz throws', () => {
+    const { flow, begin } = setup();
+    expect(() =>
+      flow.start({
+        waiting: true,
+        getNumP: () => 3,
+        getQuiz: () => {
+          throw new Error('boom');
+        },
+        begin,
+      }),
+    ).not.toThrow();
+    vi.advanceTimersByTime(UPDATE_FALLBACK_MS);
+    expect(begin).toHaveBeenCalledTimes(1);
+  });
+
+  it('calls begin with exactly one argument at the fallback, with the flag on or off', () => {
+    for (const on of [true, false]) {
+      const { flow, begin } = setup();
+      flow.start({ waiting: true, getNumP: () => 3, getSeed: () => '226K78', getQuiz: () => on, begin });
+      vi.advanceTimersByTime(UPDATE_FALLBACK_MS);
+      expect(begin.mock.calls).toEqual([[3]]);
+    }
+  });
+
+  it('calls begin with exactly one argument at once when no update is waiting, and never reads the flag', () => {
+    const getQuiz = vi.fn(() => true);
+    const { flow, save, begin } = setup();
+    flow.start({ waiting: false, getNumP: () => 3, getQuiz, begin });
+    expect(begin.mock.calls).toEqual([[3]]);
+    expect(getQuiz).not.toHaveBeenCalled();
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it('never saves a key other than numP, seed and quiz (per-game memory only)', () => {
+    const allowed = new Set(['numP', 'seed', 'quiz']);
+    const combos = [
+      {},
+      { getSeed: () => '226K78' },
+      { getQuiz: () => true },
+      { getSeed: () => '226K78', getQuiz: () => true },
+      { getSeed: () => null, getQuiz: () => false },
+      { getSeed: () => '226K78', getQuiz: () => ({ asked: [1, 2, 3], right: 2 }) },
+    ];
+    const saved = [];
+    for (const extra of combos) {
+      const { flow, save, begin } = setup();
+      flow.start({ waiting: true, getNumP: () => 4, begin, ...extra });
+      saved.push(...save.mock.calls.map((c) => c[0]));
+    }
+    expect(saved).toHaveLength(combos.length);
+    for (const s of saved) {
+      expect(Object.keys(s).filter((k) => !allowed.has(k))).toEqual([]);
+      expect(s.numP).toBe(4);
+    }
+  });
+});
