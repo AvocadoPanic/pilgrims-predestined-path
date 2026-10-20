@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 05
 current_phase_name: A Question Every Third Draw
 status: executing
-stopped_at: Completed 05-02-PLAN.md
-last_updated: "2026-10-20T22:57:27.072Z"
+stopped_at: Completed 05-03-PLAN.md
+last_updated: "2026-10-20T23:07:15.592Z"
 last_activity: 2026-10-20
 last_activity_desc: Phase 05 execution started
-state_head: b3638384f4ddbcb61654daf4169953545d0816d9
+state_head: 5dd66d1ed1eb2a1c5193b8bc85b14d528d1d9d6f
 progress:
   total_phases: 7
   completed_phases: 3
   total_plans: 63
-  completed_plans: 40
+  completed_plans: 41
   percent: 43
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-10-19)
 ## Current Position
 
 Phase: 05 (A Question Every Third Draw) — EXECUTING
-Plan: 5 of 27
+Plan: 6 of 27
 Status: Ready to execute
 Last activity: 2026-10-20 — Phase 05 execution started
 
@@ -100,6 +100,7 @@ Progress: [████░░░░░░] 43%
 | Phase 05 P05 | 14 min | 2 tasks | 9 files |
 | Phase 05 P07 | 8 min | 2 tasks | 6 files |
 | Phase 05 P02 | approx 10min | 3 tasks | 1 files |
+| Phase 05 P03 | 7 min | 2 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -174,6 +175,7 @@ Recent decisions affecting current work:
 - [Phase 05]: Plan 05-05: the Quiz mode switch's state word is aria-hidden so its accessible name is Quiz mode and aria-checked carries the state
 - [Phase 05]: 05-07: the handoff quiz key is saved only when exactly true and read back only as exactly true; anything else starts with Quiz mode off
 - [Phase 05]: Pool gate stays at 40 (POOL_SIZE_GATE = 40); line-up of 40 rows approved by the user with every default (05-02)
+- [Phase 05]: 05-03: gated rate counts every card opened (repeat visits included); first-visit rate logged beside it — Line-up Q2 and RESEARCH A1; shipped 22-space QUESTION_IDX held the band so board.js is unchanged and NEAR_SPECIAL_OK ships empty
 
 ### Pending Todos
 
@@ -197,6 +199,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-10-20T22:57:18.801Z
-Stopped at: Completed 05-02-PLAN.md
+Last session: 2026-10-20T23:07:11.666Z
+Stopped at: Completed 05-03-PLAN.md
 Resume file: None
