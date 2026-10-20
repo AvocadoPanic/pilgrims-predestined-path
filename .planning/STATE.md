@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 05
 current_phase_name: A Question Every Third Draw
 status: executing
-stopped_at: Completed 05-05-PLAN.md
-last_updated: "2026-10-20T22:37:18.623Z"
+stopped_at: Completed 05-07-PLAN.md
+last_updated: "2026-10-20T22:45:21.708Z"
 last_activity: 2026-10-20
 last_activity_desc: Phase 05 execution started
-state_head: 3981cc81c2d27bc9ac54de8ae4cc8dec54fe7046
+state_head: 8a563c6438183c15692ea3b564bd1b8631eb81eb
 progress:
   total_phases: 7
   completed_phases: 3
   total_plans: 63
-  completed_plans: 38
+  completed_plans: 39
   percent: 43
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-10-19)
 ## Current Position
 
 Phase: 05 (A Question Every Third Draw) — EXECUTING
-Plan: 3 of 27
+Plan: 4 of 27
 Status: Ready to execute
 Last activity: 2026-10-20 — Phase 05 execution started
 
@@ -98,6 +98,7 @@ Progress: [████░░░░░░] 43%
 | Phase 04 P15 | release | 3 tasks | 0 files |
 | Phase 05 P01 | 13 min | 2 tasks | 14 files |
 | Phase 05 P05 | 14 min | 2 tasks | 9 files |
+| Phase 05 P07 | 8 min | 2 tasks | 6 files |
 
 ## Accumulated Context
 
@@ -170,6 +171,7 @@ Recent decisions affecting current work:
 - [Phase 05]: 05-01: question spaces are an orthogonal flag (question: true) on 22 normal spaces; the pool order uses salted streams (SALT_POOL, SALT_POOL + 1) and never the deck stream; the card mount is keyed by qn
 - [Phase 05]: Plan 05-05: authored option index 0 is the right answer; the stored order maps displayed position to authored index and ANSWER carries the displayed position
 - [Phase 05]: Plan 05-05: the Quiz mode switch's state word is aria-hidden so its accessible name is Quiz mode and aria-checked carries the state
+- [Phase 05]: 05-07: the handoff quiz key is saved only when exactly true and read back only as exactly true; anything else starts with Quiz mode off
 
 ### Pending Todos
 
@@ -193,6 +195,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-10-20T22:37:16.278Z
-Stopped at: Completed 05-05-PLAN.md
+Last session: 2026-10-20T22:45:16.657Z
+Stopped at: Completed 05-07-PLAN.md
 Resume file: None

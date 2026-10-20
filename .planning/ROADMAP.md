@@ -282,7 +282,7 @@ Plans:
   4. The reveal marks the right option with an icon and text (not color alone) and names the misconception behind each wrong option; a wrong answer or Pass costs nothing and the answer is still shown.
   5. A correct answer moves the pilgrim forward 2 plain spaces, skipping traps, shortcuts and question spaces; the bonus never passes space 132, never triggers another question, and is not given while trapped.
 
-**Plans:** 2/27 plans executed
+**Plans:** 3/27 plans executed
 
 Plans:
 **Wave 1**
@@ -299,7 +299,7 @@ Plans:
 **Wave 3** *(blocked on Wave 2 completion)*
 
 - [ ] 05-06-PLAN.md - Tracer card P01 "Isn't Calvinism just fatalism?" with its quiz options, dealt first in every game
-- [ ] 05-07-PLAN.md - Quiz mode carried through the update handoff and Play Again
+- [x] 05-07-PLAN.md - Quiz mode carried through the update handoff and Play Again
 
 **Wave 4** *(blocked on Wave 3 completion)*
 
@@ -401,6 +401,6 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7
 | 2. Installable, With Safe Updates | 7/7 | Complete    | 2026-10-04 |
 | 3. Honest Copy on a Tested Engine | 9/9 | In Progress|  |
 | 4. Hard Questions on the Special Spaces | 15/15 | Complete    | 2026-10-19 |
-| 5. A Question Every Third Draw | 2/27 | In Progress | - |
+| 5. A Question Every Third Draw | 3/27 | In Progress | - |
 | 6. Phone and Projector Play | 0/TBD | Not started | - |
 | 7. Your Translation, Even Offline | 0/TBD | Not started | - |
