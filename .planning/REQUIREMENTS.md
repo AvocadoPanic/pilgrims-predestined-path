@@ -40,7 +40,7 @@ Requirements for the initial release. Each maps to a roadmap phase.
 - [ ] **QST-01**: About one draw in three lands on a question space (a seeded simulation test enforces 0.30 to 0.36 questions per draw); question spaces carry a visible marker and keep their color, so card movement is unchanged
 - [x] **QST-02**: Each of the 18 named, trap, shortcut and landmark spaces shows its own themed question (e.g. Sea of Providence: "If God has already decided everything, why pray?"; Slough of Despond: "How can I know I'm elect?")
 - [ ] **QST-03**: Generic question spaces draw from a pool with no repeats within a game; each game deals a core set first (fatalism, why pray, why evangelize, how can I know I'm elect, each worded differently from its fixed-space version); if the pool runs out the space acts as a rest stop
-- [ ] **QST-04**: The pool is large enough that fewer than 1% of 4-player games run out (simulation-checked; expected 40 or more questions)
+- [x] **QST-04**: The pool is large enough that fewer than 1% of 4-player games run out (simulation-checked; expected 40 or more questions)
 - [x] **QST-05**: Every question card shows a one-line quip, a plain two-to-three sentence answer, and an expandable "Go deeper" with fuller explanation, citations and a one-line discussion prompt
 - [x] **QST-06**: Cards are framed as "What Reformed Christians say"; comparison cards state Catholic, Lutheran and Arminian positions from those traditions' own sources
 - [x] **QST-07**: A second landing on an already-asked fixed space shows the quip and a "Show answer again" button, with no quiz and no bonus
@@ -124,7 +124,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | QST-01 | Phase 5 | Pending |
 | QST-02 | Phase 4 | Complete |
 | QST-03 | Phase 5 | Pending |
-| QST-04 | Phase 5 | Pending |
+| QST-04 | Phase 5 | Complete |
 | QST-05 | Phase 4 | Complete |
 | QST-06 | Phase 4 | Complete |
 | QST-07 | Phase 4 | Complete |
