@@ -124,4 +124,18 @@ Reply "approve" to accept the sheet as drafted (all five defaults stand). Otherw
 
 ## Your reply
 
-Status: awaiting sign-off
+Date: 2026-10-20. The reply was given at the blocking-human checkpoint of plan 05-02, typed by the user in the orchestrator session after reading the full sheet.
+
+> approve
+
+| Question | Answer | Result |
+|----------|--------|--------|
+| Q1. Pool size | Keep the gate at 40 | Gate size 40; plan 05-03 reads it as POOL_SIZE_GATE = 40 |
+| Q2. What the rate counts | Keep the reading | Every card opened counts, including repeat visits to fixed spaces |
+| Q3. Comparison blocks | Keep | No comparison blocks on pool cards, including the traditions rows |
+| Q4. Short games and the core set | Accept | A short 2-pilgrim game may not reach all four core questions |
+| Q5. Any change | No changes | The journal line "{name}: A Wayside Question" stays |
+
+Applied changes: none. The table is exactly as drafted (40 rows).
+
+Status: approved
