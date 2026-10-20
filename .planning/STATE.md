@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 05
 current_phase_name: A Question Every Third Draw
 status: executing
-stopped_at: Completed 05-01-PLAN.md
-last_updated: "2026-10-20T22:19:27.775Z"
+stopped_at: Completed 05-05-PLAN.md
+last_updated: "2026-10-20T22:37:18.623Z"
 last_activity: 2026-10-20
 last_activity_desc: Phase 05 execution started
-state_head: 19abe43720d7e9d2c1317d6843d1ce1001c6d78c
+state_head: 3981cc81c2d27bc9ac54de8ae4cc8dec54fe7046
 progress:
   total_phases: 7
   completed_phases: 3
   total_plans: 63
-  completed_plans: 37
+  completed_plans: 38
   percent: 43
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-10-19)
 ## Current Position
 
 Phase: 05 (A Question Every Third Draw) — EXECUTING
-Plan: 2 of 27
+Plan: 3 of 27
 Status: Ready to execute
 Last activity: 2026-10-20 — Phase 05 execution started
 
@@ -97,6 +97,7 @@ Progress: [████░░░░░░] 43%
 | Phase 04 P14 | 10min | 2 tasks | 1 files |
 | Phase 04 P15 | release | 3 tasks | 0 files |
 | Phase 05 P01 | 13 min | 2 tasks | 14 files |
+| Phase 05 P05 | 14 min | 2 tasks | 9 files |
 
 ## Accumulated Context
 
@@ -167,6 +168,8 @@ Recent decisions affecting current work:
 - [Phase 04]: Phase 4 release pushed after user reply 'push' (2026-10-18); one push, origin/main e66c7f1, deploy run 39183967689 success
 - [Phase 05]: 05-01: the question pool is empty in the running app (POOL = []), so every question space is a rest stop until plan 05-06 writes the first card; pool records open the card shell's missing-record branch until plan 05-05 adds the pool header
 - [Phase 05]: 05-01: question spaces are an orthogonal flag (question: true) on 22 normal spaces; the pool order uses salted streams (SALT_POOL, SALT_POOL + 1) and never the deck stream; the card mount is keyed by qn
+- [Phase 05]: Plan 05-05: authored option index 0 is the right answer; the stored order maps displayed position to authored index and ANSWER carries the displayed position
+- [Phase 05]: Plan 05-05: the Quiz mode switch's state word is aria-hidden so its accessible name is Quiz mode and aria-checked carries the state
 
 ### Pending Todos
 
@@ -190,6 +193,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-10-20T22:19:24.224Z
-Stopped at: Completed 05-01-PLAN.md
+Last session: 2026-10-20T22:37:16.278Z
+Stopped at: Completed 05-05-PLAN.md
 Resume file: None

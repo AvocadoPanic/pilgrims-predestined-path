@@ -282,7 +282,7 @@ Plans:
   4. The reveal marks the right option with an icon and text (not color alone) and names the misconception behind each wrong option; a wrong answer or Pass costs nothing and the answer is still shown.
   5. A correct answer moves the pilgrim forward 2 plain spaces, skipping traps, shortcuts and question spaces; the bonus never passes space 132, never triggers another question, and is not given while trapped.
 
-**Plans:** 1/27 plans executed
+**Plans:** 2/27 plans executed
 
 Plans:
 **Wave 1**
@@ -294,7 +294,7 @@ Plans:
 
 - [ ] 05-03-PLAN.md - Tracer: scripts/simulate.mjs on the real reducer; density (0.30 to 0.36) and exhaustion (under 1% at the gate) gates in npm test; placement hard exclusions plus the distance-2 preference with a recorded exception list
 - [ ] 05-04-PLAN.md - Tracer: every content gate reads pool records and quiz options, with negative controls; Phase 5 sign-off printing; sheet drift gate (WR-03)
-- [ ] 05-05-PLAN.md - Tracer: pool card header; Quiz mode switch, seeded option order, ANSWER, pick and reveal views
+- [x] 05-05-PLAN.md - Tracer: pool card header; Quiz mode switch, seeded option order, ANSWER, pick and reveal views
 
 **Wave 3** *(blocked on Wave 2 completion)*
 
@@ -401,6 +401,6 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7
 | 2. Installable, With Safe Updates | 7/7 | Complete    | 2026-10-04 |
 | 3. Honest Copy on a Tested Engine | 9/9 | In Progress|  |
 | 4. Hard Questions on the Special Spaces | 15/15 | Complete    | 2026-10-19 |
-| 5. A Question Every Third Draw | 1/27 | In Progress | - |
+| 5. A Question Every Third Draw | 2/27 | In Progress | - |
 | 6. Phone and Projector Play | 0/TBD | Not started | - |
 | 7. Your Translation, Even Offline | 0/TBD | Not started | - |
