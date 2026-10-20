@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { canonicalDeck, initialState, reducer } from './engine.js';
-import { COLORS, NAMED_IDX, DOT_IDX, SHORTCUT_IDX, LANDMARK_IDX, SPACES, findNext } from './board.js';
+import { COLORS, NAMED_IDX, DOT_IDX, SHORTCUT_IDX, LANDMARK_IDX, QUESTION_IDX, SPACES, findNext } from './board.js';
 import { nextFloat } from './rng.js';
 import { decodeSeed } from './seedCode.js';
 
@@ -626,5 +626,180 @@ describe('purity and determinism (ENG-02)', () => {
       expect(g.players[g.winner].position).toBe(133);
       expect(g.players.filter((p) => p.position === 133)).toHaveLength(1);
     }
+  });
+});
+
+describe('the question pool (QST-03, D-04, D-07)', () => {
+  const startPool = (size, core, numP = 2, seed = 0) => reducer(initialState(), { type: 'START', numP, seed, pool: { size, core } });
+  const dr = (s) => reducer(s, { type: 'DRAW' });
+  const cont = (s) => reducer(s, { type: 'CONTINUE' });
+  const nx = (s) => reducer(s, { type: 'NEXT' });
+  const sorted = (a) => [...a].sort((x, y) => x - y);
+  // A pilgrim on 3 who draws purple lands on 5, and one on 5 who draws purple lands on 11; both are question spaces.
+  const landFrom = (s, positions, cur = 0) => dr(withTop({ ...s, players: at(positions), cur }, single('purple')));
+
+  it('every flagged space keeps its color and the type normal, and no other space carries the key', () => {
+    expect(QUESTION_IDX).toHaveLength(22);
+    SPACES.forEach((s) => {
+      if (QUESTION_IDX.includes(s.i)) expect(s, `space ${s.i}`).toMatchObject({ question: true, type: 'normal' });
+      else expect('question' in s, `space ${s.i}`).toBe(false);
+    });
+    expect(landFrom(startPool(0, 0), [3, 0]).players[0].position).toBe(5);
+    expect(landFrom(startPool(0, 0), [5, 0]).players[0].position).toBe(11);
+  });
+
+  it('START with no pool gives an empty pool and qn 0', () => {
+    const s = start();
+    expect(s.pool).toEqual({ order: [], next: 0 });
+    expect(s.qn).toBe(0);
+  });
+
+  it('START with a pool orders index 0 first, then the core indexes, then the rest', () => {
+    const { order, next } = startPool(5, 3).pool;
+    expect(next).toBe(0);
+    expect(order).toHaveLength(5);
+    expect(order[0]).toBe(0);
+    expect(sorted(order.slice(1, 3))).toEqual([1, 2]);
+    expect(sorted(order.slice(3))).toEqual([3, 4]);
+  });
+
+  it('the pool order depends only on the seed and the sizes, and varies with the seed', () => {
+    expect(startPool(5, 3, 2, 77).pool.order).toEqual(startPool(5, 3, 4, 77).pool.order);
+    const seen = new Set();
+    for (let seed = 1; seed <= 200; seed++) seen.add(startPool(5, 3, 2, seed).pool.order[1]);
+    expect([...seen].sort()).toEqual([1, 2]);
+  });
+
+  it.each([-1, 1.5, 'x', 5000])('an invalid pool size %j gives an empty pool', (size) => {
+    expect(startPool(size, 4).pool).toEqual({ order: [], next: 0 });
+  });
+
+  it('a core above the size is clamped to the size', () => {
+    const { order } = startPool(3, 10).pool;
+    expect(order[0]).toBe(0);
+    expect(sorted(order)).toEqual([0, 1, 2]);
+  });
+
+  it('a pool landing emits move, land and wayside and opens a pool card for the next pool index', () => {
+    const s = startPool(8, 4);
+    const after = landFrom(s, [3, 0]);
+    const before = withTop({ ...s, players: at([3, 0]) }, single('purple'));
+    expect(types(newEvents(before, after))).toEqual(['move', 'land', 'wayside']);
+    expect(after.ts).toBe('question');
+    expect(after.question).toEqual({ qn: 1, at: 5, kind: 'pool', pid: s.pool.order[0], again: false, to: null });
+    expect(after.pool.next).toBe(1);
+    expect(after.pool.order).toEqual(s.pool.order);
+  });
+
+  it('two pool landings in a row, by two pilgrims on one space, deal the next two entries of the order', () => {
+    const s = startPool(8, 4, 2, 5);
+    const first = landFrom(s, [3, 3], 0);
+    const second = landFrom(nx(cont(first)), [5, 3], 1);
+    expect(second.players[1].position).toBe(5);
+    expect(first.question.pid).toBe(s.pool.order[0]);
+    expect(second.question).toMatchObject({ qn: 2, kind: 'pool', pid: s.pool.order[1], again: false });
+    expect(second.question.pid).not.toBe(first.question.pid);
+    expect(second.pool.next).toBe(2);
+  });
+
+  it('two pool landings in a row by the same pilgrim deal two different questions', () => {
+    const s = startPool(8, 4, 2, 9);
+    const first = landFrom(s, [3, 0], 0);
+    // Round the table: the other pilgrim draws a plain red from 0 (space 6), then the first pilgrim goes again from 5.
+    const mid = nx(cont(first));
+    const other = nx(dr(withTop(mid, single('red'))));
+    const second = landFrom(other, [5, 6], 0);
+    expect(second.players[0].position).toBe(11);
+    expect(second.question).toMatchObject({ qn: 2, pid: s.pool.order[1] });
+    expect(second.question.pid).not.toBe(first.question.pid);
+  });
+
+  it('CONTINUE on a pool card closes it with no event and no move', () => {
+    const open = landFrom(startPool(8, 4), [3, 0]);
+    const closed = cont(open);
+    expect(closed).toMatchObject({ ts: 'next', question: null });
+    expect(closed.events).toEqual(open.events);
+    expect(closed.players).toEqual(open.players);
+  });
+
+  it('a pool of size 0 makes every question-space landing a rest stop with no card', () => {
+    const s = startPool(0, 0);
+    const before = withTop({ ...s, players: at([3, 0]) }, single('purple'));
+    const after = dr(before);
+    expect(types(newEvents(before, after))).toEqual(['move', 'land', 'rest']);
+    expect(after).toMatchObject({ ts: 'next', question: null, qn: 0 });
+    expect(after.players[0].position).toBe(5);
+  });
+
+  it('a pool of size 1 deals index 0 once and then rests, and the cursor never resets', () => {
+    const s = startPool(1, 1);
+    const first = landFrom(s, [3, 0]);
+    expect(first.question).toMatchObject({ kind: 'pool', pid: 0 });
+    const before = withTop({ ...nx(cont(first)), players: at([5, 0]), cur: 0 }, single('purple'));
+    const second = dr(before);
+    expect(types(newEvents(before, second))).toEqual(['move', 'land', 'rest']);
+    expect(second).toMatchObject({ ts: 'next', question: null });
+    expect(second.pool).toEqual({ order: [0], next: 1 });
+  });
+
+  it('a deck reshuffle leaves the pool order and cursor unchanged', () => {
+    const open = landFrom(startPool(8, 4, 2, 3), [3, 0]);
+    const settled = cont(open);
+    const nearEnd = { ...settled, di: settled.deck.length - 2 };
+    const after = nx(nearEnd);
+    expect(types(newEvents(nearEnd, after))).toContain('reshuffle');
+    expect(after.pool).toEqual(settled.pool);
+    expect(after.pool.next).toBe(1);
+  });
+
+  it('qn counts fixed cards and pool cards, and not rests or plain landings', () => {
+    let s = startPool(1, 1);
+    s = landFrom(s, [3, 0]);
+    expect(s.qn).toBe(1);
+    s = nx(cont(s));
+    // A plain landing: from 0 a red goes to space 6, which is not a question space.
+    const plain = dr(withTop({ ...s, players: at([5, 0]), cur: 1 }, single('red')));
+    expect(plain).toMatchObject({ qn: 1, ts: 'next' });
+    // A rest: the pool is used up, so a landing on 11 opens no card.
+    const rest = dr(withTop({ ...s, players: at([5, 0]), cur: 0 }, single('purple')));
+    expect(rest).toMatchObject({ qn: 1, ts: 'next' });
+    // A fixed card: a location card to Brother Adam on 8.
+    const fixed = dr(withTop({ ...s, players: at([5, 0]), cur: 0 }, loc(8)));
+    expect(fixed).toMatchObject({ qn: 2, ts: 'question' });
+    expect(fixed.question).toMatchObject({ qn: 2, at: 8, kind: 'fixed', pid: null });
+  });
+
+  it('RESET then START resets the pool and qn', () => {
+    const used = landFrom(startPool(8, 4), [3, 0]);
+    expect(used.qn).toBe(1);
+    const again = reducer(reducer(used, { type: 'RESET' }), { type: 'START', numP: 2, seed: 0 });
+    expect(again.pool).toEqual({ order: [], next: 0 });
+    expect(again.qn).toBe(0);
+  });
+
+  // The deck stream is untouched: the same seeds, with and without a 40-card pool, draw the same cards and
+  // end up in the same places (FROZEN_DECKS seeds).
+  it.each(FROZEN_DECKS)('FROZEN_DECKS seed $seed: a 40-card pool changes no card, position or rng', ({ seed }) => {
+    const turns = (state) => {
+      const out = [];
+      let s = state;
+      for (let n = 0; s.phase === 'play'; n++) {
+        if (n >= 3000) throw new Error('game did not finish in 3000 turns');
+        s = dr(s);
+        const drawn = { card: s.card, positions: s.players.map((p) => p.position), di: s.di };
+        if (s.ts === 'question') s = cont(s);
+        if (s.phase !== 'play') {
+          out.push({ ...drawn, end: true });
+          break;
+        }
+        s = nx(s);
+        out.push({ ...drawn, rng: s.rng, cur: s.cur });
+      }
+      return out;
+    };
+    const plain = turns(start(3, seed));
+    const pooled = turns(startPool(40, 4, 3, seed));
+    expect(plain.length).toBeGreaterThan(10);
+    expect(pooled).toEqual(plain);
   });
 });

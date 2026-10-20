@@ -1,11 +1,14 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { storeState, resetHooks, render, find, textRuns } from './test-utils/hookHarness.js';
+import { storeState, resetHooks, render, renderIsolated, find, findAll, textRuns } from './test-utils/hookHarness.js';
 import { continueTurn } from './QuestionCard.jsx';
 
 vi.mock('react', async (importOriginal) => (await import('./test-utils/hookHarness.js')).mockReact(await importOriginal()));
 vi.mock('./pwa/store.js', async () => (await import('./test-utils/hookHarness.js')).mockStore());
 
 import App from './App.jsx';
+import QuestionMarker from './QuestionMarker.jsx';
+import { WAYSIDE } from './content/copy.js';
+import { QUESTION_IDX, SPACES } from './game/board.js';
 
 // Flow tests for the seed link UI. The real seeded engine deals the decks (no shuffle mock), and the
 // location, history and sessionStorage globals are stubbed per test and restored afterwards.
@@ -257,5 +260,25 @@ describe('Start with an update waiting carries the seed into the handoff', () =>
     click(tree, (t) => t === 'Submit to Providence');
 
     expect(JSON.parse(storage.getItem(KEY)).settings).toEqual({ numP: 2 });
+  });
+});
+
+describe('question spaces on the play screen (QST-01, QST-03)', () => {
+  it('a whole 2-pilgrim game meets a question space and writes its journal line', () => {
+    freshDeckIs222227();
+    const played = playToEnd(startGame(open(), 2));
+    const landLog = new RegExp('^' + WAYSIDE.landLog('X').replace('X', '.+') + '$');
+    const lines = textRuns(played.tree).filter((r) => r === WAYSIDE.restLog || landLog.test(r));
+    expect(lines.length).toBeGreaterThan(0);
+  });
+
+  it('the board draws one marker per question space, each named from the copy module', () => {
+    freshDeckIs222227();
+    const tree = startGame(open(), 2);
+    const board = find(tree, (e) => typeof e.type === 'function' && 'spaces' in e.props && 'pts' in e.props);
+    expect(board, 'the board is on screen').toBeTruthy();
+    const markers = findAll(renderIsolated(board.type, board.props), (e) => e.type === QuestionMarker);
+    expect(markers).toHaveLength(QUESTION_IDX.length);
+    expect(markers.map((m) => m.props.label)).toEqual(QUESTION_IDX.map((i) => WAYSIDE.markerLabel(i, SPACES[i].color)));
   });
 });

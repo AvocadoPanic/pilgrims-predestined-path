@@ -3,7 +3,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { COLORS, NAMED_IDX, DOT_IDX, SHORTCUT_IDX, LANDMARK_IDX, QUESTION_IDX, SPACES } from '../game/board.js';
 import * as copy from './copy.js';
-import { PLAYER_NAMES, SPACE_TEXT, FLAVORS, CARD, BOARD, SETUP, UPDATE, INSTALL, PLAY, END, QUESTION_UI, ANCHORS, narrate, cardLabel } from './copy.js';
+import { PLAYER_NAMES, SPACE_TEXT, FLAVORS, CARD, BOARD, SETUP, UPDATE, INSTALL, PLAY, END, QUESTION_UI, WAYSIDE, ANCHORS, narrate, cardLabel } from './copy.js';
 import { QUESTIONS } from './questions.js';
 import { BANNED_PHRASES, OLD_PLAYER_NAMES, STATUS_WORDS, normalize } from '../test-utils/bannedPhrases.js';
 
@@ -37,6 +37,9 @@ describe('copy module owns the words', () => {
     'Deck reshuffled',
     'Still trapped',
     'Predestined Path',
+    'A Wayside Question',
+    'A quiet stretch of road',
+    'question space',
   ];
   it.each(OWNED)('App.jsx holds no copy of %j', (text) => {
     expect(app.includes(text)).toBe(false);
@@ -392,6 +395,13 @@ describe('typography of new and rewritten lines', () => {
       SETUP.note,
       SETUP.overshoot,
       SETUP.tulipLabel,
+      WAYSIDE.name,
+      WAYSIDE.rulesLine,
+      WAYSIDE.restLog,
+      WAYSIDE.landMsg(PLAYER_NAMES[0], 5),
+      WAYSIDE.landLog(PLAYER_NAMES[0]),
+      WAYSIDE.restMsg(PLAYER_NAMES[0]),
+      WAYSIDE.markerLabel(5, 'purple'),
       SETUP.epigraph.quote,
       SETUP.epigraph.attribution,
       SETUP.rules[1].map((g) => (typeof g === 'string' ? g : g.strong)).join(''),
@@ -490,5 +500,33 @@ describe('the play screen and the card type none of the card labels', () => {
     const hits = [];
     for (const c of cards) for (const text of [c.question, c.quip, c.answer]) if (card.includes(text)) hits.push(text);
     expect(hits).toEqual([]);
+  });
+});
+
+describe('the wayside narration (D-05 to D-07)', () => {
+  it('maps a wayside event to the landing message and the journal line', () => {
+    PLAYER_NAMES.forEach((name, player) => {
+      expect(narrate({ type: 'wayside', player, at: 5 }, PLAYER_NAMES)).toEqual({
+        msg: WAYSIDE.landMsg(name, 5),
+        log: { text: WAYSIDE.landLog(name), type: 'wayside' },
+      });
+    });
+  });
+
+  it('maps a rest event to the rest message and an italic system journal line', () => {
+    PLAYER_NAMES.forEach((name, player) => {
+      expect(narrate({ type: 'rest', player, at: 5 }, PLAYER_NAMES)).toEqual({
+        msg: WAYSIDE.restMsg(name),
+        log: { text: WAYSIDE.restLog, type: 'system' },
+      });
+    });
+  });
+
+  it('keeps the agreed wording', () => {
+    expect(WAYSIDE.name).toBe('A Wayside Question');
+    expect(WAYSIDE.markerLabel(5, 'purple')).toBe('Space 5, purple, question space');
+    expect(WAYSIDE.restMsg('Hopeful')).toBe('Hopeful stops at a wayside space. A quiet stretch of road. Rest a moment.');
+    expect(WAYSIDE.restLog).toBe('A quiet stretch of road. Rest a moment.');
+    expect(WAYSIDE.landLog('Hopeful')).toBe('Hopeful: A Wayside Question');
   });
 });

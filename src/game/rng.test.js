@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { nextFloat, fisherYates, shuffle } from './rng.js';
+import { nextFloat, fisherYates, shuffle, saltedState, saltedShuffle } from './rng.js';
+import { SALT_POOL } from './engine.js';
 
 // bryc's closure form of mulberry32, written out here as the reference.
 const reference = (seed) => {
@@ -98,5 +99,58 @@ describe('shuffle', () => {
     const [first, after] = shuffle(deck, 7);
     const [second] = shuffle(deck, after);
     expect(second).not.toEqual(first);
+  });
+});
+
+describe('salted streams (D-09)', () => {
+  const isUint32 = (n) => Number.isInteger(n) && n >= 0 && n <= 4294967295;
+
+  it('saltedState is a deterministic uint32 that differs from the seed and between salts', () => {
+    for (const seed of [0, 1, 123456, 59137427, 4294967295]) {
+      const a = saltedState(seed, SALT_POOL);
+      expect(isUint32(a)).toBe(true);
+      expect(saltedState(seed, SALT_POOL)).toBe(a);
+      expect(a).not.toBe(seed);
+      expect(saltedState(seed, SALT_POOL + 1)).not.toBe(a);
+    }
+  });
+
+  it('saltedShuffle returns a permutation, never mutates its input, and repeats exactly', () => {
+    const input = Object.freeze([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
+    const a = saltedShuffle(input, 59137427, SALT_POOL);
+    expect([...a].sort((x, y) => x - y)).toEqual([...input]);
+    expect(saltedShuffle(input, 59137427, SALT_POOL)).toEqual(a);
+    expect(input).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
+    expect(saltedShuffle([], 1, SALT_POOL)).toEqual([]);
+    expect(saltedShuffle([7], 1, SALT_POOL)).toEqual([7]);
+  });
+
+  it('the two pool salts and two seeds give different orders', () => {
+    const input = Array.from({ length: 20 }, (_, i) => i);
+    const a = saltedShuffle(input, 5, SALT_POOL);
+    expect(saltedShuffle(input, 5, SALT_POOL + 1)).not.toEqual(a);
+    expect(saltedShuffle(input, 6, SALT_POOL)).not.toEqual(a);
+  });
+
+  it('never reads the deck stream: the first 300 states of the pool streams share no value with the deck stream', () => {
+    const seeds = [0, 123456, 59137427];
+    for (let s = 1; s <= 60; s++) for (const numP of [2, 3, 4]) seeds.push(s * 7919 + numP);
+    expect(seeds).toHaveLength(183);
+    const chain = (start) => {
+      const out = [];
+      let s = start;
+      for (let i = 0; i < 300; i++) {
+        out.push(s);
+        s = nextFloat(s)[1];
+      }
+      return out;
+    };
+    for (const seed of seeds) {
+      const deck = new Set(chain(seed));
+      for (const salt of [SALT_POOL, SALT_POOL + 1]) {
+        const shared = chain(saltedState(seed, salt)).filter((v) => deck.has(v));
+        expect(shared, `seed ${seed} salt ${salt}`).toEqual([]);
+      }
+    }
   });
 });
