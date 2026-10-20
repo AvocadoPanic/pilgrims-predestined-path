@@ -1,4 +1,5 @@
-// Prints and checks the sign-off sheets for the question cards (Phase 4, D-15 and D-16).
+// Prints and checks the sign-off sheets for the question cards (Phase 4, D-15 and D-16; Phase 5 pool cards and
+// quiz options, D-02, D-03 and D-11).
 //
 //   node scripts/signoff.mjs <batch> [--check]
 //
@@ -10,13 +11,16 @@
 // The generated body sits between the two markers below. The title above them and the reply and Status lines
 // below them are written once, when the file is created, and are never rewritten.
 //
+// A Phase 5 batch adds dir (its phase folder), phase (5), pool (pool ids printed as pool cards) and quizFor (fixed
+// spaces whose quiz is printed). checkBatch(name) is what npm test runs for every committed sheet (review WR-03).
+//
 // Built-ins and the repo's own modules only.
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join, resolve } from 'node:path';
 
-import { QUESTIONS, CITES, citeLabel } from '../src/content/questions.js';
-import { SPACE_TEXT, QUESTION_UI, SETUP, CARD, PLAY, PLAYER_NAMES, ANCHORS } from '../src/content/copy.js';
+import { QUESTIONS, CITES, POOL, POOL_CORE, citeLabel } from '../src/content/questions.js';
+import { SPACE_TEXT, QUESTION_UI, QUIZ_UI, WAYSIDE, SETUP, CARD, PLAY, PLAYER_NAMES, ANCHORS } from '../src/content/copy.js';
 import { SHORTCUT_IDX } from '../src/game/board.js';
 import { reducer, initialState } from '../src/game/engine.js';
 import { encodeSeed } from '../src/game/seedCode.js';
@@ -31,10 +35,13 @@ import {
   compareOffenders,
   quoteCountOffenders,
   retiredPhraseOffenders,
+  quizOffenders,
+  gatedText,
 } from '../src/test-utils/contentRules.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const PHASE_DIR = join(ROOT, '.planning', 'phases', '04-hard-questions-on-the-special-spaces');
+export const P5_DIR = join(ROOT, '.planning', 'phases', '05-a-question-every-third-draw');
 export const MARK_START = '<!-- signoff:generated:start -->';
 export const MARK_END = '<!-- signoff:generated:end -->';
 
@@ -105,7 +112,8 @@ const PLACES_QUESTIONS = [
 const LEGACY_PREVIEW_TAIL = `A card that opens before then closes with "${QUESTION_UI.continue}", which also passes the turn; until the other cards are written, those spaces open only their name and "${QUESTION_UI.continue}".`;
 
 // A batch is { n, spaces, file, title, questions, defaults }, with optional wordingQ, lastItem, extras, extrasNote and
-// previewTail.
+// previewTail. A Phase 5 batch may instead (or also) carry dir (its phase folder, default Phase 4), phase (5), pool (a
+// list of pool ids, each printed as a pool card) and quizFor (a list of fixed spaces whose quiz is printed).
 // extras is a list of { label, where, old, new }: a change outside the cards that the sheet prints beside the old
 // text. An extra may also carry oldAnchors, newAnchors and articles ({ src, loc } sections printed in full).
 export const BATCHES = {
@@ -272,7 +280,7 @@ function boldRuns(sectionText, quote) {
 
 /* ═══════════════════ the sources beside the text ═══════════════════ */
 
-function makeSourceView(sources) {
+export function makeSourceView(sources) {
   // One entry for a cite id: its label, edition line, the full section text (quoted words in bold) and flags.
   function entry(id) {
     const rec = CITES[id];
@@ -292,23 +300,23 @@ function makeSourceView(sources) {
   return { entry };
 }
 
+// One table row: card text beside the full text of every section it cites or quotes. Section flags go to flagsOut.
+function sourceRow(left, ids, view, flagsOut) {
+  const seen = [];
+  for (const id of ids) if (!seen.includes(id)) seen.push(id);
+  if (seen.length === 0) return `| ${cell(left)} | No source: plain wording. |`;
+  const parts = seen.map((id) => {
+    const e = view.entry(id);
+    e.flags.forEach((f) => flagsOut.add(`${citeLabel(id)}: ${f}`));
+    return e.text;
+  });
+  return `| ${cell(left)} | ${cell(parts.join('\n\n'))} |`;
+}
+
 // A table of card text beside the full text of every section it cites or quotes (D-09).
 function sourceTable(card, view, flagsOut) {
   const rows = [];
-  const add = (left, ids) => {
-    const seen = [];
-    for (const id of ids) if (!seen.includes(id)) seen.push(id);
-    if (seen.length === 0) {
-      rows.push(`| ${cell(left)} | No source: plain wording. |`);
-      return;
-    }
-    const parts = seen.map((id) => {
-      const e = view.entry(id);
-      e.flags.forEach((f) => flagsOut.add(`${citeLabel(id)}: ${f}`));
-      return e.text;
-    });
-    rows.push(`| ${cell(left)} | ${cell(parts.join('\n\n'))} |`);
-  };
+  const add = (left, ids) => rows.push(sourceRow(left, ids, view, flagsOut));
   card.deeper.body.forEach((para) => add(renderSegs(para), idsOf(para)));
   if (card.compare) card.compare.body.forEach((para) => add(`[${QUESTION_UI.tradition[card.compare.tradition]}] ` + renderSegs(para), idsOf(para)));
   add(`[Bible verse block] ${CITES[card.deeper.verse].quote} [reference line: ${citeLabel(card.deeper.verse)}]`, [card.deeper.verse]);
@@ -323,34 +331,75 @@ function exceptionLine(card, field) {
   return `allow ${Number(ex.allow).toFixed(1)}, because "${ex.why}", approved ${ex.approvedOn}`;
 }
 
-function checksFor(at, card) {
-  const one = { [at]: card };
-  return [
-    ['Record shape', shapeOffenders(one, CITES)],
-    ['Reading level', readabilityOffenders(one)],
-    ['Tone, heavy-topic words and warm traps', toneOffenders(one)],
-    ['Fairness (Catholic denylist)', fairnessOffenders(one)],
-    ['Voice', voiceOffenders(one)],
-    ['Comparison block', compareOffenders(one, CITES)],
-    ['Quotations in Go deeper', quoteCountOffenders(one, CITES)],
-    ['Retired phrases', retiredPhraseOffenders(one, CITES)],
-  ];
+// The record under check: a fixed card is { key: space, kind: 'fixed' }, a pool card { key: id, kind: 'pool' }. Each rule
+// is called with the record in the right collection, so a pool card is read as a pool card.
+function collections(record, card) {
+  return record.kind === 'pool' ? { q: {}, p: [card] } : { q: { [record.key]: card }, p: [] };
 }
 
-function cardSection(number, at, view, wordingQ) {
-  const card = QUESTIONS[at];
-  if (!card) throw new Error(`no card record for space ${at}`);
-  const name = spaceName(at);
-  const icon = spaceIcon(at);
-  const header = (icon ? icon + ' ' : '') + name;
+function checksFor(record, card, withQuiz = false) {
+  const { q, p } = collections(record, card);
+  const rows = [
+    ['Record shape', shapeOffenders(q, CITES, p)],
+    ['Reading level', readabilityOffenders(q, p)],
+    ['Tone, heavy-topic words and warm traps', toneOffenders(q, CITES, p)],
+    ['Fairness (Catholic denylist)', fairnessOffenders(q, CITES, p)],
+    ['Voice', voiceOffenders(q, CITES, p)],
+    ['Comparison block', compareOffenders(q, CITES, p)],
+    ['Quotations in Go deeper', quoteCountOffenders(q, CITES, p)],
+    ['Retired phrases', retiredPhraseOffenders(q, CITES, p)],
+  ];
+  // The quiz row appears only on Phase 5 sheets, so a Phase 4 sheet prints as it was approved.
+  if (withQuiz && (card.quiz !== undefined || record.kind === 'pool')) rows.push(['Quiz options', quizOffenders(q, CITES, p)]);
+  return rows;
+}
+
+// The quiz of one card as the sheet prints it: the three options in authored order, each with its role, its text and
+// a reading score; each wrong option's note as players read it with its score, beside the full text of every section
+// the note cites or quotes (quoted words in bold). The game shuffles the order shown.
+export function quizBlock(card, view) {
   const L = [];
-  L.push(`## Card ${number}: ${name} (space ${at})`);
+  L.push('### Quiz options (authored order; the game shuffles the order shown)');
+  L.push('');
+  const options = card?.quiz?.options;
+  if (!Array.isArray(options)) {
+    L.push('[MISSING: this card has no quiz]');
+    return L;
+  }
+  const flags = new Set();
+  const score = (field) => {
+    const text = gatedText(card, field);
+    return typeof text === 'string' && text.trim() ? `grade ${grade(text)}` : 'not scored';
+  };
+  options.forEach((option, i) => {
+    const role = i === 0 ? 'Right answer' : option.kind === 'error' ? `Wrong, error: ${option.label}` : `Wrong, tradition: ${option.tradition}`;
+    L.push(`**Option ${i + 1}. ${role}**`);
+    L.push('');
+    L.push(`- Text: ${option.text}`);
+    L.push(`- Reading level of the text: ${score(`quiz.${i}.text`)}. Limit ${READABILITY_MAX.toFixed(1)}. Exception: ${exceptionLine(card, `quiz.${i}.text`)}.`);
+    if (i > 0 && Array.isArray(option.note)) {
+      L.push(`- Note, as players read it: ${renderSegs(option.note)}`);
+      L.push(`- Reading level of the note: ${score(`quiz.${i}.note`)}. Limit ${READABILITY_MAX.toFixed(1)}. Exception: ${exceptionLine(card, `quiz.${i}.note`)}.`);
+      L.push('');
+      L.push('| What the note says | The section it quotes or cites, in full |');
+      L.push('|---|---|');
+      L.push(sourceRow(renderSegs(option.note), idsOf(option.note), view, flags));
+    }
+    L.push('');
+  });
+  L.push(`- Section flags in the notes (information only): ${flags.size ? [...flags].join('; ') : 'none'}.`);
+  return L;
+}
+
+// The lines of one card, fixed or pool. heading and header differ; a pool card has no shortcut and no repeat landing.
+function cardLines({ heading, header, card, view, wordingQ, shortcut, repeat, record, withQuiz }) {
+  const L = [];
+  L.push(heading);
   L.push('');
   L.push(`Voice: ${card.voice}. Tone: ${card.tone}. Record id: ${card.id}.`);
   L.push('');
   L.push('### How the card reads, as players see it');
   L.push('');
-  const shortcut = Object.hasOwn(SHORTCUT_IDX, at) ? `Above Continue: ${QUESTION_UI.shortcutNote}` : null;
   L.push('**First view** (the first time any pilgrim lands here this game)');
   L.push('');
   L.push(`- Space: ${header}`);
@@ -377,11 +426,13 @@ function cardSection(number, at, view, wordingQ) {
   L.push(`- ${QUESTION_UI.talkItOver}: ${card.deeper.discuss}`);
   L.push(`- Buttons: [${QUESTION_UI.showLess}] [${QUESTION_UI.continue}]`);
   L.push('');
-  L.push('**Repeat landing** (any later landing on this space in the same game, by any pilgrim)');
-  L.push('');
-  L.push(`- Space: ${header}; frame label; quip only: ${card.quip}`);
-  L.push(`- Buttons: [${QUESTION_UI.showAnswerAgain}] [${QUESTION_UI.continue}]. The answer and Go deeper then open as above.`);
-  L.push('');
+  if (repeat) {
+    L.push('**Repeat landing** (any later landing on this space in the same game, by any pilgrim)');
+    L.push('');
+    L.push(`- Space: ${header}; frame label; quip only: ${card.quip}`);
+    L.push(`- Buttons: [${QUESTION_UI.showAnswerAgain}] [${QUESTION_UI.continue}]. The answer and Go deeper then open as above.`);
+    L.push('');
+  }
   L.push('### Reading level (quip and plain answer, Flesch-Kincaid, rounded to one decimal)');
   L.push('');
   L.push(`- Quip: grade ${grade(card.quip)}. Limit ${READABILITY_MAX.toFixed(1)}. Exception: ${exceptionLine(card, 'quip')}.`);
@@ -402,33 +453,110 @@ function cardSection(number, at, view, wordingQ) {
   const noted = [...flags].filter((f) => !f.endsWith('americanAlteration'));
   L.push(`- American alteration flags: ${american.length ? american.join('; ') : 'none'}.`);
   L.push(`- Other section flags (information only): ${noted.length ? noted.join('; ') : 'none'}.`);
-  const lexicon = [...toneOffenders({ [at]: card }), ...fairnessOffenders({ [at]: card })];
+  const { q, p } = collections(record, card);
+  const lexicon = [...toneOffenders(q, CITES, p), ...fairnessOffenders(q, CITES, p)];
   L.push(`- Tone-lexicon hits (heavy-topic words, satire words, Catholic denylist): ${lexicon.length ? lexicon.join(' | ') : 'none'}.`);
   const tone = card.exceptions?.tone?.allow;
   L.push(`- Tone allowances you have approved on this card: ${Array.isArray(tone) && tone.length ? tone.map((a) => `"${a.word}" in the ${a.field} (${a.approvedOn})`).join('; ') : 'none'}.`);
-  for (const [label, list] of checksFor(at, card)) {
+  for (const [label, list] of checksFor(record, card, withQuiz)) {
     L.push(`- ${label}: ${list.length ? 'FAILS: ' + list.join(' | ') : 'pass'}.`);
   }
+  if (withQuiz && card.quiz !== undefined) {
+    L.push('');
+    L.push(...quizBlock(card, view));
+  }
   return L;
+}
+
+// A card on a fixed space. A quiz block is added only for a Phase 5 batch, and only when the record has a quiz, so a
+// Phase 4 sheet prints byte for byte as it did when it was approved.
+function cardSection(number, at, view, wordingQ, { questions = QUESTIONS, withQuiz = false } = {}) {
+  const card = questions[at];
+  if (!card) throw new Error(`no card record for space ${at}`);
+  const name = spaceName(at);
+  const icon = spaceIcon(at);
+  return cardLines({
+    heading: `## Card ${number}: ${name} (space ${at})`,
+    header: (icon ? icon + ' ' : '') + name,
+    card,
+    view,
+    wordingQ,
+    shortcut: Object.hasOwn(SHORTCUT_IDX, at) ? `Above Continue: ${QUESTION_UI.shortcutNote}` : null,
+    repeat: true,
+    record: { key: at, kind: 'fixed' },
+    withQuiz,
+  });
+}
+
+// A pool card: the same layout, headed by the shared wayside name and the card's id, whose first view shows "? " and
+// the wayside name instead of a space name and icon. A pool question never repeats, so there is no repeat landing.
+export function poolCardSection(number, card, view, wordingQ = 'the wording question') {
+  return cardLines({
+    heading: `## Card ${number}: ${WAYSIDE.name} (${card.id})`,
+    header: `? ${WAYSIDE.name}`,
+    card,
+    view,
+    wordingQ,
+    shortcut: null,
+    repeat: false,
+    record: { key: card.id, kind: 'pool' },
+    withQuiz: true,
+  });
 }
 
 /* ═══════════════════ the preview seed ═══════════════════ */
 
 // Plays seeds 1 to PREVIEW_SEEDS for 2, 3 and 4 pilgrims through the real reducer and returns the game in which a
 // batch space is first landed on in the fewest draws. Deterministic, so --check reproduces it.
-export function findPreview(spaces) {
+export function findPreview(spaces, { pool = null } = {}) {
   let best = null;
   for (const numP of [2, 3, 4]) {
     for (let seed = 1; seed <= PREVIEW_SEEDS; seed++) {
-      let s = reducer(initialState(), { type: 'START', numP, seed });
+      let s = reducer(initialState(), pool ? { type: 'START', numP, seed, pool } : { type: 'START', numP, seed });
       let draws = 0;
       while (s.phase === 'play') {
         if (best && draws >= best.draws) break; // this game can no longer beat the fewest draws found
         if (s.ts === 'draw') {
           s = reducer(s, { type: 'DRAW' });
           draws += 1;
-          if (s.ts === 'question' && spaces.includes(s.question.at)) {
+          if (s.ts === 'question' && s.question.kind !== 'pool' && spaces.includes(s.question.at)) {
             if (!best || draws < best.draws) best = { numP, seed, draws, space: s.question.at, pilgrim: s.cur };
+            break;
+          }
+        } else if (s.ts === 'question') {
+          s = reducer(s, { type: 'CONTINUE' });
+        } else if (s.ts === 'next') {
+          s = reducer(s, { type: 'NEXT' });
+        } else {
+          break;
+        }
+      }
+    }
+  }
+  return best;
+}
+
+// The pool the app starts every game with (src/App.jsx): the whole pool, with the core capped at its size.
+const appPool = (pool) => ({ size: pool.length, core: Math.min(POOL_CORE, pool.length) });
+
+// Plays seeds 1 to PREVIEW_SEEDS for 2, 3 and 4 pilgrims with the app's pool and returns the game in which a pool landing
+// first deals one of ids in the fewest draws. Only ids in the core (a POOL index below POOL_CORE) are considered:
+// the core order is the part of the dealing order that stays stable as the pool grows. Null when none is reachable.
+export function findPoolPreview(ids, pool = POOL) {
+  const core = new Set(ids.map((id) => pool.findIndex((c) => c.id === id)).filter((i) => i >= 0 && i < POOL_CORE));
+  if (core.size === 0) return null;
+  let best = null;
+  for (const numP of [2, 3, 4]) {
+    for (let seed = 1; seed <= PREVIEW_SEEDS; seed++) {
+      let s = reducer(initialState(), { type: 'START', numP, seed, pool: appPool(pool) });
+      let draws = 0;
+      while (s.phase === 'play') {
+        if (best && draws >= best.draws) break;
+        if (s.ts === 'draw') {
+          s = reducer(s, { type: 'DRAW' });
+          draws += 1;
+          if (s.ts === 'question' && s.question.kind === 'pool' && core.has(s.question.pid)) {
+            if (!best || draws < best.draws) best = { numP, seed, draws, pid: s.question.pid, id: pool[s.question.pid].id, at: s.question.at, pilgrim: s.cur };
             break;
           }
         } else if (s.ts === 'question') {
@@ -446,25 +574,51 @@ export function findPreview(spaces) {
 
 /* ═══════════════════ the sheet ═══════════════════ */
 
-export function buildBody(batch) {
+const isPhase5 = (batch) => batch.phase === 5;
+
+export function buildBody(batch, data = {}) {
+  const questions = data.questions ?? QUESTIONS;
+  const pool = data.pool ?? POOL;
+  const p5 = isPhase5(batch);
   const sources = loadSources(ROOT);
   const view = makeSourceView(sources);
   const L = [];
-  const names = batch.spaces.map(spaceName);
+  const poolIds = batch.pool ?? [];
+  const spaces = batch.spaces ?? [];
+  const quizFor = batch.quizFor ?? [];
+  const names = [...poolIds.map((id) => `${WAYSIDE.name} (${id})`), ...spaces.map(spaceName), ...quizFor.map(spaceName)];
 
-  L.push(`Sheet ${batch.n}: ${names.join(', ')}. Printed by \`node scripts/signoff.mjs ${batchName(batch)}\` from \`src/content/questions.js\`, \`src/content/copy.js\` and the pinned extracts under \`sources/\`. Nothing has been pushed (D-18): the release comes once all 18 cards are signed off and the phase is verified, and it needs your separate go-ahead.`);
-  L.push('');
-  L.push('## What you are approving');
-  L.push('');
-  L.push('For each card below:');
-  L.push('');
-  L.push('1. The wording of every layer: the question, the quip, the plain answer, and Go deeper (its paragraphs, the Bible verse and the talk-it-over line).');
-  L.push('2. That each paraphrase says what the section it cites says. The table under each card prints the whole of every cited section next to the sentence that relies on it, so you judge the meaning yourself. Nobody else has checked the meaning, and a model reading it would not count (D-09).');
-  L.push('3. That each quotation is word for word. The build already proves this against the pinned edition; the matched words are in bold so you can see it.');
-  L.push(batch.lastItem ?? '4. The card behavior and citation style in the questions at the end.');
-  L.push('');
-  L.push('The sheet is regenerated from the shipped data. `node scripts/signoff.mjs ' + batchName(batch) + ' --check` fails if this text no longer matches it, and it is run before every sign-off is offered.');
-  L.push('');
+  if (p5) {
+    L.push(`Sheet ${batch.n}: ${names.join(', ')}. Printed by \`node scripts/signoff.mjs ${batchName(batch)}\` from \`src/content/questions.js\`, \`src/content/copy.js\` and the pinned extracts under \`sources/\`. Nothing has been pushed (D-01): the release comes once the whole phase is signed off and verified, and it needs your separate go-ahead.`);
+    L.push('');
+    L.push('## What you are approving');
+    L.push('');
+    L.push('For each card below:');
+    L.push('');
+    L.push('1. The wording of every layer: the question, the quip, the plain answer, and Go deeper (its paragraphs, the Bible verse and the talk-it-over line).');
+    L.push('2. The three quiz options: the right answer, and for each wrong option its label (or the tradition that owns it) and its note. Each note is printed as players read it, beside the full text of every section it cites or quotes.');
+    L.push('3. That each paraphrase says what the section it cites says, for the card and for every option note. Nobody else has checked the meaning, and a model reading it would not count (D-09).');
+    L.push('4. That each quotation is word for word. The build already proves this against the pinned edition; the matched words are in bold so you can see it.');
+    L.push('5. The reading scores. They come from a counter known to undercount syllables (review WR-04), so a score near 8.0 may be a little higher than printed.');
+    L.push(batch.lastItem ?? '6. The answers to the questions at the end.');
+    L.push('');
+    L.push(`The sheet is regenerated from the shipped data. \`node scripts/signoff.mjs ${batchName(batch)} --check\` fails if this text no longer matches it, and npm test runs the same check for every committed sheet.`);
+    L.push('');
+  } else {
+    L.push(`Sheet ${batch.n}: ${names.join(', ')}. Printed by \`node scripts/signoff.mjs ${batchName(batch)}\` from \`src/content/questions.js\`, \`src/content/copy.js\` and the pinned extracts under \`sources/\`. Nothing has been pushed (D-18): the release comes once all 18 cards are signed off and the phase is verified, and it needs your separate go-ahead.`);
+    L.push('');
+    L.push('## What you are approving');
+    L.push('');
+    L.push('For each card below:');
+    L.push('');
+    L.push('1. The wording of every layer: the question, the quip, the plain answer, and Go deeper (its paragraphs, the Bible verse and the talk-it-over line).');
+    L.push('2. That each paraphrase says what the section it cites says. The table under each card prints the whole of every cited section next to the sentence that relies on it, so you judge the meaning yourself. Nobody else has checked the meaning, and a model reading it would not count (D-09).');
+    L.push('3. That each quotation is word for word. The build already proves this against the pinned edition; the matched words are in bold so you can see it.');
+    L.push(batch.lastItem ?? '4. The card behavior and citation style in the questions at the end.');
+    L.push('');
+    L.push('The sheet is regenerated from the shipped data. `node scripts/signoff.mjs ' + batchName(batch) + ' --check` fails if this text no longer matches it, and it is run before every sign-off is offered.');
+    L.push('');
+  }
   L.push('## How to answer');
   L.push('');
   L.push('Reply in chat with one of:');
@@ -474,10 +628,37 @@ export function buildBody(batch) {
   L.push('');
   L.push('Edits are applied word for word to `src/content/questions.js` and must still pass `npm test`. A quotation that no longer matches its source is refused by the build and comes back to you. A line that scores above grade 8.0 needs an exception that you approve here; it is recorded on the card with your reason and the date.');
   L.push('');
-  batch.spaces.forEach((at, i) => {
-    L.push(...cardSection(i + 1, at, view, batch.wordingQ ?? 'Q5'));
+  let number = 0;
+  for (const id of poolIds) {
+    const card = pool.find((c) => c.id === id);
+    if (!card) throw new Error(`no pool record with id ${id}`);
+    number += 1;
+    L.push(...poolCardSection(number, card, view, batch.wordingQ ?? 'Q5'));
+    L.push('');
+  }
+  spaces.forEach((at) => {
+    number += 1;
+    L.push(...cardSection(number, at, view, batch.wordingQ ?? 'Q5', { questions, withQuiz: p5 }));
     L.push('');
   });
+  for (const at of quizFor) {
+    const card = questions[at];
+    if (!card) throw new Error(`no card record for space ${at}`);
+    if (card.quiz === undefined) throw new Error(`space ${at} has no quiz to print`);
+    number += 1;
+    L.push(`## Card ${number}: ${spaceName(at)} (space ${at})`);
+    L.push('');
+    L.push(`Voice: ${card.voice}. Tone: ${card.tone}. Record id: ${card.id}. The question and its quip are signed off already; this sheet adds the quiz.`);
+    L.push('');
+    L.push(`- Question: ${card.question}`);
+    L.push('');
+    L.push(...quizBlock(card, view));
+    L.push('');
+    L.push('### Automatic checks');
+    L.push('');
+    for (const [label, list] of checksFor({ key: at, kind: 'fixed' }, card, true)) L.push(`- ${label}: ${list.length ? 'FAILS: ' + list.join(' | ') : 'pass'}.`);
+    L.push('');
+  }
   if (batch.extras?.length) {
     L.push('## Changes outside the cards');
     L.push('');
@@ -505,7 +686,7 @@ export function buildBody(batch) {
   }
   L.push('## Questions');
   L.push('');
-  batch.questions.forEach((q) => {
+  (batch.questions ?? []).forEach((q) => {
     L.push(q);
     L.push('');
   });
@@ -513,6 +694,14 @@ export function buildBody(batch) {
   L.push('');
   L.push('## Preview locally');
   L.push('');
+  if (p5) L.push(...previewLines(batch, { poolIds, previewSpaces: [...spaces, ...quizFor], pool }));
+  else L.push(...phase4PreviewLines(batch));
+  return L.join('\n');
+}
+
+// The Phase 4 preview, kept as it was when the first four sheets were approved.
+function phase4PreviewLines(batch) {
+  const L = [];
   const p = findPreview(batch.spaces);
   if (!p) {
     L.push(`No game with seeds 1 to ${PREVIEW_SEEDS} landed on these spaces, so there is no preview link. Run \`npm run dev\` and play until a pilgrim lands on one.`);
@@ -526,17 +715,54 @@ export function buildBody(batch) {
     L.push(`4. Tap "${CARD.draw}" ${p.draws} time${p.draws === 1 ? '' : 's'}, tapping "${PLAY.next}" after each draw that does not open a card. Draw number ${p.draws} (${PLAYER_NAMES[p.pilgrim]}) lands on ${spaceName(p.space)} and opens this card. ${batch.previewTail ?? CURRENT_PREVIEW_TAIL}`);
     L.push(`5. Deck code ${code}, ${p.numP} pilgrims, draw ${p.draws}.`);
   }
-  return L.join('\n');
+  return L;
 }
 
-const batchName = (batch) => Object.keys(BATCHES).find((k) => BATCHES[k] === batch);
+// What every Phase 5 preview says about the path: the reader keeps Quiz mode off, or passes every earlier card, so the
+// draws match the ones counted here (a right answer moves the pilgrim, so the path would differ).
+const P5_PATH_NOTE = `Keep "${QUIZ_UI.switchLabel}" off (its starting position), or tap "${QUIZ_UI.pass}" on every earlier card, so your path matches this one. Any card that opens before then closes with "${QUESTION_UI.continue}", which also passes the turn.`;
+
+// The preview section of a Phase 5 sheet: a fixed-space game for the quiz cards, a pool game for the pool cards.
+function previewLines(batch, { poolIds, previewSpaces, pool }) {
+  const L = [];
+  const steps = (p, where, landing) => {
+    const code = encodeSeed(p.seed);
+    L.push(`Of the games with seeds 1 to ${PREVIEW_SEEDS} for 2, 3 and 4 pilgrims, this one ${where} in the fewest draws. It is fixed, so it is the same each time this sheet is printed.`);
+    L.push('');
+    L.push('1. In the project folder run `npm run dev`.');
+    L.push(`2. Open ${PREVIEW_URL}?seed=${code}`);
+    L.push(`3. Choose ${p.numP} pilgrims and tap "${SETUP.start}". The setup screen says "${SETUP.replaying(code)}".`);
+    L.push(`4. Tap "${CARD.draw}" ${p.draws} time${p.draws === 1 ? '' : 's'}, tapping "${PLAY.next}" after each draw that does not open a card. Draw number ${p.draws} (${PLAYER_NAMES[p.pilgrim]}) ${landing} ${P5_PATH_NOTE}`);
+    L.push(`5. Deck code ${code}, ${p.numP} pilgrims, draw ${p.draws}.`);
+  };
+  if (poolIds.length) {
+    const p = findPoolPreview(poolIds, pool);
+    if (!p) {
+      L.push(`Only the core cards (the first ${POOL_CORE} in the pool) have a fixed place in a game; the rest are dealt in each game's seeded order after the core, so no one game is the same for every reader. The views above show every state of each pool card. Run \`npm run dev\` and play until a pilgrim lands on a gold ? space to see one in the game.`);
+    } else {
+      steps(p, `first lands on a gold ? space that deals ${p.id}`, `lands on space ${p.at}, a gold ? space, and opens the card for ${p.id}.`);
+    }
+    L.push('');
+  }
+  if (previewSpaces.length) {
+    const p = findPreview(previewSpaces, { pool: appPool(pool) });
+    if (!p) {
+      L.push(`No game with seeds 1 to ${PREVIEW_SEEDS} landed on these spaces, so there is no preview link. Run \`npm run dev\` and play until a pilgrim lands on one.`);
+    } else {
+      steps(p, `reaches ${spaceName(p.space)} (space ${p.space})`, `lands on ${spaceName(p.space)} and opens this card.`);
+    }
+  }
+  return L;
+}
+
+const batchName = (batch) => batch.name ?? Object.keys(BATCHES).find((k) => BATCHES[k] === batch);
 
 /* ═══════════════════ files ═══════════════════ */
 
 const lf = (s) => String(s).replace(/\r\n/g, '\n');
 
 function sheetPath(batch) {
-  return join(PHASE_DIR, batch.file);
+  return join(batch.dir ?? PHASE_DIR, batch.file);
 }
 
 // The text between the markers, or null when the file has no markers.
@@ -549,6 +775,24 @@ function regionOf(text) {
 
 function freshFile(batch, body) {
   return `# ${batch.title}\n\n${MARK_START}\n${body}\n${MARK_END}\n\n## Your reply\n\nStatus: awaiting sign-off\n`;
+}
+
+// Compares the committed sheet with the sheet rebuilt from the shipped data. status is 'unknown batch', 'missing' (no
+// sheet file), 'out of date' (no markers, or the generated region differs) or 'ok'; message is what run --check prints.
+function compareBatch(name) {
+  const batch = Object.hasOwn(BATCHES, name) ? BATCHES[name] : null;
+  if (!batch) return { status: 'unknown batch', message: `unknown batch "${name}". Defined: ${Object.keys(BATCHES).join(', ')}.` };
+  const file = sheetPath(batch);
+  if (!existsSync(file)) return { status: 'missing', message: `out of date: ${batch.file} does not exist. Run node scripts/signoff.mjs ${name}` };
+  const parts = regionOf(lf(readFileSync(file, 'utf8')));
+  if (!parts) return { status: 'out of date', message: `out of date: ${batch.file} has no generated markers. Run node scripts/signoff.mjs ${name}` };
+  if (parts.region !== `\n${buildBody(batch)}\n`) return { status: 'out of date', message: `out of date: ${batch.file} no longer matches the shipped data. Run node scripts/signoff.mjs ${name}` };
+  return { status: 'ok', message: `up to date: ${batch.file}` };
+}
+
+// 'ok' | 'out of date' | 'missing' | 'unknown batch'. npm test runs this for every batch whose sheet exists (WR-03).
+export function checkBatch(name) {
+  return compareBatch(name).status;
 }
 
 export function run(argv) {
@@ -564,27 +808,19 @@ export function run(argv) {
     console.error(`unknown batch "${name}". Defined: ${Object.keys(BATCHES).join(', ')}.`);
     return 2;
   }
-  const body = buildBody(batch);
   const file = sheetPath(batch);
 
   if (check) {
-    if (!existsSync(file)) {
-      console.error(`out of date: ${batch.file} does not exist. Run node scripts/signoff.mjs ${name}`);
-      return 1;
+    const r = compareBatch(name);
+    if (r.status === 'ok') {
+      console.log(r.message);
+      return 0;
     }
-    const parts = regionOf(lf(readFileSync(file, 'utf8')));
-    if (!parts) {
-      console.error(`out of date: ${batch.file} has no generated markers. Run node scripts/signoff.mjs ${name}`);
-      return 1;
-    }
-    if (parts.region !== `\n${body}\n`) {
-      console.error(`out of date: ${batch.file} no longer matches the shipped data. Run node scripts/signoff.mjs ${name}`);
-      return 1;
-    }
-    console.log(`up to date: ${batch.file}`);
-    return 0;
+    console.error(r.message);
+    return 1;
   }
 
+  const body = buildBody(batch);
   if (!existsSync(file)) {
     writeFileSync(file, freshFile(batch, body), 'utf8');
     console.log(`created ${batch.file}`);
