@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 05
 current_phase_name: A Question Every Third Draw
 status: executing
-stopped_at: Phase 5 UI-SPEC approved
-last_updated: "2026-10-20T21:41:15.068Z"
-last_activity: 2026-10-19
-last_activity_desc: Phase 04 complete, transitioned to Phase 3
-state_head: 6771033169983999c564878808fdc31290c3742c
+stopped_at: Completed 05-01-PLAN.md
+last_updated: "2026-10-20T22:19:27.775Z"
+last_activity: 2026-10-20
+last_activity_desc: Phase 05 execution started
+state_head: 19abe43720d7e9d2c1317d6843d1ce1001c6d78c
 progress:
   total_phases: 7
   completed_phases: 3
   total_plans: 63
-  completed_plans: 36
+  completed_plans: 37
   percent: 43
 ---
 
@@ -23,14 +23,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-10-19)
 
 **Core value:** Every hard question the game raises gets an answer that is both funny and correct, with Scripture and confession citations anyone can check.
-**Current focus:** Phase 3 — Honest Copy on a Tested Engine (UAT partial, verification human_needed)
+**Current focus:** Phase 05 — A Question Every Third Draw
 
 ## Current Position
 
-Phase: 05 (A Question Every Third Draw) — READY TO EXECUTE
-Plan: 9
+Phase: 05 (A Question Every Third Draw) — EXECUTING
+Plan: 2 of 27
 Status: Ready to execute
-Last activity: 2026-10-19 — Phase 04 complete, transitioned to Phase 3
+Last activity: 2026-10-20 — Phase 05 execution started
 
 Progress: [████░░░░░░] 43%
 
@@ -96,6 +96,7 @@ Progress: [████░░░░░░] 43%
 | Phase 04 P13 | 60min | 2 tasks | 13 files |
 | Phase 04 P14 | 10min | 2 tasks | 1 files |
 | Phase 04 P15 | release | 3 tasks | 0 files |
+| Phase 05 P01 | 13 min | 2 tasks | 14 files |
 
 ## Accumulated Context
 
@@ -164,6 +165,8 @@ Recent decisions affecting current work:
 - [Phase 04]: 04-13: the five Remonstrant notes in ANCHORS say only what Remonstrance Art. I to V say (Art. V leaves a fall from grace open); Celestial City answers from WCF 17 and Dort V only with Hebrews 6 as reference; all 18 special-space cards are required by a board-derived test
 - [Phase 04]: 04-14: places batch (cards 118, 85, 48, 17, 55, 70, 80, 127 and five ANCHORS notes) approved as drafted; Path of Election name kept; no edits or exceptions
 - [Phase 04]: Phase 4 release pushed after user reply 'push' (2026-10-18); one push, origin/main e66c7f1, deploy run 39183967689 success
+- [Phase 05]: 05-01: the question pool is empty in the running app (POOL = []), so every question space is a rest stop until plan 05-06 writes the first card; pool records open the card shell's missing-record branch until plan 05-05 adds the pool header
+- [Phase 05]: 05-01: question spaces are an orthogonal flag (question: true) on 22 normal spaces; the pool order uses salted streams (SALT_POOL, SALT_POOL + 1) and never the deck stream; the card mount is keyed by qn
 
 ### Pending Todos
 
@@ -187,6 +190,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-10-20T13:36:27.762Z
-Stopped at: Phase 5 UI-SPEC approved
-Resume file: .planning/phases/05-a-question-every-third-draw/05-UI-SPEC.md
+Last session: 2026-10-20T22:19:24.224Z
+Stopped at: Completed 05-01-PLAN.md
+Resume file: None
