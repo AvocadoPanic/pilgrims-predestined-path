@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { QUESTIONS, CITES, POOL, SOURCES } from './questions.js';
 import { SETUP, ANCHORS } from './copy.js';
 import { loadSources } from '../test-utils/sources.js';
+import { gradeRounded, READABILITY_MAX } from '../test-utils/readability.js';
 import {
   shapeOffenders,
   quizOffenders,
@@ -144,5 +145,329 @@ describe('a clean pool record with a quiz passes every gate a Phase 4 card passe
     for (const [name, rule] of Object.entries(RULES)) {
       expect(rule({}, CITES, []), name).toEqual(['questions: there are no cards to check']);
     }
+  });
+});
+
+/* ═══════════════════ negative controls ═══════════════════ */
+
+// Each control edits a deep copy of the clone and runs one rule over it, so the rule fails on the mistake it
+// exists to catch. A gap in a gate shows up here as a failing control, never as a silent pass.
+const ID = 'pool pool.test-clone';
+const pc = (edit) => {
+  const c = poolClone();
+  edit(c);
+  return c;
+};
+const quizList = (edit) => quizOffenders(QUESTIONS, CITES, [pc(edit)]);
+const ruleList = (rule, edit) => RULES[rule](QUESTIONS, CITES, [pc(edit)]);
+const joined = (list) => list.join('\n');
+const APPROVED = { why: 'long domain words', approvedOn: '2026-10-18' };
+const HARD = 'Predestination, sanctification and justification are interrelated soteriological categories within systematic theology.';
+
+describe('negative controls: pool records and quiz options', () => {
+  it('the control text really is above the reading limit', () => {
+    expect(gradeRounded(HARD)).toBeGreaterThan(READABILITY_MAX);
+  });
+
+  /* quiz shape (QUIZ-03) */
+
+  it('a quiz with 2 options is reported', () => {
+    expect(quizList((c) => c.quiz.options.pop())).toEqual([`${ID} quiz: has 2 options, it needs exactly 3`]);
+  });
+
+  it('a quiz with 4 options is reported', () => {
+    expect(quizList((c) => c.quiz.options.push(structuredClone(c.quiz.options[1])))).toEqual([`${ID} quiz: has 4 options, it needs exactly 3`]);
+  });
+
+  it('a quiz that is not { options } is reported', () => {
+    expect(joined(quizList((c) => (c.quiz = [])))).toContain(`${ID} quiz: must be { options`);
+    expect(joined(quizList((c) => (c.quiz = { options: c.quiz.options, extra: 1 })))).toContain(`${ID} quiz: must be { options`);
+  });
+
+  it('a right option that carries a kind is reported', () => {
+    expect(quizList((c) => (c.quiz.options[0].kind = 'error'))).toEqual([`${ID} quiz.0: the right answer is { text } only`]);
+  });
+
+  it('a right option with no text is reported', () => {
+    expect(joined(quizList((c) => (c.quiz.options[0].text = '')))).toContain(`${ID} quiz.0.text: is empty`);
+  });
+
+  it('a wrong option whose kind is opinion, or that has no kind, is reported', () => {
+    expect(joined(quizList((c) => (c.quiz.options[1].kind = 'opinion')))).toContain(`${ID} quiz.1.kind: kind must be error or tradition`);
+    expect(joined(quizList((c) => delete c.quiz.options[2].kind))).toContain(`${ID} quiz.2.kind: kind must be error or tradition`);
+  });
+
+  it('an error option with no label key is reported', () => {
+    const list = quizList((c) => delete c.quiz.options[1].label);
+    expect(joined(list)).toContain(`${ID} quiz.1.label: is empty`);
+    expect(joined(list)).toContain(`${ID} quiz.1: an error option is { text, kind, label, note } only`);
+  });
+
+  it('an error option with an empty label is reported', () => {
+    expect(quizList((c) => (c.quiz.options[1].label = '  '))).toEqual([`${ID} quiz.1.label: is empty; an error option is named`]);
+  });
+
+  it('an error label of five words is reported', () => {
+    expect(quizList((c) => (c.quiz.options[1].label = 'A very long label here'))).toEqual([`${ID} quiz.1.label: is 5 words, a label is one to four words`]);
+  });
+
+  it('an error label that ends in a period or a colon is reported', () => {
+    expect(quizList((c) => (c.quiz.options[1].label = 'Fatalism.'))).toEqual([`${ID} quiz.1.label: may not end with a period or a colon`]);
+    expect(quizList((c) => (c.quiz.options[1].label = 'Fatalism:'))).toEqual([`${ID} quiz.1.label: may not end with a period or a colon`]);
+  });
+
+  it('a tradition option that names no tradition, or an unknown one, is reported', () => {
+    expect(joined(quizList((c) => delete c.quiz.options[2].tradition))).toContain(`${ID} quiz.2.tradition: must be one of catholic, lutheran, arminian`);
+    expect(joined(quizList((c) => (c.quiz.options[2].tradition = 'orthodox')))).toContain(`${ID} quiz.2.tradition`);
+  });
+
+  it('an error option that carries a tradition key is reported', () => {
+    expect(quizList((c) => (c.quiz.options[1].tradition = 'arminian'))).toEqual([`${ID} quiz.1: an error option is { text, kind, label, note } only`]);
+  });
+
+  it('an empty note, or a note that is not a paragraph, is reported', () => {
+    expect(quizList((c) => (c.quiz.options[1].note = []))).toEqual([`${ID} quiz.1.note: is not a non-empty paragraph`]);
+    expect(joined(quizList((c) => (c.quiz.options[2].note = 'A string, not a paragraph.')))).toContain(`${ID} quiz.2.note: is not a non-empty paragraph`);
+  });
+
+  it('two options with the same text, however the case, spacing or quote style differs, are reported', () => {
+    const list = quizList((c) => {
+      c.quiz.options[1].text = "It's the same text.";
+      c.quiz.options[2].text = 'IT’S  the same   TEXT.';
+    });
+    expect(list).toEqual([`${ID} quiz: two options have the same text (options 1 and 2)`]);
+  });
+
+  it('an option that repeats the right answer is reported', () => {
+    const list = quizList((c) => (c.quiz.options[2].text = c.quiz.options[0].text.toUpperCase()));
+    expect(joined(list)).toContain('two options have the same text (options 0 and 2)');
+  });
+
+  it('an option equal to the question is reported', () => {
+    const list = quizList((c) => (c.quiz.options[1].text = c.question.toLowerCase()));
+    expect(list).toEqual([`${ID} quiz.1.text: repeats the card's question`]);
+  });
+
+  it('an option of 31 words, or one with a line break, is reported', () => {
+    expect(quizList((c) => (c.quiz.options[0].text = Array(31).fill('word').join(' ')))).toEqual([`${ID} quiz.0.text: is 31 words, over the limit of 30`]);
+    expect(joined(quizList((c) => (c.quiz.options[0].text = 'One line.\nAnother line.')))).toContain(`${ID} quiz.0.text: is not one line`);
+  });
+
+  it('a fixed card with a malformed quiz is read too, and the list of required fixed spaces is enforced', () => {
+    const q = structuredClone(QUESTIONS);
+    q[103].quiz = { options: poolClone().quiz.options.slice(0, 2) };
+    expect(quizOffenders(q, CITES, [])).toEqual(['space 103 quiz: has 2 options, it needs exactly 3']);
+    delete q[103].quiz;
+    expect(quizOffenders(q, CITES, [], { fixedRequired: [103] })).toEqual(['space 103 quiz: is missing']);
+    expect(quizOffenders(q, CITES, [], { fixedRequired: [] })).toEqual([]);
+    expect(quizOffenders(q, CITES, [], { fixedRequired: [999] })).toEqual(['space 999 quiz: is missing']);
+  });
+
+  it('a list of required fixed spaces that includes a card with no quiz fails, so QUIZ_READY cannot run ahead of the cards', () => {
+    const q = structuredClone(QUESTIONS);
+    for (const k of Object.keys(q)) delete q[k].quiz;
+    const list = quizOffenders(q, CITES, [], { fixedRequired: [103, 35] });
+    expect(list).toEqual(['space 103 quiz: is missing', 'space 35 quiz: is missing']);
+  });
+
+  /* citations in option notes (D-11, QST-06, ACC-08) */
+
+  it('an arminian note with no Remonstrance cite is reported', () => {
+    const list = quizList((c) => (c.quiz.options[2].note = ['This is simply what some believe.']));
+    expect(list).toEqual([`${ID} quiz.2.note: a tradition note (arminian) must cite at least one of its own sources (remon)`]);
+  });
+
+  it('an arminian note that cites only Scripture is reported', () => {
+    const list = quizList((c) => (c.quiz.options[2].note = ['Scripture is the ground ', { cite: 'bsb-acts-27-22' }, '.']));
+    expect(joined(list)).toContain('must cite at least one of its own sources');
+  });
+
+  it('a catholic note that cites the Remonstrance is reported', () => {
+    const list = quizList((c) => {
+      c.quiz.options[2].tradition = 'catholic';
+      c.quiz.options[2].note = ['The Church teaches this ', { cite: 'trent-6-5' }, ' and the Remonstrants say otherwise ', { cite: 'remon-4' }, '.'];
+    });
+    expect(list).toEqual([`${ID} quiz.2.note: remon-4 is from "remon", which is neither a catholic source nor Scripture`]);
+  });
+
+  it('a tradition note may cite Scripture beside its own sources', () => {
+    const list = quizList((c) => (c.quiz.options[2].note = ['The Remonstrants read it so ', { cite: 'remon-4' }, ' and point to ', { cite: 'bsb-acts-27-22' }, '.']));
+    expect(list).toEqual([]);
+  });
+
+  it('an error note that cites a tradition source is reported', () => {
+    const list = quizList((c) => (c.quiz.options[1].note = ['Some say this ', { cite: 'fc-xi-3' }, '.']));
+    expect(list).toEqual([`${ID} quiz.1.note: fc-xi-3 is from "fc", a tradition's own source; an error note may not cite it (D-11)`]);
+  });
+
+  it('an error note that quotes a tradition source is reported', () => {
+    const list = quizList((c) => (c.quiz.options[1].note = ['Some say ', { quote: 'fc-xi-4' }, '.']));
+    expect(joined(list)).toContain('an error note may not cite it');
+  });
+
+  it('a note that names a cite id that does not exist is reported with its segment', () => {
+    const list = quizList((c) => (c.quiz.options[1].note = ['Fatalism is wrong ', { cite: 'wcf-9.9' }, '.']));
+    expect(list).toEqual([`${ID} quiz.1.note.1: names a cite id that does not resolve ("wcf-9.9")`]);
+  });
+
+  it('a note quote segment on a cite with no quote is reported', () => {
+    const list = quizList((c) => (c.quiz.options[1].note = ['Fatalism is wrong ', { quote: 'wcf-3.6' }, '.']));
+    expect(list).toEqual([`${ID} quiz.1.note.1: is a quote segment but cite wcf-3.6 has no quote`]);
+  });
+
+  /* pool record shape */
+
+  it('a pool record whose id starts with fixed is reported', () => {
+    const list = ruleList('shapeOffenders', (c) => (c.id = 'fixed.x'));
+    expect(list).toEqual(['pool fixed.x id: must look like pool.some-name ("fixed.x")']);
+  });
+
+  it('a pool record with an id that is not a string is reported with its position', () => {
+    const list = ruleList('shapeOffenders', (c) => delete c.id);
+    expect(list).toEqual(['pool #0 id: must look like pool.some-name (undefined)']);
+  });
+
+  it('a duplicate pool id is reported on the second record', () => {
+    const list = shapeOffenders(QUESTIONS, CITES, [poolClone(), poolClone()]);
+    expect(list).toEqual([`${ID} id: pool.test-clone is already used by ${ID}`]);
+  });
+
+  it('a fixed record whose id looks like a pool id is reported, so the two id spaces cannot collide', () => {
+    const q = structuredClone(QUESTIONS);
+    q[104] = structuredClone(q[103]);
+    q[104].id = 'pool.test-clone';
+    expect(shapeOffenders(q, CITES, [poolClone()])).toEqual(['space 104 id: must look like fixed.some-name ("pool.test-clone")']);
+  });
+
+  it('a pool record that is not an object is reported', () => {
+    expect(shapeOffenders(QUESTIONS, CITES, [null])).toEqual(['pool #0 record: is not an object']);
+  });
+
+  it('a pool that is not an array is reported by the shape and quiz rules', () => {
+    expect(shapeOffenders(QUESTIONS, CITES, {})).toEqual(['pool: POOL is not an array']);
+    expect(quizOffenders(QUESTIONS, CITES, {})).toEqual(['pool: POOL is not an array']);
+  });
+
+  it('a pool record in a voice other than plain is reported by the shape and voice rules', () => {
+    expect(joined(ruleList('shapeOffenders', (c) => (c.voice = 'narrated')))).toContain(`${ID} voice: a pool card speaks in the plain voice`);
+    expect(ruleList('voiceOffenders', (c) => (c.voice = 'narrated'))).toEqual([`${ID} voice: expected plain, found "narrated"`]);
+    expect(ruleList('voiceOffenders', (c) => (c.voice = 'first-person'))).toEqual([`${ID} voice: expected plain, found "first-person"`]);
+  });
+
+  it('a pool record with a comparison block is reported by the shape and comparison rules', () => {
+    const edit = (c) => (c.compare = { tradition: 'lutheran', body: [['Some words ', { cite: 'wcf-3.6' }, '.']] });
+    expect(ruleList('shapeOffenders', edit)).toEqual([`${ID} compare: a pool card carries no comparison block (compare must be null)`]);
+    expect(ruleList('compareOffenders', edit)).toEqual([`${ID} compare: a pool card carries no comparison block`]);
+  });
+
+  it('a pool record with no quiz is reported by the shape and quiz rules', () => {
+    expect(ruleList('shapeOffenders', (c) => delete c.quiz)).toEqual([`${ID} quiz: is missing; every pool card has a quiz`]);
+    expect(ruleList('quizOffenders', (c) => delete c.quiz)).toEqual([`${ID} quiz: is missing`]);
+  });
+
+  it('a tradition source cited in the Go deeper layer of a pool record is reported', () => {
+    const list = ruleList('compareOffenders', (c) => c.deeper.body[0].push(' and ', { cite: 'trent-6-5' }));
+    expect(joined(list)).toContain(`${ID} deeper.body[0].`);
+    expect(joined(list)).toContain('trent-6-5 is from "trent"');
+  });
+
+  it('a pool record with no quotation, or three, in Go deeper is reported', () => {
+    const none = ruleList('quoteCountOffenders', (c) => (c.deeper.body = [c.deeper.body[0]]));
+    expect(none).toEqual([`${ID} deeper.body: 0 quotations from a confession or theologian, it needs one or two`]);
+    const three = ruleList('quoteCountOffenders', (c) => c.deeper.body.push(['More ', { quote: 'wcf-3.6-means' }, '.']));
+    expect(three).toEqual([`${ID} deeper.body: 3 quotations from a confession or theologian, it needs one or two`]);
+  });
+
+  /* reading level and tone */
+
+  it('an option text above grade 8 with no exception is reported with its field', () => {
+    const list = ruleList('readabilityOffenders', (c) => (c.quiz.options[1].text = HARD));
+    expect(list).toHaveLength(1);
+    expect(list[0]).toContain(`${ID} quiz.1.text: grade ${gradeRounded(HARD).toFixed(1)} is above 8.0`);
+  });
+
+  it('a right option text and a wrong option note above grade 8 are reported on their own fields', () => {
+    expect(joined(ruleList('readabilityOffenders', (c) => (c.quiz.options[0].text = HARD)))).toContain(`${ID} quiz.0.text`);
+    expect(joined(ruleList('readabilityOffenders', (c) => (c.quiz.options[2].note = [HARD, ' ', { cite: 'remon-4' }])))).toContain(`${ID} quiz.2.note`);
+  });
+
+  it('a dated exception for quiz.1.text lets the option pass', () => {
+    const list = ruleList('readabilityOffenders', (c) => {
+      c.quiz.options[1].text = HARD;
+      c.exceptions = { readability: { 'quiz.1.text': { allow: gradeRounded(HARD), ...APPROVED } } };
+    });
+    expect(list).toEqual([]);
+  });
+
+  it('an exception on a quiz field with no approval date is reported', () => {
+    const list = ruleList('readabilityOffenders', (c) => {
+      c.quiz.options[1].text = HARD;
+      c.exceptions = { readability: { 'quiz.1.text': { allow: gradeRounded(HARD), why: 'long domain words' } } };
+    });
+    expect(joined(list)).toContain(`${ID} quiz.1.text: exception approvedOn`);
+  });
+
+  it('a stale exception on a quiz field is reported', () => {
+    const list = ruleList('readabilityOffenders', (c) => (c.exceptions = { readability: { 'quiz.1.text': { allow: 9.5, ...APPROVED } } }));
+    expect(list).toHaveLength(1);
+    expect(list[0]).toContain(`${ID} quiz.1.text: exception is stale`);
+  });
+
+  it('an exception for a field that is not gated, such as the right option note, is reported', () => {
+    const list = ruleList('readabilityOffenders', (c) => (c.exceptions = { readability: { 'quiz.0.note': { allow: 9, ...APPROVED } } }));
+    expect(joined(list)).toContain(`${ID} exceptions.readability.quiz.0.note: is not a gated field`);
+  });
+
+  it('a heavy-topic word in a note or an option text is reported, and an approved allowance for that field exempts it', () => {
+    const note = (c) => (c.quiz.options[1].note = ['Nobody goes to hell by praying. ', { cite: 'wcf-3.6' }]);
+    expect(ruleList('toneOffenders', note)).toEqual([`${ID} quiz.1.note: heavy-topic word "hell" needs a tone allowance the user approved`]);
+    const text = (c) => (c.quiz.options[0].text = 'Yes. Praying does not send anyone to hell.');
+    expect(joined(ruleList('toneOffenders', text))).toContain(`${ID} quiz.0.text: heavy-topic word "hell"`);
+    const allowed = (c) => {
+      note(c);
+      c.exceptions = { tone: { allow: [{ word: 'hell', field: 'quiz.1.note', why: 'the note names what the error claims', approvedOn: '2026-10-18' }] } };
+    };
+    expect(ruleList('toneOffenders', allowed)).toEqual([]);
+    const wrongField = (c) => {
+      note(c);
+      c.exceptions = { tone: { allow: [{ word: 'hell', field: 'quiz.2.note', why: 'x', approvedOn: '2026-10-18' }] } };
+    };
+    expect(joined(ruleList('toneOffenders', wrongField))).toContain(`${ID} quiz.1.note: heavy-topic word "hell"`);
+  });
+
+  it('an exclamation mark or a satire word in an option of a warm card is reported, and a wry card may keep them', () => {
+    const bang = (c) => {
+      c.tone = 'warm';
+      c.quiz.options[1].text = 'No. Praying changes nothing!';
+    };
+    expect(ruleList('toneOffenders', bang)).toEqual([`${ID} quiz.1.text: a warm option may not use an exclamation mark`]);
+    const satire = (c) => {
+      c.tone = 'warm';
+      c.quiz.options[2].note = ['A smug view held by some ', { cite: 'remon-4' }, '.'];
+    };
+    expect(ruleList('toneOffenders', satire)).toEqual([`${ID} quiz.2.note: a warm option may not use the satire word "smug"`]);
+    const wry = (c) => (c.quiz.options[1].text = 'No. Praying changes nothing!');
+    expect(ruleList('toneOffenders', wry)).toEqual([]);
+  });
+
+  it('a Catholic-denylist word in an error label, an option text or a note is reported', () => {
+    expect(ruleList('fairnessOffenders', (c) => (c.quiz.options[1].label = 'Papal Fatalism'))).toEqual([`${ID} quiz.1.label: "papal" is on the Catholic denylist (ACC-08)`]);
+    expect(joined(ruleList('fairnessOffenders', (c) => (c.quiz.options[0].text = 'Yes. Even the Pope prays.')))).toContain(`${ID} quiz.0.text: "pope"`);
+    expect(joined(ruleList('fairnessOffenders', (c) => (c.quiz.options[2].note = ['Some call it idolatry ', { cite: 'remon-4' }, '.'])))).toContain(`${ID} quiz.2.note.0: "idolatry"`);
+  });
+
+  it('a retired phrase in a note or an option text is reported', () => {
+    const note = ruleList('retiredPhraseOffenders', (c) => (c.quiz.options[1].note = ['The decree is sealed, they say. ', { cite: 'wcf-3.6' }]));
+    expect(note).toEqual([`${ID} quiz.1.note.0: holds the retired phrase "the decree is sealed"`]);
+    const text = ruleList('retiredPhraseOffenders', (c) => (c.quiz.options[0].text = 'Yes. There are no decisions you cannot pray about.'));
+    expect(text).toEqual([`${ID} quiz.0.text: holds the retired phrase "there are no decisions"`]);
+  });
+
+  it('a single quote in an option of a narrated fixed card is reported', () => {
+    const q = structuredClone(QUESTIONS);
+    q[42].quiz = poolClone().quiz;
+    q[42].quiz.options[0].text = "He said 'grace alone' and meant it.";
+    const list = voiceOffenders(q, CITES, []);
+    expect(list).toEqual(['space 42 quiz.0.text: a narrated card may not hold an opening single quote; real words go in a { quote } segment']);
   });
 });

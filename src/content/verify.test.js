@@ -477,6 +477,110 @@ describe('negative controls: every check fails on the mistake it exists to catch
   });
 });
 
+describe('negative controls: V6, V7 and V9 read a pool record, its quiz notes and its option strings', () => {
+  // A test-local pool record built from card 103 with a quiz; no fake record is added to QUESTIONS or POOL.
+  const quizClone = () => {
+    const card = structuredClone(QUESTIONS[103]);
+    card.id = 'pool.test-clone';
+    card.quiz = {
+      options: [
+        { text: 'Yes. Prayer is one of the ways God carries out his plan.' },
+        {
+          text: 'No. If God has decided everything, praying changes nothing.',
+          kind: 'error',
+          label: 'Fatalism',
+          note: ['Fatalism says what will be will be, whatever anyone does. The Confession teaches that God ordains the means as well as the end ', { cite: 'wcf-3.6' }, '.'],
+        },
+        {
+          text: 'God answers prayer because he waits to see who will ask.',
+          kind: 'tradition',
+          tradition: 'arminian',
+          note: ['This is the view of the Remonstrants, who set out their teaching on grace in ', { cite: 'remon-4' }, '.'],
+        },
+      ],
+    };
+    return card;
+  };
+  const withPool = (edit, cites = CITES) => {
+    const card = quizClone();
+    edit(card);
+    return { ...ctx, cites, pool: [card] };
+  };
+  const text = (list) => list.join('\n');
+
+  it('the clean clone passes V6, V7 and V9', () => {
+    const c = withPool(() => {});
+    expect(verseOffenders(c)).toEqual([]);
+    expect(segmentOffenders(c)).toEqual([]);
+    expect(misattributionOffenders(c)).toEqual([]);
+  });
+
+  it('V7 reports a typed citation in an option text', () => {
+    for (const typed of ['Yes, see WCF 3.1 for that.', 'Yes, as John 3:16 says.']) {
+      const list = segmentOffenders(withPool((c) => (c.quiz.options[0].text = typed)));
+      expect(text(list), typed).toContain('V7 card pool.test-clone: quiz.0.text holds a typed citation; use a { cite } segment');
+    }
+  });
+
+  it('V7 reports a typed citation in an error label and in a note string', () => {
+    expect(text(segmentOffenders(withPool((c) => (c.quiz.options[1].label = 'WCF 3.1'))))).toContain('V7 card pool.test-clone: quiz.1.label holds a typed citation');
+    const list = segmentOffenders(withPool((c) => (c.quiz.options[2].note = ['See John 3:16 here ', { cite: 'remon-4' }, '.'])));
+    expect(text(list)).toContain('V7 card pool.test-clone: quiz.2.note.0 holds a typed citation');
+  });
+
+  it('V7 reports a double quote in a note string and in an option text', () => {
+    const note = segmentOffenders(withPool((c) => (c.quiz.options[1].note = ['They say "never" about this ', { cite: 'wcf-3.6' }, '.'])));
+    expect(text(note)).toContain('V7 card pool.test-clone: quiz.1.note.0 holds a double quote');
+    const option = segmentOffenders(withPool((c) => (c.quiz.options[0].text = 'Yes, "always" pray.')));
+    expect(text(option)).toContain('V7 card pool.test-clone: quiz.0.text holds a double quote');
+  });
+
+  it('V7 reports a { quote } segment in a note whose cite has no quote', () => {
+    const list = segmentOffenders(withPool((c) => (c.quiz.options[1].note = ['Fatalism is wrong ', { quote: 'wcf-3.6' }, '.'])));
+    expect(text(list)).toContain('V7 wcf-3.6: card pool.test-clone quiz.1.note.1 is a quote segment but the cite has no quote');
+  });
+
+  it('V7 reports a cite segment in a note whose cite carries a quote, and a note cite that does not exist', () => {
+    const quoted = segmentOffenders(withPool((c) => (c.quiz.options[1].note = ['Fatalism is wrong ', { cite: 'wcf-5.3' }, '.'])));
+    expect(text(quoted)).toContain('V7 wcf-5.3: card pool.test-clone quiz.1.note.1 is a cite segment but the cite carries a quote');
+    const missing = segmentOffenders(withPool((c) => (c.quiz.options[1].note = ['Fatalism is wrong ', { cite: 'wcf-9.9' }, '.'])));
+    expect(text(missing)).toContain('V7 wcf-9.9: card pool.test-clone quiz.1.note.1 names a cite that does not exist');
+  });
+
+  it('V7 reads the pool record, so a typed citation in its question is reported with the pool id', () => {
+    const list = segmentOffenders(withPool((c) => (c.question = 'What does WCF 3.1 say about prayer?')));
+    expect(text(list)).toContain('V7 card pool.test-clone: question holds a typed citation');
+  });
+
+  it('a cite used only by a clone note is not reported as an orphan, and the same cite unused is', () => {
+    const cites = { ...CITES, 'wcf-only-in-a-note': { src: 'wcf', loc: '3.6' } };
+    const unused = segmentOffenders(withPool(() => {}, cites));
+    expect(text(unused)).toContain('V7 wcf-only-in-a-note: orphan cite, no card uses it');
+    const used = segmentOffenders(withPool((c) => (c.quiz.options[1].note = ['Fatalism is wrong ', { cite: 'wcf-only-in-a-note' }, '.']), cites));
+    expect(text(used)).not.toContain('wcf-only-in-a-note');
+    expect(used).toEqual([]);
+  });
+
+  it('V6 reads the verse block of a pool record', () => {
+    expect(text(verseOffenders(withPool((c) => (c.deeper.verse = 'wcf-9.9'))))).toContain('V6 wcf-9.9: card pool.test-clone names a verse cite that does not exist');
+    expect(text(verseOffenders(withPool((c) => (c.deeper.verse = 'wcf-5.3'))))).toContain('V6 wcf-5.3: the verse block must come from the BSB');
+  });
+
+  it('V9 reports a banned saying in an option text, an error label and a note string', () => {
+    const option = misattributionOffenders(withPool((c) => (c.quiz.options[0].text = 'Here I stand, and I pray.')));
+    expect(text(option)).toContain('V9 card pool.test-clone: quiz.0.text holds "here i stand"');
+    const label = misattributionOffenders(withPool((c) => (c.quiz.options[1].label = 'Sin boldly')));
+    expect(text(label)).toContain('V9 card pool.test-clone: quiz.1.label holds "sin boldly"');
+    const note = misattributionOffenders(withPool((c) => (c.quiz.options[2].note = ['Some say whoever drinks beer prays well ', { cite: 'remon-4' }, '.'])));
+    expect(text(note)).toContain('V9 card pool.test-clone: quiz.2.note.0 holds "whoever drinks beer"');
+  });
+
+  it('V9 cannot pass by reading nothing on a pool-only context', () => {
+    const c = { ...ctx, questions: {}, pool: [{ id: 'pool.empty' }] };
+    expect(text(misattributionOffenders(c))).toContain('V9 card pool.empty: no text was read from this card');
+  });
+});
+
 describe('V11 anchorOffenders catches an anchor that points at nothing', () => {
   const entry = (...anchors) => ({ 'x.line': { anchors, why: 'test' } });
 

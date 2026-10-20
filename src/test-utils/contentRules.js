@@ -661,7 +661,7 @@ export function quizOffenders(questions, cites, pool = [], { fixedRequired = [] 
         }
       } else if (TRADITIONS.includes(option.tradition)) {
         const own = TRADITION_SOURCES[option.tradition];
-        if (!refs.some((r) => own.includes(srcOf(r)))) bad(`${at}.note`, `a ${option.tradition} note must cite at least one ${option.tradition} source (${own.join(', ')})`);
+        if (!refs.some((r) => own.includes(srcOf(r)))) bad(`${at}.note`, `a tradition note (${option.tradition}) must cite at least one of its own sources (${own.join(', ')})`);
         for (const r of refs) {
           if (!own.includes(srcOf(r)) && srcOf(r) !== 'bsb') bad(`${at}.note`, `${r.id} is from "${srcOf(r)}", which is neither a ${option.tradition} source nor Scripture`);
         }
