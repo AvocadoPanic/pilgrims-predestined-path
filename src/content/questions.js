@@ -393,6 +393,19 @@ export const CITES = {
     loc: 'Psalm 110:3',
     quote: 'Your people shall be willing on Your day of battle. Arrayed in holy splendor, from the womb of the dawn, to You belongs the dew of Your youth.',
   },
+  // Wayside question P11, whether total depravity means everyone is as bad as possible (tulip card ten). WCF 6.4, 9.3 and
+  // 16.7 and Dort III/IV.4 are the sources; the verse block is Romans 2:15, and Romans 3:20 is a reference. WCF 9.3 is
+  // also on the law card (Brother Adam's card uses 9.3 and John 6:44), and neither its question nor its verse is used here.
+  'wcf-6.4-corruption': { src: 'wcf', loc: '6.4', quote: 'utterly indisposed, disabled, and made opposite to all good, and wholly inclined to all evil' },
+  'wcf-9.3-convert': { src: 'wcf', loc: '9.3', quote: 'not able, by his own strength, to convert himself, or to prepare himself thereunto' },
+  'wcf-16.7': { src: 'wcf', loc: '16.7' },
+  'dort-III/IV.4': { src: 'dort', loc: 'III/IV.4' },
+  'dort-III/IV.4-light': { src: 'dort', loc: 'III/IV.4', quote: 'the glimmerings of natural light' },
+  'bsb-romans-2-15': {
+    src: 'bsb',
+    loc: 'Romans 2:15',
+    quote: 'So they show that the work of the law is written on their hearts, their consciences also bearing witness, and their thoughts either accusing or defending them',
+  },
 };
 
 // The text shown for one citation, for example "WCF 5.3" or "Acts 27:31 (BSB)". Never typed by hand on a card.
@@ -2346,6 +2359,81 @@ export const POOL = [
             { quote: 'wcf-10.1-willing' },
             '. The Canons say this grace does not take away the will ',
             { cite: 'dort-III/IV.16' },
+            '.',
+          ],
+        },
+      ],
+    },
+  },
+  {
+    id: 'pool.total-depravity',
+    voice: 'plain',
+    tone: 'wry',
+    question: "Does 'total depravity' mean everyone is as bad as possible?",
+    quip: 'Your kind neighbor is not a secret monster. Total depravity says sin touches every part of us, not that anyone is as bad as possible.',
+    answer:
+      'No. It means sin has touched every part of a person, so no one can turn to God or please him by their own strength. Some light of nature remains, so people still do things that are good for others.',
+    deeper: {
+      body: [
+        [
+          'The word total is about how far sin reaches, not about how bad each person is. The Westminster Confession describes the damage in strong words. From our original corruption, it says, we are ',
+          { quote: 'wcf-6.4-corruption' },
+          ', and from it come all our actual sins.',
+        ],
+        [
+          'The Confession says what this means for the will. A natural person, being averse to spiritual good and dead in sin, cannot convert himself or prepare himself for conversion by his own strength ',
+          { cite: 'wcf-9.3' },
+          '.',
+        ],
+        [
+          'The Canons of Dort say that something remains. Since the fall, a person still has ',
+          { quote: 'dort-III/IV.4-light' },
+          ', by which he keeps some knowledge of God and of natural things, knows the difference between good and evil, and shows some regard for virtue and for good order in society. But the Canons say this light cannot bring anyone to a saving knowledge of God or to true conversion. A person cannot even use it aright in things natural and civil, and he pollutes it in many ways, so that he is without excuse before God ',
+          { cite: 'dort-III/IV.4' },
+          '.',
+        ],
+        [
+          'The Confession says the same about deeds. The works of people who do not believe may be things God commands, and may be of good use to themselves and to others. But they do not come from a heart made pure by faith, and they are not done in the right way or for the right end, which is the glory of God. So the Confession calls them sinful, and says they cannot please God or make a person fit to receive grace from him. It adds that leaving such works undone is more sinful still ',
+          { cite: 'wcf-16.7' },
+          '.',
+        ],
+        [
+          "Paul speaks of a conscience at work in people who do not have the law. In the verse shown below, they show that the work of the law is written on their hearts. Yet the same letter says that no one will be justified in God's sight by works of the law ",
+          { cite: 'bsb-romans-3-20' },
+          '.',
+        ],
+      ],
+      verse: 'bsb-romans-2-15',
+      discuss: 'Think of the kindest person you know. Is there still something they need help with?',
+    },
+    compare: null,
+    exceptions: {},
+    quiz: {
+      options: [
+        { text: 'No. Sin reaches every part of a person, yet some light of nature remains, so people still do things that help others.' },
+        {
+          text: 'Yes. Everyone is as wicked as they could possibly be, with no good left in anyone.',
+          kind: 'error',
+          label: 'As bad as possible',
+          note: [
+            'The Canons say that since the fall there remain in man ',
+            { quote: 'dort-III/IV.4-light' },
+            ', with some regard for virtue and good order in society ',
+            { cite: 'dort-III/IV.4' },
+            '. The Confession says the deeds of people who do not believe may be of good use to themselves and others ',
+            { cite: 'wcf-16.7' },
+            '.',
+          ],
+        },
+        {
+          text: 'No. People are basically good, and a little effort is all they need to turn to God.',
+          kind: 'error',
+          label: 'Basically good',
+          note: [
+            'Total does not mean as bad as possible, but it does mean no part of us is left untouched. The Confession says a natural person is ',
+            { quote: 'wcf-9.3-convert' },
+            ', and Paul says no one will be justified by works of the law ',
+            { cite: 'bsb-romans-3-20' },
             '.',
           ],
         },
