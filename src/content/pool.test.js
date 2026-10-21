@@ -59,7 +59,7 @@ export const WARM_POOL = [
 ];
 
 // The fixed spaces whose card must carry a quiz. Plans 05-12 and 05-13 grow this until all 18 are listed.
-export const QUIZ_READY = [];
+export const QUIZ_READY = [35];
 
 // A well-formed pool record built from card 103, with a quiz: the right answer, an error option and an Arminian
 // tradition option. Every control below edits a deep copy of this.
@@ -148,7 +148,9 @@ describe('a clean pool record with a quiz passes every gate a Phase 4 card passe
   }
 
   it('the clone alone, with no fixed cards, is still read by every rule', () => {
-    for (const [name, rule] of Object.entries(RULES)) {
+    // QUIZ_READY names fixed spaces and this call has none, so the quiz rule runs here without a required list.
+    const alone = { ...RULES, quizOffenders: (q, c, p) => quizOffenders(q, c, p) };
+    for (const [name, rule] of Object.entries(alone)) {
       expect(rule({}, CITES, [poolClone()]), name).toEqual([]);
     }
   });

@@ -449,6 +449,27 @@ export const QUESTIONS = {
     },
     compare: null,
     exceptions: {},
+    quiz: {
+      options: [
+        { text: 'Look to Christ and what he has promised, not to a hidden list of the chosen.' },
+        {
+          text: 'By how sure you feel today.',
+          kind: 'error',
+          label: 'Feelings decide',
+          note: ['Feelings rise and fall. The Confession says even true assurance can be ', { quote: 'wcf-18.4' }, '. It rests on the promises of God, not on a passing mood ', { cite: 'wcf-18.2' }, '.'],
+        },
+        {
+          text: 'You cannot know for sure unless God tells you himself.',
+          kind: 'tradition',
+          tradition: 'catholic',
+          note: [
+            'This is the Catholic view. The Council of Trent says that no one should presume to be certain of being among the chosen, because ',
+            { quote: 'trent-6-12' },
+            ". Reformed churches say a believer can be sure, since assurance rests on God's promises.",
+          ],
+        },
+      ],
+    },
   },
   42: {
     id: 'fixed.faith-gift',
