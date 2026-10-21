@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { fileURLToPath } from 'node:url';
-import { QUESTIONS } from './questions.js';
-import { WAYSIDE } from './copy.js';
+import { QUESTIONS, POOL } from './questions.js';
+import { WAYSIDE, QUIZ_UI } from './copy.js';
 import { loadSources } from '../test-utils/sources.js';
 import { BATCHES, P5_DIR, buildBody, checkBatch, findPoolPreview, makeSourceView, poolCardSection, quizBlock } from '../../scripts/signoff.mjs';
 
@@ -114,6 +114,31 @@ describe('a pool card and its quiz options print on a Phase 5 sheet', () => {
     expect(all).toContain('- Quiz options: pass.');
     expect(all).toContain('- Record shape: pass.');
     expect(all).toContain('- Reading level: pass.');
+  });
+
+  it('the pick view and the reveal after a right answer print with the prompt, the pass label and each block', () => {
+    expect(all).toContain('### Pick view (Quiz mode on)');
+    expect(all).toContain('authored order');
+    expect(all).toContain(`- Prompt: ${QUIZ_UI.prompt}`);
+    expect(all).toContain(`[${QUIZ_UI.pass}]`);
+    expect(all).toContain('### Reveal after a right answer (Quiz mode on)');
+    expect(all).toContain(`- Result line: ${QUIZ_UI.result.correct}`);
+    expect(all).toContain(`[check mark] ${QUIZ_UI.correct} [${QUIZ_UI.yourPick}]`);
+    expect(all).toContain('- Heading: Fatalism');
+    expect(all).toContain(`- Heading: ${QUIZ_UI.notReformed}`);
+    expect(all.indexOf('### Pick view')).toBeGreaterThan(all.indexOf('**After "Go deeper"**'));
+    expect(all.indexOf('### Pick view')).toBeLessThan(all.indexOf('### Reading level'));
+  });
+
+  it('the shipped fatalism card prints the order and the continue note of its preview game, the same each time', () => {
+    const real = text(poolCardSection(1, POOL[0], view));
+    expect(real).toContain('in the order the game shows at the landing in "Preview locally"');
+    expect(real).toMatch(/- Footer note above Continue, for this landing: Continue, and your pilgrim moves ahead [12] spaces?, to space \d+\./);
+    expect(text(poolCardSection(1, POOL[0], view))).toBe(real);
+  });
+
+  it('a Phase 4 sheet prints no pick or reveal view', () => {
+    expect(buildBody(BATCHES.tracer)).not.toContain('Pick view');
   });
 
   it('a card with no quiz prints a marker rather than failing', () => {

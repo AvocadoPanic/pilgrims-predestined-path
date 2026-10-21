@@ -106,6 +106,22 @@ const PLACES_QUESTIONS = [
   'Q13. Any wording change on the eight cards? Give the exact new wording for each line, or say none. If a line should score above grade 8.0, say so and give the reason, and it is recorded as an exception with the date you approve it.',
 ];
 
+// The questions on the Phase 5 tracer sheet (D-03 step 1). The fatalism card is the gate for the rest of the pool and
+// for every quiz option, and the UI defaults of 05-UI-SPEC "Defaults to review" are settled here too. Each question names
+// its default, and the strings are printed from copy.js so the sheet quotes the shipped words.
+const P5_TRACER_QUESTIONS = [
+  `Q1. The board marker. A gold ? sits inside the space's own colored circle (radius 9 instead of 8, with a dark outline so it reads on yellow), with no label on the board, and its accessible name is "${WAYSIDE.markerLabel('{n}', '{color}')}". Keep? (A screenshot of the board is shown with this question so you can judge the ? on all six colors.)`,
+  `Q2. The shared name on every pool card, journal line and landing message is "${WAYSIDE.name}". Keep it, or give new words?`,
+  `Q3. The landing and rest lines. When a card opens the message reads "${WAYSIDE.landMsg('{name}', '{n}')}" and the journal line reads "${WAYSIDE.landLog('{name}')}". When the pool is used up the message reads "${WAYSIDE.restMsg('{name}')}" and the journal line reads "${WAYSIDE.restLog}" Keep, change, or drop the landing message?`,
+  `Q4. The Quiz mode switch. It sits below the Pilgrims row, labeled "${QUIZ_UI.switchLabel}" with the word "${QUIZ_UI.on}" or "${QUIZ_UI.off}" beside it (Off at the start), and the helper text under it reads: "${QUIZ_UI.helper}" Keep?`,
+  `Q5. The pick view. The prompt reads "${QUIZ_UI.prompt}", the options carry the letters ${QUIZ_UI.letters.join(', ')}, a tap commits at once, and Pass sits in the footer labeled "${QUIZ_UI.pass}". Keep?`,
+  `Q6. The reveal. The result lines are "${QUIZ_UI.result.correct}", "${QUIZ_UI.result.wrong}" and "${QUIZ_UI.result.pass}". The right option shows "${QUIZ_UI.correct}" with a check mark and a gold border, with no red and no green anywhere; the tapped option carries "${QUIZ_UI.yourPick}"; the quip sits beside the right answer; the plain answer follows the options. Keep?`,
+  `Q7. The trap lines. On a trap space the pick view adds "${QUIZ_UI.trapped[35]}", "${QUIZ_UI.trapped[65]}" or "${QUIZ_UI.trapped[98]}", and a right answer there shows "${QUIZ_UI.trappedCorrect}" above Continue. Keep?`,
+  `Q8. The bonus feedback. Before Continue, a right answer shows "${QUIZ_UI.bonusNote(2, '{to}')}", "${QUIZ_UI.bonusNote(1, '{to}')}" or "${QUIZ_UI.noRoom}", and on a shortcut card "${QUIZ_UI.shortcutBonus('{hop}', 2, '{to}')}". After Continue the journal reads "${QUIZ_UI.bonusLog('{name}', 2, '{to}')}" and the turn message is overwritten by the next pilgrim's line. Keep?`,
+  'Q9. The Quiz mode switch carries through an update and Play Again, and is not part of a ?seed= link or a deck code (a deck code gives the same cards and the same question order with Quiz mode on or off). Keep? Putting it in the link or code would change a frozen contract and needs its own plan.',
+  'Q10. Any wording change on the fatalism card, its three options or their notes? Give the exact new wording for each line, or say none. A line that scores above grade 8.0 needs your approval of an exception, which is recorded with the date you approve it.',
+];
+
 // The preview step 4 sentence the first three sheets were approved with. It said the other cards were not written
 // yet, which was true then and is not now. Those sheets are approved and their generated text is checked byte for
 // byte, so they keep it; every later sheet uses the current sentence in buildBody.
@@ -227,6 +243,18 @@ export const BATCHES = {
     ],
     defaults:
       'yes, the Catechism sentence states paragraph 1037 fairly (Q1); the Castle of Rome is fair to a practicing Catholic and its framing stays (Q2); keep the name Path of Election and its shortcut message (Q3); keep the Path of Election plain answer and the Remonstrance history lines (Q4); yes, the five notes say what the Remonstrance says (Q5); keep the Narrow Way quip and leave WCF 10.4 uncited (Q6); keep the Trent text (Q7); keep the Augustine locator and framing (Q8); keep Romans 8:29 on both cards, the Paul and John quip and the Acts 13:48 wording (Q9); keep the Cloister quip and the Q64 wording (Q10); keep the Dort I.15 paragraph and the semicolon quip (Q11); keep the Hebrews 6 references, the framing line and the wry tone (Q12); no wording change on any of the eight cards (Q13)',
+  },
+  'p5-tracer': {
+    n: 1,
+    dir: P5_DIR,
+    phase: 5,
+    pool: ['pool.fatalism'],
+    file: '05-SIGNOFF-1-tracer.md',
+    title: "Phase 5 Sign-Off 1: the tracer card (Isn't Calvinism just fatalism?)",
+    questions: P5_TRACER_QUESTIONS,
+    wordingQ: 'Q10',
+    lastItem: '6. The pick and reveal views and the Phase 5 UI defaults, in the questions at the end (Q1 to Q9), and your answer on the wording (Q10). This one card gates the rest of the pool and every quiz option: nothing else is written in this voice until you answer (D-03).',
+    defaults: 'keep every UI default (Q1 to Q9) and make no wording change (Q10)',
   },
 };
 
@@ -391,8 +419,88 @@ export function quizBlock(card, view) {
   return L;
 }
 
+// The continue note a right answer shows for a stored bonus preview, chosen the way the card chooses it
+// (src/QuestionCard.jsx). A pool card never sits on a shortcut, so only the four pool cases are needed here.
+function bonusNoteFor(bonus) {
+  if (!bonus || typeof bonus !== 'object') return null;
+  if (bonus.trapped) return QUIZ_UI.trappedCorrect;
+  if (bonus.steps === 0) return QUIZ_UI.noRoom;
+  if (typeof bonus.hop === 'number') return QUIZ_UI.shortcutBonus(bonus.hop, bonus.steps, bonus.to);
+  return QUIZ_UI.bonusNote(bonus.steps, bonus.to);
+}
+
+// What the preview game shows at the pool landing with Quiz mode on: the option order stored with the question
+// record and the bonus the card would preview. The game is replayed with no answer given on any earlier card, which
+// moves nobody, so it is the same path the preview steps describe. Null when the landing does not come out as expected.
+function previewShowing(p, pool) {
+  let s = reducer(initialState(), { type: 'START', numP: p.numP, seed: p.seed, quiz: true, pool: appPool(pool) });
+  for (let d = 1; d <= p.draws; d++) {
+    s = reducer(s, { type: 'DRAW' });
+    if (d === p.draws) return s.ts === 'question' && s.question.kind === 'pool' && Array.isArray(s.question.order) ? { order: s.question.order, bonus: s.question.bonus } : null;
+    if (s.ts === 'question') s = reducer(s, { type: 'CONTINUE' });
+    if (s.ts === 'next') s = reducer(s, { type: 'NEXT' });
+  }
+  return null;
+}
+
+// The pick view and the reveal after a right answer of a pool card, as players see them with Quiz mode on (UI-SPEC
+// "Question Card: what changes"). showing is previewShowing()'s result, or null when no stable preview game exists, in
+// which case the options are listed in authored order and the sheet says so.
+function quizViewLines(card, showing, preview) {
+  const L = [];
+  const options = card.quiz?.options;
+  if (!Array.isArray(options) || options.length !== 3) {
+    L.push('### Pick view (Quiz mode on)');
+    L.push('');
+    L.push('[MISSING: this card has no three-option quiz, so Quiz mode shows its Phase 4 view]');
+    return L;
+  }
+  const order = showing ? showing.order : [0, 1, 2];
+  const orderNote = showing
+    ? `The options below are in the order the game shows at the landing in "Preview locally" (deck ${encodeSeed(preview.seed)}, ${preview.numP} pilgrims, draw ${preview.draws}). The game shuffles the order from the seed, so another game shows another order and the right answer is not always A.`
+    : 'This card has no fixed preview game, so the options are listed in authored order. The game shuffles the order it shows, so on screen the right answer is not always A.';
+  const wrongHeading = (o) => (o.kind === 'tradition' ? QUIZ_UI.notReformed : o.label);
+  L.push('### Pick view (Quiz mode on)');
+  L.push('');
+  L.push(`What players see when Quiz mode is On and this card opens, before anything is chosen. ${orderNote}`);
+  L.push('');
+  L.push(`- Space: ? ${WAYSIDE.name}`);
+  L.push(`- Frame label: ${QUESTION_UI.frame}`);
+  L.push(`- Question: ${card.question}`);
+  L.push(`- Prompt: ${QUIZ_UI.prompt}`);
+  order.forEach((src, i) => L.push(`- Option ${QUIZ_UI.letters[i]}: ${options[src].text}`));
+  L.push(`- Footer button: [${QUIZ_UI.pass}]. There is no quip, no plain answer and no ${QUESTION_UI.continue} button yet.`);
+  L.push('- A tap on an option commits at once, with no confirm step. A second tap does nothing.');
+  L.push('');
+  L.push('### Reveal after a right answer (Quiz mode on)');
+  L.push('');
+  L.push('What players see after the right option is tapped. The blocks keep the letters and the order of the pick view.');
+  L.push('');
+  L.push(`- Result line: ${QUIZ_UI.result.correct}`);
+  order.forEach((src, i) => {
+    const o = options[src];
+    const letter = QUIZ_UI.letters[i];
+    if (src === 0) {
+      L.push(`- Block ${letter}, the right answer (gold border, check mark): ${o.text}`);
+      L.push(`  - Status row: [check mark] ${QUIZ_UI.correct} [${QUIZ_UI.yourPick}]`);
+      L.push(`  - Quip, beside the right answer: ${card.quip}`);
+    } else {
+      L.push(`- Block ${letter}, a wrong answer: ${o.text}`);
+      L.push(`  - Heading: ${wrongHeading(o)}`);
+      L.push(`  - Note: ${Array.isArray(o.note) ? renderSegs(o.note) : '[MISSING NOTE]'}`);
+    }
+  });
+  L.push(`- Plain answer, after the blocks: ${card.answer}`);
+  const note = showing ? bonusNoteFor(showing.bonus) : null;
+  L.push(note ? `- Footer note above Continue, for this landing: ${note}` : '- Footer note above Continue: none for this card in the preview game.');
+  L.push(`- Buttons: [${QUESTION_UI.goDeeper}] [${QUESTION_UI.continue}]`);
+  L.push('- No red and no green mark a right or wrong answer; the check mark, the words and the border carry it. A wrong pick shows the same blocks with "' + QUIZ_UI.yourPick + '" on the tapped block and the result line "' + QUIZ_UI.result.wrong + '"; Pass shows no "' + QUIZ_UI.yourPick + '" tag and the result line "' + QUIZ_UI.result.pass + '".');
+  return L;
+}
+
 // The lines of one card, fixed or pool. heading and header differ; a pool card has no shortcut and no repeat landing.
-function cardLines({ heading, header, card, view, wordingQ, shortcut, repeat, record, withQuiz }) {
+// quizViews (pool cards only) is the lines of the pick and reveal views, printed after Go deeper.
+function cardLines({ heading, header, card, view, wordingQ, shortcut, repeat, record, withQuiz, quizViews = null }) {
   const L = [];
   L.push(heading);
   L.push('');
@@ -426,6 +534,10 @@ function cardLines({ heading, header, card, view, wordingQ, shortcut, repeat, re
   L.push(`- ${QUESTION_UI.talkItOver}: ${card.deeper.discuss}`);
   L.push(`- Buttons: [${QUESTION_UI.showLess}] [${QUESTION_UI.continue}]`);
   L.push('');
+  if (quizViews) {
+    L.push(...quizViews);
+    L.push('');
+  }
   if (repeat) {
     L.push('**Repeat landing** (any later landing on this space in the same game, by any pilgrim)');
     L.push('');
@@ -490,7 +602,11 @@ function cardSection(number, at, view, wordingQ, { questions = QUESTIONS, withQu
 
 // A pool card: the same layout, headed by the shared wayside name and the card's id, whose first view shows "? " and
 // the wayside name instead of a space name and icon. A pool question never repeats, so there is no repeat landing.
-export function poolCardSection(number, card, view, wordingQ = 'the wording question') {
+// The pick and reveal views are printed in the game's order for the preview landing of this card (findPoolPreview), so
+// the options and the continue note on the sheet are the ones the reader sees at that landing.
+export function poolCardSection(number, card, view, wordingQ = 'the wording question', { pool = POOL } = {}) {
+  const preview = findPoolPreview([card.id], pool);
+  const showing = preview ? previewShowing(preview, pool) : null;
   return cardLines({
     heading: `## Card ${number}: ${WAYSIDE.name} (${card.id})`,
     header: `? ${WAYSIDE.name}`,
@@ -501,6 +617,7 @@ export function poolCardSection(number, card, view, wordingQ = 'the wording ques
     repeat: false,
     record: { key: card.id, kind: 'pool' },
     withQuiz: true,
+    quizViews: quizViewLines(card, showing, preview),
   });
 }
 
@@ -633,7 +750,7 @@ export function buildBody(batch, data = {}) {
     const card = pool.find((c) => c.id === id);
     if (!card) throw new Error(`no pool record with id ${id}`);
     number += 1;
-    L.push(...poolCardSection(number, card, view, batch.wordingQ ?? 'Q5'));
+    L.push(...poolCardSection(number, card, view, batch.wordingQ ?? 'Q5', { pool }));
     L.push('');
   }
   spaces.forEach((at) => {
@@ -741,6 +858,8 @@ function previewLines(batch, { poolIds, previewSpaces, pool }) {
       L.push(`Only the core cards (the first ${POOL_CORE} in the pool) have a fixed place in a game; the rest are dealt in each game's seeded order after the core, so no one game is the same for every reader. The views above show every state of each pool card. Run \`npm run dev\` and play until a pilgrim lands on a gold ? space to see one in the game.`);
     } else {
       steps(p, `first lands on a gold ? space that deals ${p.id}`, `lands on space ${p.at}, a gold ? space, and opens the card for ${p.id}.`);
+      L.push('');
+      L.push(`To see the pick and reveal views printed above, switch "${QUIZ_UI.switchLabel}" On on the setup screen before you tap "${SETUP.start}". The pool card then opens in the pick view.`);
     }
     L.push('');
   }
