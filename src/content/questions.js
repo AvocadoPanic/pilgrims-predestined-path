@@ -444,6 +444,15 @@ export const CITES = {
     loc: 'Ephesians 1:7',
     quote: 'In Him we have redemption through His blood, the forgiveness of our trespasses, according to the riches of His grace',
   },
+  // Wayside question P22, whether there are only so many seats in heaven (tulip card thirteen). WCF 3.4 and Dort I.11 are
+  // the sources; the verse block is Luke 14:22, and Luke 14:23 and John 6:37 are references. Lady Geneva's card keeps
+  // Revelation 7:9, which is not used here.
+  'wcf-3.4-number': { src: 'wcf', loc: '3.4', quote: 'so certain and definite that it can not be either increased or diminished' },
+  'dort-I.11': { src: 'dort', loc: 'I.11' },
+  'dort-I.11-cast': { src: 'dort', loc: 'I.11', quote: 'neither can the elect be cast away, nor their number diminished' },
+  'dort-I.11-annulled': { src: 'dort', loc: 'I.11', quote: 'can neither be interrupted nor changed, recalled nor annulled' },
+  'bsb-luke-14-22': { src: 'bsb', loc: 'Luke 14:22', quote: "'Sir,' the servant replied, 'what you ordered has been done, and there is still room.'" },
+  'bsb-luke-14-23': { src: 'bsb', loc: 'Luke 14:23' },
 };
 
 // The text shown for one citation, for example "WCF 5.3" or "Acts 27:31 (BSB)". Never typed by hand on a card.
@@ -2622,6 +2631,77 @@ export const POOL = [
             { quote: 'dort-II.8-gracious' },
             ', that the death of his Son should bring the elect to salvation ',
             { cite: 'dort-II.8' },
+            '.',
+          ],
+        },
+      ],
+    },
+  },
+  {
+    id: 'pool.limited-seats',
+    voice: 'plain',
+    tone: 'wry',
+    question: 'Are there only so many seats in heaven?',
+    quip: 'Heaven has no sold-out sign. The number is certain, as the Confession says, yet Jesus says he will never drive away anyone who comes.',
+    answer:
+      'No. The Confession says the number of those God chose is so certain and definite that it cannot grow or shrink. But that is not a limit that locks anyone out, because Jesus says he will never drive away the one who comes to him.',
+    deeper: {
+      body: [
+        [
+          'The Westminster Confession speaks of a number when it speaks of those God chose. It says their number is ',
+          { quote: 'wcf-3.4-number' },
+          '.',
+        ],
+        [
+          'The Canons of Dort give the reason. God is most wise, unchangeable, omniscient, and omnipotent, so the election made by him cannot be interrupted or changed, recalled or annulled ',
+          { cite: 'dort-I.11' },
+          '. They add that ',
+          { quote: 'dort-I.11-cast' },
+          '.',
+        ],
+        [
+          'The word number can sound like a quota, as if heaven were a theater with a fixed count of seats, and the first people in get them. Neither text says that. They speak of a purpose of God that does not change, and not of a ceiling that turns people away.',
+        ],
+        [
+          'Jesus speaks of the people the Father gives him. They will all come to him, and the one who comes to him he will never drive away ',
+          { cite: 'bsb-john-6-37' },
+          '. The number is God\'s, and the welcome is real.',
+        ],
+        [
+          'The verse shown below comes from the parable of the great banquet. A servant tells his master that what he ordered has been done, and that there is still room. In the next verse the master sends the servant out again, to bring more guests in so that his house will be full ',
+          { cite: 'bsb-luke-14-23' },
+          '. The picture is of a host who wants a full house.',
+        ],
+      ],
+      verse: 'bsb-luke-14-22',
+      discuss: 'Think of a party where the host was glad you came. What made you feel welcome?',
+    },
+    compare: null,
+    exceptions: {},
+    quiz: {
+      options: [
+        { text: "No. God's number is certain, but it is not a limit that shuts anyone out, because Jesus never drives away anyone who comes." },
+        {
+          text: 'Yes. Heaven fills up first come, first served, and latecomers are turned away.',
+          kind: 'error',
+          label: 'First come, first served',
+          note: [
+            'Nothing in the texts says seats go to whoever arrives first. The Confession says the number is ',
+            { quote: 'wcf-3.4-number' },
+            ', and Jesus says he will never drive away the one who comes ',
+            { cite: 'bsb-john-6-37' },
+            '.',
+          ],
+        },
+        {
+          text: 'No. God has no one in particular in mind, so the number is left open and can change.',
+          kind: 'error',
+          label: 'Number left open',
+          note: [
+            'The Confession says those God chose are ',
+            { quote: 'wcf-3.4-designed' },
+            '. The Canons say the election made by him ',
+            { quote: 'dort-I.11-annulled' },
             '.',
           ],
         },

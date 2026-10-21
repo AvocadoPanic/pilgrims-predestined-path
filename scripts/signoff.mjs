@@ -149,6 +149,31 @@ const P5_FIXED_QUIZ_QUESTIONS = [
 // in CORE_COUNTERPARTS (src/content/pool.test.js), which this script cannot import.
 const P5_CORE_COUNTERPARTS = { 'pool.pray-for-others': 103, 'pool.share-the-gospel': 24, 'pool.know-chosen': 35 };
 
+// The nine tulip rows of the approved line-up (05-LINEUP.md rows 5 to 13), in table order: the whole batch is printed on one
+// sheet (D-03 step 4). The content tests hold the same ids in POOL_IDS (src/content/pool.test.js), which this script cannot import.
+const P5_TULIP_IDS = [
+  'pool.blame-me',
+  'pool.mirror-images',
+  'pool.foreseen-faith',
+  'pool.died-for-whom',
+  'pool.irresistible-grace',
+  'pool.total-depravity',
+  'pool.individual-or-church',
+  'pool.why-the-cross',
+  'pool.limited-seats',
+];
+// The wrong options of the tulip cards of one kind, as { id, o }, read from the shipped data so the questions below name what ships.
+const tulipWrong = (kind) =>
+  P5_TULIP_IDS.flatMap((id) => (POOL.find((c) => c.id === id)?.quiz?.options ?? []).slice(1).filter((o) => o.kind === kind).map((o) => ({ id, o })));
+const shortId = (id) => id.replace(/^pool./, '');
+// The questions on the tulip sheet (D-03 step 4): all nine tulip cards. The UI defaults were settled at the tracer sign-off.
+const P5_TULIP_QUESTIONS = [
+  'Q1. Any wording change on a card or its options? Give the exact new wording for each line, or say none. A line that scores above grade 8.0 needs your approval of an exception, which is recorded with the date you approve it.',
+  `Q2. Are the error labels fair names for real errors that no living church teaches? Each wrong option marked as an error is something a person might wrongly think, and its note answers it from the Confession, the Canons of Dort, the Heidelberg Catechism or Scripture. The labels are: ${tulipWrong('error').map(({ id, o }) => `"${o.label}" (${shortId(id)})`).join('; ')}. Keep the labels, or say which one to change or which option to replace?`,
+  `Q3. Is every "Not the Reformed answer" option a fair statement of the Arminian view, from the Remonstrance text printed beside it? There are ${tulipWrong('tradition').length}, on ${tulipWrong('tradition').map(({ id }) => shortId(id)).join(', ')}. Each is stated from the Remonstrance of 1610 in Schaff's English, and the last sentence of each note says what Reformed churches say; it is the card's own gloss and cites no Reformed source, because a tradition note may cite only that tradition's sources and Scripture. Read each as an Arminian would. Keep them, or say what to change?`,
+  `Q4. Does any card contradict a TULIP gloss on the setup screen, which you approved in Phase 3? The glosses read: ${SETUP.tulip.map((t) => `${t.letter}, "${t.gloss}"`).join(' ')} Keep every card as it is, or say which card to change?`,
+];
+
 // The preview step 4 sentence the first three sheets were approved with. It said the other cards were not written
 // yet, which was true then and is not now. Those sheets are approved and their generated text is checked byte for
 // byte, so they keep it; every later sheet uses the current sentence in buildBody.
@@ -309,6 +334,18 @@ export const BATCHES = {
     pathNote: `Switch "${QUIZ_UI.switchLabel}" On on the setup screen before you tap "${SETUP.start}", so the card opens in the pick view, and tap "${QUIZ_UI.pass}" and then "${QUESTION_UI.continue}" on every earlier card, so your path matches this one (a right answer moves the pilgrim, so the path would differ).`,
     defaults:
       'no wording change on any option, label or note (Q1); yes, the error labels are fair names for real errors (Q2); yes, every "Not the Reformed answer" option is a fair statement of that tradition (Q3); yes, the options on the three trap cards read gently (Q4); keep The Narrow Way with two named errors and no Catholic option (Q5)',
+  },
+  'p5-tulip': {
+    n: 4,
+    dir: P5_DIR,
+    phase: 5,
+    pool: P5_TULIP_IDS,
+    file: '05-SIGNOFF-4-tulip.md',
+    title: 'Phase 5 Sign-Off 4: the TULIP questions',
+    questions: P5_TULIP_QUESTIONS,
+    wordingQ: 'Q1',
+    lastItem: '6. Your answers to the four questions at the end. The pick and reveal views and every Phase 5 UI default were settled when the tracer was approved and apply here unchanged.',
+    defaults: 'no wording change on any card or option (Q1); yes, the error labels are fair names for real errors (Q2); yes, every "Not the Reformed answer" option is a fair statement of the Arminian view (Q3); no card contradicts a TULIP gloss on the setup screen (Q4)',
   },
 };
 
