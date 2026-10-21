@@ -600,6 +600,17 @@ export const CITES = {
   'bsb-exodus-7-3': { src: 'bsb', loc: 'Exodus 7:3' },
   'bsb-exodus-8-15': { src: 'bsb', loc: 'Exodus 8:15' },
   'bsb-exodus-9-12': { src: 'bsb', loc: 'Exodus 9:12', quote: "But the LORD hardened Pharaoh's heart, and he would not listen to them, just as the LORD had said to Moses." },
+  // Wayside question row 29, Judas (WCF 3.1 and 5.4; verse Luke 22:22), and row 30, God's love for people who are not
+  // chosen (Dort III/IV.8 and III/IV.9; verse Ezekiel 33:11). Neither confession names Judas, and neither Dort
+  // section uses the word love; each card says so. The card on row 30 leaves out the end of III/IV.9 ("the fault lies in
+  // themselves") and John 3:16, which row 8 holds, and both are listed for the heavy sign-off.
+  'bsb-luke-22-22': { src: 'bsb', loc: 'Luke 22:22', quote: 'Indeed, the Son of Man will go as it has been determined, but woe to that man who betrays Him."' },
+  'dort-III/IV.9-gifts': { src: 'dort', loc: 'III/IV.9', quote: 'calls men by the gospel, and confers upon them various gifts' },
+  'bsb-ezekiel-33-11': {
+    src: 'bsb',
+    loc: 'Ezekiel 33:11',
+    quote: "Say to them: 'As surely as I live, declares the Lord GOD, I take no pleasure in the death of the wicked, but rather that the wicked should turn from their ways and live. Turn! Turn from your evil ways! For why should you die, O house of Israel?'",
+  },
 };
 
 // The text shown for one citation, for example "WCF 5.3" or "Acts 27:31 (BSB)". Never typed by hand on a card.
@@ -3901,6 +3912,140 @@ export const POOL = [
             { cite: 'bsb-exodus-8-15' },
             '. The Confession says that ',
             { quote: 'wcf-5.4-creature' },
+            '.',
+          ],
+        },
+      ],
+    },
+  },
+  {
+    id: 'pool.judas',
+    voice: 'plain',
+    tone: 'warm',
+    question: 'Was Judas predestined to betray Jesus?',
+    quip: "Jesus spoke of God's plan and of woe to the betrayer in one sentence. The Confession holds the same two things together.",
+    answer:
+      'Jesus says the Son of Man will go as it has been determined, and he adds woe to the man who betrays him. The Confession says God ordains all that comes to pass, yet the sin is the creature\'s and never God\'s. If this troubles you, look to Christ, and talk with someone you trust, such as a parent or a pastor.',
+    deeper: {
+      body: [
+        [
+          'In the verse shown below, Jesus says that the Son of Man will go as it has been determined, and in the same sentence he says woe to the man who betrays him. The plan and the woe are in one sentence, and the verse does not explain how they fit.',
+        ],
+        [
+          "The Westminster Confession does not name Judas, but it speaks of God's plan in general. It says God freely and unchangeably ordains whatever comes to pass, in such a way that ",
+          { quote: 'wcf-3.1-author' },
+          '.',
+        ],
+        [
+          "It adds that God's providence reaches even to the sins of angels and men ",
+          { cite: 'wcf-5.4-providence' },
+          '. It also says that ',
+          { quote: 'wcf-5.4-creature' },
+          '.',
+        ],
+        [
+          "Judas's story is a hard one, and these texts do not say more about him than this. This card does not either.",
+        ],
+        [
+          'If it troubles you, look to Christ, who spoke these words, and talk with someone you trust, such as a parent or a pastor.',
+        ],
+      ],
+      verse: 'bsb-luke-22-22',
+      discuss: 'What do you do when two things in the Bible are hard to fit together? Who could you talk it over with?',
+    },
+    compare: null,
+    exceptions: {},
+    quiz: {
+      options: [
+        { text: "God's plan was determined, and Judas was still responsible for what he did." },
+        {
+          text: "Yes. God forced Judas to do it, so none of it was Judas's doing.",
+          kind: 'error',
+          label: 'Judas was forced',
+          note: [
+            'The Confession says God ordains whatever comes to pass in such a way that ',
+            { quote: 'wcf-3.1-author' },
+            '. Jesus puts woe on the one who betrays him ',
+            { cite: 'bsb-luke-22-22' },
+            '.',
+          ],
+        },
+        {
+          text: 'No. God had no plan for it, and Jesus did not see it coming.',
+          kind: 'error',
+          label: 'No plan at all',
+          note: [
+            'Jesus said the Son of Man would go as it had been determined ',
+            { cite: 'bsb-luke-22-22' },
+            ". The Confession says God's providence reaches even to the sins of angels and men ",
+            { cite: 'wcf-5.4-providence' },
+            '.',
+          ],
+        },
+      ],
+    },
+  },
+  {
+    id: 'pool.love-for-the-not-chosen',
+    voice: 'plain',
+    tone: 'warm',
+    question: 'Does God love people who are not chosen?',
+    quip: 'The Canons answer with what God does: he calls, he promises, and he gives. This card says no more than that.',
+    answer:
+      'The Canons say God truly calls everyone who hears the gospel, promises life to all who come to Christ, and gives gifts to those he calls. In Ezekiel, God says he wants the wicked to turn from their ways and live. If this question weighs on you, talk with someone you trust, such as a parent or a pastor.',
+    deeper: {
+      body: [
+        [
+          'The Canons of Dort say that everyone who is called by the gospel is ',
+          { quote: 'dort-III/IV.8-called' },
+          '. They say God has most earnestly and truly declared in his Word what is acceptable to him, and that he seriously promises eternal life and rest to as many as come to him and believe ',
+          { cite: 'dort-III/IV.8' },
+          '.',
+        ],
+        [
+          'They go on to say that it is never the fault of the gospel, or of Christ offered in it, or of God, who ',
+          { quote: 'dort-III/IV.9-gifts' },
+          ', that some who are called refuse to come ',
+          { cite: 'dort-III/IV.9' },
+          '.',
+        ],
+        [
+          'The promise of the gospel is that whoever believes in Christ crucified will have everlasting life, and it is to be declared to all persons without distinction ',
+          { cite: 'dort-II.5' },
+          '.',
+        ],
+        [
+          'In the verse shown below, God says through Ezekiel that he takes no pleasure in the death of the wicked, but wants them to turn from their ways and live. The verse then calls the house of Israel to turn.',
+        ],
+        [
+          "None of these sections says how this sincere call fits with God's choosing, and this card does not try to say. If you are asking about someone you love, or about yourself, you do not have to carry the question alone. Talk with someone you trust, such as a parent or a pastor.",
+        ],
+      ],
+      verse: 'bsb-ezekiel-33-11',
+      discuss: 'Is there someone you hope will hear the call of the gospel? What is one kind thing you could do for them?',
+    },
+    compare: null,
+    exceptions: {},
+    quiz: {
+      options: [
+        { text: "God's call to everyone who hears is sincere, and he gives gifts to those he calls." },
+        {
+          text: 'No. God gives good gifts only to the people he has chosen.',
+          kind: 'error',
+          label: 'Gifts for some',
+          note: [
+            'The Canons speak of God, who ',
+            { quote: 'dort-III/IV.9-gifts' },
+            '.',
+          ],
+        },
+        {
+          text: 'No. Only the chosen should hear the gospel, so there is no point telling anyone else.',
+          kind: 'error',
+          label: 'Tell no one else',
+          note: [
+            'The Canons say the gospel promise is to be told to all people, with none left out ',
+            { cite: 'dort-II.5' },
             '.',
           ],
         },
