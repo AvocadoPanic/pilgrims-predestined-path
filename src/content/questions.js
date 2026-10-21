@@ -277,6 +277,18 @@ export const CITES = {
     loc: 'Philippians 2:13',
     quote: 'For it is God who works in you to will and to act on behalf of His good purpose.',
   },
+  // Wayside question P16, praying for another person (Phase 5, core card two). WCF 21.3 and 21.4 and Heidelberg
+  // Q116 are the sources; the verse block is Romans 10:1. Nothing from the providence card (WCF 3.6, 5.2, 5.3,
+  // Institutes III.20.3, Acts 27) is used here.
+  'wcf-21.3': { src: 'wcf', loc: '21.3' },
+  'wcf-21.4': { src: 'wcf', loc: '21.4' },
+  'wcf-21.4-all': { src: 'wcf', loc: '21.4', quote: 'for all sorts of men living, or that shall live hereafter' },
+  'hc-Q116-chief': { src: 'hc', loc: 'Q116', quote: 'the chief part of the thankfulness which God requires of us' },
+  'bsb-romans-10-1': {
+    src: 'bsb',
+    loc: 'Romans 10:1',
+    quote: "Brothers, my heart's desire and prayer to God for the Israelites is for their salvation.",
+  },
 };
 
 // The text shown for one citation, for example "WCF 5.3" or "Acts 27:31 (BSB)". Never typed by hand on a card.
@@ -1239,6 +1251,60 @@ export const POOL = [
           kind: 'error',
           label: 'Author of sin',
           note: ['The Confession rules this out. God ordained whatever comes to pass, yet he is not the author of sin, and no violence is done to the will ', { cite: 'wcf-3.1' }, '.'],
+        },
+      ],
+    },
+  },
+  {
+    id: 'pool.pray-for-others',
+    voice: 'plain',
+    tone: 'wry',
+    question: "If someone's salvation is already settled, why pray for them?",
+    quip: "God already knows Aunt Carol's name. He still wants you to say it.",
+    answer:
+      "Because God tells us to pray for all sorts of people, and he works through our prayers. Paul prayed for the salvation of his own people. So praying for someone does not argue with God's plan; it is one of the ways we take part in it.",
+    deeper: {
+      body: [
+        [
+          'The Westminster Confession says that prayer is part of the worship God asks of every person. It is made in the name of the Son, by the help of his Spirit, and according to his will ',
+          { cite: 'wcf-21.3' },
+          '.',
+        ],
+        [
+          'The Confession then says who prayer is for. It is to be made ',
+          { quote: 'wcf-21.4-all' },
+          '. It names only two exceptions: the dead, and those who are known to have sinned the sin unto death.',
+        ],
+        [
+          "Paul prayed for people in just this way. He told the Romans that his heart's desire and prayer to God for his own people, the Israelites, was for their salvation ",
+          { cite: 'bsb-romans-10-1' },
+          '. The verse is shown below.',
+        ],
+        [
+          'The Heidelberg Catechism asks why prayer is necessary for Christians. It answers that prayer is ',
+          { quote: 'hc-Q116-chief' },
+          ', and that God gives his grace and Holy Spirit only to those who earnestly and constantly ask him for them and thank him for them.',
+        ],
+      ],
+      verse: 'bsb-romans-10-1',
+      discuss: 'Who is someone you could pray for this week? What would you ask God for them?',
+    },
+    compare: null,
+    exceptions: {},
+    quiz: {
+      options: [
+        { text: 'Because God tells us to pray for all sorts of people, and he works through our prayers.' },
+        {
+          text: 'It is pointless. If they are chosen they will be saved anyway, and if not, prayer cannot help.',
+          kind: 'error',
+          label: 'Why bother',
+          note: ['The plan is no reason to stop praying. The Confession says prayer is required of all people ', { cite: 'wcf-21.3' }, ', and that it is to be made for all sorts of people who are living ', { cite: 'wcf-21.4' }, '.'],
+        },
+        {
+          text: 'Because your prayers decide whether they are saved.',
+          kind: 'error',
+          label: 'Prayer as lever',
+          note: ['The Confession says prayer is made according to God\'s will, so we ask and he decides ', { cite: 'wcf-21.3' }, '. Our prayers do not overrule his plan.'],
         },
       ],
     },

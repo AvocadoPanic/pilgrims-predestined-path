@@ -39,7 +39,7 @@ import {
 // further down are test-local clones: no fake record is ever added to QUESTIONS or POOL.
 
 // Each pool id written so far, in POOL order. Later plans append each id as they write the card.
-export const POOL_IDS = ['pool.fatalism'];
+export const POOL_IDS = ['pool.fatalism', 'pool.pray-for-others'];
 
 // The fixed spaces whose card must carry a quiz. Plans 05-12 and 05-13 grow this until all 18 are listed.
 export const QUIZ_READY = [];
