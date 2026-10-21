@@ -611,6 +611,17 @@ export const CITES = {
     loc: 'Ezekiel 33:11',
     quote: "Say to them: 'As surely as I live, declares the Lord GOD, I take no pleasure in the death of the wicked, but rather that the wicked should turn from their ways and live. Turn! Turn from your evil ways! For why should you die, O house of Israel?'",
   },
+  // Wayside question row 31, what "many are called, but few are chosen" means (WCF 10.1; Dort III/IV.8 and III/IV.9;
+  // verse Matthew 22:14, with 22:2, 22:3 and 22:10 as references to the parable it ends). WCF 10.4 is left out, as on
+  // The Narrow Way. None of these sections mentions Matthew 22:14, so the card reads the verse beside them and says
+  // so. The parable's last verses (22:11 to 22:13) are not cited.
+  'wcf-10.1': { src: 'wcf', loc: '10.1' },
+  'wcf-10.1-effectual': { src: 'wcf', loc: '10.1', quote: 'effectually to call, by his Word and Spirit' },
+  'dort-III/IV.9-refuse': { src: 'dort', loc: 'III/IV.9', quote: 'those who are called by the ministry of the Word refuse to come and be converted' },
+  'bsb-matthew-22-2': { src: 'bsb', loc: 'Matthew 22:2' },
+  'bsb-matthew-22-3': { src: 'bsb', loc: 'Matthew 22:3' },
+  'bsb-matthew-22-10': { src: 'bsb', loc: 'Matthew 22:10' },
+  'bsb-matthew-22-14': { src: 'bsb', loc: 'Matthew 22:14', quote: 'For many are called, but few are chosen."' },
 };
 
 // The text shown for one citation, for example "WCF 5.3" or "Acts 27:31 (BSB)". Never typed by hand on a card.
@@ -4046,6 +4057,81 @@ export const POOL = [
           note: [
             'The Canons say the gospel promise is to be told to all people, with none left out ',
             { cite: 'dort-II.5' },
+            '.',
+          ],
+        },
+      ],
+    },
+  },
+  {
+    id: 'pool.many-called',
+    voice: 'plain',
+    tone: 'warm',
+    question: "What does 'many are called, but few are chosen' mean?",
+    quip: 'Many are called, few are chosen. The confession sections cited here never mention this verse, so we read it beside what they do say.',
+    answer:
+      'Jesus says many are called but few are chosen, and the Canons say the call to all who hear is sincere. The Confession says God draws those he has chosen for life, and they come willingly. If this question weighs on you, look to Christ, and talk with someone you trust, such as a parent or a pastor.',
+    deeper: {
+      body: [
+        [
+          'Jesus says the words in the verse shown below at the end of a parable about a wedding banquet. In the parable, a king prepares a banquet for his son ',
+          { cite: 'bsb-matthew-22-2' },
+          '. His servants go to call those he had invited, but they refuse to come ',
+          { cite: 'bsb-matthew-22-3' },
+          '. Later the servants gather everyone they can find, both evil and good, and the wedding hall is filled with guests ',
+          { cite: 'bsb-matthew-22-10' },
+          '.',
+        ],
+        [
+          'The Canons of Dort speak of a call like that. They say that as many as are called by the gospel are genuinely called ',
+          { cite: 'dort-III/IV.8' },
+          '. When some refuse, the Canons say the fault is not in the gospel, or in Christ offered in it, or in God. They are speaking of the case in which ',
+          { quote: 'dort-III/IV.9-refuse' },
+          '.',
+        ],
+        [
+          'The Westminster Confession speaks of another call. It says that all those whom God has predestined to life, and those only, he is pleased in his appointed time ',
+          { quote: 'wcf-10.1-effectual' },
+          ', out of sin and death to grace and salvation by Jesus Christ. It says he enlightens their minds, renews their wills and draws them to Christ, so that they come freely, made willing by his grace ',
+          { cite: 'wcf-10.1' },
+          '.',
+        ],
+        [
+          "Read beside these texts, the verse fits two things they say. The call of the gospel goes out to everyone who hears it, and God draws those he has predestined to life so that they come. The texts do not mention this verse, so that way of reading it is this card's own.",
+        ],
+        [
+          'The Confession says this teaching is to be handled with special prudence and care, so that it gives people reason for humility, diligence and abundant consolation if they sincerely obey the gospel ',
+          { cite: 'wcf-3.8' },
+          '. If this verse worries you, look to Christ, and talk with someone you trust, such as a parent or a pastor.',
+        ],
+      ],
+      verse: 'bsb-matthew-22-14',
+      discuss: 'Think of a time someone invited you in. What made it easy to say yes? Who could you talk with about the invitation of the gospel?',
+    },
+    compare: null,
+    exceptions: {},
+    quiz: {
+      options: [
+        { text: 'The gospel calls all who hear it, and God draws those he has chosen, who then come willingly.' },
+        {
+          text: 'Only a few people are ever invited, and they are the few who are chosen.',
+          kind: 'error',
+          label: 'A small invitation',
+          note: [
+            'The Canons say the gospel promise is for all people ',
+            { cite: 'dort-II.5' },
+            ', and that all who are called are truly called ',
+            { cite: 'dort-III/IV.8' },
+            '.',
+          ],
+        },
+        {
+          text: 'The few who are chosen are the ones who were good enough to deserve it.',
+          kind: 'error',
+          label: 'Good enough',
+          note: [
+            "The Confession says the call comes by God's free grace alone, not from anything in us ",
+            { cite: 'wcf-10.2' },
             '.',
           ],
         },

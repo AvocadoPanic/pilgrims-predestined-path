@@ -197,6 +197,27 @@ const P5_COMFORT_QUESTIONS = [
   'Q4. Would any card worry an anxious reader? Read each card, its options and its notes as an anxious child or an anxious adult would hear them; the cards on comfort, who else is elect, God changing his mind and still sinning are the likeliest. Keep them as they are, or say what to soften or add?',
 ];
 
+// The nine heavy rows of the approved line-up (05-LINEUP.md rows 23 to 31), in table order: the whole batch is printed on one
+// sheet (D-03 step 4). The content tests hold the same ids in POOL_IDS (src/content/pool.test.js), which this script cannot import.
+const P5_HEAVY_IDS = [
+  'pool.adam-fall',
+  'pool.hell-for-no-reason',
+  'pool.want-all-saved',
+  'pool.not-elect',
+  'pool.babies-who-die',
+  'pool.pharaoh',
+  'pool.judas',
+  'pool.love-for-the-not-chosen',
+  'pool.many-called',
+];
+// The questions on the heavy sheet (D-03 step 4): all nine heavy cards, each tone warm. The UI defaults were settled at the tracer sign-off.
+const P5_HEAVY_QUESTIONS = [
+  'Q1. Any wording change on a card or its options? Give the exact new wording for each line, or say none. A line that scores above grade 8.0 needs your approval of an exception, which is recorded with the date you approve it.',
+  'Q2. Read each card as an anxious child or a grieving adult would hear it: its quip, plain answer, options, notes and Go deeper. Does any line wound, frighten or overstate? The cards on babies who die, what if I am not elect, Judas and the hardening of Pharaoh are the likeliest. Keep them as they are, or say which line to change.',
+  'Q3. Lines left out for want of a heavy-topic word. Plans 05-21 and 05-22 left none out: every line the nine cards needed was written without hell, damnation, doom, burning, torment, perishing, killing, suicide or abuse in a quip, plain answer, option or note, and no card carries a tone allowance. Go deeper is not gated and follows the sources closely, so it can use the sources\' own hard words; each card prints its tone-lexicon hits above. If you want a heavy-topic word allowed on any gated line, name the card, the line and your reason. Default: none allowed.',
+  'Q4. Does any card say more than its cited sections on what the confessions leave unsaid? The card on babies who die says only what Westminster Confession 10.3 and the Canons of Dort I.17 say, and the cards on Judas, Pharaoh, God\'s love and the many called each say where the texts they cite stop. Keep them as they are, or say what to add or remove. Default: no change.',
+];
+
 // The preview step 4 sentence the first three sheets were approved with. It said the other cards were not written
 // yet, which was true then and is not now. Those sheets are approved and their generated text is checked byte for
 // byte, so they keep it; every later sheet uses the current sentence in buildBody.
@@ -381,6 +402,18 @@ export const BATCHES = {
     wordingQ: 'Q1',
     lastItem: '6. Your answers to the four questions at the end. The pick and reveal views and every Phase 5 UI default were settled when the tracer was approved and apply here unchanged.',
     defaults: 'no wording change on any card or option (Q1); yes, the error labels are fair names for real errors (Q2); yes, the light cards aim their jokes at Calvinists and the game, never at anyone\'s doubts (Q3); no card would worry an anxious reader (Q4)',
+  },
+  'p5-heavy': {
+    n: 6,
+    dir: P5_DIR,
+    phase: 5,
+    pool: P5_HEAVY_IDS,
+    file: '05-SIGNOFF-6-heavy.md',
+    title: 'Phase 5 Sign-Off 6: the heavy questions',
+    questions: P5_HEAVY_QUESTIONS,
+    wordingQ: 'Q1',
+    lastItem: '6. Your answers to the four questions at the end. The pick and reveal views and every Phase 5 UI default were settled when the tracer was approved and apply here unchanged.',
+    defaults: 'no wording change on any card or option (Q1); no line wounds, frightens or overstates (Q2); no heavy-topic word allowed on any card (Q3); no card says more than its cited sections (Q4)',
   },
 };
 
