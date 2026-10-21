@@ -520,6 +520,33 @@ export const CITES = {
     loc: 'Proverbs 16:33',
     quote: 'The lot is cast into the lap, but its every decision is from the LORD.',
   },
+  // Wayside question new row 20, why make plans if God has planned my life (comfort card seven). WCF 3.1 and 5.2 are the
+  // sources, with Heidelberg Q28 and James 4 added for trusting him with the future; the verse block is Proverbs 16:9.
+  // The fatalism card quotes other words of WCF 3.1, Sea of Providence cites WCF 5.2 (why pray) and the Valley of the
+  // Shadow card cites Heidelberg Q28 (suffering) as references; this card quotes other words and keeps to planning.
+  'wcf-3.1-counsel': { src: 'wcf', loc: '3.1', quote: 'by the most wise and holy counsel of his own will' },
+  'hc-Q28-future': { src: 'hc', loc: 'Q28', quote: 'for what is future have good confidence in our faithful God and Father' },
+  'bsb-proverbs-16-9': { src: 'bsb', loc: 'Proverbs 16:9', quote: "A man's heart plans his course, but the LORD determines his steps." },
+  'bsb-james-4-13': { src: 'bsb', loc: 'James 4:13' },
+  'bsb-james-4-15': { src: 'bsb', loc: 'James 4:15' },
+  // Wayside question new row 21, whether God changes his mind when we pray (comfort card eight). WCF 2.1 and 5.2 are the
+  // sources; the verse block is Numbers 23:19, with Numbers 23:16, Exodus 32:11 and 32:14 and 1 Samuel 15:11 and 15:29
+  // as references. Sea of Providence asks why pray and cites WCF 5.2 only as a reference; this card is about God's mind
+  // and quotes WCF 2.1.
+  'wcf-2.1': { src: 'wcf', loc: '2.1' },
+  'wcf-2.1-will': { src: 'wcf', loc: '2.1', quote: 'working all things according to the counsel of his own immutable and most righteous will' },
+  'wcf-2.1-passions': { src: 'wcf', loc: '2.1', quote: 'without body, parts, or passions' },
+  'wcf-2.1-rewarder': { src: 'wcf', loc: '2.1', quote: 'the rewarder of them that diligently seek him' },
+  'bsb-numbers-23-16': { src: 'bsb', loc: 'Numbers 23:16' },
+  'bsb-numbers-23-19': {
+    src: 'bsb',
+    loc: 'Numbers 23:19',
+    quote: 'God is not a man, that He should lie, or a son of man, that He should change His mind. Does He speak and not act? Does He promise and not fulfill?',
+  },
+  'bsb-exodus-32-11': { src: 'bsb', loc: 'Exodus 32:11' },
+  'bsb-exodus-32-14': { src: 'bsb', loc: 'Exodus 32:14' },
+  'bsb-1-samuel-15-11': { src: 'bsb', loc: '1 Samuel 15:11' },
+  'bsb-1-samuel-15-29': { src: 'bsb', loc: '1 Samuel 15:29' },
 };
 
 // The text shown for one citation, for example "WCF 5.3" or "Acts 27:31 (BSB)". Never typed by hand on a card.
@@ -3175,6 +3202,150 @@ export const POOL = [
             { cite: 'wcf-5.2' },
             '. The shuffle is a real cause, and his rule works through it.',
           ],
+        },
+      ],
+    },
+  },
+  {
+    id: 'pool.why-make-plans',
+    voice: 'plain',
+    tone: 'wry',
+    question: 'If God has planned my life, why make plans?',
+    quip: 'God has planned your week, and the plan includes you checking the bus schedule.',
+    answer:
+      "Because God's plan includes the means he uses to carry it out, and making plans is one of them. Proverbs says a person plans his course, but the Lord determines his steps. So we plan with care and hold the plans loosely, trusting him with the result.",
+    deeper: {
+      body: [
+        [
+          'The Westminster Confession says that God ordained whatever comes to pass ',
+          { quote: 'wcf-3.1-counsel' },
+          '. That plan is not a script that skips the people in it.',
+        ],
+        [
+          'A person who makes a plan is a real cause in the world. The Confession lists free causes among the ways God orders events to fall out ',
+          { cite: 'wcf-5.2' },
+          ". So a human plan is not a rival to God's plan. It is one of the means by which his plan is carried out.",
+        ],
+        [
+          'Proverbs puts both halves in one verse. A person plans his course, but the Lord determines his steps ',
+          { cite: 'bsb-proverbs-16-9' },
+          '. The verse is shown below. It does not tell anyone to stop planning.',
+        ],
+        [
+          'James writes to people who say they will go to a city, spend a year there and make a profit ',
+          { cite: 'bsb-james-4-13' },
+          '. He does not tell them to stop planning. He tells them to add that they will do it if the Lord is willing ',
+          { cite: 'bsb-james-4-15' },
+          '.',
+        ],
+        [
+          'The Heidelberg Catechism says what it profits us to know that God upholds all things. It lets us be patient in adversity and thankful in prosperity, and ',
+          { quote: 'hc-Q28-future' },
+          '. Planning and trusting go together.',
+        ],
+      ],
+      verse: 'bsb-proverbs-16-9',
+      discuss: 'What is a plan you made this year? Which part of it did you hold loosely?',
+    },
+    compare: null,
+    exceptions: {},
+    quiz: {
+      options: [
+        { text: 'Plans are one of the means God uses. We plan, and he determines how things turn out.' },
+        {
+          text: 'Plans are pointless. If God has settled my life, nothing I plan changes it.',
+          kind: 'error',
+          label: 'Pointless plans',
+          note: [
+            'A plan is not pointless because God has one. The Confession says God ordained all things without offering violence to the will of the creatures ',
+            { cite: 'wcf-3.1' },
+            '. Proverbs says a person plans his course, and the Lord determines his steps ',
+            { cite: 'bsb-proverbs-16-9' },
+            '.',
+          ],
+        },
+        {
+          text: 'Plans decide the outcome. If I plan well enough, God must make it happen.',
+          kind: 'error',
+          label: 'Plans in charge',
+          note: [
+            'A good plan does not bind God. Proverbs says a person plans his course, but the Lord determines his steps ',
+            { cite: 'bsb-proverbs-16-9' },
+            '. James tells planners to add that they will do it if the Lord is willing ',
+            { cite: 'bsb-james-4-15' },
+            '.',
+          ],
+        },
+      ],
+    },
+  },
+  {
+    id: 'pool.god-changes-mind',
+    voice: 'plain',
+    tone: 'wry',
+    question: 'Does God change his mind when we pray?',
+    quip: 'Calvinists say God never changes his mind. They still pray for sunshine on picnic day.',
+    answer:
+      "No. The Bible says God is not a man who changes his mind, and the Confession calls his will unchanging. Where it says God relented, Reformed readers take that as God speaking in human terms, and prayer is still one of the ways he works.",
+    deeper: {
+      body: [
+        [
+          'The Westminster Confession says that God is immutable, which means unchanging. It describes him as ',
+          { quote: 'wcf-2.1-will' },
+          '.',
+        ],
+        [
+          'The Confession also says that God is ',
+          { quote: 'wcf-2.1-passions' },
+          '. Reformed readers have taken that to mean that when Scripture says God regretted or relented, it describes his dealings with us in human terms. It does not mean his purpose has wavered.',
+        ],
+        [
+          'Scripture says both things. Numbers records Balaam saying, in a message God put in his mouth ',
+          { cite: 'bsb-numbers-23-16' },
+          ', that God is not a man, that he should change his mind ',
+          { cite: 'bsb-numbers-23-19' },
+          '. The verse is shown below. Yet after Moses sought the favor of the Lord for the people ',
+          { cite: 'bsb-exodus-32-11' },
+          ', the Lord relented from the calamity he had threatened ',
+          { cite: 'bsb-exodus-32-14' },
+          '.',
+        ],
+        [
+          'One chapter of 1 Samuel holds both statements. The Lord says he regrets that he made Saul king ',
+          { cite: 'bsb-1-samuel-15-11' },
+          ', and later Samuel says that the Glory of Israel does not lie or change his mind, for he is not a man ',
+          { cite: 'bsb-1-samuel-15-29' },
+          '.',
+        ],
+        [
+          'An unchanging God is not a cold one. The same section of the Confession calls him most loving, gracious and merciful ',
+          { cite: 'wcf-2.1' },
+          '. So prayer is not shouting at a wall. It is asking the God who hears.',
+        ],
+      ],
+      verse: 'bsb-numbers-23-19',
+      discuss: 'What do you hope for in prayer besides getting what you ask?',
+    },
+    compare: null,
+    exceptions: {},
+    quiz: {
+      options: [
+        { text: "No. God's purpose never changes, yet he hears our prayers and uses them." },
+        {
+          text: 'Yes. God did not know what we would ask, so our prayers give him new information.',
+          kind: 'error',
+          label: 'Surprised God',
+          note: [
+            'The Confession says that all things come to pass according to the foreknowledge and decree of God, certainly and without fail ',
+            { cite: 'wcf-5.2' },
+            '. Nothing we pray is news to him.',
+          ],
+        },
+        {
+          text: 'No. God never changes, so he is cold and does not care what we ask.',
+          kind: 'error',
+          label: 'Cold and distant',
+          note: ['The Confession that calls God unchanging also calls him ', { quote: 'wcf-2.1-rewarder' }, '. Unchanging does not mean uncaring.'],
         },
       ],
     },
