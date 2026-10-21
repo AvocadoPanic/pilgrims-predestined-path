@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 05
 current_phase_name: A Question Every Third Draw
 status: executing
-stopped_at: Completed 05-19-PLAN.md
-last_updated: "2026-10-21T10:04:42.840Z"
+stopped_at: Completed 05-20-PLAN.md
+last_updated: "2026-10-21T21:40:10.964Z"
 last_activity: 2026-10-20
 last_activity_desc: Phase 05 execution started
-state_head: 0e718f7650f51363c4aa04b508ce6a496ca58365
+state_head: e04bc5af2a0cb8443afb35b2815c7892b11bca19
 progress:
   total_phases: 7
   completed_phases: 3
   total_plans: 63
-  completed_plans: 55
+  completed_plans: 56
   percent: 43
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-10-19)
 ## Current Position
 
 Phase: 05 (A Question Every Third Draw) — EXECUTING
-Plan: 20 of 27
+Plan: 21 of 27
 Status: Ready to execute
 Last activity: 2026-10-20 — Phase 05 execution started
 
@@ -115,6 +115,7 @@ Progress: [████░░░░░░] 43%
 | Phase 05 P17 | 5 min | 2 tasks | 1 files |
 | Phase 05 P18 | 25 min | 3 tasks | 4 files |
 | Phase 05 P19 | 35 min | 3 tasks | 8 files |
+| Phase 05 P20 | 5 min | 2 tasks | 1 files |
 
 ## Accumulated Context
 
@@ -208,6 +209,7 @@ Recent decisions affecting current work:
 - [Phase 05]: 05-18: All five comfort sub-batch a cards (rows 14 to 18) are tone wry, since every row is weight light; WARM_POOL unchanged. pool.depressing is the most tender and may be made warm at the comfort sign-off
 - [Phase 05]: 05-18: pool.arrogant-calvinists adds Dort I.7 and V.12 to the line-up's planned sources; the hyper-Calvinism label is defined in the card's own words with no citation; Heidelberg Q64 is cited as a close question about free grace, not as the election objection by name
 - [Phase 05]: 05-19: comfort sub-batch b (rows 19 to 22) written; all four tone wry, WARM_POOL unchanged; Heidelberg Q27 and Q28 and James 4 added beyond the line-up's planned sources; p5-comfort sheet printed for all nine comfort cards
+- [Phase 05]: 05-20: all nine comfort cards approved as drafted; the uncited god-changes-mind sentence was shown to the user and kept as written
 
 ### Pending Todos
 
@@ -231,6 +233,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-10-21T10:04:39.104Z
-Stopped at: Completed 05-19-PLAN.md
+Last session: 2026-10-21T21:39:56.150Z
+Stopped at: Completed 05-20-PLAN.md
 Resume file: None
