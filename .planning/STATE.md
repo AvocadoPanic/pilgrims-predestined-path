@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 05
 current_phase_name: A Question Every Third Draw
 status: executing
-stopped_at: Completed 05-20-PLAN.md
-last_updated: "2026-10-21T21:40:10.964Z"
+stopped_at: Completed 05-21-PLAN.md
+last_updated: "2026-10-21T22:38:43.851Z"
 last_activity: 2026-10-20
 last_activity_desc: Phase 05 execution started
-state_head: e04bc5af2a0cb8443afb35b2815c7892b11bca19
+state_head: 707ce3fe5a64900b88dca12e6018529e949ab5ba
 progress:
   total_phases: 7
   completed_phases: 3
   total_plans: 63
-  completed_plans: 56
+  completed_plans: 57
   percent: 43
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-10-19)
 ## Current Position
 
 Phase: 05 (A Question Every Third Draw) — EXECUTING
-Plan: 21 of 27
+Plan: 22 of 27
 Status: Ready to execute
 Last activity: 2026-10-20 — Phase 05 execution started
 
@@ -116,6 +116,7 @@ Progress: [████░░░░░░] 43%
 | Phase 05 P18 | 25 min | 3 tasks | 4 files |
 | Phase 05 P19 | 35 min | 3 tasks | 8 files |
 | Phase 05 P20 | 5 min | 2 tasks | 1 files |
+| Phase 05 P21 | 60min | 3 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -210,6 +211,8 @@ Recent decisions affecting current work:
 - [Phase 05]: 05-18: pool.arrogant-calvinists adds Dort I.7 and V.12 to the line-up's planned sources; the hyper-Calvinism label is defined in the card's own words with no citation; Heidelberg Q64 is cited as a close question about free grace, not as the election objection by name
 - [Phase 05]: 05-19: comfort sub-batch b (rows 19 to 22) written; all four tone wry, WARM_POOL unchanged; Heidelberg Q27 and Q28 and James 4 added beyond the line-up's planned sources; p5-comfort sheet printed for all nine comfort cards
 - [Phase 05]: 05-20: all nine comfort cards approved as drafted; the uncited god-changes-mind sentence was shown to the user and kept as written
+- [Phase 05]: 05-21: heavy sub-batch a is rows 23 to 27; all five cards warm; pool.want-all-saved is warm by choice (line-up weight medium); no tradition options and no CCC reference
+- [Phase 05]: 05-21: Calvin's Institutes III.23.7 is not quoted on pool.adam-fall (neighbouring sentences are harsher than a warm card can carry); verse blocks that other cards cite bare get separate -verse cites so approved sheets do not change
 
 ### Pending Todos
 
@@ -233,6 +236,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-10-21T21:39:56.150Z
-Stopped at: Completed 05-20-PLAN.md
+Last session: 2026-10-21T22:37:47.531Z
+Stopped at: Completed 05-21-PLAN.md
 Resume file: None
