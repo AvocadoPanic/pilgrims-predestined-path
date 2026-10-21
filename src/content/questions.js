@@ -1161,6 +1161,32 @@ export const QUESTIONS = {
       ],
     },
     exceptions: {},
+    quiz: {
+      options: [
+        { text: 'No one deserves to be saved, so choosing some is mercy. It is a gift, not a prize.' },
+        {
+          text: 'God chose to save those who, by his grace, would believe and hold on to the end.',
+          kind: 'tradition',
+          tradition: 'arminian',
+          note: [
+            'This is the Arminian view. The Remonstrance of 1610 says that God decided to save in Christ ',
+            { quote: 'remon-1' },
+            ". Reformed churches say that God's choice rests on nothing he saw in us, so election is mercy.",
+          ],
+        },
+        {
+          text: 'Yes. Everyone is owed the same chance, so God is unfair to skip anyone.',
+          kind: 'error',
+          label: 'Unfair God',
+          note: [
+            'Nobody is owed mercy, or it would not be mercy. Paul asks whether there is injustice on God\'s part, and answers that there is not ',
+            { cite: 'bsb-romans-9-14' },
+            '. He adds: ',
+            { quote: 'bsb-romans-9-16' },
+          ],
+        },
+      ],
+    },
   },
   48: {
     id: 'fixed.unreached',
@@ -1209,6 +1235,37 @@ export const QUESTIONS = {
     },
     compare: null,
     exceptions: {},
+    quiz: {
+      options: [
+        { text: 'Scripture names no other way than Christ, and God sends messengers to tell the good news.' },
+        {
+          text: 'Nobody who never heard can be lost, since they did nothing wrong.',
+          kind: 'error',
+          label: 'Ignorance saves',
+          note: [
+            'The Bible says salvation is found in no one but Christ ',
+            { cite: 'bsb-acts-4-12' },
+            ', and Paul asks how people can believe in someone they have never heard of ',
+            { cite: 'bsb-romans-10-14' },
+            '. So not hearing does not settle the matter. Reformed Christians do not claim to know how God deals with each person who never heard, and trust that the Judge of all the earth does what is right ',
+            { cite: 'bsb-genesis-18-25' },
+            '.',
+          ],
+        },
+        {
+          text: 'God punishes people for turning down Jesus, even if they never heard of him.',
+          kind: 'error',
+          label: 'Punished for not hearing',
+          note: [
+            'The Bible grounds judgment in sin, not in news people missed: death spread to all because all sinned ',
+            { cite: 'bsb-romans-5-12' },
+            ". The Canons of Dort add that we should not pry curiously into God's judgments on others ",
+            { cite: 'dort-III/IV.7' },
+            '.',
+          ],
+        },
+      ],
+    },
   },
   55: {
     id: 'fixed.law',
@@ -1261,6 +1318,35 @@ export const QUESTIONS = {
     },
     compare: null,
     exceptions: {},
+    quiz: {
+      options: [
+        { text: 'It shows us our need of Christ, and it guides the life of thanks that follows.' },
+        {
+          text: 'God gave it so that people could earn salvation by keeping the rules.',
+          kind: 'error',
+          label: 'Saved by rule-keeping',
+          note: [
+            "Paul says no one will be justified in God's sight by works of the law ",
+            { cite: 'bsb-romans-3-20' },
+            '. The Confession says true believers are not under the law as a covenant of works, to be justified or condemned by it ',
+            { cite: 'wcf-19.6' },
+            '.',
+          ],
+        },
+        {
+          text: 'Once you are forgiven, the law no longer matters, so you can ignore it.',
+          kind: 'error',
+          label: 'Law is useless',
+          note: [
+            'The Confession says the moral law binds the justified as well as others, and that Christ does not dissolve it but strengthens it ',
+            { cite: 'wcf-19.5' },
+            '. The two fit together because of ',
+            { quote: 'wcf-19.7-spirit' },
+            '.',
+          ],
+        },
+      ],
+    },
   },
   17: {
     id: 'fixed.scripture',
@@ -1312,6 +1398,37 @@ export const QUESTIONS = {
     },
     compare: null,
     exceptions: {},
+    quiz: {
+      options: [
+        { text: 'It runs through many passages in Paul and John, so it does not rest on one verse.' },
+        {
+          text: 'It rests on one verse, which was stretched to cover the whole idea.',
+          kind: 'error',
+          label: 'One proof text',
+          note: [
+            'It is not one verse. Paul writes that God chose us in Christ before the world began ',
+            { cite: 'bsb-ephesians-1-4' },
+            ', and Jesus speaks of all the Father gives him ',
+            { cite: 'bsb-john-6-37' },
+            '. The Canons of Dort point to verses in Romans and Acts as well ',
+            { cite: 'dort-I.10' },
+            '.',
+          ],
+        },
+        {
+          text: 'No one taught it before the 1500s, so it cannot be in the Bible.',
+          kind: 'error',
+          label: 'Invented later',
+          note: [
+            'The idea is in the Bible itself. Paul wrote that God chose us in Christ before the foundation of the world ',
+            { cite: 'bsb-ephesians-1-4' },
+            '. The Canons of Dort point to verses in Acts and Ephesians for it ',
+            { cite: 'dort-I.6' },
+            ', so the Reformers were reading what was already written.',
+          ],
+        },
+      ],
+    },
   },
   70: {
     id: 'fixed.works',
