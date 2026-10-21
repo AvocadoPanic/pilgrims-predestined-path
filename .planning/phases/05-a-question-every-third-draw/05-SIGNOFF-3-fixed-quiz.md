@@ -934,4 +934,28 @@ Of the games with seeds 1 to 5000 for 2, 3 and 4 pilgrims, this one reaches Mart
 
 ## Your reply
 
-Status: awaiting sign-off
+Date: 2026-10-21. Given at the blocking-human checkpoint of plan 05-14 (Task 1), typed directly by the user in the orchestrator session after being shown every card's three options with labels, the seven tradition notes with their quoted Trent and Remonstrance text and closing Reformed gloss, the judgment calls from the 05-12 and 05-13 summaries, and Q1 to Q5 with their defaults.
+
+> approve
+>
+> Defaults stand: Q1 no wording change on any option, label or note; Q2 yes, the error labels are fair names for real errors; Q3 yes, every "Not the Reformed answer" option is a fair statement of that tradition; Q4 yes, the options on the three trap cards read gently; Q5 keep The Narrow Way with two named errors and no Catholic option. No readability exceptions. No source file changes.
+
+### Answers to Q1 to Q5
+
+| Question | Answer |
+|---|---|
+| Q1. Wording changes on any option, label or note | None |
+| Q2. The error labels are fair names for real errors | Yes, keep them as they are |
+| Q3. Every "Not the Reformed answer" option is a fair statement of that tradition (seven: four Catholic, three Arminian) | Yes, keep them as they are |
+| Q4. The options on the three trap cards read gently (Slough of Despond, Dark Night of the Soul, Valley of the Shadow) | Yes, keep them as they are |
+| Q5. The Narrow Way: two named errors, no Catholic option | Keep as it is |
+
+### Applied edits
+
+None. No source file was changed for this sign-off.
+
+### Exceptions
+
+None. No readability or tone exception was requested or recorded.
+
+Status: approved
