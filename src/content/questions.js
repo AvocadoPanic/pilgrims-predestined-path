@@ -337,6 +337,31 @@ export const CITES = {
     loc: 'Romans 9:20',
     quote: 'But who are you, O man, to talk back to God? Shall what is formed say to Him who formed it, "Why did You make me like this?"',
   },
+  // Wayside question P05, whether election and reprobation are mirror images (tulip card two). Dort I.5, I.6 and I.15 and
+  // WCF 3.7 are the sources; the verse block is Romans 9:23 and Romans 9:22 is a reference. WCF 3.7 and Dort I.15 are
+  // also on the fairness and author-of-sin cards, whose verses are Romans 9:16 and Acts 2:23. The Arminian option note
+  // quotes the Remonstrance in Schaff's English.
+  'dort-I.6-left': { src: 'dort', loc: 'I.6', quote: 'leaves the non-elect in his just judgment to their own wickedness and obduracy' },
+  'wcf-3.7-sin': { src: 'wcf', loc: '3.7', quote: 'to pass by, and to ordain them to dishonor and wrath for their sin' },
+  'bsb-romans-9-22': { src: 'bsb', loc: 'Romans 9:22' },
+  'bsb-romans-9-23': {
+    src: 'bsb',
+    loc: 'Romans 9:23',
+    quote: 'What if He did this to make the riches of His glory known to the vessels of His mercy, whom He prepared in advance for glory-',
+  },
+  'remon-1-leave': { src: 'remon', loc: 'Art. I', quote: 'to leave the incorrigible and unbelieving in sin and under wrath, and to condemn them as alienate from Christ' },
+  // Wayside question P06, whether God chose me because he knew I would believe (tulip card three). WCF 3.2, 3.5 and 10.2
+  // and Dort I.9 and I.10 are the sources; the verse block is Ephesians 1:4 as the BSB divides it (it ends with the
+  // words In love, which begin the sentence of verse 5). The Arminian option note quotes Remonstrance Art. I.
+  'wcf-3.2-decreed': { src: 'wcf', loc: '3.2', quote: 'decreed any thing because he foresaw it as future' },
+  'dort-I.9': { src: 'dort', loc: 'I.9' },
+  'dort-I.9-chosen': { src: 'dort', loc: 'I.9', quote: 'men are chosen to faith and to the obedience of faith' },
+  'bsb-ephesians-1-4-verse': {
+    src: 'bsb',
+    loc: 'Ephesians 1:4',
+    quote: 'For He chose us in Him before the foundation of the world to be holy and blameless in His presence. In love',
+  },
+  'remon-1-believe': { src: 'remon', loc: 'Art. I', quote: 'those who, through the grace of the Holy Ghost, shall believe on this his Son Jesus' },
 };
 
 // The text shown for one citation, for example "WCF 5.3" or "Acts 27:31 (BSB)". Never typed by hand on a card.
@@ -2009,6 +2034,150 @@ export const POOL = [
           kind: 'error',
           label: 'God makes me sin',
           note: ['God makes no one sin. The Confession says no violence is done to the will of the creatures ', { cite: 'wcf-3.1' }, ', and James says God tempts no one ', { cite: 'bsb-james-1-13' }, '.'],
+        },
+      ],
+    },
+  },
+  {
+    id: 'pool.mirror-images',
+    voice: 'plain',
+    tone: 'wry',
+    question: 'Are election and reprobation two mirror images?',
+    quip: 'Symmetry looks tidy on a whiteboard. The Canons will not draw it that way: one is a gift, and the other is a judgment on sin.',
+    answer:
+      "No. God gives salvation as a free gift, but he does not cause anyone's unbelief. Those who are passed by are left in the sin they chose, and the guilt is theirs.",
+    deeper: {
+      body: [
+        [
+          "The Canons of Dort say that some people receive the gift of faith and others do not, and that this comes from God's eternal decree ",
+          { cite: 'dort-I.6' },
+          '. They do not describe the two sides in the same words. God graciously softens the hearts of the elect and inclines them to believe, while he ',
+          { quote: 'dort-I.6-left' },
+          '.',
+        ],
+        [
+          'Unbelief has a different source. The Canons say its cause or guilt, like that of every other sin, is in man himself, while faith and salvation are the free gift of God ',
+          { cite: 'dort-I.5' },
+          '.',
+        ],
+        [
+          'The Westminster Confession speaks of the rest of mankind with the same care. It says God was pleased, by his own unsearchable counsel, ',
+          { quote: 'wcf-3.7-sin' },
+          ', to the praise of his glorious justice. The ground it names is their sin.',
+        ],
+        [
+          'The Canons add that those who are passed by are left in the common misery into which they have willfully plunged themselves, and are condemned for all their sins, not only for unbelief. They say this decree by no means makes God the author of sin ',
+          { cite: 'dort-I.15' },
+          '.',
+        ],
+        [
+          'Paul uses two different pictures in Romans. In the verse before the one shown below, God bears with great patience the vessels of his wrath ',
+          { cite: 'bsb-romans-9-22' },
+          '. In the verse shown below, God makes known the riches of his glory to the vessels of his mercy, whom he prepared in advance for glory.',
+        ],
+      ],
+      verse: 'bsb-romans-9-23',
+      discuss: 'Think of a gift you did not earn and a mistake you did make. Why do those two feel so different?',
+    },
+    compare: null,
+    exceptions: {},
+    quiz: {
+      options: [
+        { text: "No. Salvation is God's free gift, and the guilt of unbelief belongs to the person, not to God." },
+        {
+          text: 'Yes. God makes some people believe and others disbelieve, in exactly the same way.',
+          kind: 'error',
+          label: 'Equal causes',
+          note: [
+            'The Canons do not draw it that way. They say the guilt of unbelief is in man himself ',
+            { cite: 'dort-I.5' },
+            '. God softens the hearts of the elect, but he leaves the rest in their own wickedness ',
+            { cite: 'dort-I.6' },
+            '.',
+          ],
+        },
+        {
+          text: 'Yes. God saves those who believe and leaves those who do not believe in their sin.',
+          kind: 'tradition',
+          tradition: 'arminian',
+          note: [
+            'This is the Arminian view. The Remonstrance of 1610 says that God decided to save those who believe through the grace of the Holy Ghost, and ',
+            { quote: 'remon-1-leave' },
+            ". Reformed churches say that faith itself is God's gift, so the two sides are not the same.",
+          ],
+        },
+      ],
+    },
+  },
+  {
+    id: 'pool.foreseen-faith',
+    voice: 'plain',
+    tone: 'wry',
+    question: 'Did God choose me because he knew I would believe?',
+    quip: 'God did not pick his team after watching tryouts. The Confession says his choice was not based on faith or good deeds he saw coming.',
+    answer:
+      'No. The Reformed confessions say God chose his people out of free grace and love, not because he saw faith or good works coming. Faith is a fruit of his choice, not the reason for it.',
+    deeper: {
+      body: [
+        [
+          'The Westminster Confession first says that God knows whatever may come to pass under any supposed condition. Then it adds that God has not ',
+          { quote: 'wcf-3.2-decreed' },
+          '.',
+        ],
+        [
+          'On election itself, the Confession says God chose those predestined to life in Christ out of his mere free grace and love. He did it not because he foresaw faith or good works, or anything else in the creature that could move him ',
+          { cite: 'wcf-3.5' },
+          '.',
+        ],
+        [
+          'The Canons of Dort name the idea they reject. Election does not consist in God foreseeing the qualities of human actions and choosing some of them as a condition of salvation ',
+          { cite: 'dort-I.10' },
+          '. They say election was not founded on foreseen faith. Instead, ',
+          { quote: 'dort-I.9-chosen' },
+          '. Election is the fountain of every saving good, and faith and holiness come from it as its fruits ',
+          { cite: 'dort-I.9' },
+          '.',
+        ],
+        [
+          "The Confession ties this to the call. The effectual call is of God's free and special grace alone, and not from anything at all foreseen in man ",
+          { cite: 'wcf-10.2' },
+          '.',
+        ],
+        [
+          'Paul writes that God chose us in Christ before the foundation of the world, to be holy and blameless. The verse is shown below. The Canons read it to mean that we were chosen to be holy, and not because we already were ',
+          { cite: 'dort-I.9' },
+          '.',
+        ],
+      ],
+      verse: 'bsb-ephesians-1-4-verse',
+      discuss: 'Think of a gift you got before you did anything to deserve it. How did that change the way you said thank you?',
+    },
+    compare: null,
+    exceptions: {},
+    quiz: {
+      options: [
+        { text: 'No. God chooses out of free grace, and faith is a fruit of his choice, not the reason for it.' },
+        {
+          text: 'Yes. God decided to save the people who would believe in his Son, through his grace.',
+          kind: 'tradition',
+          tradition: 'arminian',
+          note: [
+            'This is the Arminian view. The Remonstrance of 1610 says that God decided to save, in Christ, ',
+            { quote: 'remon-1-believe' },
+            ". Reformed churches say that God's choice comes first, and that faith follows from it.",
+          ],
+        },
+        {
+          text: 'Yes. He looked ahead, saw who would be good enough, and chose them for it.',
+          kind: 'error',
+          label: 'Earned it',
+          note: [
+            'Nobody earns the choice. The Confession says God chose out of mere free grace and love, and not for any good works he saw ',
+            { cite: 'wcf-3.5' },
+            '. The Canons say the same of holiness and every other good quality ',
+            { cite: 'dort-I.9' },
+            '.',
+          ],
         },
       ],
     },
