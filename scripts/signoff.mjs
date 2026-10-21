@@ -174,6 +174,29 @@ const P5_TULIP_QUESTIONS = [
   `Q4. Does any card contradict a TULIP gloss on the setup screen, which you approved in Phase 3? The glosses read: ${SETUP.tulip.map((t) => `${t.letter}, "${t.gloss}"`).join(' ')} Keep every card as it is, or say which card to change?`,
 ];
 
+// The nine comfort rows of the approved line-up (05-LINEUP.md rows 14 to 22), in table order: the whole batch is printed on one
+// sheet (D-03 step 4). The content tests hold the same ids in POOL_IDS (src/content/pool.test.js), which this script cannot import.
+const P5_COMFORT_IDS = [
+  'pool.hyper-calvinism',
+  'pool.sin-freely',
+  'pool.who-else-is-elect',
+  'pool.arrogant-calvinists',
+  'pool.depressing',
+  'pool.which-card-i-draw',
+  'pool.why-make-plans',
+  'pool.god-changes-mind',
+  'pool.christians-still-sin',
+];
+// The wrong options of the comfort cards, as { id, o }, read from the shipped data so the questions below name what ships.
+const comfortWrong = () => P5_COMFORT_IDS.flatMap((id) => (POOL.find((c) => c.id === id)?.quiz?.options ?? []).slice(1).map((o) => ({ id, o })));
+// The questions on the comfort sheet (D-03 step 4): all nine comfort cards. The UI defaults were settled at the tracer sign-off.
+const P5_COMFORT_QUESTIONS = [
+  'Q1. Any wording change on a card or its options? Give the exact new wording for each line, or say none. A line that scores above grade 8.0 needs your approval of an exception, which is recorded with the date you approve it.',
+  `Q2. Are the error labels fair names for real errors that no living church teaches? Each wrong option is something a person might wrongly think, and its note answers it from the Confession, the Canons of Dort, the Heidelberg Catechism or Scripture. None of the nine cards has a tradition-kind option, so no tradition is described here; if you want one added, say which. The labels are: ${comfortWrong().map(({ id, o }) => `"${o.label}" (${shortId(id)})`).join('; ')}. Keep the labels, or say which one to change or which option to replace?`,
+  'Q3. Do the light cards aim their jokes at Calvinists and at the game, and never at anyone\'s doubts? Several quips are light, for example the card draw, the plans, the picnic sunshine and the Christians-still-sin cards; read each quip as a player who is struggling would hear it. Keep them, or say which to change?',
+  'Q4. Would any card worry an anxious reader? Read each card, its options and its notes as an anxious child or an anxious adult would hear them; the cards on comfort, who else is elect, God changing his mind and still sinning are the likeliest. Keep them as they are, or say what to soften or add?',
+];
+
 // The preview step 4 sentence the first three sheets were approved with. It said the other cards were not written
 // yet, which was true then and is not now. Those sheets are approved and their generated text is checked byte for
 // byte, so they keep it; every later sheet uses the current sentence in buildBody.
@@ -346,6 +369,18 @@ export const BATCHES = {
     wordingQ: 'Q1',
     lastItem: '6. Your answers to the four questions at the end. The pick and reveal views and every Phase 5 UI default were settled when the tracer was approved and apply here unchanged.',
     defaults: 'no wording change on any card or option (Q1); yes, the error labels are fair names for real errors (Q2); yes, every "Not the Reformed answer" option is a fair statement of the Arminian view (Q3); no card contradicts a TULIP gloss on the setup screen (Q4)',
+  },
+  'p5-comfort': {
+    n: 5,
+    dir: P5_DIR,
+    phase: 5,
+    pool: P5_COMFORT_IDS,
+    file: '05-SIGNOFF-5-comfort.md',
+    title: 'Phase 5 Sign-Off 5: assurance, comfort and the Christian life',
+    questions: P5_COMFORT_QUESTIONS,
+    wordingQ: 'Q1',
+    lastItem: '6. Your answers to the four questions at the end. The pick and reveal views and every Phase 5 UI default were settled when the tracer was approved and apply here unchanged.',
+    defaults: 'no wording change on any card or option (Q1); yes, the error labels are fair names for real errors (Q2); yes, the light cards aim their jokes at Calvinists and the game, never at anyone\'s doubts (Q3); no card would worry an anxious reader (Q4)',
   },
 };
 

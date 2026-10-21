@@ -547,6 +547,18 @@ export const CITES = {
   'bsb-exodus-32-14': { src: 'bsb', loc: 'Exodus 32:14' },
   'bsb-1-samuel-15-11': { src: 'bsb', loc: '1 Samuel 15:11' },
   'bsb-1-samuel-15-29': { src: 'bsb', loc: '1 Samuel 15:29' },
+  // Wayside question new row 22, why Christians still sin if grace changes the heart (comfort card nine, the last
+  // comfort row). WCF 13.1 and 13.2 and Dort V.1 and V.2 are the sources; the verse block is 1 John 1:8, with 1 John 1:9
+  // and Romans 7:19 as references. WCF 13.1 is also on The Cloister (verse Ephesians 2:10) as a reference, and the
+  // sin-freely card asks the neighboring question of license; this card quotes WCF 13.2 and Dort V.2, which neither
+  // uses, and keeps to the unfinished work of sanctification.
+  'wcf-13.2': { src: 'wcf', loc: '13.2' },
+  'wcf-13.2-remnants': { src: 'wcf', loc: '13.2', quote: 'there abideth still some remnants of corruption in every part' },
+  'dort-V.1': { src: 'dort', loc: 'V.1' },
+  'dort-V.2-humiliation': { src: 'dort', loc: 'V.2', quote: 'constant matter for humiliation before God, and flying for refuge to Christ crucified' },
+  'bsb-1-john-1-8': { src: 'bsb', loc: '1 John 1:8', quote: 'If we say we have no sin, we deceive ourselves, and the truth is not in us.' },
+  'bsb-1-john-1-9': { src: 'bsb', loc: '1 John 1:9' },
+  'bsb-romans-7-19': { src: 'bsb', loc: 'Romans 7:19' },
 };
 
 // The text shown for one citation, for example "WCF 5.3" or "Acts 27:31 (BSB)". Never typed by hand on a card.
@@ -3346,6 +3358,86 @@ export const POOL = [
           kind: 'error',
           label: 'Cold and distant',
           note: ['The Confession that calls God unchanging also calls him ', { quote: 'wcf-2.1-rewarder' }, '. Unchanging does not mean uncaring.'],
+        },
+      ],
+    },
+  },
+  {
+    id: 'pool.christians-still-sin',
+    voice: 'plain',
+    tone: 'wry',
+    question: 'Why do Christians still sin if grace changes the heart?',
+    quip: 'Calvinists did not need a study to learn that Christians still sin. The Westminster Confession said so in 1647.',
+    answer:
+      'Because grace changes the heart without making it perfect in this life. Christians grow more and more, but some sin stays in every part of them, so the struggle is what the Bible tells us to expect. It does not mean grace failed.',
+    deeper: {
+      body: [
+        [
+          'The Westminster Confession says that people who are called and born anew are further made holy, really and personally. The rule of sin over them is broken, and its desires are weakened more and more ',
+          { cite: 'wcf-13.1' },
+          '. The change is real.',
+        ],
+        [
+          'The change is also unfinished. The Confession says this sanctification reaches the whole person but is imperfect in this life, and that ',
+          { quote: 'wcf-13.2-remnants' },
+          '. The result is a continual war between the flesh and the spirit ',
+          { cite: 'wcf-13.2' },
+          '.',
+        ],
+        [
+          'The Canons of Dort say the same. God delivers the people he calls from the dominion and slavery of sin in this life, though not altogether from the body of sin and the weakness of the flesh as long as they live in this world ',
+          { cite: 'dort-V.1' },
+          '.',
+        ],
+        [
+          'So daily sins of weakness spring up, the Canons say, and even the best works of believers have spots on them. This gives believers ',
+          { quote: 'dort-V.2-humiliation' },
+          '. Remaining sin is meant to send believers back to Christ, not away from him.',
+        ],
+        [
+          'John says that if we say we have no sin, we deceive ourselves ',
+          { cite: 'bsb-1-john-1-8' },
+          '. The verse is shown below. The next verse gives the way forward: if we confess our sins, he is faithful and just to forgive us our sins ',
+          { cite: 'bsb-1-john-1-9' },
+          '.',
+        ],
+        [
+          'Paul describes a struggle many believers know. He says he does not do the good he wants to do, but keeps on doing the evil he does not want to do ',
+          { cite: 'bsb-romans-7-19' },
+          '.',
+        ],
+      ],
+      verse: 'bsb-1-john-1-8',
+      discuss: 'Think of a habit you are still working to change. What helps you keep going when progress is slow?',
+    },
+    compare: null,
+    exceptions: {},
+    quiz: {
+      options: [
+        { text: 'Because grace changes the heart without making it perfect in this life.' },
+        {
+          text: 'Because grace did not really change them. A Christian who still sins was never changed at all.',
+          kind: 'error',
+          label: 'Grace failed',
+          note: [
+            'The Confession says believers are really and personally made holy ',
+            { cite: 'wcf-13.1' },
+            '. It also says this is imperfect in this life ',
+            { cite: 'wcf-13.2' },
+            '. Remaining sin is not proof that nothing changed.',
+          ],
+        },
+        {
+          text: 'Because they have not tried hard enough. Enough willpower would end all sin.',
+          kind: 'error',
+          label: 'Try harder',
+          note: [
+            'The Confession says holiness grows by the Word and Spirit of Christ dwelling in believers ',
+            { cite: 'wcf-13.1' },
+            '. It stays imperfect in this life ',
+            { cite: 'wcf-13.2' },
+            ', so a believer who still struggles has not simply failed to try hard enough.',
+          ],
         },
       ],
     },
