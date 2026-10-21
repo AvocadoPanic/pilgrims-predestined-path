@@ -591,6 +591,15 @@ export const CITES = {
     loc: 'Romans 11:33',
     quote: "O, the depth of the riches of the wisdom and knowledge of God! How unsearchable are His judgments, and untraceable His ways!",
   },
+  // Wayside question row 28, Pharaoh (heavy batch, sub-batch b). WCF 5.6 speaks of hardening but does not name
+  // Pharaoh; the card says so. Exodus 7:3, 8:15 and 9:12 are the story's three statements. Dort I.6 (planned in the
+  // line-up) is left out so the card stays on Pharaoh and does not turn to the non-elect.
+  'wcf-5.6': { src: 'wcf', loc: '5.6' },
+  'wcf-5.6-judge': { src: 'wcf', loc: '5.6', quote: 'as a righteous judge, for former sins, doth blind and harden' },
+  'wcf-5.6-themselves': { src: 'wcf', loc: '5.6', quote: 'they harden themselves, even under those means which God useth for the softening of others' },
+  'bsb-exodus-7-3': { src: 'bsb', loc: 'Exodus 7:3' },
+  'bsb-exodus-8-15': { src: 'bsb', loc: 'Exodus 8:15' },
+  'bsb-exodus-9-12': { src: 'bsb', loc: 'Exodus 9:12', quote: "But the LORD hardened Pharaoh's heart, and he would not listen to them, just as the LORD had said to Moses." },
 };
 
 // The text shown for one citation, for example "WCF 5.3" or "Acts 27:31 (BSB)". Never typed by hand on a card.
@@ -3821,6 +3830,78 @@ export const POOL = [
             ', and the Canons speak of the children of believers ',
             { cite: 'dort-I.17' },
             '. They say no more than that, so we do not say more either.',
+          ],
+        },
+      ],
+    },
+  },
+  {
+    id: 'pool.pharaoh',
+    voice: 'plain',
+    tone: 'warm',
+    question: 'Did God harden Pharaoh, or did Pharaoh harden himself?',
+    quip: 'The Bible says both. The Confession says God hardens as a righteous judge, and the sin is never his.',
+    answer:
+      'The Bible says both: Pharaoh hardened his own heart, and the Lord hardened it. The Confession says God hardens as a righteous judge, and that the sin comes only from the creature and never from God. If this troubles you, talk with someone you trust, such as a parent or a pastor.',
+    deeper: {
+      body: [
+        [
+          'The story of Pharaoh says both. The Lord tells Moses beforehand that he will harden Pharaoh\'s heart ',
+          { cite: 'bsb-exodus-7-3' },
+          '. Then, when Pharaoh saw that there was relief, the story says he hardened his own heart ',
+          { cite: 'bsb-exodus-8-15' },
+          '. Later, in the verse shown below, the story says the Lord hardened it.',
+        ],
+        [
+          'The Westminster Confession does not name Pharaoh, but it speaks of hardening in its chapter on providence. It speaks of wicked and ungodly people whom God, ',
+          { quote: 'wcf-5.6-judge' },
+          '. It says he withholds his grace from them, sometimes withdraws gifts they had, and gives them over to their own lusts, the temptations of the world and the power of Satan ',
+          { cite: 'wcf-5.6' },
+          '. And so, it says, ',
+          { quote: 'wcf-5.6-themselves' },
+          '.',
+        ],
+        [
+          'The Confession is just as plain about where the sin lies. It says the sinfulness of any sin comes only from the creature, and not from God, who is most holy and righteous ',
+          { cite: 'wcf-5.4-providence' },
+          '.',
+        ],
+        [
+          'The Canons of Dort say that the promise of the gospel is that whoever believes in Christ crucified will have everlasting life, and that it is to be declared to all persons without distinction ',
+          { cite: 'dort-II.5' },
+          '. If this question troubles you, take it to God, and to someone you trust, such as a parent or a pastor.',
+        ],
+      ],
+      verse: 'bsb-exodus-9-12',
+      discuss: 'Have you ever kept saying no to something you knew was right? What helped you change course?',
+    },
+    compare: null,
+    exceptions: {},
+    quiz: {
+      options: [
+        { text: 'Both. Pharaoh hardened his own heart, and God hardened it as a righteous judge, never as the author of sin.' },
+        {
+          text: 'Only Pharaoh did it. God had nothing to do with his hard heart.',
+          kind: 'error',
+          label: 'Only Pharaoh',
+          note: [
+            'The story does not leave God out. He told Moses beforehand that he would harden Pharaoh\'s heart ',
+            { cite: 'bsb-exodus-7-3' },
+            ', and the story later says that he did ',
+            { cite: 'bsb-exodus-9-12' },
+            '.',
+          ],
+        },
+        {
+          text: 'Only God did it, so Pharaoh was a puppet with no part in it.',
+          kind: 'error',
+          label: 'Pharaoh a puppet',
+          note: [
+            'The story says Pharaoh hardened his own heart ',
+            { cite: 'bsb-exodus-8-15' },
+            '. The Confession says that ',
+            { quote: 'wcf-5.4-creature' },
+            '.',
           ],
         },
       ],

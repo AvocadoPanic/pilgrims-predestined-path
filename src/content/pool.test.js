@@ -41,7 +41,7 @@ import {
 // further down are test-local clones: no fake record is ever added to QUESTIONS or POOL.
 
 // Each pool id written so far, in POOL order. Later plans append each id as they write the card.
-export const POOL_IDS = ['pool.fatalism', 'pool.pray-for-others', 'pool.share-the-gospel', 'pool.know-chosen', 'pool.blame-me', 'pool.mirror-images', 'pool.foreseen-faith', 'pool.died-for-whom', 'pool.irresistible-grace', 'pool.total-depravity', 'pool.individual-or-church', 'pool.why-the-cross', 'pool.limited-seats', 'pool.hyper-calvinism', 'pool.sin-freely', 'pool.who-else-is-elect', 'pool.arrogant-calvinists', 'pool.depressing', 'pool.which-card-i-draw', 'pool.why-make-plans', 'pool.god-changes-mind', 'pool.christians-still-sin', 'pool.adam-fall', 'pool.hell-for-no-reason', 'pool.want-all-saved', 'pool.not-elect', 'pool.babies-who-die'];
+export const POOL_IDS = ['pool.fatalism', 'pool.pray-for-others', 'pool.share-the-gospel', 'pool.know-chosen', 'pool.blame-me', 'pool.mirror-images', 'pool.foreseen-faith', 'pool.died-for-whom', 'pool.irresistible-grace', 'pool.total-depravity', 'pool.individual-or-church', 'pool.why-the-cross', 'pool.limited-seats', 'pool.hyper-calvinism', 'pool.sin-freely', 'pool.who-else-is-elect', 'pool.arrogant-calvinists', 'pool.depressing', 'pool.which-card-i-draw', 'pool.why-make-plans', 'pool.god-changes-mind', 'pool.christians-still-sin', 'pool.adam-fall', 'pool.hell-for-no-reason', 'pool.want-all-saved', 'pool.not-elect', 'pool.babies-who-die', 'pool.pharaoh'];
 
 // The core set after fatalism: each new core card and the fixed space whose question it must not repeat (RESEARCH
 // Pitfall 13). Sea of Providence (103) asks why pray, John Knox (24) why tell anyone, Slough of Despond (35) how to know.
