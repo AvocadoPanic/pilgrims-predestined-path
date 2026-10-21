@@ -116,6 +116,7 @@ export const CITES = {
   'wcf-3.8': { src: 'wcf', loc: '3.8' },
   'wcf-3.8-care': { src: 'wcf', loc: '3.8', quote: 'handled with special prudence and care' },
   'dort-I.14-secret': { src: 'dort', loc: 'I.14', quote: 'without vainly attempting to investigate the secret ways of the Most High' },
+  'dort-I.14-published': { src: 'dort', loc: 'I.14', quote: 'it is still to be published in due time and place in the Church of God' },
   'dort-III/IV.7': { src: 'dort', loc: 'III/IV.7' },
   'bsb-deuteronomy-29-29': {
     src: 'bsb',
@@ -589,6 +590,33 @@ export const QUESTIONS = {
       ],
     },
     exceptions: {},
+    quiz: {
+      options: [
+        { text: 'You are the one who believes, and God is the one who gives you faith.' },
+        {
+          text: 'Faith is your own good work, and it earns your salvation.',
+          kind: 'error',
+          label: 'Faith as a work',
+          note: [
+            'Faith earns nothing. It only receives and rests on Christ and his righteousness ',
+            { cite: 'wcf-11.2' },
+            '. Of the faith that rests on Christ, the Confession says: ',
+            { quote: 'wcf-11.1-gift' },
+            '.',
+          ],
+        },
+        {
+          text: 'God chooses to save the people who will believe and keep on believing.',
+          kind: 'tradition',
+          tradition: 'arminian',
+          note: [
+            'This is the Arminian view. The Remonstrance of 1610 says that God decided in Christ to save ',
+            { quote: 'remon-1' },
+            ". So in this view God's choice is of believers, while the Reformed answer is that God gives faith to the people he has chosen.",
+          ],
+        },
+      ],
+    },
   },
   65: {
     id: 'fixed.dark-night',
@@ -750,6 +778,29 @@ export const QUESTIONS = {
     },
     compare: null,
     exceptions: {},
+    quiz: {
+      options: [
+        { text: 'No. Augustine taught that grace comes first more than a thousand years before Calvin.' },
+        {
+          text: 'Yes. Calvin made it up in the 1500s.',
+          kind: 'error',
+          label: "Calvin's invention",
+          note: ['Augustine wrote about it more than a thousand years before Calvin was born. He said that ', { quote: 'aug-pred-19' }, '.'],
+        },
+        {
+          text: 'It has no root in the Bible. It is only human philosophy.',
+          kind: 'error',
+          label: 'A Bible-free idea',
+          note: [
+            'Augustine built his case on Paul. Paul wrote that God chose his people before the foundation of the world ',
+            { cite: 'bsb-ephesians-1-4' },
+            '. Augustine used that verse against the claim that God chose people for the holiness he saw coming ',
+            { cite: 'aug-pred-36' },
+            '.',
+          ],
+        },
+      ],
+    },
   },
   90: {
     id: 'fixed.geneva',
@@ -796,6 +847,35 @@ export const QUESTIONS = {
     },
     compare: null,
     exceptions: {},
+    quiz: {
+      options: [
+        { text: 'No. The church God gathers comes from every nation, and it is bigger than any one denomination.' },
+        {
+          text: 'Yes. Only people who belong to a Reformed church will be there.',
+          kind: 'error',
+          label: 'Club membership',
+          note: [
+            'The Heidelberg Catechism says the Son of God gathers his church ',
+            { quote: 'hc-Q54-whole' },
+            '. That is wider than any one denomination. The Confession speaks of all who profess the true religion, with their children ',
+            { cite: 'wcf-25.2' },
+            '.',
+          ],
+        },
+        {
+          text: 'Yes. Only people who understand all five points of Calvinism will be there.',
+          kind: 'error',
+          label: 'Doctrine exam',
+          note: [
+            'The church is the whole number of the elect, gathered under Christ ',
+            { cite: 'wcf-25.1' },
+            '. It is not a class that passed an exam, and even the purest churches are subject to mixture and error ',
+            { cite: 'wcf-25.5' },
+            '.',
+          ],
+        },
+      ],
+    },
   },
   108: {
     id: 'fixed.wisdom',
@@ -836,6 +916,35 @@ export const QUESTIONS = {
     },
     compare: null,
     exceptions: {},
+    quiz: {
+      options: [
+        { text: "God's secret plans stay his. We hold to what he has shown us in his Word." },
+        {
+          text: 'We can tell who is chosen if we watch people closely enough.',
+          kind: 'error',
+          label: 'Secret knowledge',
+          note: [
+            'We cannot see who is chosen. The Canons ask that election be taught ',
+            { quote: 'dort-I.14-secret' },
+            ', and they warn against prying curiously into his judgments on others ',
+            { cite: 'dort-III/IV.7' },
+            '.',
+          ],
+        },
+        {
+          text: 'We should never speak about election at all, since it is a secret.',
+          kind: 'error',
+          label: 'Never mention it',
+          note: [
+            'The Canons say of election: ',
+            { quote: 'dort-I.14-published' },
+            '. The Confession adds that it is to be handled with care, and that it brings praise, humility and comfort ',
+            { cite: 'wcf-3.8' },
+            '.',
+          ],
+        },
+      ],
+    },
   },
   103: {
     id: 'fixed.providence',

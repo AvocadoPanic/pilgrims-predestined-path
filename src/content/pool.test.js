@@ -59,7 +59,7 @@ export const WARM_POOL = [
 ];
 
 // The fixed spaces whose card must carry a quiz. Plans 05-12 and 05-13 grow this until all 18 are listed.
-export const QUIZ_READY = [35, 65, 98, 8, 24];
+export const QUIZ_READY = [35, 65, 98, 8, 24, 42, 74, 90, 108];
 
 // A well-formed pool record built from card 103, with a quiz: the right answer, an error option and an Arminian
 // tradition option. Every control below edits a deep copy of this.
