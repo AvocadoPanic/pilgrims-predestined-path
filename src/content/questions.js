@@ -977,6 +977,31 @@ export const QUESTIONS = {
     },
     compare: null,
     exceptions: {},
+    quiz: {
+      options: [
+        { text: 'Prayer is one of the ways God carries out his plan, and he tells us to pray.' },
+        {
+          text: "Prayer is pointless, since God's mind is already made up.",
+          kind: 'error',
+          label: 'Pointless prayer',
+          note: ['God decides the road as well as where it ends ', { cite: 'wcf-3.6' }, '. Calvin answered this very objection about prayer: ', { quote: 'inst-III.20.3' }],
+        },
+        {
+          text: "Prayer is how we change God's mind and get him to drop his plan.",
+          kind: 'error',
+          label: 'Talking God round',
+          note: [
+            'God promised Paul that nobody on the ship would die ',
+            { cite: 'bsb-acts-27-22' },
+            ', yet Paul told the soldiers the sailors had to stay aboard to be saved ',
+            { cite: 'bsb-acts-27-31' },
+            ". The Confession says prayer is made according to God's will ",
+            { cite: 'wcf-21.3' },
+            ', so we ask, and the plan stays his.',
+          ],
+        },
+      ],
+    },
   },
   118: {
     id: 'fixed.rome',

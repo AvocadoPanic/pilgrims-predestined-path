@@ -142,7 +142,9 @@ describe('a pool card and its quiz options print on a Phase 5 sheet', () => {
   });
 
   it('a card with no quiz prints a marker rather than failing', () => {
-    expect(text(quizBlock(QUESTIONS[103], view))).toContain('[MISSING: this card has no quiz]');
+    // Every shipped fixed card has a quiz, so the card with none is a copy with the quiz taken off.
+    const { quiz, ...phase4 } = structuredClone(QUESTIONS[103]);
+    expect(text(quizBlock(phase4, view))).toContain('[MISSING: this card has no quiz]');
   });
 
   it('a broken quiz shows as a failing check on the sheet', () => {
@@ -201,7 +203,9 @@ describe('a Phase 5 sheet is built from a batch that names pool ids or quiz spac
   });
 
   it('a quizFor batch whose card has no quiz is refused', () => {
-    expect(() => buildBody(batch({ quizFor: [103] }), { questions: QUESTIONS })).toThrow('space 103 has no quiz to print');
+    const questions = structuredClone(QUESTIONS);
+    delete questions[103].quiz;
+    expect(() => buildBody(batch({ quizFor: [103] }), { questions })).toThrow('space 103 has no quiz to print');
   });
 
   it('a Phase 4 sheet prints no quiz block even when the card has a quiz, so the approved sheets never change', () => {

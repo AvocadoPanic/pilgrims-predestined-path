@@ -19,11 +19,21 @@ const { LOCAL_QUIZ } = vi.hoisted(() => ({
 }));
 
 // A copy of the content module for this file only: one extra space record (9999) and one pool record, both with a
-// quiz, so the default shell can be rendered through its real record lookup. The real QUESTIONS and POOL are untouched.
+// quiz, and one more space record (9998) with no quiz, so the default shell can be rendered through its real record
+// lookup. Every real fixed card carries a quiz (plan 05-13), so a card with none exists only here. The real QUESTIONS
+// and POOL are untouched.
 vi.mock('./content/questions.js', async (importOriginal) => {
   const m = await importOriginal();
   const local = (question) => ({ ...structuredClone(m.QUESTIONS[103]), question, quiz: structuredClone(LOCAL_QUIZ) });
-  return { ...m, QUESTIONS: { ...m.QUESTIONS, 9999: local('A local space question?') }, POOL: [local('A local pool question?')] };
+  const noQuiz = (question) => {
+    const { quiz, ...rest } = structuredClone(m.QUESTIONS[103]);
+    return { ...rest, question };
+  };
+  return {
+    ...m,
+    QUESTIONS: { ...m.QUESTIONS, 9998: noQuiz('A local space question with no quiz?'), 9999: local('A local space question?') },
+    POOL: [local('A local pool question?')],
+  };
 });
 
 // Render tests for the question card (QST-05, QST-07, QST-09). The view is pure, so every state renders from
@@ -31,7 +41,12 @@ vi.mock('./content/questions.js', async (importOriginal) => {
 
 const read = (rel) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');
 
-const CARD = QUESTIONS[103];
+// The Phase 4 view of card 103: its layers with no quiz. The shipped card carries a quiz now, and these tests read the
+// card as it looks with Quiz mode off, so the quiz is taken off a copy.
+const CARD = (() => {
+  const { quiz, ...phase4 } = structuredClone(QUESTIONS[103]);
+  return phase4;
+})();
 const NOOP = () => {};
 const BASE = { at: 103, card: CARD, again: false, shortcut: false, revealed: false, deeperOpen: false, onReveal: NOOP, onToggleDeeper: NOOP, onContinue: NOOP };
 
@@ -852,9 +867,9 @@ describe('the default shell with quiz records (QUIZ-02, D-06)', () => {
   });
 
   it('a quiz record whose card has no quiz, or a record with quiz false, renders the Phase 4 first state', () => {
-    expect(shell({ ...rec, at: 103 })).toMatch(/<dialog[^>]*data-card-state="first"/);
+    expect(shell({ ...rec, at: 9998 })).toMatch(/<dialog[^>]*data-card-state="first"/);
     expect(shell({ ...rec, quiz: false, order: null })).toMatch(/<dialog[^>]*data-card-state="first"/);
-    expect(shell({ ...rec, at: 103 })).toContain('>' + QUESTION_UI.continue + '<');
+    expect(shell({ ...rec, at: 9998 })).toContain('>' + QUESTION_UI.continue + '<');
   });
 
   it('a repeat record with quiz false opens the Phase 4 repeat state even though the card has a quiz', () => {
