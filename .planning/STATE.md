@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 05
 current_phase_name: A Question Every Third Draw
 status: executing
-stopped_at: Completed 05-16-PLAN.md
-last_updated: "2026-10-21T08:50:12.793Z"
+stopped_at: Completed 05-17-PLAN.md
+last_updated: "2026-10-21T09:23:23.531Z"
 last_activity: 2026-10-20
 last_activity_desc: Phase 05 execution started
-state_head: b7d6c415b80b6f9d7910a5eee2bdf6cbd535ba20
+state_head: b389e67bf0716c8b745cc1e2be21d0641e221dff
 progress:
   total_phases: 7
   completed_phases: 3
   total_plans: 63
-  completed_plans: 52
+  completed_plans: 53
   percent: 43
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-10-19)
 ## Current Position
 
 Phase: 05 (A Question Every Third Draw) — EXECUTING
-Plan: 17 of 27
+Plan: 18 of 27
 Status: Ready to execute
 Last activity: 2026-10-20 — Phase 05 execution started
 
@@ -112,6 +112,7 @@ Progress: [████░░░░░░] 43%
 | Phase 05 P14 | 10 min | 2 tasks | 1 files |
 | Phase 05 P15 | 17 min | 3 tasks | 5 files |
 | Phase 05 P16 | 20 min | 3 tasks | 7 files |
+| Phase 05 P17 | 5 min | 2 tasks | 1 files |
 
 ## Accumulated Context
 
@@ -201,6 +202,7 @@ Recent decisions affecting current work:
 - [Phase 05]: 05-14: all 18 fixed cards' quiz options approved as drafted at the blocking-human checkpoint (2026-10-21); no edits, no exceptions; The Narrow Way keeps two named errors and no Catholic option
 - [Phase 05]: 05-15: all five tulip sub-batch a cards are tone wry; four carry an Arminian option quoted from Remonstrance Art. I, II or IV; pool.foreseen-faith has its own verse cite bsb-ephesians-1-4-verse
 - [Phase 05]: 05-16: WCF 25.1 added beyond the line-up's planned sources on pool.individual-or-church; the pool.total-depravity question line uses single quotes (V7 gate)
+- [Phase 05]: 05-17: all nine tulip cards approved as drafted (user reply 'Approve' at the blocking-human checkpoint, 2026-10-21); foreseen-faith partial quotation of Remonstrance Art. I shown to the user and kept as written
 
 ### Pending Todos
 
@@ -224,6 +226,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-10-21T08:50:09.263Z
-Stopped at: Completed 05-16-PLAN.md
+Last session: 2026-10-21T09:23:12.044Z
+Stopped at: Completed 05-17-PLAN.md
 Resume file: None
