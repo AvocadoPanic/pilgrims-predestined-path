@@ -484,6 +484,30 @@ export const CITES = {
     quote: "Not everyone who says to Me, 'Lord, Lord,' will enter the kingdom of heaven, but only he who does the will of My Father in heaven.",
   },
   'bsb-romans-14-4': { src: 'bsb', loc: 'Romans 14:4' },
+  // Wayside question P23, whether believing this makes Calvinists arrogant (comfort card four). Dort I.13 and WCF 3.8 are
+  // the planned sources, and the card adds Dort I.7 and V.12, which speak of pride and merit directly; the verse block is
+  // 1 Corinthians 4:7. Queen Wisdom's card asks about claiming to know God's secret plans and cites WCF 3.8 for its
+  // reasons to be humble, whose other words are quoted here. Dort I.7 is also on the fairness card.
+  'dort-I.13-humiliation': { src: 'dort', loc: 'I.13', quote: 'additional matter for daily humiliation before him, for adoring the depth of his mercies' },
+  'wcf-3.8-humility': { src: 'wcf', loc: '3.8', quote: 'humility, diligence, and abundant consolation' },
+  'dort-V.12': { src: 'dort', loc: 'V.12' },
+  'bsb-1-corinthians-4-7': {
+    src: 'bsb',
+    loc: '1 Corinthians 4:7',
+    quote: 'For who makes you so superior? What do you have that you did not receive? And if you did receive it, why do you boast as though you did not?',
+  },
+  // Wayside question P24, whether all this is depressing and where the comfort is (comfort card five). Heidelberg Q1, WCF
+  // 3.8 and Dort I.6 are the sources; the verse block is Romans 8:38 as the BSB divides it (the sentence runs on into
+  // verse 39, a reference). Heidelberg Q1 is also on the Slough of Despond card, which quotes other words of it, and
+  // WCF 3.8 and Dort I.6 are on other cards for other words; this card uses them for consolation.
+  'hc-Q1-comfort': { src: 'hc', loc: 'Q1', quote: 'thy only comfort in life and in death' },
+  'dort-I.6-consolation': { src: 'dort', loc: 'I.6', quote: 'affords unspeakable consolation' },
+  'bsb-romans-8-38': {
+    src: 'bsb',
+    loc: 'Romans 8:38',
+    quote: 'For I am convinced that neither death nor life, neither angels nor principalities, neither the present nor the future, nor any powers,',
+  },
+  'bsb-romans-8-39': { src: 'bsb', loc: 'Romans 8:39' },
 };
 
 // The text shown for one citation, for example "WCF 5.3" or "Acts 27:31 (BSB)". Never typed by hand on a card.
@@ -2940,6 +2964,135 @@ export const POOL = [
             "We cannot read other people, but we can know our own standing. The Confession says that people who obey God's Word may be sure of their own election, from the certainty of their calling ",
             { cite: 'wcf-3.8' },
             '.',
+          ],
+        },
+      ],
+    },
+  },
+  {
+    id: 'pool.arrogant-calvinists',
+    voice: 'plain',
+    tone: 'wry',
+    question: "Doesn't believing this make Calvinists arrogant?",
+    quip: 'A Calvinist who brags has misread the doctrine. It says we were chosen for nothing we did, so there is nothing left to brag about.',
+    answer:
+      'It should do the opposite. If God chose us out of mercy, and not because we were better, there is nothing to boast about. The confessions say this teaching is meant to make believers humble and thankful, though Calvinists have not always lived up to it.',
+    deeper: {
+      body: [
+        [
+          'The Canons of Dort say that the sense and certainty of election give the children of God ',
+          { quote: 'dort-I.13-humiliation' },
+          ', and for loving him in return, because he loved them first. The doctrine is meant to humble the people who hold it.',
+        ],
+        [
+          'The Canons say what election is built on. The chosen are by nature neither better nor more deserving than others, but share with them in one common misery ',
+          { cite: 'dort-I.7' },
+          '. Nothing in a believer earned the choice, so boasting has nothing to stand on.',
+        ],
+        [
+          'The Westminster Confession says that this teaching, handled with care, gives believers matter for ',
+          { quote: 'wcf-3.8-humility' },
+          '. Humility is not an extra. It is one of the things the doctrine is meant to produce.',
+        ],
+        [
+          "The Canons also take up pride by name. They say that a believer's certainty that God will keep him is far from making him proud. It is the real source of humility, reverence, true piety, patience in trouble, and prayer ",
+          { cite: 'dort-V.12' },
+          '.',
+        ],
+        [
+          'Paul asks the Corinthians who makes them so superior, and what they have that they did not receive ',
+          { cite: 'bsb-1-corinthians-4-7' },
+          '. The verse is shown below. If everything is a gift, boasting makes no sense.',
+        ],
+      ],
+      verse: 'bsb-1-corinthians-4-7',
+      discuss: 'Think of something you are good at. Who helped you get there, and what did they give you?',
+    },
+    compare: null,
+    exceptions: {},
+    quiz: {
+      options: [
+        { text: 'It should not. God chose us out of mercy, not because we were better, so there is nothing to boast about.' },
+        {
+          text: 'Yes. God chose the better people, so the chosen have good reason to feel proud.',
+          kind: 'error',
+          label: 'Chosen for merit',
+          note: [
+            'God did not choose people for being better. The Canons say the chosen are, by nature, ',
+            { quote: 'dort-I.7-deserving' },
+            ', but are involved with them in one common misery.',
+          ],
+        },
+        {
+          text: 'No. A Calvinist cannot be arrogant, because the doctrine rules out pride.',
+          kind: 'error',
+          label: 'Immune to pride',
+          note: [
+            'The teaching calls for humility, but it does not make anyone proof against pride. The Confession says the doctrine is to be ',
+            { quote: 'wcf-3.8-care' },
+            ', which shows that it can be mishandled.',
+          ],
+        },
+      ],
+    },
+  },
+  {
+    id: 'pool.depressing',
+    voice: 'plain',
+    tone: 'wry',
+    question: "Isn't all this depressing? Where is the comfort?",
+    quip: 'Calvinists are known for a solemn face, but the Heidelberg Catechism does not open with a warning. It opens with comfort.',
+    answer:
+      "It can feel heavy, but it is taught for comfort. God's people belong to Christ, and nothing can separate them from his love. If it weighs on you, talk it over with a parent or a pastor.",
+    deeper: {
+      body: [
+        [
+          'The Heidelberg Catechism does not open with a rule or a warning. It opens by asking for ',
+          { quote: 'hc-Q1-comfort' },
+          ". Its answer is that I belong, body and soul, to my faithful Saviour, who has paid for all my sins, and who so keeps me that not a hair can fall from my head without my Father's will. It adds that all things must work together for my salvation.",
+        ],
+        [
+          'The Canons of Dort admit that some people twist the teaching of election and reprobation to their own harm. Yet they say that for devout believers it ',
+          { quote: 'dort-I.6-consolation' },
+          '.',
+        ],
+        [
+          'The Westminster Confession lists comfort among the purposes of the doctrine. It says that, handled with care, the doctrine gives abundant consolation to all who sincerely obey the gospel ',
+          { cite: 'wcf-3.8' },
+          '.',
+        ],
+        [
+          'Paul ends that chapter of Romans with a promise. Nothing in all creation, including death, life, angels, powers, height and depth, will be able to separate believers from the love of God in Christ Jesus our Lord ',
+          { cite: 'bsb-romans-8-39' },
+          '. The first part of that sentence is the verse shown below.',
+        ],
+      ],
+      verse: 'bsb-romans-8-38',
+      discuss: 'Think of a time someone reassured you when you were worried. What did they say that helped?',
+    },
+    compare: null,
+    exceptions: {},
+    quiz: {
+      options: [
+        { text: "It can feel heavy, but it is taught for comfort. God's people belong to Christ, and nothing can separate them from his love." },
+        {
+          text: 'Yes. It is a hard teaching, so the only comfort is to avoid thinking about it.',
+          kind: 'error',
+          label: 'Just avoid it',
+          note: [
+            'The confessions do not tell anyone to look away. The Canons say that for devout believers it ',
+            { quote: 'dort-I.6-consolation' },
+            '.',
+          ],
+        },
+        {
+          text: 'No. The comfort is that God loves those who work hard enough to earn it.',
+          kind: 'error',
+          label: 'Earned comfort',
+          note: [
+            'The comfort does not rest on our effort. The Catechism says I am not my own, but belong to ',
+            { quote: 'hc-Q1' },
+            ', who has paid for all my sins.',
           ],
         },
       ],
