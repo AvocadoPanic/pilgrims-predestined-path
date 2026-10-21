@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 05
 current_phase_name: A Question Every Third Draw
 status: executing
-stopped_at: Completed 05-12-PLAN.md
-last_updated: "2026-10-21T03:55:29.683Z"
+stopped_at: Completed 05-13-PLAN.md
+last_updated: "2026-10-21T04:20:25.806Z"
 last_activity: 2026-10-20
 last_activity_desc: Phase 05 execution started
-state_head: aa6e9c6d2f58293e7cd324632f9e62640c11fb6a
+state_head: 6a601939c99846b846ce7ee5bdf80d185ca4d6ec
 progress:
   total_phases: 7
   completed_phases: 3
   total_plans: 63
-  completed_plans: 48
+  completed_plans: 49
   percent: 43
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-10-19)
 ## Current Position
 
 Phase: 05 (A Question Every Third Draw) — EXECUTING
-Plan: 13 of 27
+Plan: 14 of 27
 Status: Ready to execute
 Last activity: 2026-10-20 — Phase 05 execution started
 
@@ -108,6 +108,7 @@ Progress: [████░░░░░░] 43%
 | Phase 05 P10 | 18 min | 2 tasks | 8 files |
 | Phase 05 P11 | 5 min | 2 tasks | 1 files |
 | Phase 05 P12 | 10 min | 3 tasks | 2 files |
+| Phase 05 P13 | 30 min | 3 tasks | 8 files |
 
 ## Accumulated Context
 
@@ -192,6 +193,8 @@ Recent decisions affecting current work:
 - [Phase 05]: 05-10: core cards use the approved line-up sources and verses (none shared with the fixed counterparts); pool.know-chosen is tone warm; no tradition-kind options on the core three
 - [Phase 05]: 05-11: user approved the three core cards (why pray, why evangelize, know chosen) as drafted; Q1-Q4 defaults stand, no edits or exceptions
 - [Phase 05]: 05-12: fixed-card quizzes on the three trap and six character cards use only already-stored sections; tradition options on 35 (Catholic), 8 and 42 (Arminian) quote that tradition's own pinned text
+- [Phase 05]: 05-13: The Narrow Way carries two named errors and no Catholic option, because Catechism paragraph 847 cannot be pinned by the current source check; sheet Q5 asks the user
+- [Phase 05]: 05-13: QUIZ_READY is derived from the board's 18 special spaces, so the build fails if any fixed card lacks a quiz
 
 ### Pending Todos
 
@@ -215,6 +218,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-10-21T03:55:24.500Z
-Stopped at: Completed 05-12-PLAN.md
+Last session: 2026-10-21T04:20:22.481Z
+Stopped at: Completed 05-13-PLAN.md
 Resume file: None
