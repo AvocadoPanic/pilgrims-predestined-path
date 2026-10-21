@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 05
 current_phase_name: A Question Every Third Draw
 status: executing
-stopped_at: Completed 05-15-PLAN.md
-last_updated: "2026-10-21T08:28:49.888Z"
+stopped_at: Completed 05-16-PLAN.md
+last_updated: "2026-10-21T08:50:12.793Z"
 last_activity: 2026-10-20
 last_activity_desc: Phase 05 execution started
-state_head: 84f5cd5caa577445025516c3d9b068dce1bc81a9
+state_head: b7d6c415b80b6f9d7910a5eee2bdf6cbd535ba20
 progress:
   total_phases: 7
   completed_phases: 3
   total_plans: 63
-  completed_plans: 51
+  completed_plans: 52
   percent: 43
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-10-19)
 ## Current Position
 
 Phase: 05 (A Question Every Third Draw) — EXECUTING
-Plan: 16 of 27
+Plan: 17 of 27
 Status: Ready to execute
 Last activity: 2026-10-20 — Phase 05 execution started
 
@@ -111,6 +111,7 @@ Progress: [████░░░░░░] 43%
 | Phase 05 P13 | 30 min | 3 tasks | 8 files |
 | Phase 05 P14 | 10 min | 2 tasks | 1 files |
 | Phase 05 P15 | 17 min | 3 tasks | 5 files |
+| Phase 05 P16 | 20 min | 3 tasks | 7 files |
 
 ## Accumulated Context
 
@@ -199,6 +200,7 @@ Recent decisions affecting current work:
 - [Phase 05]: 05-13: QUIZ_READY is derived from the board's 18 special spaces, so the build fails if any fixed card lacks a quiz
 - [Phase 05]: 05-14: all 18 fixed cards' quiz options approved as drafted at the blocking-human checkpoint (2026-10-21); no edits, no exceptions; The Narrow Way keeps two named errors and no Catholic option
 - [Phase 05]: 05-15: all five tulip sub-batch a cards are tone wry; four carry an Arminian option quoted from Remonstrance Art. I, II or IV; pool.foreseen-faith has its own verse cite bsb-ephesians-1-4-verse
+- [Phase 05]: 05-16: WCF 25.1 added beyond the line-up's planned sources on pool.individual-or-church; the pool.total-depravity question line uses single quotes (V7 gate)
 
 ### Pending Todos
 
@@ -222,6 +224,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-10-21T08:28:46.397Z
-Stopped at: Completed 05-15-PLAN.md
+Last session: 2026-10-21T08:50:09.263Z
+Stopped at: Completed 05-16-PLAN.md
 Resume file: None
