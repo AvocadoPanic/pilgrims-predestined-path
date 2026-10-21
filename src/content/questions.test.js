@@ -980,8 +980,10 @@ describe('the last two landmark cards: The Dark Wood and Celestial City (QST-02,
     for (const src of new Set(segsOf(card.deeper.body).map((s) => CITES[idOf(s)].src))) expect(['wcf', 'dort', 'bsb'], src).toContain(src);
     for (const s of segsOf(card.deeper.body).filter((x) => CITES[idOf(x)].src === 'bsb')) expect('cite' in s, CITES[idOf(s)].loc).toBe(true);
     expect(CITES[card.deeper.verse].loc).toBe('John 10:28');
-    // No Council of Trent, Catechism or other tradition source anywhere on the card (FEATURES F18's canon 16 note moved out under D-13).
-    expect(JSON.stringify(card)).not.toMatch(/trent|catechism of the catholic/i);
+    // No Council of Trent, Catechism or other tradition source in any approved layer of the card (FEATURES F18's canon 16
+    // note moved out under D-13). The quiz is not a layer: its Catholic wrong option is stated from Trent (plan 05-13, D-11).
+    const { quiz, ...layers } = card;
+    expect(JSON.stringify(layers)).not.toMatch(/trent|catechism of the catholic/i);
   });
 
   it('Celestial City keeps the qualifiers: not totally or finally, and the grievous falls the Confession allows', () => {

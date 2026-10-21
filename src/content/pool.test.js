@@ -5,6 +5,7 @@ import { renderToString } from 'react-dom/server';
 import { QUESTIONS, CITES, POOL, POOL_CORE, SOURCES, citeLabel } from './questions.js';
 import { SETUP, ANCHORS, QUIZ_UI } from './copy.js';
 import { reducer, initialState } from '../game/engine.js';
+import { NAMED_IDX, DOT_IDX, SHORTCUT_IDX, LANDMARK_IDX } from '../game/board.js';
 import { QuestionView } from '../QuestionCard.jsx';
 import { normalize } from '../test-utils/bannedPhrases.js';
 import { loadSources } from '../test-utils/sources.js';
@@ -58,8 +59,10 @@ export const WARM_POOL = [
   'pool.love-for-the-not-chosen',
 ];
 
-// The fixed spaces whose card must carry a quiz. Plans 05-12 and 05-13 grow this until all 18 are listed.
-export const QUIZ_READY = [35, 65, 98, 8, 24, 42, 74, 90, 108, 103, 48, 85, 17, 55];
+// The fixed spaces whose card must carry a quiz: all 18 special spaces of the board, derived from board.js (the
+// character, trap, shortcut and landmark lists), so a board that gains a special space fails here until its card has
+// a quiz. Plans 05-12 and 05-13 wrote the quizzes; before the last of them this was a growing list.
+export const QUIZ_READY = [...NAMED_IDX, ...Object.keys(DOT_IDX).map(Number), ...Object.keys(SHORTCUT_IDX).map(Number), ...LANDMARK_IDX].sort((a, b) => a - b);
 
 // A well-formed pool record built from card 103, with a quiz: the right answer, an error option and an Arminian
 // tradition option. Every control below edits a deep copy of this.
@@ -130,6 +133,20 @@ describe('every content rule passes on the shipped cards and the shipped pool', 
       expect(rule(QUESTIONS, CITES, POOL)).toEqual([]);
     });
   }
+});
+
+describe('every fixed card carries a quiz (QUIZ-03)', () => {
+  it('QUIZ_READY is the 18 special spaces of the board, and each record in QUESTIONS has a quiz of three options', () => {
+    expect(QUIZ_READY).toHaveLength(18);
+    expect(Object.keys(QUESTIONS).map(Number).sort((a, b) => a - b)).toEqual(QUIZ_READY);
+    for (const at of QUIZ_READY) expect(QUESTIONS[at].quiz?.options, `space ${at}`).toHaveLength(3);
+  });
+
+  it('the quiz rule fails on a fixed card that loses its quiz, because every board space is required', () => {
+    const q = structuredClone(QUESTIONS);
+    delete q[127].quiz;
+    expect(RULES.quizOffenders(q, CITES, POOL)).toEqual(['space 127 quiz: is missing']);
+  });
 });
 
 describe('a clean pool record with a quiz passes every gate a Phase 4 card passes', () => {

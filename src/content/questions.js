@@ -159,6 +159,13 @@ export const CITES = {
   },
   'trent-can-4': { src: 'trent', loc: 'Session VI, canon IV' },
   'trent-can-17': { src: 'trent', loc: 'Session VI, canon XVII' },
+  // Quiz notes (Phase 5, plan 05-13): the Catholic wrong options on Castle of Rome, The Cloister and Celestial City.
+  // Each quotation is from a chapter of the same Sixth Session, in the same Waterworth English.
+  'trent-6-7-renewal': { src: 'trent', loc: 'Session VI, ch. VII', quote: 'not remission of sins merely, but also the sanctification and renewal of the inward man' },
+  'trent-6-14': { src: 'trent', loc: 'Session VI, ch. XIV' },
+  'trent-6-15-lost': { src: 'trent', loc: 'Session VI, ch. XV', quote: 'by any other mortal sin whatever, though faith be not lost' },
+  'trent-6-16-merited': { src: 'trent', loc: 'Session VI, ch. XVI', quote: 'truly merited eternal life' },
+  'trent-6-16-gifts': { src: 'trent', loc: 'Session VI, ch. XVI', quote: 'will have the things which are His own gifts be their merits' },
   'ccc-1037': { src: 'ccc', loc: '1037' },
   // Path of Election. The Reformed layer cites Dort and the Confession; the Arminian side is the Remonstrance of 1610
   // in Schaff's English, never a later summary.
@@ -1086,6 +1093,31 @@ export const QUESTIONS = {
       ],
     },
     exceptions: {},
+    quiz: {
+      options: [
+        { text: 'They share much, but they differ on how a person is made right with God.' },
+        {
+          text: 'To be made right with God is to be renewed inside, and not only forgiven.',
+          kind: 'tradition',
+          tradition: 'catholic',
+          note: [
+            'This is the Catholic view. The Council of Trent says that justification is ',
+            { quote: 'trent-6-7-renewal' },
+            ". Reformed churches say a sinner is made right by being pardoned and counted righteous for Christ's sake alone.",
+          ],
+        },
+        {
+          text: 'They have nothing in common, because Catholics do not believe in grace.',
+          kind: 'error',
+          label: 'Nothing in common',
+          note: [
+            "Both traditions say grace comes first. The Confession says the effectual call is of God's free and special grace alone ",
+            { cite: 'wcf-10.2' },
+            ", and Go deeper on this card gives the Council of Trent's own words on grace coming first.",
+          ],
+        },
+      ],
+    },
   },
   85: {
     id: 'fixed.fairness',
@@ -1480,6 +1512,37 @@ export const QUESTIONS = {
     },
     compare: null,
     exceptions: {},
+    quiz: {
+      options: [
+        { text: 'Works never earn salvation, but they are the fruit of real faith and a way to thank God.' },
+        {
+          text: "Good works done in God's grace truly earn eternal life, though even that merit is his gift.",
+          kind: 'tradition',
+          tradition: 'catholic',
+          note: [
+            'This is the Catholic view. The Council of Trent says that nothing before justification, whether faith or works, earns the grace of justification itself ',
+            { cite: 'trent-6-8' },
+            '. After that, it says, the justified by works done in God have ',
+            { quote: 'trent-6-16-merited' },
+            ', if they depart in grace, and it adds that God ',
+            { quote: 'trent-6-16-gifts' },
+            '. Reformed churches say that even our best works cannot earn eternal life, because they always fall short.',
+          ],
+        },
+        {
+          text: 'Works do not matter at all, so it makes no difference how you live.',
+          kind: 'error',
+          label: 'Works do not matter',
+          note: [
+            'Good works matter as the fruit of faith. The Confession calls them ',
+            { quote: 'wcf-16.2-fruits' },
+            '. The Catechism says that it is impossible for those joined to Christ by true faith not to bring forth fruits of righteousness ',
+            { cite: 'hc-Q64' },
+            '.',
+          ],
+        },
+      ],
+    },
   },
   80: {
     id: 'fixed.author-of-sin',
@@ -1529,6 +1592,35 @@ export const QUESTIONS = {
     },
     compare: null,
     exceptions: {},
+    quiz: {
+      options: [
+        { text: 'No. God rules over evil without doing evil, and the blame belongs to the one who sins.' },
+        {
+          text: 'Yes. If God planned everything, then he is the one who does the wrong.',
+          kind: 'error',
+          label: 'God does evil',
+          note: [
+            'The Confession says God ordains whatever comes to pass in such a way that ',
+            { quote: 'wcf-3.1-author' },
+            '. James writes that God does not tempt anyone ',
+            { cite: 'bsb-james-1-13' },
+            '.',
+          ],
+        },
+        {
+          text: 'No. God just stands back and lets evil happen, and has no say in it.',
+          kind: 'error',
+          label: 'Out of control',
+          note: [
+            "The Confession says God's rule reaches even to sin. It is no bare permission, since God wisely and powerfully bounds and orders it ",
+            { cite: 'wcf-5.4-providence' },
+            ". In Acts, Jesus was delivered up by God's set plan, and lawless men did the deed ",
+            { cite: 'bsb-acts-2-23' },
+            '.',
+          ],
+        },
+      ],
+    },
   },
   127: {
     id: 'fixed.perseverance',
@@ -1591,6 +1683,35 @@ export const QUESTIONS = {
     },
     compare: null,
     exceptions: {},
+    quiz: {
+      options: [
+        { text: 'No. God keeps his people to the end, even when they stumble.' },
+        {
+          text: 'Yes. A grave sin can cost a person the grace of God, though it can be won back.',
+          kind: 'tradition',
+          tradition: 'catholic',
+          note: [
+            'This is the Catholic view. The Council of Trent says that the grace of justification is lost by unbelief, and also ',
+            { quote: 'trent-6-15-lost' },
+            '. It also says that those who have fallen may be justified again ',
+            { cite: 'trent-6-14' },
+            '. Reformed churches say true believers cannot fall away totally or finally, because God keeps them.',
+          ],
+        },
+        {
+          text: 'No. Once you are saved, you can sin as much as you like and nothing changes.',
+          kind: 'error',
+          label: 'License to sin',
+          note: [
+            'Perseverance does not make sin harmless. The Confession says believers who fall into grievous sins displease God, grieve his Holy Spirit and lose some of their graces and comforts ',
+            { cite: 'wcf-17.3' },
+            '. God keeps them by renewing them to repentance ',
+            { cite: 'dort-V.7' },
+            '.',
+          ],
+        },
+      ],
+    },
   },
 };
 

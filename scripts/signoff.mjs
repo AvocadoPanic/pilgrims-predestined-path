@@ -22,7 +22,7 @@ import { dirname, join, resolve } from 'node:path';
 
 import { QUESTIONS, CITES, POOL, POOL_CORE, citeLabel } from '../src/content/questions.js';
 import { SPACE_TEXT, QUESTION_UI, QUIZ_UI, WAYSIDE, SETUP, CARD, PLAY, PLAYER_NAMES, ANCHORS } from '../src/content/copy.js';
-import { SHORTCUT_IDX } from '../src/game/board.js';
+import { NAMED_IDX, DOT_IDX, SHORTCUT_IDX, LANDMARK_IDX } from '../src/game/board.js';
 import { reducer, initialState } from '../src/game/engine.js';
 import { encodeSeed } from '../src/game/seedCode.js';
 import { fold, loadSources, sectionOf } from '../src/test-utils/sources.js';
@@ -132,6 +132,19 @@ const P5_CORE_QUESTIONS = [
   'Q4. The warm card (How can I tell whether I\'m one of God\'s chosen?). Read its quip, plain answer, options and notes as an anxious child or an anxious adult would hear them. It points to Christ and his promises, keeps reprobation and hell out of the quip, answer and options, and suggests talking with a parent or a pastor. Keep it as written, or say what to soften or add?',
 ];
 
+// The questions on the fixed-card quiz sheet (D-03 step 3): the options for all 18 fixed cards, printed together so the
+// user reviews every fixed-card option at once. The cards themselves were approved in Phase 4, so the questions ask only
+// about the options. The option texts quoted in the questions are printed from the shipped data.
+const FIXED_BOARD_ORDER = [...NAMED_IDX, ...Object.keys(DOT_IDX).map(Number), ...Object.keys(SHORTCUT_IDX).map(Number), ...LANDMARK_IDX].sort((a, b) => a - b);
+const slough = () => QUESTIONS[35]?.quiz?.options;
+const P5_FIXED_QUIZ_QUESTIONS = [
+  'Q1. Any wording change on an option, a label or a note? Give the exact new wording for each line, or say none. A line that scores above grade 8.0 needs your approval of an exception, which is recorded with the date you approve it.',
+  'Q2. Are the error labels fair names for real errors that no living church teaches? Each wrong option marked as an error is something a person might wrongly think, and its note answers it from the Confession, the Heidelberg Catechism, the Canons of Dort, Augustine, Calvin or Scripture. Keep the labels, or say which one to change or which option to replace?',
+  'Q3. Is every "Not the Reformed answer" option a fair statement of that tradition, from its own words? There are seven. Four are Catholic, on the Slough of Despond, The Cloister, Castle of Rome and Celestial City, each stated from the Council of Trent, Sixth Session, in Waterworth\'s English (no option cites the Catechism). Three are Arminian, on Brother Adam, Martin Luther and Path of Election, each stated from the Remonstrance of 1610 in Schaff\'s English. The last sentence of a Catholic or Arminian note says what Reformed churches say; it is the card\'s own gloss and cites no Reformed source, because a tradition note may cite only that tradition\'s sources and Scripture. Read each as a member of that tradition would. Keep them, or say what to change?',
+  `Q4. Do the options on the three trap cards (Slough of Despond, Dark Night of the Soul, Valley of the Shadow) read gently? Read each option and note as an anxious child or an anxious adult would hear it. Two are the hardest to read: the Catholic option on the Slough of Despond, "${slough()?.[2]?.text}", and the error on the Dark Night of the Soul, "${QUESTIONS[65]?.quiz?.options?.[1]?.text}" Keep them, or soften or replace?`,
+  'Q5. The Narrow Way has no Catholic option, only two named errors. The Catholic Church\'s own words on people who do not know the gospel through no fault of their own are in the Catechism of the Catholic Church, paragraph 847. The Catechism is copyrighted, so it could be cited by paragraph and never quoted, but the source check can confirm only paragraph 1037 today. Stating paragraph 847 without a check against the page would break the rule that no citation ships unchecked, so none was written. Keep The Narrow Way as it is, or add a Catholic option that cites paragraph 847, which needs the source check extended first as a separate change?',
+];
+
 // The fixed space each core pool card must not repeat (QST-03, RESEARCH Pitfall 13). The content tests hold the same pairs
 // in CORE_COUNTERPARTS (src/content/pool.test.js), which this script cannot import.
 const P5_CORE_COUNTERPARTS = { 'pool.pray-for-others': 103, 'pool.share-the-gospel': 24, 'pool.know-chosen': 35 };
@@ -141,8 +154,8 @@ const P5_CORE_COUNTERPARTS = { 'pool.pray-for-others': 103, 'pool.share-the-gosp
 // byte, so they keep it; every later sheet uses the current sentence in buildBody.
 const LEGACY_PREVIEW_TAIL = `A card that opens before then closes with "${QUESTION_UI.continue}", which also passes the turn; until the other cards are written, those spaces open only their name and "${QUESTION_UI.continue}".`;
 
-// A batch is { n, spaces, file, title, questions, defaults }, with optional wordingQ, lastItem, extras, extrasNote and
-// previewTail. A Phase 5 batch may instead (or also) carry dir (its phase folder, default Phase 4), phase (5), pool (a
+// A batch is { n, spaces, file, title, questions, defaults }, with optional wordingQ, lastItem, extras, extrasNote,
+// previewTail and (Phase 5) pathNote, the sentence that tells the reader how to keep the preview path the same. A Phase 5 batch may instead (or also) carry dir (its phase folder, default Phase 4), phase (5), pool (a
 // list of pool ids, each printed as a pool card) and quizFor (a list of fixed spaces whose quiz is printed).
 // extras is a list of { label, where, old, new }: a change outside the cards that the sheet prints beside the old
 // text. An extra may also carry oldAnchors, newAnchors and articles ({ src, loc } sections printed in full).
@@ -282,6 +295,20 @@ export const BATCHES = {
     wordingQ: 'Q1',
     lastItem: '6. Your answers to the four questions at the end. The pick and reveal views and every Phase 5 UI default were settled when the tracer was approved and apply here unchanged.',
     defaults: 'no wording change on the three cards or their options (Q1); yes, each card reads as a different question from its fixed counterpart (Q2); yes, the wrong-option labels and notes are fair (Q3); keep the warm card as written (Q4)',
+  },
+  'p5-fixed-quiz': {
+    n: 3,
+    dir: P5_DIR,
+    phase: 5,
+    quizFor: FIXED_BOARD_ORDER,
+    file: '05-SIGNOFF-3-fixed-quiz.md',
+    title: 'Phase 5 Sign-Off 3: quiz options for the 18 fixed cards',
+    questions: P5_FIXED_QUIZ_QUESTIONS,
+    wordingQ: 'Q1',
+    lastItem: '6. Your answers to the five questions at the end. The 18 cards were approved in Phase 4 and the pick and reveal views and every Phase 5 UI default were settled when the tracer was approved, so this sheet asks only about the options.',
+    pathNote: `Switch "${QUIZ_UI.switchLabel}" On on the setup screen before you tap "${SETUP.start}", so the card opens in the pick view, and tap "${QUIZ_UI.pass}" and then "${QUESTION_UI.continue}" on every earlier card, so your path matches this one (a right answer moves the pilgrim, so the path would differ).`,
+    defaults:
+      'no wording change on any option, label or note (Q1); yes, the error labels are fair names for real errors (Q2); yes, every "Not the Reformed answer" option is a fair statement of that tradition (Q3); yes, the options on the three trap cards read gently (Q4); keep The Narrow Way with two named errors and no Catholic option (Q5)',
   },
 };
 
@@ -755,7 +782,13 @@ export function buildBody(batch, data = {}) {
     L.push('');
     L.push('For each card below:');
     L.push('');
-    L.push('1. The wording of every layer: the question, the quip, the plain answer, and Go deeper (its paragraphs, the Bible verse and the talk-it-over line).');
+    // A sheet that prints only quiz options (quizFor, no pool card and no full card) does not reprint the layers.
+    const quizOnly = quizFor.length > 0 && poolIds.length === 0 && spaces.length === 0;
+    L.push(
+      quizOnly
+        ? '1. The question on each card. It was approved in Phase 4 and is repeated here only so each set of options has its context; the quip, the plain answer and Go deeper are not reprinted and stay as approved.'
+        : '1. The wording of every layer: the question, the quip, the plain answer, and Go deeper (its paragraphs, the Bible verse and the talk-it-over line).',
+    );
     L.push('2. The three quiz options: the right answer, and for each wrong option its label (or the tradition that owns it) and its note. Each note is printed as players read it, beside the full text of every section it cites or quotes.');
     L.push('3. That each paraphrase says what the section it cites says, for the card and for every option note. Nobody else has checked the meaning, and a model reading it would not count (D-09).');
     L.push('4. That each quotation is word for word. The build already proves this against the pinned edition; the matched words are in bold so you can see it.');
@@ -892,7 +925,7 @@ function previewLines(batch, { poolIds, previewSpaces, pool }) {
     L.push('1. In the project folder run `npm run dev`.');
     L.push(`2. Open ${PREVIEW_URL}?seed=${code}`);
     L.push(`3. Choose ${p.numP} pilgrims and tap "${SETUP.start}". The setup screen says "${SETUP.replaying(code)}".`);
-    L.push(`4. Tap "${CARD.draw}" ${p.draws} time${p.draws === 1 ? '' : 's'}, tapping "${PLAY.next}" after each draw that does not open a card. Draw number ${p.draws} (${PLAYER_NAMES[p.pilgrim]}) ${landing} ${P5_PATH_NOTE}`);
+    L.push(`4. Tap "${CARD.draw}" ${p.draws} time${p.draws === 1 ? '' : 's'}, tapping "${PLAY.next}" after each draw that does not open a card. Draw number ${p.draws} (${PLAYER_NAMES[p.pilgrim]}) ${landing} ${batch.pathNote ?? P5_PATH_NOTE}`);
     L.push(`5. Deck code ${code}, ${p.numP} pilgrims, draw ${p.draws}.`);
   };
   if (poolIds.length) {
