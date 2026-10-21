@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 05
 current_phase_name: A Question Every Third Draw
 status: executing
-stopped_at: Completed 05-21-PLAN.md
-last_updated: "2026-10-21T22:38:43.851Z"
+stopped_at: Completed 05-22-PLAN.md
+last_updated: "2026-10-21T23:55:09.711Z"
 last_activity: 2026-10-20
 last_activity_desc: Phase 05 execution started
-state_head: 707ce3fe5a64900b88dca12e6018529e949ab5ba
+state_head: d8cc40f77db17d1161340ce9534db07723e53b85
 progress:
   total_phases: 7
   completed_phases: 3
   total_plans: 63
-  completed_plans: 57
+  completed_plans: 58
   percent: 43
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-10-19)
 ## Current Position
 
 Phase: 05 (A Question Every Third Draw) — EXECUTING
-Plan: 22 of 27
+Plan: 23 of 27
 Status: Ready to execute
 Last activity: 2026-10-20 — Phase 05 execution started
 
@@ -117,6 +117,7 @@ Progress: [████░░░░░░] 43%
 | Phase 05 P19 | 35 min | 3 tasks | 8 files |
 | Phase 05 P20 | 5 min | 2 tasks | 1 files |
 | Phase 05 P21 | 60min | 3 tasks | 5 files |
+| Phase 05 P22 | 80min | 3 tasks | 6 files |
 
 ## Accumulated Context
 
@@ -213,6 +214,8 @@ Recent decisions affecting current work:
 - [Phase 05]: 05-20: all nine comfort cards approved as drafted; the uncited god-changes-mind sentence was shown to the user and kept as written
 - [Phase 05]: 05-21: heavy sub-batch a is rows 23 to 27; all five cards warm; pool.want-all-saved is warm by choice (line-up weight medium); no tradition options and no CCC reference
 - [Phase 05]: 05-21: Calvin's Institutes III.23.7 is not quoted on pool.adam-fall (neighbouring sentences are harsher than a warm card can carry); verse blocks that other cards cite bare get separate -verse cites so approved sheets do not change
+- [Phase 05]: 05-22: Pharaoh and many-called (line-up weight medium) are written warm like want-all-saved; each card that links a verse or person its sections never name says so in Go deeper
+- [Phase 05]: 05-22: the end of Dort III/IV.9 (fault lies in themselves), Dort I.6 on Pharaoh and John 3:16 on the love card are left out by choice, listed for the heavy sign-off
 
 ### Pending Todos
 
@@ -236,6 +239,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-10-21T22:37:47.531Z
-Stopped at: Completed 05-21-PLAN.md
+Last session: 2026-10-21T23:54:56.584Z
+Stopped at: Completed 05-22-PLAN.md
 Resume file: None
