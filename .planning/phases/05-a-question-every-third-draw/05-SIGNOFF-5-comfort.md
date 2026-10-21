@@ -1262,4 +1262,31 @@ To see the pick and reveal views printed above, switch "Quiz mode" On on the set
 
 ## Your reply
 
-Status: awaiting sign-off
+Date: 2026-10-21. Given at the blocking-human checkpoint of plan 05-20 (Task 1), typed directly by the user in the orchestrator session after being shown all nine comfort cards (question, quip, right answer, both wrong options with their labels), every judgment call from the 05-18 and 05-19 summaries, and Q1 to Q4 with their defaults. The orchestrator also showed the user that the god-changes-mind plain answer's sentence "Where it says God relented, Reformed readers take that as God speaking in human terms" rests on no pinned source, and offered a softer wording or dropping it; it also flagged the wry tone of the depressing card and offered a warm tone. The user did not take either edit.
+
+> approve
+>
+> Defaults stand: Q1 no wording change on any card or option (the offered god-changes-mind softening/drop and a warm tone for the depressing card were not taken); Q2 yes, the error labels are fair names for real errors; Q3 yes, the light cards aim their jokes at Calvinists and the game, never at anyone's doubts; Q4 no card would worry an anxious reader. No readability exceptions. No source file changes. Record in the sheet and SUMMARY that the uncited god-changes-mind sentence was shown to the user and kept as written.
+
+### Answers to Q1 to Q4
+
+| Question | Answer |
+|---|---|
+| Q1. Wording changes on any card or option | None. The offered god-changes-mind softening or drop and a warm tone for the depressing card were not taken |
+| Q2. The error labels are fair names for real errors | Yes, keep them as they are |
+| Q3. The light cards aim their jokes at Calvinists and the game, never at anyone's doubts | Yes, keep them as they are |
+| Q4. Any card would worry an anxious reader | No, keep every card as it is |
+
+### God-changes-mind sentence with no pinned source
+
+Shown to the user and kept as written. Card 8 (pool.god-changes-mind) says in its plain answer: "Where it says God relented, Reformed readers take that as God speaking in human terms, and prayer is still one of the ways he works." Go deeper paragraph 2 says the same of how Reformed readers have taken Scripture's talk of God regretting or relenting. No pinned source states this reading; the only pinned grounding is the Confession's "without body, parts, or passions" (WCF 2.1). The user was offered a softer wording or dropping the sentence and declined both.
+
+### Applied edits
+
+None. No source file was changed for this sign-off.
+
+### Exceptions
+
+None. No readability or tone exception was requested or recorded.
+
+Status: approved
