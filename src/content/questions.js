@@ -508,6 +508,18 @@ export const CITES = {
     quote: 'For I am convinced that neither death nor life, neither angels nor principalities, neither the present nor the future, nor any powers,',
   },
   'bsb-romans-8-39': { src: 'bsb', loc: 'Romans 8:39' },
+  // Wayside question new row 19, whether God decides which card I draw (comfort card six, the first of the second
+  // half). WCF 5.1 and 5.2 are the sources, with Heidelberg Q27 added for "not by chance"; the verse block is
+  // Proverbs 16:33. WCF 5.2 is also on the fatalism card and on Sea of Providence, which cites it as a reference; this
+  // card quotes WCF 5.1 and the Catechism and does not touch the WCF 5.3 words that Sea of Providence quotes.
+  'wcf-5.1': { src: 'wcf', loc: '5.1' },
+  'wcf-5.1-govern': { src: 'wcf', loc: '5.1', quote: 'uphold, direct, dispose, and govern all creatures, actions, and things, from the greatest even to the least' },
+  'hc-Q27-chance': { src: 'hc', loc: 'Q27', quote: 'come not by chance, but by his fatherly hand' },
+  'bsb-proverbs-16-33': {
+    src: 'bsb',
+    loc: 'Proverbs 16:33',
+    quote: 'The lot is cast into the lap, but its every decision is from the LORD.',
+  },
 };
 
 // The text shown for one citation, for example "WCF 5.3" or "Acts 27:31 (BSB)". Never typed by hand on a card.
@@ -3093,6 +3105,75 @@ export const POOL = [
             'The comfort does not rest on our effort. The Catechism says I am not my own, but belong to ',
             { quote: 'hc-Q1' },
             ', who has paid for all my sins.',
+          ],
+        },
+      ],
+    },
+  },
+  {
+    id: 'pool.which-card-i-draw',
+    voice: 'plain',
+    tone: 'wry',
+    question: 'Does God decide which card I draw?',
+    quip: 'Calvinists believe God governs every draw. They still groan when the card sends them to the Slough.',
+    answer:
+      "Yes, in the sense that nothing happens outside God's rule. The Confession says he governs all things, even the least, and Proverbs says the lot is cast but every decision is from the Lord. He does it through ordinary causes, so a shuffled deck is still a shuffled deck.",
+    deeper: {
+      body: [
+        [
+          'The Westminster Confession says that God does ',
+          { quote: 'wcf-5.1-govern' },
+          '. Nothing is too small for his rule, and a card drawn from a deck is among the smallest of things.',
+        ],
+        [
+          'God does not rule the draw by making the shuffle fake. The Confession says that by the same providence he orders each event to fall out according to the nature of its causes, whether necessarily, freely, or contingently ',
+          { cite: 'wcf-5.2' },
+          '. A shuffled deck falls out by shuffling. Nobody at the table can predict it, and God still governs the result.',
+        ],
+        [
+          'The Heidelberg Catechism says the same about everything from rain and drought to riches and poverty. All things, it says, ',
+          { quote: 'hc-Q27-chance' },
+          '. A card from a deck is one of those things.',
+        ],
+        [
+          'Proverbs says it about the lot, an old way of settling a matter, like drawing straws. The lot is cast into the lap, but its every decision is from the Lord ',
+          { cite: 'bsb-proverbs-16-33' },
+          '. The verse is shown below.',
+        ],
+        [
+          'None of this makes a card a message to the player, and a bad draw is not a verdict on anyone. The Confession says only that his rule reaches even the least thing, and the draw is one of them ',
+          { cite: 'wcf-5.1' },
+          '.',
+        ],
+      ],
+      verse: 'bsb-proverbs-16-33',
+      discuss: 'Think of one small thing that went well for you this week. Who could you thank for it?',
+    },
+    compare: null,
+    exceptions: {},
+    quiz: {
+      options: [
+        { text: 'Yes. God governs all things, even a draw, and he works through ordinary causes like a shuffle.' },
+        {
+          text: 'No. A shuffled deck is pure chance, and God has no part in it.',
+          kind: 'error',
+          label: 'Pure chance',
+          note: [
+            'The Catechism says that all things, from rain and drought to riches and poverty, ',
+            { quote: 'hc-Q27-chance' },
+            '. The Confession says his rule reaches even the least thing ',
+            { cite: 'wcf-5.1' },
+            '.',
+          ],
+        },
+        {
+          text: 'Yes. God sets each card by hand, so the shuffle is only for show.',
+          kind: 'error',
+          label: 'Rigged shuffle',
+          note: [
+            'The Confession says God orders events to fall out according to the nature of their causes ',
+            { cite: 'wcf-5.2' },
+            '. The shuffle is a real cause, and his rule works through it.',
           ],
         },
       ],
