@@ -327,6 +327,16 @@ export const CITES = {
     loc: '2 Peter 1:10',
     quote: 'Therefore, brothers, strive to make your calling and election sure. For if you practice these things you will never stumble,',
   },
+  // Wayside question P02, how God can blame me (tulip card one). WCF 3.1, 5.4 and 6.1 and Dort I.5 are the sources;
+  // the verse block is Romans 9:20 and Romans 9:19 is a reference. Acts 2:23 stays with the Dark Wood card.
+  'wcf-5.4-creature': { src: 'wcf', loc: '5.4', quote: 'the sinfulness thereof proceedeth only from the creature, and not from God' },
+  'dort-I.5-guilt': { src: 'dort', loc: 'I.5', quote: 'nowise in God, but in man himself' },
+  'bsb-romans-9-19': { src: 'bsb', loc: 'Romans 9:19' },
+  'bsb-romans-9-20': {
+    src: 'bsb',
+    loc: 'Romans 9:20',
+    quote: 'But who are you, O man, to talk back to God? Shall what is formed say to Him who formed it, "Why did You make me like this?"',
+  },
 };
 
 // The text shown for one citation, for example "WCF 5.3" or "Acts 27:31 (BSB)". Never typed by hand on a card.
@@ -1936,6 +1946,69 @@ export const POOL = [
           kind: 'error',
           label: 'No doubts allowed',
           note: ["The Canons say assurance comes in the measure of a person's faith ", { cite: 'dort-V.9' }, '. A small faith can grow, so a hard day does not settle the question.'],
+        },
+      ],
+    },
+  },
+  {
+    id: 'pool.blame-me',
+    voice: 'plain',
+    tone: 'wry',
+    question: 'If God ordained everything, how can he blame me?',
+    quip: 'Blaming the decree makes a poor alibi. The Confession says the sinfulness of sin comes from the creature, never from God.',
+    answer:
+      "Because God's plan and my guilt are both real, and neither cancels the other. God ordains whatever happens, yet the sinfulness of sin comes only from the person who sins, never from God. So when I do wrong, I do it willingly, and the blame is mine.",
+    deeper: {
+      body: [
+        [
+          'The Westminster Confession says that God ordains whatsoever comes to pass. In the same sentence it says this does not make him the author of sin, and that no violence is done to the will of the creatures ',
+          { cite: 'wcf-3.1' },
+          '.',
+        ],
+        [
+          "On sin in particular, the Confession says God's providence reaches even to the first fall and all other sins. It says this is not by a bare permission, but with a wise and powerful bounding and ordering of them to his own holy ends ",
+          { cite: 'wcf-5.4-providence' },
+          '. Yet of every such sin it says that ',
+          { quote: 'wcf-5.4-creature' },
+          '.',
+        ],
+        [
+          'The Confession tells the first sin as something our first parents did. They sinned in eating the forbidden fruit, after Satan seduced them. It adds that God was pleased to permit this, having purposed to order it to his own glory ',
+          { cite: 'wcf-6.1' },
+          '.',
+        ],
+        [
+          'The Canons of Dort give the same answer about unbelief. The cause or guilt of unbelief, and of all other sins, is ',
+          { quote: 'dort-I.5-guilt' },
+          '. Faith in Jesus Christ and salvation through him are different. They are the free gift of God ',
+          { cite: 'dort-I.5' },
+          '.',
+        ],
+        [
+          'Paul raises this very objection. Someone asks why God still finds fault, since no one can resist his will ',
+          { cite: 'bsb-romans-9-19' },
+          '. His reply is in the verse shown below. He does not offer a theory. He reminds the one asking who God is.',
+        ],
+      ],
+      verse: 'bsb-romans-9-20',
+      discuss: 'Think of a time you blamed someone else for something you did. What would it take to say, I did that, and I am sorry?',
+    },
+    compare: null,
+    exceptions: {},
+    quiz: {
+      options: [
+        { text: "Because God's plan and my guilt are both real. The sin comes from me, not from God." },
+        {
+          text: 'He cannot. If God ordained it, I had no part in it and am not at fault.',
+          kind: 'error',
+          label: 'Plan excuses me',
+          note: ['The Confession says the sinfulness of sin comes only from the creature ', { cite: 'wcf-5.4-providence' }, '. The Canons say the guilt of sin is ', { quote: 'dort-I.5-guilt' }, '.'],
+        },
+        {
+          text: 'Unfairly. God makes people sin and then holds it against them.',
+          kind: 'error',
+          label: 'God makes me sin',
+          note: ['God makes no one sin. The Confession says no violence is done to the will of the creatures ', { cite: 'wcf-3.1' }, ', and James says God tempts no one ', { cite: 'bsb-james-1-13' }, '.'],
         },
       ],
     },

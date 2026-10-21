@@ -41,7 +41,7 @@ import {
 // further down are test-local clones: no fake record is ever added to QUESTIONS or POOL.
 
 // Each pool id written so far, in POOL order. Later plans append each id as they write the card.
-export const POOL_IDS = ['pool.fatalism', 'pool.pray-for-others', 'pool.share-the-gospel', 'pool.know-chosen'];
+export const POOL_IDS = ['pool.fatalism', 'pool.pray-for-others', 'pool.share-the-gospel', 'pool.know-chosen', 'pool.blame-me'];
 
 // The core set after fatalism: each new core card and the fixed space whose question it must not repeat (RESEARCH
 // Pitfall 13). Sea of Providence (103) asks why pray, John Knox (24) why tell anyone, Slough of Despond (35) how to know.
