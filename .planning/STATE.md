@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 05
 current_phase_name: A Question Every Third Draw
 status: executing
-stopped_at: Completed 05-10-PLAN.md
-last_updated: "2026-10-21T03:18:01.333Z"
+stopped_at: Completed 05-11-PLAN.md
+last_updated: "2026-10-21T03:41:36.345Z"
 last_activity: 2026-10-20
 last_activity_desc: Phase 05 execution started
-state_head: 1f7f292249e47f3ea15e222b70a4297d4dad5ed7
+state_head: 9c9bc8fb588ab32e73ca78782a9adfd78ebbbd93
 progress:
   total_phases: 7
   completed_phases: 3
   total_plans: 63
-  completed_plans: 46
+  completed_plans: 47
   percent: 43
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-10-19)
 ## Current Position
 
 Phase: 05 (A Question Every Third Draw) — EXECUTING
-Plan: 11 of 27
+Plan: 12 of 27
 Status: Ready to execute
 Last activity: 2026-10-20 — Phase 05 execution started
 
@@ -106,6 +106,7 @@ Progress: [████░░░░░░] 43%
 | Phase 05 P08 | 23 min | 2 tasks | 10 files |
 | Phase 05 P09 | 135min | 3 tasks | 3 files |
 | Phase 05 P10 | 18 min | 2 tasks | 8 files |
+| Phase 05 P11 | 5 min | 2 tasks | 1 files |
 
 ## Accumulated Context
 
@@ -188,6 +189,7 @@ Recent decisions affecting current work:
 - [Phase 05]: 05-08: the bonus preview is stored on the question record when the card opens and CONTINUE recomputes the same walk from the pilgrim's current position; a seeded property test (300 always-right games per pilgrim count) proves they agree, and the quiz-on rate holds 0.326, 0.336, 0.337
 - [Phase 05]: 05-09: tracer card pool.fatalism and Phase 5 UI defaults Q1-Q9 approved by the user as written (approve, 2026-10-21); no wording change, no exception
 - [Phase 05]: 05-10: core cards use the approved line-up sources and verses (none shared with the fixed counterparts); pool.know-chosen is tone warm; no tradition-kind options on the core three
+- [Phase 05]: 05-11: user approved the three core cards (why pray, why evangelize, know chosen) as drafted; Q1-Q4 defaults stand, no edits or exceptions
 
 ### Pending Todos
 
@@ -211,6 +213,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-10-21T03:17:57.769Z
-Stopped at: Completed 05-10-PLAN.md
+Last session: 2026-10-21T03:41:30.920Z
+Stopped at: Completed 05-11-PLAN.md
 Resume file: None
