@@ -31,6 +31,7 @@ export const CITES = {
   'wcf-18.3': { src: 'wcf', loc: '18.3' },
   'wcf-18.4': { src: 'wcf', loc: '18.4', quote: 'shaken, diminished, and intermitted' },
   'wcf-18.4-seed': { src: 'wcf', loc: '18.4', quote: 'never utterly destitute of that seed of God, and life of faith' },
+  'wcf-18.4-revived': { src: 'wcf', loc: '18.4', quote: 'by the operation of the Spirit, this assurance may in due time be revived' },
   'wcf-5.4': { src: 'wcf', loc: '5.4', quote: 'neither is nor can be the author or approver of sin' },
   'wcf-5.7': { src: 'wcf', loc: '5.7' },
   'dort-I.12': { src: 'dort', loc: 'I.12', quote: 'not by inquisitively prying into the secret and deep things of God' },
@@ -372,6 +373,29 @@ export const QUESTIONS = {
     },
     compare: null,
     exceptions: {},
+    quiz: {
+      options: [
+        { text: 'No. Left alone, nobody wants God, but when God changes the heart, you choose him gladly.' },
+        {
+          text: "You need God's grace first, but you can still resist it.",
+          kind: 'tradition',
+          tradition: 'arminian',
+          note: [
+            'This is the Arminian view. The Remonstrance of 1610 agrees that nobody can do anything truly good without grace ',
+            { cite: 'remon-3' },
+            '. It differs from the Reformed answer on how grace works, saying of it: ',
+            { quote: 'remon-4-resist' },
+            '.',
+          ],
+        },
+        {
+          text: 'Yes. Anyone can choose God any time, with no help from him.',
+          kind: 'error',
+          label: 'No grace needed',
+          note: ['Jesus says that no one can come to him unless the Father draws them ', { cite: 'bsb-john-6-44-ref' }, '. The Confession says a fallen person has ', { quote: 'wcf-9.3-lost' }, '.'],
+        },
+      ],
+    },
   },
   24: {
     id: 'fixed.evangelism',
@@ -412,6 +436,37 @@ export const QUESTIONS = {
     },
     compare: null,
     exceptions: {},
+    quiz: {
+      options: [
+        { text: 'God gathers his people through the message we tell, so telling someone is never wasted.' },
+        {
+          text: 'It is not needed. God will save his chosen with or without a messenger.',
+          kind: 'error',
+          label: 'Means not needed',
+          note: [
+            'God plans the way as well as the end. The Confession says he appointed the elect to glory and ordained the means to it ',
+            { cite: 'wcf-3.6' },
+            ', and that faith is ',
+            { quote: 'wcf-14.1-ministry' },
+            '.',
+          ],
+        },
+        {
+          text: 'Tell only the people who look as if God has chosen them.',
+          kind: 'error',
+          label: 'Pick and choose',
+          note: [
+            'We cannot see who is chosen. Paul was told to keep speaking in Corinth ',
+            { cite: 'bsb-acts-18-9' },
+            ', because God had many people there ',
+            { cite: 'bsb-acts-18-10' },
+            '. The Canons add that the gospel is for all persons without distinction ',
+            { cite: 'dort-II.5' },
+            '.',
+          ],
+        },
+      ],
+    },
   },
   35: {
     id: 'fixed.assurance',
@@ -572,6 +627,29 @@ export const QUESTIONS = {
     },
     compare: null,
     exceptions: {},
+    quiz: {
+      options: [
+        { text: 'God keeps the seed of faith alive, even when it feels dead.' },
+        {
+          text: 'Then it was never real faith in the first place.',
+          kind: 'error',
+          label: 'Never real',
+          note: ['A dry season does not prove that faith was never there. Of true believers the Confession says they are ', { quote: 'wcf-18.4-seed' }, '.'],
+        },
+        {
+          text: 'Bring it back by trying harder. It is all up to you.',
+          kind: 'error',
+          label: 'Try harder',
+          note: [
+            'Effort is good, but faith does not come back by effort alone. The Confession says that ',
+            { quote: 'wcf-18.4-revived' },
+            '. The Canons add that God does not wholly withdraw the Holy Spirit from his own people ',
+            { cite: 'dort-V.6' },
+            '.',
+          ],
+        },
+      ],
+    },
   },
   98: {
     id: 'fixed.suffering',
@@ -611,6 +689,29 @@ export const QUESTIONS = {
     },
     compare: null,
     exceptions: {},
+    quiz: {
+      options: [
+        { text: 'God rules over suffering, he is never its author, and he works it for the good of his people.' },
+        {
+          text: 'Nobody is in charge. Terrible things just happen.',
+          kind: 'error',
+          label: 'Blind chance',
+          note: ['Hard things are not outside his rule. The Heidelberg Catechism says a believer can trust God to turn them to good, because ', { quote: 'hc-Q26' }, '.'],
+        },
+        {
+          text: 'God sends terrible things because he is cruel.',
+          kind: 'error',
+          label: 'God is cruel',
+          note: [
+            'The Confession says that the sinfulness of an evil deed comes only from the creature, and that God ',
+            { quote: 'wcf-5.4' },
+            '. His care is closest of all for his own people ',
+            { cite: 'wcf-5.7' },
+            '.',
+          ],
+        },
+      ],
+    },
   },
   74: {
     id: 'fixed.augustine',
