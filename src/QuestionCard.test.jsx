@@ -637,6 +637,132 @@ describe('quiz views (QUIZ-02, QUIZ-03)', () => {
   });
 });
 
+describe('the bonus note in the footer (QUIZ-04, D-13 to D-16)', () => {
+  const CORRECT = { ...Q, pick: 1, result: 'correct' };
+  const B2 = { trapped: false, hop: null, steps: 2, to: 64 };
+  const B1 = { trapped: false, hop: null, steps: 1, to: 132 };
+  const B0 = { trapped: false, hop: null, steps: 0, to: 131 };
+  const BHOP = { trapped: false, hop: 60, steps: 2, to: 64 };
+  const BTRAP = { trapped: true, hop: null, steps: 0, to: 35 };
+  const NOTES = [QUIZ_UI.bonusNote(2, 64), QUIZ_UI.bonusNote(1, 132), QUIZ_UI.noRoom, QUIZ_UI.shortcutBonus(60, 2, 64), QUIZ_UI.trappedCorrect, QUESTION_UI.shortcutNote];
+  const continueAt = (html) => at(html, '>' + QUESTION_UI.continue + '<');
+
+  it('a correct answer with 2 steps names the move above Continue and marks data-bonus 2', () => {
+    const html = decoded(view({ ...CORRECT, bonus: B2 }));
+    expect(html).toContain('data-bonus="2"');
+    expect(count(html, QUIZ_UI.bonusNote(2, 64))).toBe(1);
+    expect(at(html, QUIZ_UI.bonusNote(2, 64))).toBeLessThan(continueAt(html));
+    NOTES.filter((n) => n !== QUIZ_UI.bonusNote(2, 64)).forEach((n) => expect(html, n).not.toContain(n));
+  });
+
+  it('a correct answer with 1 step says space, not spaces, and marks data-bonus 1', () => {
+    const html = decoded(view({ ...CORRECT, bonus: B1 }));
+    expect(html).toContain('data-bonus="1"');
+    expect(html).toContain('moves ahead 1 space, to space 132.');
+    expect(html).not.toContain('1 spaces');
+    expect(at(html, QUIZ_UI.bonusNote(1, 132))).toBeLessThan(continueAt(html));
+  });
+
+  it('a correct answer with no room says the road is too short and marks data-bonus none', () => {
+    const html = decoded(view({ ...CORRECT, bonus: B0 }));
+    expect(html).toContain('data-bonus="none"');
+    expect(count(html, QUIZ_UI.noRoom)).toBe(1);
+    expect(at(html, QUIZ_UI.noRoom)).toBeLessThan(continueAt(html));
+    expect(html).not.toContain('moves ahead');
+  });
+
+  it('a correct answer on a shortcut with room names the hop and then the walk, in one note', () => {
+    const html = decoded(view({ ...CORRECT, at: 48, shortcut: true, bonus: BHOP }));
+    expect(html).toContain('data-bonus="2"');
+    expect(count(html, QUIZ_UI.shortcutBonus(60, 2, 64))).toBe(1);
+    expect(html).not.toContain(QUESTION_UI.shortcutNote);
+    expect(at(html, QUIZ_UI.shortcutBonus(60, 2, 64))).toBeLessThan(continueAt(html));
+  });
+
+  it('a correct answer on a shortcut with no room keeps the shortcut note and adds the too-short note after it', () => {
+    const html = decoded(view({ ...CORRECT, at: 48, shortcut: true, bonus: { ...B0, hop: 60, to: 60 } }));
+    expect(html).toContain('data-bonus="none"');
+    expect(at(html, QUESTION_UI.shortcutNote)).toBeLessThan(at(html, QUIZ_UI.noRoom));
+    expect(at(html, QUIZ_UI.noRoom)).toBeLessThan(continueAt(html));
+  });
+
+  it('a correct answer on a trap says well answered with no bonus, and marks data-bonus none', () => {
+    const html = decoded(view({ ...CORRECT, at: 35, trapped: true, bonus: BTRAP }));
+    expect(html).toContain('data-bonus="none"');
+    expect(count(html, QUIZ_UI.trappedCorrect)).toBe(1);
+    expect(at(html, QUIZ_UI.trappedCorrect)).toBeLessThan(continueAt(html));
+    expect(html).not.toContain('moves ahead');
+    expect(html).not.toContain(QUIZ_UI.noRoom);
+  });
+
+  it('a wrong answer or Pass on a plain space shows no note and no data-bonus', () => {
+    [{ pick: 0, result: 'wrong' }, { pick: 'pass', result: 'pass' }].forEach((over) => {
+      const html = decoded(view({ ...Q, ...over, bonus: B2 }));
+      NOTES.forEach((n) => expect(html, n).not.toContain(n));
+      expect(html).not.toContain('data-bonus');
+      expect(html).toContain('>' + QUESTION_UI.continue + '<');
+    });
+  });
+
+  it('a wrong answer or Pass on a shortcut shows the Phase 4 shortcut note and nothing about a bonus', () => {
+    [{ pick: 0, result: 'wrong' }, { pick: 'pass', result: 'pass' }].forEach((over) => {
+      const html = decoded(view({ ...Q, ...over, at: 48, shortcut: true, bonus: BHOP }));
+      expect(count(html, QUESTION_UI.shortcutNote)).toBe(1);
+      expect(html).not.toContain(QUIZ_UI.shortcutBonus(60, 2, 64));
+      expect(html).not.toContain('data-bonus');
+    });
+  });
+
+  it('the pick view shows no note and no data-bonus, even with a preview in hand', () => {
+    const html = decoded(view({ ...Q, bonus: B2 }));
+    NOTES.forEach((n) => expect(html, n).not.toContain(n));
+    expect(html).not.toContain('data-bonus');
+  });
+
+  it('no empty paragraph is rendered when there is nothing to preview', () => {
+    [{ ...Q, pick: 0, result: 'wrong' }, { ...Q, pick: 'pass', result: 'pass' }, { ...CORRECT }, { card: CARD }, { card: CARD, shortcut: true, revealed: true }].forEach((props) => {
+      expect(/<p[^>]*><\/p>/.test(view(props))).toBe(false);
+    });
+  });
+
+  it('a card with no quiz shows the Phase 4 note on a shortcut and no bonus note anywhere', () => {
+    const html = decoded(view({ at: 48, shortcut: true, revealed: true, quiz: false, result: 'correct', bonus: BHOP }));
+    expect(count(html, QUESTION_UI.shortcutNote)).toBe(1);
+    expect(html).not.toContain('data-bonus');
+    expect(html).not.toContain('moves ahead');
+  });
+
+  it('the note wraps in the footer: label size, muted, 8px above Continue, no clipping', () => {
+    const html = decoded(view({ ...CORRECT, bonus: B2 }));
+    const note = html.slice(html.lastIndexOf('<p', at(html, QUIZ_UI.bonusNote(2, 64))), at(html, QUIZ_UI.bonusNote(2, 64)));
+    expect(note).toContain('overflow-wrap:break-word');
+    expect(note).toContain('font-size:14px');
+    expect(note).toContain('color:#9a8a7a');
+    expect(note).toContain('margin-bottom:8px');
+    expect(/text-overflow|line-clamp|ellipsis|white-space:nowrap|max-height|overflow:hidden/i.test(note)).toBe(false);
+  });
+
+  it('the view computes nothing: it prints the preview it was given, even one the walk would not give', () => {
+    const html = decoded(view({ ...CORRECT, bonus: { trapped: false, hop: null, steps: 2, to: 9999 } }));
+    expect(html).toContain(QUIZ_UI.bonusNote(2, 9999));
+  });
+
+  it('the default shell carries data-bonus on the dialog and the card, and reads the record preview', () => {
+    const shell = (question) => decoded(renderToString(<QuestionCard question={question} onContinue={NOOP} onNext={NOOP} />));
+    const rec = { qn: 1, at: 9999, kind: 'fixed', pid: null, again: false, to: null, quiz: true, order: ORDER, pick: 1, result: 'correct', trapped: false };
+    const two = shell({ ...rec, bonus: B2 });
+    expect(two).toMatch(/<dialog[^>]*data-bonus="2"/);
+    expect(count(two, 'data-bonus="2"')).toBe(2);
+    expect(two).toContain(QUIZ_UI.bonusNote(2, 64));
+    expect(shell({ ...rec, bonus: B1 })).toMatch(/<dialog[^>]*data-bonus="1"/);
+    expect(shell({ ...rec, bonus: B0 })).toMatch(/<dialog[^>]*data-bonus="none"/);
+    expect(shell({ ...rec, bonus: BTRAP, trapped: true })).toMatch(/<dialog[^>]*data-bonus="none"/);
+    expect(shell({ ...rec, result: 'wrong', pick: 0, bonus: B2 })).not.toContain('data-bonus');
+    expect(shell({ ...rec, pick: null, result: null, bonus: B2 })).not.toContain('data-bonus');
+    expect(shell({ ...rec, bonus: null })).toMatch(/<dialog[^>]*data-bonus="none"/);
+  });
+});
+
 describe('pool card header (D-06)', () => {
   const poolView = (over = {}) => view({ kind: 'pool', card: structuredClone(CARD), ...over });
 

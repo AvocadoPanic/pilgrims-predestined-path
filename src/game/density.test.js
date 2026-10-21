@@ -5,7 +5,8 @@ import { POOL_SIZE_GATE } from '../test-utils/poolGate.js';
 
 // Seeded density and exhaustion gates on the real reducer (QST-01, QST-04), no module mocks: the real mulberry32
 // deals every game. Seeds are g * 7919 + 13 and the game counts are fixed here, so the numbers never move unless
-// the board, the engine or the gate size does. Quiz mode is off; plan 05-08 adds the quiz-on rate beside these.
+// the board, the engine or the gate size does. The first tests run with Quiz mode off; the quiz-on rate and the bonus
+// properties (plan 05-08) run an always-right driver beside them.
 const SLOW = 120000;
 const MAX_ACTIONS = 3000;
 const RATE_BAND = [0.3, 0.36];
@@ -42,6 +43,76 @@ function playGame(numP, seed, size) {
     }
   }
   return t;
+}
+
+// One whole game with Quiz mode on and every answer right: DRAW; on an open card with a quiz ANSWER the authored index 0
+// (order.indexOf(0)) and then CONTINUE; NEXT. Every CONTINUE is checked against the record the card opened with
+// (D-13, RESEARCH Pitfall 6): a quiz card off the traps ends with the pilgrim on bonus.to, with one bonus event exactly
+// when bonus.steps is above 0. Violations are collected as text so a failure names the game and the space.
+function playQuizGame(numP, seed, size) {
+  let s = reducer(initialState(), { type: 'START', numP, seed, quiz: true, pool: { size, core: Math.min(4, size) } });
+  const t = { draws: 0, opened: 0, quizCards: 0, bonuses: 0, hops: 0, shortened: 0, trapped: 0, bad: [] };
+  for (let n = 0; s.phase === 'play'; n++) {
+    if (n >= MAX_ACTIONS) throw new Error(`quiz game ${seed}/${numP} did not finish in ${MAX_ACTIONS} actions`);
+    if (s.ts === 'draw') {
+      s = reducer(s, { type: 'DRAW' });
+      t.draws++;
+      if (s.ts === 'question') t.opened++;
+    } else if (s.ts === 'question') {
+      const q = s.question;
+      if (q.quiz === true) {
+        t.quizCards++;
+        s = reducer(s, { type: 'ANSWER', pick: q.order.indexOf(0) });
+        if (s.question.result !== 'correct') t.bad.push(`${seed}/${numP} at ${q.at}: right answer not recorded`);
+      }
+      const before = s;
+      const who = s.cur;
+      s = reducer(s, { type: 'CONTINUE' });
+      const added = s.events.slice(before.events.length);
+      const bonuses = added.filter((e) => e.type === 'bonus');
+      const where = `${seed}/${numP} at ${q.at}`;
+      if (s.phase !== 'play' || s.ts !== 'next' || s.question !== null) t.bad.push(`${where}: CONTINUE did not leave a play turn waiting for NEXT`);
+      if (q.quiz === true && q.bonus === null) t.bad.push(`${where}: quiz card without a bonus preview`);
+      if (q.quiz === true && q.bonus !== null) {
+        if (q.bonus.trapped) {
+          t.trapped++;
+          if (bonuses.length !== 0 || s.players[who].position !== q.at) t.bad.push(`${where}: a trapped pilgrim moved`);
+        } else {
+          if (s.players[who].position !== q.bonus.to) t.bad.push(`${where}: position ${s.players[who].position} is not the preview ${q.bonus.to}`);
+          if (bonuses.length !== (q.bonus.steps > 0 ? 1 : 0)) t.bad.push(`${where}: ${bonuses.length} bonus events for preview steps ${q.bonus.steps}`);
+          if (q.bonus.hop !== null) t.hops++;
+          if (q.bonus.steps === 1) t.shortened++;
+        }
+      }
+      if (q.quiz !== true && bonuses.length !== 0) t.bad.push(`${where}: a bonus on a card with no quiz`);
+      bonuses.forEach((e) => {
+        t.bonuses++;
+        if (q.bonus === null || e.to !== q.bonus.to || e.steps !== q.bonus.steps) t.bad.push(`${where}: bonus event ${JSON.stringify(e)} differs from the preview`);
+        if (e.steps !== 1 && e.steps !== 2) t.bad.push(`${where}: ${e.steps} steps`);
+        if (e.to > 132 || SPACES[e.to].type !== 'normal' || SPACES[e.to].question === true) t.bad.push(`${where}: bonus landed on space ${e.to}`);
+        if (e.player !== who) t.bad.push(`${where}: bonus for pilgrim ${e.player}, turn is ${who}`);
+      });
+    } else {
+      s = reducer(s, { type: 'NEXT' });
+    }
+  }
+  if (s.winner === null) t.bad.push(`${seed}/${numP}: game ended with no winner`);
+  return t;
+}
+
+// The 300 games for each pilgrim count are played once and shared by the two quiz-on tests below.
+const quizRuns = new Map();
+function quizRun(numP) {
+  if (!quizRuns.has(numP)) {
+    const sum = { draws: 0, opened: 0, quizCards: 0, bonuses: 0, hops: 0, shortened: 0, trapped: 0, bad: [] };
+    for (let g = 0; g < RATE_GAMES; g++) {
+      const t = playQuizGame(numP, seedOf(g), POOL_SIZE_GATE);
+      for (const k of Object.keys(sum)) if (k !== 'bad') sum[k] += t[k];
+      sum.bad.push(...t.bad);
+    }
+    quizRuns.set(numP, sum);
+  }
+  return quizRuns.get(numP);
 }
 
 const SPECIALS = [...NAMED_IDX, ...Object.keys(DOT_IDX).map(Number), ...Object.keys(SHORTCUT_IDX).map(Number), ...LANDMARK_IDX];
@@ -101,6 +172,29 @@ describe('density and exhaustion (QST-01, QST-04)', () => {
       );
       expect(rate, `${numP} pilgrims`).toBeGreaterThanOrEqual(RATE_BAND[0]);
       expect(rate, `${numP} pilgrims`).toBeLessThanOrEqual(RATE_BAND[1]);
+    }
+  }, SLOW);
+
+  it('holds cards opened per draw between 0.30 and 0.36 with Quiz mode on and every answer right, for 2, 3 and 4 pilgrims (QST-01, QUIZ-04)', () => {
+    for (const numP of [2, 3, 4]) {
+      const r = quizRun(numP);
+      const rate = r.opened / r.draws;
+      console.info(
+        `QST-01 quiz on, always right, ${numP} pilgrims: ${rate.toFixed(3)} cards opened per draw; ${r.draws} draws and ${r.opened} cards in ${RATE_GAMES} games; ${r.bonuses} bonus moves, ${r.hops} of them after a shortcut hop, ${r.shortened} cut to 1 step; ${r.trapped} correct answers on a trap`,
+      );
+      expect(rate, `${numP} pilgrims`).toBeGreaterThanOrEqual(RATE_BAND[0]);
+      expect(rate, `${numP} pilgrims`).toBeLessThanOrEqual(RATE_BAND[1]);
+    }
+  }, SLOW);
+
+  it('applies each bonus exactly as the card previewed it over 300 seeded games per pilgrim count: 1 or 2 plain spaces, never past 132, never a win (D-13 to D-16)', () => {
+    for (const numP of [2, 3, 4]) {
+      const r = quizRun(numP);
+      console.info(`QUIZ-04 ${numP} pilgrims: ${r.quizCards} quiz cards answered right, ${r.bonuses} bonus events, every one equal to its preview; ${r.bad.length} violations`);
+      expect(r.bad.slice(0, 5), `${numP} pilgrims`).toEqual([]);
+      expect(r.quizCards, `${numP} pilgrims`).toBeGreaterThan(1000);
+      expect(r.bonuses, `${numP} pilgrims`).toBeGreaterThan(500);
+      expect(r.hops, `${numP} pilgrims: a bonus after a shortcut hop`).toBeGreaterThan(0);
     }
   }, SLOW);
 

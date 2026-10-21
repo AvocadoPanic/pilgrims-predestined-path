@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { canonicalDeck, initialState, reducer, SALT_OPTIONS } from './engine.js';
-import { COLORS, NAMED_IDX, DOT_IDX, SHORTCUT_IDX, LANDMARK_IDX, QUESTION_IDX, SPACES, findNext } from './board.js';
+import { COLORS, NAMED_IDX, DOT_IDX, SHORTCUT_IDX, LANDMARK_IDX, QUESTION_IDX, SPACES, FINAL_IDX, QUIZ_BONUS_STEPS, findNext, bonusWalk } from './board.js';
 import { nextFloat, saltedShuffle } from './rng.js';
 import { decodeSeed } from './seedCode.js';
 
@@ -1007,5 +1007,200 @@ describe('quiz records and ANSWER (QUIZ-02, QUIZ-03, QUIZ-05, D-09)', () => {
       return out;
     };
     expect(run(true)).toEqual(run(false));
+  });
+});
+
+describe('the quiz bonus (QUIZ-04, D-13 to D-16)', () => {
+  const POOL_SIZE = { size: 8, core: 4 };
+  const startQ = (seed = 0, numP = 2) => reducer(initialState(), { type: 'START', numP, seed, quiz: true, pool: POOL_SIZE });
+  const dr = (s) => reducer(s, { type: 'DRAW' });
+  const cont = (s) => reducer(s, { type: 'CONTINUE' });
+  const answer = (s, pick) => reducer(s, { type: 'ANSWER', pick });
+  const right = (s) => answer(s, s.question.order.indexOf(0));
+  const wrong = (s) => answer(s, (s.question.order.indexOf(0) + 1) % 3);
+  const moved = (s, id = 0) => s.players[id].position;
+  // A pilgrim on 3 who draws purple lands on 5, a question space that deals the first pool card.
+  const plain = (seed = 0) => dr(withTop({ ...startQ(seed), players: at([3, 0]), cur: 0 }, single('purple')));
+  // A pilgrim one space before `landing` who draws that space's color lands on it.
+  const landOn = (from, landing, seed = 0) => dr(withTop({ ...startQ(seed), players: at([from, 0]), cur: 0 }, single(SPACES[landing].color)));
+  const bonusEvents = (s) => s.events.filter((e) => e.type === 'bonus');
+
+  it('bonusWalk counts 2 plain spaces and skips question spaces: from 4 it reaches 7, because 5 asks a question', () => {
+    expect(SPACES[5].question).toBe(true);
+    expect(bonusWalk(4)).toEqual({ to: 7, steps: 2 });
+    expect(QUIZ_BONUS_STEPS).toBe(2);
+    expect(bonusWalk(0)).toEqual({ to: 2, steps: 2 });
+  });
+
+  it('bonusWalk skips a trap space without counting it: from 33 it reaches 36 and from 97 it reaches 100', () => {
+    expect(bonusWalk(33)).toEqual({ to: 36, steps: 2 });
+    expect(bonusWalk(97)).toEqual({ to: 100, steps: 2 });
+  });
+
+  it('bonusWalk stops at 132: 2 steps from 130, 1 step from 131 and none from 132', () => {
+    expect(bonusWalk(130)).toEqual({ to: 132, steps: 2 });
+    expect(bonusWalk(131)).toEqual({ to: 132, steps: 1 });
+    expect(bonusWalk(132)).toEqual({ to: 132, steps: 0 });
+  });
+
+  it('bonusWalk never lands on anything but a plain space, never passes 132, and takes at most 2 steps, from every space', () => {
+    for (let from = 0; from <= FINAL_IDX; from++) {
+      const w = bonusWalk(from);
+      expect(w.steps, 'steps from ' + from).toBeGreaterThanOrEqual(0);
+      expect(w.steps, 'steps from ' + from).toBeLessThanOrEqual(2);
+      if (w.steps === 0) expect(w.to, 'to from ' + from).toBe(from);
+      else {
+        expect(w.to, 'to from ' + from).toBeGreaterThan(from);
+        expect(w.to, 'to from ' + from).toBeLessThanOrEqual(132);
+        expect(SPACES[w.to].type, 'type of ' + w.to).toBe('normal');
+        expect(SPACES[w.to].question, 'question flag of ' + w.to).toBeUndefined();
+      }
+    }
+  });
+
+  it('the opened record carries the preview: a plain landing walks from where the pilgrim stands', () => {
+    const open = plain();
+    expect(open.question).toMatchObject({ at: 5, kind: 'pool', quiz: true, trapped: false });
+    expect(open.question.bonus).toEqual({ trapped: false, hop: null, steps: 2, to: 7 });
+  });
+
+  it('a correct answer moves the pilgrim to bonus.to on CONTINUE with exactly one bonus event, and the turn goes on', () => {
+    const open = plain();
+    const done = cont(right(open));
+    expect(moved(done)).toBe(open.question.bonus.to);
+    expect(bonusEvents(done)).toEqual([{ type: 'bonus', player: 0, from: 5, to: 7, steps: 2 }]);
+    expect(done.ts).toBe('next');
+    expect(done.question).toBeNull();
+    expect(done.phase).toBe('play');
+    expect(done.winner).toBeNull();
+    expect(moved(done, 1)).toBe(0);
+  });
+
+  it('the bonus is applied on CONTINUE and not before: answering moves no one and adds no event', () => {
+    const open = plain();
+    const answered = right(open);
+    expect(moved(answered)).toBe(5);
+    expect(bonusEvents(answered)).toEqual([]);
+    expect(answered.events).toBe(open.events);
+  });
+
+  it('a wrong answer moves no one and adds no bonus event', () => {
+    const done = cont(wrong(plain()));
+    expect(moved(done)).toBe(5);
+    expect(bonusEvents(done)).toEqual([]);
+    expect(done.ts).toBe('next');
+  });
+
+  it('Pass moves no one and adds no bonus event', () => {
+    const done = cont(answer(plain(), 'pass'));
+    expect(moved(done)).toBe(5);
+    expect(bonusEvents(done)).toEqual([]);
+  });
+
+  it('Continue with no answer at all moves no one', () => {
+    const done = cont(plain());
+    expect(moved(done)).toBe(5);
+    expect(bonusEvents(done)).toEqual([]);
+  });
+
+  it('a correct answer on trap 35 moves no one: the record says trapped and the pilgrim stays and stays stuck', () => {
+    const open = landOn(34, 35, 5);
+    expect(moved(open)).toBe(35);
+    expect(open.question.bonus).toEqual({ trapped: true, hop: null, steps: 0, to: 35 });
+    const done = cont(right(open));
+    expect(moved(done)).toBe(35);
+    expect(bonusEvents(done)).toEqual([]);
+    expect(done.stuck[0]).toBe(SPACES[35].trap);
+  });
+
+  it('a correct answer on traps 65 and 98 also moves no one', () => {
+    [64, 97].forEach((from) => {
+      const to = from + 1;
+      const open = landOn(from, to, 3);
+      expect(open.question.bonus.trapped, 'trapped at ' + to).toBe(true);
+      const done = cont(right(open));
+      expect(moved(done), 'position after ' + to).toBe(to);
+      expect(bonusEvents(done)).toEqual([]);
+    });
+  });
+
+  it('a repeat landing has quiz false and bonus null, and a correct-looking result there moves no one', () => {
+    const first = dr(withTop({ ...startQ(3), players: at([5, 0]), cur: 0 }, loc(8)));
+    expect(first.question.bonus).toMatchObject({ trapped: false });
+    const again = dr(withTop({ ...reducer(cont(right(first)), { type: 'NEXT' }), players: at([5, 0]), cur: 0 }, loc(8)));
+    expect(again.question).toMatchObject({ at: 8, again: true, quiz: false, bonus: null });
+    // ANSWER is refused on a card with no quiz, and a forced result still earns nothing
+    const forced = { ...again, question: { ...again.question, result: 'correct' } };
+    expect(moved(cont(forced))).toBe(8);
+    expect(newEvents(again, cont(forced))).toEqual([]);
+  });
+
+  it('with quiz off the record has bonus null and CONTINUE moves no one', () => {
+    const off = reducer(initialState(), { type: 'START', numP: 2, seed: 0, quiz: false, pool: POOL_SIZE });
+    const open = dr(withTop({ ...off, players: at([3, 0]), cur: 0 }, single('purple')));
+    expect(open.question.bonus).toBeNull();
+    expect(moved(cont(open))).toBe(5);
+  });
+
+  it('on 48 a correct answer hops to 60 first and then walks the bonus from 60: shortcut then bonus, ending on 64', () => {
+    const open = landOn(47, 48, 5);
+    expect(open.question).toMatchObject({ at: 48, to: 60 });
+    expect(open.question.bonus).toEqual({ trapped: false, hop: 60, steps: 2, to: 64 });
+    const done = cont(right(open));
+    expect(newEvents(open, done)).toEqual([
+      { type: 'shortcut', player: 0, at: 48, to: 60 },
+      { type: 'bonus', player: 0, from: 60, to: 64, steps: 2 },
+    ]);
+    expect(moved(done)).toBe(64);
+  });
+
+  it('on 85 a correct answer hops to 97 first, and the walk from 97 skips trap 98', () => {
+    const open = landOn(84, 85, 5);
+    expect(open.question.bonus).toEqual({ trapped: false, hop: 97, steps: 2, to: 100 });
+    const done = cont(right(open));
+    expect(types(newEvents(open, done))).toEqual(['shortcut', 'bonus']);
+    expect(moved(done)).toBe(100);
+    expect(done.stuck[0]).toBeUndefined();
+  });
+
+  it('on a shortcut a wrong answer makes the hop and no bonus', () => {
+    const open = landOn(47, 48, 5);
+    const done = cont(wrong(open));
+    expect(types(newEvents(open, done))).toEqual(['shortcut']);
+    expect(moved(done)).toBe(60);
+  });
+
+  it('a pilgrim on 131 who answers correctly ends on 132 with 1 step, and the game does not end', () => {
+    // 131 is not a card space, so the record is set by hand: a first quiz card with the walk bonusWalk gives from 131.
+    const open = plain();
+    const w = bonusWalk(131);
+    const scriptedOpen = { ...open, players: at([131, 0]), question: { ...open.question, bonus: { trapped: false, hop: null, ...w } } };
+    const done = cont(right(scriptedOpen));
+    expect(moved(done)).toBe(132);
+    expect(bonusEvents(done)).toEqual([{ type: 'bonus', player: 0, from: 131, to: 132, steps: 1 }]);
+    expect(done.phase).toBe('play');
+    expect(done.winner).toBeNull();
+    expect(done.ts).toBe('next');
+  });
+
+  it('a pilgrim on 132 who answers correctly stays on 132 with no bonus event', () => {
+    const open = plain();
+    const scriptedOpen = { ...open, players: at([132, 0]), question: { ...open.question, bonus: { trapped: false, hop: null, ...bonusWalk(132) } } };
+    const done = cont(right(scriptedOpen));
+    expect(moved(done)).toBe(132);
+    expect(bonusEvents(done)).toEqual([]);
+    expect(done.phase).toBe('play');
+  });
+
+  it('the bonus never moves another pilgrim, and the other pilgrims keep their places', () => {
+    const base = { ...plain(), players: at([5, 40]) };
+    const done = cont(right(base));
+    expect(moved(done, 0)).toBe(7);
+    expect(moved(done, 1)).toBe(40);
+  });
+
+  it('does not mutate the state it is given', () => {
+    const open = deepFreeze(right(plain()));
+    expect(() => cont(open)).not.toThrow();
   });
 });
