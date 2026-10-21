@@ -477,4 +477,27 @@ To see the pick and reveal views printed above, switch "Quiz mode" On on the set
 
 ## Your reply
 
-Status: awaiting sign-off
+Date: 2026-10-21. Given at the blocking-human checkpoint of plan 05-11 (Task 1), typed directly by the user in the orchestrator session after being shown the whole sheet (all three cards, every layer, the quiz options and notes, the counterpart cards, Q1 to Q4 with their defaults and the preview links) and the flagged framing lines from the 05-10 drafter.
+
+> approve
+>
+> Defaults stand: Q1 no wording change; Q2 yes, each card reads as a different question from its fixed counterpart; Q3 yes, the wrong-option labels and notes are fair; Q4 keep the warm card as written. No readability exceptions. No source file changes.
+
+### Answers to Q1 to Q4
+
+| Question | Answer |
+|---|---|
+| Q1. Wording changes on the three cards or their options | None |
+| Q2. Each card reads as a different question from its fixed counterpart (Sea of Providence, John Knox, Slough of Despond) | Yes, keep each pair as it is |
+| Q3. The wrong-option labels and notes are fair | Yes, keep them as they are |
+| Q4. The warm card (How can I tell whether I'm one of God's chosen?) | Keep as written |
+
+### Applied edits
+
+None. No source file was changed for this sign-off.
+
+### Exceptions
+
+None. No readability or tone exception was requested or recorded.
+
+Status: approved
