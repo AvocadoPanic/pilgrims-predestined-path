@@ -108,8 +108,9 @@ function paragraphs(list) {
 
 // Pure: every state renders from props alone. The default export below owns the state and the dialog.
 // kind is 'fixed' (default) or 'pool'; a pool card swaps the space icon and name for the shared name (D-06). The quiz
-// props (quiz, order, pick, result, trapped, onAnswer, resultRef) matter only when quizActive() holds for the record.
-export function QuestionView({ at, card, again, shortcut, revealed, deeperOpen, onReveal, onToggleDeeper, onContinue, answerRef, kind = 'fixed', quiz = false, order = null, pick = null, result = null, trapped = false, onAnswer = () => {}, resultRef }) {
+// props (quiz, order, pick, result, trapped, bonus, onAnswer, resultRef) matter only when quizActive() holds for the
+// record. bonus is the reducer's preview of the right-answer move; the view only chooses a note for it and computes nothing.
+export function QuestionView({ at, card, again, shortcut, revealed, deeperOpen, onReveal, onToggleDeeper, onContinue, answerRef, kind = 'fixed', quiz = false, order = null, pick = null, result = null, trapped = false, bonus = null, onAnswer = () => {}, resultRef }) {
   const pool = kind === 'pool';
   const sp = pool ? null : spaceText(at);
   const name = pool ? WAYSIDE.name : ((sp && sp.name) || '#' + at).replace(/\n/g, ' ');
@@ -124,6 +125,17 @@ export function QuestionView({ at, card, again, shortcut, revealed, deeperOpen, 
   // The deeper-panel toggle and the panel are shared by the Phase 4 reveal and the quiz reveal.
   const open = quizView ? answered : revealed;
   const trappedLine = quizView && trapped ? QUIZ_UI.trapped[at] : undefined;
+  // The footer notes above Continue. A right answer on a quiz card gets the bonus note chosen from the preview; every
+  // other reveal keeps the Phase 4 shortcut note on a shortcut card and nothing else (D-14, D-16).
+  const hasBonus = answered && result === 'correct' && bonus !== null && typeof bonus === 'object';
+  const bonusNotes = () => {
+    if (bonus.trapped) return [QUIZ_UI.trappedCorrect];
+    if (bonus.steps === 0) return shortcut ? [QUESTION_UI.shortcutNote, QUIZ_UI.noRoom] : [QUIZ_UI.noRoom];
+    if (typeof bonus.hop === 'number') return [QUIZ_UI.shortcutBonus(bonus.hop, bonus.steps, bonus.to)];
+    return [QUIZ_UI.bonusNote(bonus.steps, bonus.to)];
+  };
+  const notes = hasBonus ? bonusNotes() : shortcut ? [QUESTION_UI.shortcutNote] : [];
+  const bonusHook = answered && result === 'correct' ? (hasBonus && !bonus.trapped && bonus.steps > 0 ? String(bonus.steps) : 'none') : undefined;
 
   const pickBody = () => (
     <>
@@ -190,7 +202,7 @@ export function QuestionView({ at, card, again, shortcut, revealed, deeperOpen, 
   );
 
   return (
-    <div data-question-space={at} data-question-kind={pool ? 'pool' : 'fixed'} data-card-state={state} data-quiz-result={answered ? result : undefined} style={{ width: CARD_WIDTH, maxHeight: CARD_MAX_HEIGHT, display: 'flex', flexDirection: 'column', background: SURFACE, border: CARD_BORDER, borderRadius: '12px', boxShadow: '0 8px 32px rgba(0,0,0,0.6)', position: 'relative', overflow: 'hidden', fontFamily: FONT, color: TEXT, boxSizing: 'border-box' }}>
+    <div data-question-space={at} data-question-kind={pool ? 'pool' : 'fixed'} data-card-state={state} data-quiz-result={answered ? result : undefined} data-bonus={bonusHook} style={{ width: CARD_WIDTH, maxHeight: CARD_MAX_HEIGHT, display: 'flex', flexDirection: 'column', background: SURFACE, border: CARD_BORDER, borderRadius: '12px', boxShadow: '0 8px 32px rgba(0,0,0,0.6)', position: 'relative', overflow: 'hidden', fontFamily: FONT, color: TEXT, boxSizing: 'border-box' }}>
       <div aria-hidden="true" style={{ position: 'absolute', inset: 0, opacity: 0.04, background: HATCH, pointerEvents: 'none' }} />
       <div style={{ position: 'relative', flex: '1 1 auto', minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain', padding: '24px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -265,7 +277,11 @@ export function QuestionView({ at, card, again, shortcut, revealed, deeperOpen, 
           </button>
         ) : (
           <>
-            {shortcut ? <p style={{ ...LABEL_TEXT, marginBottom: '8px' }}>{QUESTION_UI.shortcutNote}</p> : null}
+            {notes.map((note, i) => (
+              <p key={i} style={{ ...LABEL_TEXT, marginBottom: '8px' }}>
+                {note}
+              </p>
+            ))}
             <button type="button" onClick={onContinue} style={CONTINUE_BUTTON}>
               {QUESTION_UI.continue}
             </button>
@@ -303,6 +319,9 @@ export default function QuestionCard({ question, onContinue, onNext, onAnswer = 
   const result = question.result ?? null;
   const quizOn = quizActive(question.quiz, card, question.order, question.again);
   const state = cardState({ again: question.again, revealed, deeperOpen, quiz: quizOn, result });
+  const bonus = question.bonus ?? null;
+  const bonusSteps = bonus && !bonus.trapped && bonus.steps > 0 ? String(bonus.steps) : 'none';
+  const dialogBonus = quizOn && result === 'correct' ? bonusSteps : undefined;
 
   useEffect(() => {
     mounted.current = true;
@@ -336,7 +355,7 @@ export default function QuestionCard({ question, onContinue, onNext, onAnswer = 
   };
 
   return (
-    <dialog ref={dialogRef} aria-labelledby={'q-title-' + question.at} data-question-space={question.at} data-question-kind={pool ? 'pool' : 'fixed'} data-card-state={state} data-quiz-result={quizOn && result !== null ? result : undefined} onCancel={onCancel} onClose={onClose} style={DIALOG_RESET}>
+    <dialog ref={dialogRef} aria-labelledby={'q-title-' + question.at} data-question-space={question.at} data-question-kind={pool ? 'pool' : 'fixed'} data-card-state={state} data-quiz-result={quizOn && result !== null ? result : undefined} data-bonus={dialogBonus} onCancel={onCancel} onClose={onClose} style={DIALOG_RESET}>
       <div style={SCRIM}>
         <QuestionView
           at={question.at}
@@ -355,6 +374,7 @@ export default function QuestionCard({ question, onContinue, onNext, onAnswer = 
           pick={question.pick ?? null}
           result={result}
           trapped={question.trapped === true}
+          bonus={bonus}
           onAnswer={onAnswer}
           resultRef={resultRef}
         />

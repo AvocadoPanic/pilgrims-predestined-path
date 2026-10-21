@@ -280,7 +280,7 @@ const PC=["#c0392b","#2874a6","#1e8449","#b7950b"];
 
 /* Renders a copy segment array: a string is text, {em} and {strong} become elements. Called as a function so the runs stay plain children. */
 function rich(segs){return segs.map((g,i)=>typeof g==="string"?g:g.em!==undefined?<em key={i}>{g.em}</em>:<strong key={i}>{g.strong}</strong>);}
-const COLORED=["stillTrapped","freed","jump","move"];
+const COLORED=["stillTrapped","freed","jump","move","bonus"];
 
 export default function App(){
   const pts=useMemo(()=>interpPath(WAYPOINTS,134),[]);

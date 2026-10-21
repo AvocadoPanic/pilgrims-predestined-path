@@ -195,6 +195,7 @@ function sampleEvents() {
     Object.entries(DOT_IDX).forEach(([at, color]) => ev.push({ type: 'trap', player, at: Number(at), color }));
     SPECIAL_AT.forEach((at) => ev.push({ type: 'land', player, at }));
     ev.push({ type: 'wayside', player, at: 5 }, { type: 'rest', player, at: 5 });
+    ev.push({ type: 'bonus', player, from: 62, to: 64, steps: 2 }, { type: 'bonus', player, from: 131, to: 132, steps: 1 });
   });
   return ev;
 }
@@ -212,6 +213,10 @@ const FUNCTION_SAMPLES = {
   landMsg: (f) => PLAYER_NAMES.map((n) => f(n, 5)),
   landLog: (f) => PLAYER_NAMES.map((n) => f(n)),
   restMsg: (f) => PLAYER_NAMES.map((n) => f(n)),
+  bonusNote: (f) => [f(1, 64), f(2, 64)],
+  shortcutBonus: (f) => [f(60, 2, 64), f(97, 1, 99)],
+  bonusMsg: (f) => PLAYER_NAMES.flatMap((n) => [f(n, 1), f(n, 2)]),
+  bonusLog: (f) => PLAYER_NAMES.flatMap((n) => [f(n, 2, 64), f(n, 1, 132)]),
 };
 
 // Every string reachable from a copy export. Functions are called with sample arguments; a function with
@@ -543,7 +548,11 @@ describe('the wayside narration (D-05 to D-07)', () => {
 
 describe('QUIZ_UI holds the UI-SPEC wording', () => {
   it('is exactly the Copywriting Contract strings', () => {
-    expect(QUIZ_UI).toEqual({
+    const { bonusNote, shortcutBonus, bonusMsg, bonusLog, noRoom, trappedCorrect, ...labels } = QUIZ_UI;
+    expect([typeof bonusNote, typeof shortcutBonus, typeof bonusMsg, typeof bonusLog]).toEqual(['function', 'function', 'function', 'function']);
+    expect(noRoom).toBe('The road ahead is too short for a bonus.');
+    expect(trappedCorrect).toBe('No bonus from here, but well answered.');
+    expect(labels).toEqual({
       switchLabel: 'Quiz mode',
       on: 'On',
       off: 'Off',
@@ -569,7 +578,8 @@ describe('QUIZ_UI holds the UI-SPEC wording', () => {
 
   it('is strings only, with no exclamation mark, em-dash, en-dash or curly quote', () => {
     const strings = quizUiStrings();
-    expect(strings).toHaveLength(18);
+    // 18 labels, noRoom and trappedCorrect, then the sampled bonus lines: 2 notes, 2 shortcut notes, 8 messages, 8 journal lines.
+    expect(strings).toHaveLength(18 + 2 + 2 + 2 + 8 + 8);
     strings.forEach((s) => expect(typeof s).toBe('string'));
     expect(strings.filter((s) => /[—–‘’“”!]/.test(s))).toEqual([]);
   });
@@ -583,6 +593,38 @@ describe('QUIZ_UI holds the UI-SPEC wording', () => {
   it('is part of what the copy-wide scan reads', () => {
     expect(flattenCopy()).toContain(QUIZ_UI.prompt);
     expect(flattenCopy()).toContain(QUIZ_UI.trapped[98]);
+  });
+});
+
+describe('the bonus wording (QUIZ-04, D-13 to D-16)', () => {
+  it('names the move before Continue: 2 spaces, 1 space, and a shortcut then spaces', () => {
+    expect(QUIZ_UI.bonusNote(2, 64)).toBe('Continue, and your pilgrim moves ahead 2 spaces, to space 64.');
+    expect(QUIZ_UI.bonusNote(1, 132)).toBe('Continue, and your pilgrim moves ahead 1 space, to space 132.');
+    expect(QUIZ_UI.shortcutBonus(60, 2, 64)).toBe('Continue, and your pilgrim takes the shortcut to space 60, then moves ahead 2 spaces, to space 64.');
+    expect(QUIZ_UI.shortcutBonus(97, 1, 99)).toBe('Continue, and your pilgrim takes the shortcut to space 97, then moves ahead 1 space, to space 99.');
+  });
+
+  it('writes the turn message and the journal line with the singular and plural to match', () => {
+    expect(QUIZ_UI.bonusMsg('Hopeful', 2)).toBe('Hopeful moves ahead 2 spaces.');
+    expect(QUIZ_UI.bonusMsg('Hopeful', 1)).toBe('Hopeful moves ahead 1 space.');
+    expect(QUIZ_UI.bonusLog('Hopeful', 2, 64)).toBe('Hopeful: right answer, +2 to #64');
+    expect(QUIZ_UI.bonusLog('Hopeful', 1, 132)).toBe('Hopeful: right answer, +1 to #132');
+  });
+
+  it('narrates a bonus event as the message and a journal line of type bonus', () => {
+    PLAYER_NAMES.forEach((name, player) => {
+      expect(narrate({ type: 'bonus', player, from: 62, to: 64, steps: 2 }, PLAYER_NAMES)).toEqual({
+        msg: QUIZ_UI.bonusMsg(name, 2),
+        log: { text: QUIZ_UI.bonusLog(name, 2, 64), type: 'bonus' },
+      });
+    });
+  });
+
+  it('describes the bonus only as steps on the road, never as merit or a sign of grace', () => {
+    const lines = [QUIZ_UI.bonusNote(2, 64), QUIZ_UI.bonusNote(1, 64), QUIZ_UI.noRoom, QUIZ_UI.shortcutBonus(60, 2, 64), QUIZ_UI.trappedCorrect, ...PLAYER_NAMES.flatMap((n) => [QUIZ_UI.bonusMsg(n, 2), QUIZ_UI.bonusLog(n, 2, 64)])];
+    expect(lines.filter((s) => /\b(earn|earned|deserve|deserved|bless|blessed|favou?red?|chosen|reward|merit)\b/i.test(s))).toEqual([]);
+    expect(lines.filter((s) => STATUS_WORDS.test(s))).toEqual([]);
+    expect(offenders(lines)).toEqual([]);
   });
 });
 

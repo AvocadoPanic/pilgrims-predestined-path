@@ -96,6 +96,8 @@ export function narrate(e, names) {
       return { msg: WAYSIDE.landMsg(n, e.at), log: { text: WAYSIDE.landLog(n), type: 'wayside' } };
     case 'rest':
       return { msg: WAYSIDE.restMsg(n), log: { text: WAYSIDE.restLog, type: 'system' } };
+    case 'bonus':
+      return { msg: QUIZ_UI.bonusMsg(n, e.steps), log: { text: QUIZ_UI.bonusLog(n, e.steps, e.to), type: 'bonus' } };
     case 'reshuffle':
       return { msg: null, log: { text: '⸭ Deck reshuffled. ⸭', type: 'system' } };
     case 'turn':
@@ -202,6 +204,14 @@ export const QUIZ_UI = {
   correct: 'Correct answer',
   yourPick: 'Your pick',
   notReformed: 'Not the Reformed answer',
+  // The bonus (QUIZ-04, D-13 to D-16): a game reward for a right answer, told only as steps on the road. The card
+  // footer shows the note before Continue; the journal gets bonusLog after it.
+  bonusNote: (steps, to) => (steps === 1 ? `Continue, and your pilgrim moves ahead 1 space, to space ${to}.` : `Continue, and your pilgrim moves ahead ${steps} spaces, to space ${to}.`),
+  noRoom: 'The road ahead is too short for a bonus.',
+  shortcutBonus: (hop, steps, to) => `Continue, and your pilgrim takes the shortcut to space ${hop}, then moves ahead ${steps} ${steps === 1 ? 'space' : 'spaces'}, to space ${to}.`,
+  trappedCorrect: 'No bonus from here, but well answered.',
+  bonusMsg: (name, steps) => `${name} moves ahead ${steps} ${steps === 1 ? 'space' : 'spaces'}.`,
+  bonusLog: (name, steps, to) => `${name}: right answer, +${steps} to #${to}`,
 };
 
 // End screen. `lines` render one under the other.

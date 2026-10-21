@@ -37,6 +37,25 @@ export function buildSpaces() {
 
 export const SPACES = buildSpaces();
 
+// The Quiz mode bonus (QUIZ-04): a right answer moves the pilgrim up to this many plain spaces.
+export const QUIZ_BONUS_STEPS = 2;
+
+// The bonus walk (D-13, D-15). From `from`, count up to `steps` plain spaces ahead: type 'normal' with no question
+// marker. Traps, shortcuts, named spaces, landmarks and question spaces are skipped without being counted, and the
+// walk never reaches FINAL_IDX, so the bonus can never win a game or land on anything that opens a card. Returns the
+// last counted space (or `from` when none was found) and how many were counted.
+export function bonusWalk(from, steps = QUIZ_BONUS_STEPS) {
+  let to = from;
+  let counted = 0;
+  for (let i = from + 1; i < FINAL_IDX && counted < steps; i++) {
+    if (SPACES[i].type === 'normal' && !SPACES[i].question) {
+      to = i;
+      counted++;
+    }
+  }
+  return { to, steps: counted };
+}
+
 // The next space after pos with the given color, skipping `skip` matches. When no space of that
 // color is left ahead the answer is the final space (D-02, kept on purpose).
 export function findNext(pos, color, skip) {

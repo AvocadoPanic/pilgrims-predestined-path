@@ -9,7 +9,7 @@ vi.mock('./pwa/store.js', async () => (await import('./test-utils/hookHarness.js
 
 import App from './App.jsx';
 import QuestionMarker from './QuestionMarker.jsx';
-import { WAYSIDE, QUIZ_UI } from './content/copy.js';
+import { WAYSIDE, QUIZ_UI, PLAYER_NAMES } from './content/copy.js';
 import { QUESTION_IDX, SPACES } from './game/board.js';
 
 // Flow tests for the seed link UI. The real seeded engine deals the decks (no shuffle mock), and the
@@ -443,4 +443,34 @@ describe('Quiz mode on the card (QUIZ-01, QUIZ-02)', () => {
     const played = playToEnd(render(App));
     expect(has(played.tree, 'Deck 222227')).toBe(true);
   });
+  it('a right answer on a card with room shows the move, and Continue moves the pilgrim and writes the journal line (QUIZ-04)', () => {
+    let { tree, qc } = untilQuestion(startWith(true));
+    const eligible = (q) => q.quiz === true && q.bonus && q.bonus.trapped === false && q.bonus.steps > 0;
+    // Settle every card without answering until one has room for a bonus; unanswered cards earn nothing.
+    for (let n = 0; qc && !eligible(qc.props.question); n++) {
+      expect(n, 'an eligible card turned up').toBeLessThan(200);
+      continueTurn(qc.props.onContinue, qc.props.onNext);
+      ({ tree, qc } = untilQuestion(render(App)));
+    }
+    expect(qc, 'an eligible quiz card opened').toBeTruthy();
+    const q = qc.props.question;
+    const { bonus } = q;
+    expect([1, 2]).toContain(bonus.steps);
+    const before = textRuns(tree).filter((r) => /^#[0-9]+$/.test(r));
+    qc.props.onAnswer(q.order.indexOf(0));
+    const answered = questionCard(render(App));
+    expect(answered.props.question.result).toBe('correct');
+    expect(answered.props.question.bonus).toEqual(bonus);
+    continueTurn(answered.props.onContinue, answered.props.onNext);
+    const end = render(App);
+    // exactly one pilgrim has the bonus line, and that pilgrim's chip shows the space the preview named
+    const names = PLAYER_NAMES.slice(0, 2).filter((name) => textRuns(end).includes(QUIZ_UI.bonusLog(name, bonus.steps, bonus.to)));
+    expect(names).toHaveLength(1);
+    const chips = findAll(end, (e) => e.type === 'div' && textRuns(e).includes(names[0]) && textRuns(e).some((r) => /^#[0-9]+$/.test(r)));
+    const chip = chips.sort((a, b) => textRuns(a).length - textRuns(b).length)[0];
+    expect(textRuns(chip)).toContain('#' + bonus.to);
+    expect(textRuns(chip)).not.toContain('#' + q.at);
+    expect(before.length).toBeGreaterThan(0);
+  });
+
 });

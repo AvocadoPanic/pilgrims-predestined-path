@@ -2,7 +2,7 @@
 // from the seed in the START action and every reshuffle continues the same seeded stream (ENG-02).
 // The reducer never mutates its input, so React StrictMode can call it twice safely.
 import { shuffle, saltedShuffle } from './rng.js';
-import { COLORS, NAMED_IDX, SPACES, FINAL_IDX, findNext } from './board.js';
+import { COLORS, NAMED_IDX, SPACES, FINAL_IDX, findNext, bonusWalk } from './board.js';
 
 const MAX_SEED = 4294967295;
 // ASCII "POOL". The core part of the question pool uses this salt and the rest uses SALT_POOL + 1; neither
@@ -62,13 +62,25 @@ function start(state, action) {
   };
 }
 
+// The bonus a right answer would earn, worked out once when the card opens so the view only reads it and CONTINUE
+// applies the same walk (D-13, RESEARCH Pitfall 6). Null when the card has no quiz. On a trap it is a record of why
+// there is none (D-10); otherwise it walks from the shortcut destination when the card hops, else from where the pilgrim
+// stands (D-14).
+function bonusPreview(at, to, trapped) {
+  if (trapped) return { trapped: true, hop: null, steps: 0, to: at };
+  const hop = typeof to === 'number' ? to : null;
+  const w = bonusWalk(hop === null ? at : hop);
+  return { trapped: false, hop, steps: w.steps, to: w.to };
+}
+
 // The record of the card a landing opens. A quiz card (Quiz mode on, first landing) stores its seeded option order
 // here so the view never shuffles (D-09); pick and result start empty and ANSWER fills them once.
 function cardRecord(state, { at, kind, pid, again, to, trapped }) {
   const qn = state.qn + 1;
   const quiz = state.quiz === true && !again;
   const order = quiz ? saltedShuffle([0, 1, 2], state.seed, (SALT_OPTIONS + qn) >>> 0) : null;
-  return { qn, at, kind, pid, again, to, quiz, order, pick: null, result: null, trapped };
+  const bonus = quiz ? bonusPreview(at, to, trapped) : null;
+  return { qn, at, kind, pid, again, to, quiz, order, pick: null, result: null, trapped, bonus };
 }
 
 function draw(state) {
@@ -143,14 +155,31 @@ function draw(state) {
   return done({ players: placed(state.players, to), asked, ...(special ? { qn: state.qn + 1, ts: 'question', question: cardRecord(state, { at: to, kind: 'fixed', pid: null, again, to: null, trapped: false }) } : { ts: 'next' }) });
 }
 
-// Closes the open card: makes the shortcut hop if the card sat on a shortcut space, then waits for NEXT.
+// Closes the open card, then waits for NEXT. One exit for every card (D-13): the shortcut hop first when the card sat
+// on a shortcut space, then the Quiz mode bonus (QUIZ-04) walked from wherever the pilgrim now stands. The bonus needs a
+// right answer on a first landing off the traps (D-10, D-16); it moves at most 2 plain spaces and never reaches 133.
 function continueQuestion(state) {
   if (state.phase !== 'play' || state.ts !== 'question' || !state.question) return state;
-  const { at, to } = state.question;
-  if (typeof to !== 'number') return { ...state, ts: 'next', question: null };
+  const q = state.question;
   const who = state.cur;
-  const players = state.players.map((p, i) => (i === who ? { ...p, position: to } : p));
-  return { ...state, players, ts: 'next', question: null, events: [...state.events, { type: 'shortcut', player: who, at, to }] };
+  let players = state.players;
+  const events = [...state.events];
+  const move = (pos) => {
+    players = players.map((p, i) => (i === who ? { ...p, position: pos } : p));
+  };
+  if (typeof q.to === 'number') {
+    move(q.to);
+    events.push({ type: 'shortcut', player: who, at: q.at, to: q.to });
+  }
+  if (q.quiz === true && q.result === 'correct' && !q.trapped && !q.again) {
+    const from = players[who].position;
+    const w = bonusWalk(from);
+    if (w.steps > 0) {
+      move(w.to);
+      events.push({ type: 'bonus', player: who, from, to: w.to, steps: w.steps });
+    }
+  }
+  return { ...state, players, ts: 'next', question: null, events };
 }
 
 // Records the pilgrim's pick once, only while a quiz card is open. The result is 'pass' for a pass, 'correct' when the
