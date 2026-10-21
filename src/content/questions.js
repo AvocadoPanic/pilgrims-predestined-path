@@ -344,6 +344,11 @@ export const CITES = {
   'dort-I.6-left': { src: 'dort', loc: 'I.6', quote: 'leaves the non-elect in his just judgment to their own wickedness and obduracy' },
   'wcf-3.7-sin': { src: 'wcf', loc: '3.7', quote: 'to pass by, and to ordain them to dishonor and wrath for their sin' },
   'bsb-romans-9-22': { src: 'bsb', loc: 'Romans 9:22' },
+  'bsb-romans-9-22-verse': {
+    src: 'bsb',
+    loc: 'Romans 9:22',
+    quote: 'What if God, intending to show His wrath and make His power known, bore with great patience the vessels of His wrath, prepared for destruction?',
+  },
   'bsb-romans-9-23': {
     src: 'bsb',
     loc: 'Romans 9:23',
@@ -560,6 +565,13 @@ export const CITES = {
   'bsb-1-john-1-9': { src: 'bsb', loc: '1 John 1:9' },
   'bsb-romans-7-19': { src: 'bsb', loc: 'Romans 7:19' },
   'dort-I.1': { src: 'dort', loc: 'I.1' },
+  'wcf-3.3': { src: 'wcf', loc: '3.3' },
+  'wcf-3.7-ground': { src: 'wcf', loc: '3.7', quote: 'for their sin, to the praise of his glorious justice' },
+  'dort-I.15-sins': { src: 'dort', loc: 'I.15', quote: 'not only on account of their unbelief, but also for all their other sins' },
+  'dort-III/IV.8': { src: 'dort', loc: 'III/IV.8' },
+  'dort-III/IV.8-promises': { src: 'dort', loc: 'III/IV.8', quote: 'seriously promises eternal life and rest to as many as shall come to him, and believe on him' },
+  'wcf-7.3-ordained': { src: 'wcf', loc: '7.3', quote: 'to give unto all those that are ordained unto life his Holy Spirit, to make them willing and able to believe' },
+  'bsb-1-timothy-2-4': { src: 'bsb', loc: '1 Timothy 2:4', quote: 'who wants everyone to be saved and to come to the knowledge of the truth.' },
   'wcf-6.1-permit': { src: 'wcf', loc: '6.1', quote: 'according to his wise and holy counsel, to permit, having purposed to order it to his own glory' },
   'dort-I.2-son': { src: 'dort', loc: 'I.2', quote: 'in this the love of God was manifested, that he sent his only-begotten Son into the world' },
   'bsb-romans-11-33': {
@@ -3509,6 +3521,151 @@ export const POOL = [
             'The Confession says God was pleased to permit it, having purposed to order it to his own glory ',
             { cite: 'wcf-6.1' },
             '. So it did not catch him off guard.',
+          ],
+        },
+      ],
+    },
+  },
+  {
+    id: 'pool.hell-for-no-reason',
+    voice: 'plain',
+    tone: 'warm',
+    question: 'Does God send people to hell for no reason?',
+    quip: 'A hard question deserves a careful answer. The confessions name a reason for judgment, and the reason is sin.',
+    answer:
+      'No. Those who are passed by are judged for their sin, not for no reason, and the promise of the gospel is that everyone who believes in Christ has everlasting life. If this frightens you, talk with someone you trust, such as a parent or a pastor.',
+    deeper: {
+      body: [
+        [
+          'The Canons of Dort start from what is true of everyone. All have sinned in Adam, lie under the curse, and are liable to eternal death ',
+          { cite: 'dort-I.1' },
+          '. The Canons call the difference between people profound, merciful and righteous at the same time, and they say that all are equally involved in ruin ',
+          { cite: 'dort-I.6' },
+          '.',
+        ],
+        [
+          "The Westminster Confession says that, for the manifestation of God's glory, some are foreordained to everlasting death ",
+          { cite: 'wcf-3.3' },
+          '. Of the rest of mankind it says God was pleased to pass them by and to ordain them to dishonor and wrath, and it names the ground in the same clause: ',
+          { quote: 'wcf-3.7-ground' },
+          '.',
+        ],
+        [
+          'The Canons say the same about those who are passed by. God decreed to leave them in the common misery into which they have willfully plunged themselves, and at last to condemn and punish them forever, ',
+          { quote: 'dort-I.15-sins' },
+          '. They add that this decree by no means makes God the author of sin, and that it shows him to be a righteous judge ',
+          { cite: 'dort-I.15' },
+          '.',
+        ],
+        [
+          'The Canons do not leave the matter there. The promise of the gospel is that everyone who believes in Christ crucified will not perish but have everlasting life, and it is to be declared to all persons without distinction ',
+          { cite: 'dort-II.5' },
+          '.',
+        ],
+        [
+          'Paul writes about this in Romans. In the verse shown below he asks what if God bore with great patience those he calls the vessels of his wrath. The next verse speaks of the vessels of his mercy, and of the riches of his glory made known to them ',
+          { cite: 'bsb-romans-9-23' },
+          '.',
+        ],
+        [
+          'Jesus says that the one who comes to him he will never drive away ',
+          { cite: 'bsb-john-6-37' },
+          '. If this teaching weighs on you, bring that worry to him, and to someone you trust, such as a parent or a pastor.',
+        ],
+      ],
+      verse: 'bsb-romans-9-22-verse',
+      discuss: 'Is there a hard teaching that worries you? Who could you talk it over with?',
+    },
+    compare: null,
+    exceptions: {},
+    quiz: {
+      options: [
+        { text: 'No. God judges people for their sin, and the gospel promises life to everyone who believes in Christ.' },
+        {
+          text: 'Yes. God picks some people to be lost for no reason at all.',
+          kind: 'error',
+          label: 'No reason',
+          note: [
+            'The Canons name a reason. Those who are passed by are condemned ',
+            { quote: 'dort-I.15-sins' },
+            '.',
+          ],
+        },
+        {
+          text: 'No. Nobody is really guilty, so there is nothing for God to judge.',
+          kind: 'error',
+          label: 'Nobody is guilty',
+          note: [
+            'The Canons say all have sinned in Adam and lie under the curse ',
+            { cite: 'dort-I.1' },
+            '. Sin is real, which is why the gospel is such good news.',
+          ],
+        },
+      ],
+    },
+  },
+  {
+    id: 'pool.want-all-saved',
+    voice: 'plain',
+    tone: 'warm',
+    question: "Doesn't God want everyone to be saved?",
+    quip: 'The invitation is meant. The Canons say God calls everyone who hears the gospel earnestly and truly.',
+    answer:
+      'The Bible says God wants everyone to be saved, and the Canons say his call to all is sincere, with life promised to all who come to Christ. The Confession adds that God gives his Spirit to those he has ordained to life. If you worry about someone you love, talk with someone you trust, such as a parent or a pastor.',
+    deeper: {
+      body: [
+        [
+          'The First Letter to Timothy says that God wants everyone to be saved and to come to the knowledge of the truth ',
+          { cite: 'bsb-1-timothy-2-4' },
+          '. The verse is shown below.',
+        ],
+        [
+          'The Canons of Dort say that the call is meant. God has most earnestly and truly declared in his Word what is acceptable to him, which is that all who are called should accept the invitation ',
+          { cite: 'dort-III/IV.8' },
+          '. They add that he ',
+          { quote: 'dort-III/IV.8-promises' },
+          '.',
+        ],
+        [
+          'The Westminster Confession says that in the covenant of grace God freely offered sinners life and salvation by Jesus Christ ',
+          { cite: 'wcf-7.3' },
+          '. In the same section it says he promises ',
+          { quote: 'wcf-7.3-ordained' },
+          '.',
+        ],
+        [
+          "These texts keep two things side by side. The call is for everyone who hears, and making people willing is God's work in those he has ordained to life. Neither section explains how the two fit together.",
+        ],
+        [
+          'If this question comes from worry about someone you love, you are not alone in asking it. Talk it over with someone you trust, such as a parent or a pastor.',
+        ],
+      ],
+      verse: 'bsb-1-timothy-2-4',
+      discuss: 'Is there someone you wish could hear the good news? What is one kind thing you could do or pray for them?',
+    },
+    compare: null,
+    exceptions: {},
+    quiz: {
+      options: [
+        { text: 'His call to all is sincere, and he gives his Spirit to those he has ordained to life.' },
+        {
+          text: 'No. God invites everyone, but he does not really mean it for the ones he did not choose.',
+          kind: 'error',
+          label: 'Empty invitation',
+          note: [
+            'The Canons say the call is meant. God has most earnestly and truly declared what he asks of everyone called, and he ',
+            { quote: 'dort-III/IV.8-promises' },
+            '.',
+          ],
+        },
+        {
+          text: 'Yes. God wants everyone saved, so in the end everyone will be.',
+          kind: 'error',
+          label: 'Everyone will be saved',
+          note: [
+            'The texts promise life to those who believe. The Canons say the promise is that whoever believes in Christ crucified will have everlasting life ',
+            { cite: 'dort-II.5' },
+            ', which is why the call goes out to all.',
           ],
         },
       ],
