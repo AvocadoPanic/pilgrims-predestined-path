@@ -453,6 +453,17 @@ export const CITES = {
   'dort-I.11-annulled': { src: 'dort', loc: 'I.11', quote: 'can neither be interrupted nor changed, recalled nor annulled' },
   'bsb-luke-14-22': { src: 'bsb', loc: 'Luke 14:22', quote: "'Sir,' the servant replied, 'what you ordered has been done, and there is still room.'" },
   'bsb-luke-14-23': { src: 'bsb', loc: 'Luke 14:23' },
+  // Wayside question P09, what hyper-Calvinism is and whether it is the same thing (comfort card one). WCF 7.3 and Dort
+  // II.5, III/IV.8 and III/IV.9 are the sources; the verse block is Isaiah 55:1. WCF 7.3 and Dort II.5 are also on the
+  // share-the-gospel card, whose verse is Acts 16:31 and which quotes other words of both. The label itself is defined in
+  // the card's own words: no confession uses it.
+  'dort-III/IV.8-called': { src: 'dort', loc: 'III/IV.8', quote: 'unfeignedly called' },
+  'dort-III/IV.9': { src: 'dort', loc: 'III/IV.9' },
+  'bsb-isaiah-55-1': {
+    src: 'bsb',
+    loc: 'Isaiah 55:1',
+    quote: '"Come, all you who are thirsty, come to the waters; and you without money, come, buy, and eat! Come, buy wine and milk without money and without cost!',
+  },
 };
 
 // The text shown for one citation, for example "WCF 5.3" or "Acts 27:31 (BSB)". Never typed by hand on a card.
@@ -2703,6 +2714,76 @@ export const POOL = [
             '. The Canons say the election made by him ',
             { quote: 'dort-I.11-annulled' },
             '.',
+          ],
+        },
+      ],
+    },
+  },
+  {
+    id: 'pool.hyper-calvinism',
+    voice: 'plain',
+    tone: 'wry',
+    question: 'What is hyper-Calvinism, and is it the same thing?',
+    quip: 'Calvinism did not need an extra shot of anything. The Confession says the gospel is freely offered to sinners, and the hyper version leaves that out.',
+    answer:
+      'No. Hyper-Calvinism is a name for views that go beyond the confessions and deny that the gospel is freely offered to everyone. The Reformed confessions say the offer and the call to repent and believe go to all people.',
+    deeper: {
+      body: [
+        [
+          'The name hyper-Calvinism is used for views that go further than the Reformed confessions. Some of them hold that the gospel should not be offered to everyone, or that only people who show signs of being chosen are called to believe. The confessions teach neither.',
+        ],
+        [
+          'The Westminster Confession says that in the covenant of grace God ',
+          { quote: 'wcf-7.3-offered' },
+          '. The offer is not a prize for people who already look chosen. It is made to sinners, and it comes with a call to have faith.',
+        ],
+        [
+          'The Canons of Dort say that the promise of the gospel, together with the command to repent and believe, is to be published to all nations and to all persons without distinction, wherever God sends the gospel ',
+          { cite: 'dort-II.5' },
+          '. A teaching that held the offer back from some people would go against this.',
+        ],
+        [
+          'The Canons also say that the call is sincere. Everyone the gospel calls is ',
+          { quote: 'dort-III/IV.8-called' },
+          '. God has truly and earnestly said in his Word that all who are called should accept the invitation, and he promises eternal life and rest to everyone who comes and believes.',
+        ],
+        [
+          'When people refuse, the Canons put the fault in the right place. It is not the fault of the gospel, of Christ, or of God who calls. It lies with the people who reject the Word ',
+          { cite: 'dort-III/IV.9' },
+          '.',
+        ],
+        [
+          'Isaiah records an open invitation. God calls everyone who is thirsty to come to the waters, whether or not they have money to pay ',
+          { cite: 'bsb-isaiah-55-1' },
+          '. The verse is shown below.',
+        ],
+      ],
+      verse: 'bsb-isaiah-55-1',
+      discuss: 'Think of an invitation you almost did not send because you thought the answer would be no. What happened when you sent it?',
+    },
+    compare: null,
+    exceptions: {},
+    quiz: {
+      options: [
+        { text: 'No. Hyper-Calvinism says the gospel is not offered freely to everyone. The Reformed confessions say it must be.' },
+        {
+          text: 'Yes. It is just another name for Calvinism, so the gospel is not really meant for everyone.',
+          kind: 'error',
+          label: 'Same thing',
+          note: [
+            'Reformed churches have not taught that. The Canons say that the promise of the gospel, with the command to repent and believe, ',
+            { quote: 'dort-II.5-declared' },
+            '.',
+          ],
+        },
+        {
+          text: 'No. It is Calvinism held more strictly, with a stronger doctrine of election.',
+          kind: 'error',
+          label: 'Stricter Calvinism',
+          note: [
+            'The mark of hyper-Calvinism is not a stronger doctrine of election. It is the offer. The Canons say that all who are called by the gospel are ',
+            { quote: 'dort-III/IV.8-called' },
+            ', so the call is sincere.',
           ],
         },
       ],
