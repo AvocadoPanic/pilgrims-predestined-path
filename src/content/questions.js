@@ -559,6 +559,14 @@ export const CITES = {
   'bsb-1-john-1-8': { src: 'bsb', loc: '1 John 1:8', quote: 'If we say we have no sin, we deceive ourselves, and the truth is not in us.' },
   'bsb-1-john-1-9': { src: 'bsb', loc: '1 John 1:9' },
   'bsb-romans-7-19': { src: 'bsb', loc: 'Romans 7:19' },
+  'dort-I.1': { src: 'dort', loc: 'I.1' },
+  'wcf-6.1-permit': { src: 'wcf', loc: '6.1', quote: 'according to his wise and holy counsel, to permit, having purposed to order it to his own glory' },
+  'dort-I.2-son': { src: 'dort', loc: 'I.2', quote: 'in this the love of God was manifested, that he sent his only-begotten Son into the world' },
+  'bsb-romans-11-33': {
+    src: 'bsb',
+    loc: 'Romans 11:33',
+    quote: "O, the depth of the riches of the wisdom and knowledge of God! How unsearchable are His judgments, and untraceable His ways!",
+  },
 };
 
 // The text shown for one citation, for example "WCF 5.3" or "Acts 27:31 (BSB)". Never typed by hand on a card.
@@ -3437,6 +3445,70 @@ export const POOL = [
             '. It stays imperfect in this life ',
             { cite: 'wcf-13.2' },
             ', so a believer who still struggles has not simply failed to try hard enough.',
+          ],
+        },
+      ],
+    },
+  },
+  {
+    id: 'pool.adam-fall',
+    voice: 'plain',
+    tone: 'warm',
+    question: 'Why did God let Adam fall at all?',
+    quip: 'This is one of the oldest questions there is. The Confession answers honestly and does not claim to know more.',
+    answer:
+      'God permitted the fall, and the Confession says he purposed to use it for his own glory. Our first parents sinned, and the sin was theirs; beyond that the Confession gives no reason, so we look to Christ, the Son God sent. If this question troubles you, talk with someone you trust, such as a parent or a pastor.',
+    deeper: {
+      body: [
+        [
+          'The Westminster Confession tells the first sin plainly. Our first parents were tempted by Satan and sinned by eating the forbidden fruit. The Confession adds that this sin God was pleased, ',
+          { quote: 'wcf-6.1-permit' },
+          '. That section gives no further reason.',
+        ],
+        [
+          'The Canons of Dort say what the fall meant for everyone. All have sinned in Adam, lie under the curse, and are liable to eternal death, and God would have done no injustice by leaving them all to perish and handing them over to condemnation for sin ',
+          { cite: 'dort-I.1' },
+          '. But the very next article turns to what God did. It says that ',
+          { quote: 'dort-I.2-son' },
+          ', so that whoever believes in him should not perish but have everlasting life.',
+        ],
+        [
+          "Paul ends a long argument about God's ways by stopping to praise God instead of explaining everything. In the verse shown below he marvels at the depth of God's wisdom and knowledge, and calls his judgments unsearchable and his ways untraceable ",
+          { cite: 'bsb-romans-11-33' },
+          '.',
+        ],
+        [
+          'If this question troubles you, you are not the first to ask it. Take it to God, and take it to someone you trust, such as a parent or a pastor.',
+        ],
+      ],
+      verse: 'bsb-romans-11-33',
+      discuss: 'Is there a question about God you have not been able to answer? Who could you wonder about it with?',
+    },
+    compare: null,
+    exceptions: {},
+    quiz: {
+      options: [
+        { text: 'God permitted it for his own wise and holy purposes, and the sin was still their own.' },
+        {
+          text: 'God made Adam sin, so the fall was really God\'s doing.',
+          kind: 'error',
+          label: 'God did it',
+          note: [
+            'God did not make Adam sin. The Confession says our first parents sinned after Satan tempted them ',
+            { cite: 'wcf-6.1' },
+            ', and that God, who is most holy and righteous, ',
+            { quote: 'wcf-5.4' },
+            '.',
+          ],
+        },
+        {
+          text: 'The fall took God by surprise, and he could not have stopped it.',
+          kind: 'error',
+          label: 'Caught off guard',
+          note: [
+            'The Confession says God was pleased to permit it, having purposed to order it to his own glory ',
+            { cite: 'wcf-6.1' },
+            '. So it did not catch him off guard.',
           ],
         },
       ],
