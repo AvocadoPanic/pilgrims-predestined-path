@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 05
 current_phase_name: A Question Every Third Draw
 status: executing
-stopped_at: Completed 05-06-PLAN.md
-last_updated: "2026-10-21T00:02:48.998Z"
+stopped_at: Completed 05-08-PLAN.md
+last_updated: "2026-10-21T00:31:29.729Z"
 last_activity: 2026-10-20
 last_activity_desc: Phase 05 execution started
-state_head: 8d2e888657041ef00b504089cf607aef423a08a3
+state_head: a5eea75ab6d1c1331940d5b559b9d474d12debd1
 progress:
   total_phases: 7
   completed_phases: 3
   total_plans: 63
-  completed_plans: 43
+  completed_plans: 44
   percent: 43
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-10-19)
 ## Current Position
 
 Phase: 05 (A Question Every Third Draw) — EXECUTING
-Plan: 8 of 27
+Plan: 9 of 27
 Status: Ready to execute
 Last activity: 2026-10-20 — Phase 05 execution started
 
@@ -103,6 +103,7 @@ Progress: [████░░░░░░] 43%
 | Phase 05 P03 | 7 min | 2 tasks | 3 files |
 | Phase 05 P04 | 29 min | 3 tasks | 6 files |
 | Phase 05 P06 | 13 min | 2 tasks | 4 files |
+| Phase 05 P08 | 23 min | 2 tasks | 10 files |
 
 ## Accumulated Context
 
@@ -182,6 +183,7 @@ Recent decisions affecting current work:
 - [Phase 05]: 05-04: tone, fairness and voice rules take the pool as the first array argument after questions; compare, quote count, retired phrase take (questions, cites, pool)
 - [Phase 05]: P01 leaves Acts 27 to the providence card (approved line-up overlap); its Scripture is Philippians 2:12 (reference) and 2:13 (verse block) — Row 1 of the approved line-up says Acts 27 stays with 103; keeps the fatalism card's Go deeper distinct
 - [Phase 05]: Verify and pool test fixtures read the real POOL beside the clone, and empty-input controls empty the pool too — Once POOL has a card, a context built from pool: [clone] orphans the cites only the shipped card uses
+- [Phase 05]: 05-08: the bonus preview is stored on the question record when the card opens and CONTINUE recomputes the same walk from the pilgrim's current position; a seeded property test (300 always-right games per pilgrim count) proves they agree, and the quiz-on rate holds 0.326, 0.336, 0.337
 
 ### Pending Todos
 
@@ -205,6 +207,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-10-21T00:02:41.042Z
-Stopped at: Completed 05-06-PLAN.md
+Last session: 2026-10-21T00:31:19.745Z
+Stopped at: Completed 05-08-PLAN.md
 Resume file: None
