@@ -10,7 +10,7 @@ requires:
     provides: the tulip batch approved with no edits (plans 05-15 to 05-17) and the approved voice for cards, options and notes
 provides:
   - POOL[13] to POOL[17] (pool.hyper-calvinism, pool.sin-freely, pool.who-else-is-elect, pool.arrogant-calvinists, pool.depressing), comfort sub-batch a, each with every Phase 4 layer and a three-option quiz
-  - 27 new CITES records and the sections newly pinned for them (dort III/IV.8, I.13, V.12, V.13; bsb Isaiah 55:1, Romans 6:1, 6:2, 8:38, 8:39, 14:4, Matthew 7:21, 1 Corinthians 4:7)
+  - 19 new CITES records and the sections newly pinned for them (dort III/IV.8, I.13, V.12, V.13; bsb Isaiah 55:1, Romans 6:1, 6:2, 8:38, 8:39, 14:4, Matthew 7:21, 1 Corinthians 4:7)
   - POOL_IDS in src/content/pool.test.js extended to eighteen ids
 affects: [05-19, 05-20, 05-27]
 
