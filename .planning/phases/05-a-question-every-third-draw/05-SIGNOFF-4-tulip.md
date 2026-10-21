@@ -1258,4 +1258,31 @@ To see the pick and reveal views printed above, switch "Quiz mode" On on the set
 
 ## Your reply
 
-Status: awaiting sign-off
+Date: 2026-10-21. Given at the blocking-human checkpoint of plan 05-17 (Task 1), typed directly by the user in the orchestrator session after being shown all nine tulip cards (question, quip, right answer, both wrong options with their labels), the five Arminian notes, every judgment call from the 05-15 and 05-16 summaries, and Q1 to Q4 with their defaults. The orchestrator also showed the user that the foreseen-faith Arminian note quotes Remonstrance Art. I only through "this his Son Jesus", while the individual-or-church note quotes it through "even to the end", and offered an edit to make them match. The user did not take the edit.
+
+> Approve
+>
+> Defaults stand: Q1 no wording change on any card or option (the offered foreseen-faith quotation edit was not taken); Q2 yes, the error labels are fair names for real errors; Q3 yes, every "Not the Reformed answer" option is a fair statement of the Arminian view; Q4 no card contradicts a TULIP gloss on the setup screen. No readability exceptions. No source file changes. Record in the sheet and SUMMARY that the foreseen-faith partial quotation of Art. I was shown to the user and kept as written.
+
+### Answers to Q1 to Q4
+
+| Question | Answer |
+|---|---|
+| Q1. Wording changes on any card or option | None. The offered foreseen-faith quotation edit was not taken |
+| Q2. The error labels are fair names for real errors | Yes, keep them as they are |
+| Q3. Every "Not the Reformed answer" option is a fair statement of the Arminian view (five: mirror-images, foreseen-faith, died-for-whom, irresistible-grace, individual-or-church) | Yes, keep them as they are |
+| Q4. Any card contradicts a TULIP gloss on the setup screen | No, keep every card as it is |
+
+### Foreseen-faith partial quotation of Art. I
+
+Shown to the user and kept as written. The foreseen-faith Arminian note (Card 3, pool.foreseen-faith) quotes Remonstrance Art. I as "those who, through the grace of the Holy Ghost, shall believe on this his Son Jesus" and stops there. The individual-or-church note (Card 7) quotes the same sentence on to "and shall persevere in this faith and obedience of faith, through this grace, even to the end". The user was offered an edit to make the two quotations end alike and declined it. The quotation matches the pinned Schaff text word for word, as the build already proves.
+
+### Applied edits
+
+None. No source file was changed for this sign-off.
+
+### Exceptions
+
+None. No readability or tone exception was requested or recorded.
+
+Status: approved
