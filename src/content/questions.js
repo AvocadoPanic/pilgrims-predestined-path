@@ -565,6 +565,18 @@ export const CITES = {
   'bsb-1-john-1-9': { src: 'bsb', loc: '1 John 1:9' },
   'bsb-romans-7-19': { src: 'bsb', loc: 'Romans 7:19' },
   'dort-I.1': { src: 'dort', loc: 'I.1' },
+  'dort-I.16': { src: 'dort', loc: 'I.16' },
+  'dort-I.17': { src: 'dort', loc: 'I.17' },
+  'bsb-2-samuel-12-23': {
+    src: 'bsb',
+    loc: '2 Samuel 12:23',
+    quote: 'But now that he is dead, why should I fast? Can I bring him back again? I will go to him, but he will not return to me."',
+  },
+  'dort-I.16-alarmed': { src: 'dort', loc: 'I.16', quote: 'ought not to be alarmed at the mention of reprobation, nor to rank themselves among the reprobate, but diligently to persevere in the use of means' },
+  'inst-III.24.5-eyes': { src: 'inst', loc: 'III.24.5', quote: 'we must turn our eyes to Christ, in whom alone the Father is well pleased' },
+  'bsb-john-6-37-verse': { src: 'bsb', loc: 'John 6:37', quote: 'Everyone the Father gives Me will come to Me, and the one who comes to Me I will never drive away.' },
+  'wcf-10.3-infants': { src: 'wcf', loc: '10.3', quote: 'Elect infants, dying in infancy, are regenerated and saved' },
+  'dort-I.17-doubt': { src: 'dort', loc: 'I.17', quote: 'godly parents have no reason to doubt of the election and salvation of their children whom it pleaseth God to call out of this life in their infancy' },
   'wcf-3.3': { src: 'wcf', loc: '3.3' },
   'wcf-3.7-ground': { src: 'wcf', loc: '3.7', quote: 'for their sin, to the praise of his glorious justice' },
   'dort-I.15-sins': { src: 'dort', loc: 'I.15', quote: 'not only on account of their unbelief, but also for all their other sins' },
@@ -3666,6 +3678,149 @@ export const POOL = [
             'The texts promise life to those who believe. The Canons say the promise is that whoever believes in Christ crucified will have everlasting life ',
             { cite: 'dort-II.5' },
             ', which is why the call goes out to all.',
+          ],
+        },
+      ],
+    },
+  },
+  {
+    id: 'pool.not-elect',
+    voice: 'plain',
+    tone: 'warm',
+    question: "What if I'm not elect?",
+    quip: 'If you are asking this, the Canons have a word for you: do not be alarmed, and do not count yourself out.',
+    answer:
+      'The Canons of Dort tell anxious people not to be alarmed and not to count themselves out, but to keep using the ways God has given and to wait humbly for more grace. Look to Christ, who says he will never drive away the one who comes to him. If this worry feels heavy, talk with someone you trust, such as a parent or a pastor.',
+    deeper: {
+      body: [
+        [
+          'The Canons of Dort speak straight to this worry. They say that people who do not yet experience a lively faith in Christ, an assured confidence of soul, or peace of conscience, and who still keep using the means God has appointed to work these graces in us, ',
+          { quote: 'dort-I.16-alarmed' },
+          '. They add that such people are to wait, with ardent desires, devoutly and humbly, for a season of richer grace.',
+        ],
+        [
+          'The Canons go further for people who seriously desire to be turned to God, to please him only, and to be delivered from the body of death, yet cannot reach the measure of holiness and faith they long for. They say a merciful God has promised that he will not quench the smoking flax or break the bruised reed ',
+          { cite: 'dort-I.16' },
+          '. The same article does say that the teaching is justly terrible to people who, regardless of God and of the Saviour Jesus Christ, have given themselves wholly to the cares of the world, and are not seriously converted to God. That warning is for people who give God no thought, and the article tells the anxious not to count themselves among them.',
+        ],
+        [
+          "Calvin points the same way. He says that when we seek the Father's mercy and favor, ",
+          { quote: 'inst-III.24.5-eyes' },
+          '. He adds that if we are chosen in Christ, we cannot find the certainty of our election in ourselves ',
+          { cite: 'inst-III.24.5' },
+          '.',
+        ],
+        [
+          'The Westminster Confession says this teaching is to be handled with special prudence and care. It says that it should give people reason for humility, diligence and abundant consolation, if they sincerely obey the gospel ',
+          { cite: 'wcf-3.8' },
+          '.',
+        ],
+        [
+          'Jesus says in the verse shown below that everyone the Father gives him will come to him, and that the one who comes to him he will never drive away ',
+          { cite: 'bsb-john-6-37-verse' },
+          '. The promise is to the one who comes.',
+        ],
+        [
+          'If this worry feels heavy, you do not have to carry it alone. Talk with someone you trust, such as a parent or a pastor.',
+        ],
+      ],
+      verse: 'bsb-john-6-37-verse',
+      discuss: 'What is a worry about God that you have been carrying? Who could you tell, and what would you want them to know?',
+    },
+    compare: null,
+    exceptions: {},
+    quiz: {
+      options: [
+        { text: 'Do not count yourself out. Look to Christ, who will never drive away the one who comes to him.' },
+        {
+          text: 'If you worry about it, that is a sign you are not chosen.',
+          kind: 'error',
+          label: 'Worry is a sign',
+          note: [
+            'The Canons say the opposite. Someone who does not yet feel a lively faith, and keeps using the ways God has given, ought not to count themselves out ',
+            { cite: 'dort-I.16' },
+            '. They add that a serious desire to be turned to God is no reason to be terrified.',
+          ],
+        },
+        {
+          text: 'Give up trying, since if you are not chosen nothing you do matters.',
+          kind: 'error',
+          label: 'Give up',
+          note: [
+            'The Canons tell such people to keep using the means God gave and to wait for richer grace ',
+            { cite: 'dort-I.16' },
+            '. The Confession says the teaching should lead to humility and diligence ',
+            { cite: 'wcf-3.8' },
+            '.',
+          ],
+        },
+      ],
+    },
+  },
+  {
+    id: 'pool.babies-who-die',
+    voice: 'plain',
+    tone: 'warm',
+    question: 'What happens to babies who die?',
+    quip: 'This question comes from grief. The confessions answer it briefly, and we will be careful not to say more than they do.',
+    answer:
+      'The Confession says infants chosen by God who die in infancy are saved by Christ, and the Canons say godly parents have no reason to doubt for their children. They say no more than that, so we do not guess. If you are grieving, talk with someone you trust, such as a parent or a pastor.',
+    deeper: {
+      body: [
+        [
+          'The Westminster Confession speaks of infants in one sentence. It says: ',
+          { quote: 'wcf-10.3-infants' },
+          ' by Christ through the Spirit, who works when, where and how he pleases ',
+          { cite: 'wcf-10.3' },
+          '. It says no more about infants than that.',
+        ],
+        [
+          'The Canons of Dort speak to parents. They say we are to judge the will of God from his Word, and that the Word testifies that the children of believers are holy, not by nature but by the covenant of grace, in which they are included together with their parents. So, they say, ',
+          { quote: 'dort-I.17-doubt' },
+          '.',
+        ],
+        [
+          'These two sections are careful. The Confession speaks of infants chosen by God, and the Canons speak of the children of believers. Neither says more than that about other infants, and this card says no more either.',
+        ],
+        [
+          'The verse shown below comes from a grieving father. After his child died, David said that he would go to the child, though the child would not return to him ',
+          { cite: 'bsb-2-samuel-12-23' },
+          ". They are a father's words in sorrow, and they are in the Bible for us to read.",
+        ],
+        [
+          'Grief like this is heavy. If you are carrying it, you do not have to carry it alone. Talk with someone you trust, such as a parent or a pastor.',
+        ],
+      ],
+      verse: 'bsb-2-samuel-12-23',
+      discuss: 'Who has been kind to you when you were sad? What did they do or say that helped?',
+    },
+    compare: null,
+    exceptions: {},
+    quiz: {
+      options: [
+        { text: 'Chosen infants who die are saved by Christ, and godly parents have no reason to doubt for their children.' },
+        {
+          text: 'The confessions say nothing at all about babies, so there is nothing to hope for.',
+          kind: 'error',
+          label: 'Nothing is said',
+          note: [
+            'The Confession says infants chosen by God who die in infancy are saved by Christ ',
+            { cite: 'wcf-10.3' },
+            '. The Canons say godly parents have no reason to doubt for their children ',
+            { cite: 'dort-I.17' },
+            '.',
+          ],
+        },
+        {
+          text: 'Every baby who dies is saved, and the confessions say so.',
+          kind: 'error',
+          label: 'More than they say',
+          note: [
+            'The Confession speaks of infants chosen by God ',
+            { cite: 'wcf-10.3' },
+            ', and the Canons speak of the children of believers ',
+            { cite: 'dort-I.17' },
+            '. They say no more than that, so we do not say more either.',
           ],
         },
       ],
