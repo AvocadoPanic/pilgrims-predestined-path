@@ -362,6 +362,37 @@ export const CITES = {
     quote: 'For He chose us in Him before the foundation of the world to be holy and blameless in His presence. In love',
   },
   'remon-1-believe': { src: 'remon', loc: 'Art. I', quote: 'those who, through the grace of the Holy Ghost, shall believe on this his Son Jesus' },
+  // Wayside question P07, whether Jesus died for everyone or only for the elect (tulip card four). Dort II.3, II.5 and
+  // II.8 and WCF 8.5 and 8.8 are the sources; the verse block is John 3:16. The Arminian option note quotes Remonstrance
+  // Art. II. This card's answer follows the setup-screen gloss for the L in TULIP.
+  'dort-II.3-sufficient': { src: 'dort', loc: 'II.3', quote: 'abundantly sufficient to expiate the sins of the whole world' },
+  'dort-II.8': { src: 'dort', loc: 'II.8' },
+  'dort-II.8-only': {
+    src: 'dort',
+    loc: 'II.8',
+    quote: 'all those, and those only, who were from eternity chosen to salvation, and given to him by the Father',
+  },
+  'wcf-8.5': { src: 'wcf', loc: '8.5' },
+  'wcf-8.8': { src: 'wcf', loc: '8.8' },
+  'bsb-john-3-16': {
+    src: 'bsb',
+    loc: 'John 3:16',
+    quote: 'For God so loved the world that He gave His one and only Son, that everyone who believes in Him shall not perish but have eternal life.',
+  },
+  'remon-2': { src: 'remon', loc: 'Art. II' },
+  'remon-2-all': { src: 'remon', loc: 'Art. II', quote: 'died for all men and for every man' },
+  // Wayside question P10, whether irresistible grace drags people in against their will (tulip card five). WCF 10.1 and
+  // Dort III/IV.12 and III/IV.16 are the sources; the verse block is Psalm 110:3. Dort III/IV.16 is also on the
+  // fatalism card, whose verse is Philippians 2:13. The Arminian option note uses the Remonstrance Art. IV cites.
+  'wcf-10.1-willing': { src: 'wcf', loc: '10.1', quote: 'they come most freely, being made willing by his grace' },
+  'dort-III/IV.12': { src: 'dort', loc: 'III/IV.12' },
+  'dort-III/IV.12-delightful': { src: 'dort', loc: 'III/IV.12', quote: 'most powerful, and at the same time most delightful' },
+  'dort-III/IV.16': { src: 'dort', loc: 'III/IV.16' },
+  'bsb-psalm-110-3': {
+    src: 'bsb',
+    loc: 'Psalm 110:3',
+    quote: 'Your people shall be willing on Your day of battle. Arrayed in holy splendor, from the womb of the dawn, to You belongs the dew of Your youth.',
+  },
 };
 
 // The text shown for one citation, for example "WCF 5.3" or "Acts 27:31 (BSB)". Never typed by hand on a card.
@@ -2176,6 +2207,145 @@ export const POOL = [
             { cite: 'wcf-3.5' },
             '. The Canons say the same of holiness and every other good quality ',
             { cite: 'dort-I.9' },
+            '.',
+          ],
+        },
+      ],
+    },
+  },
+  {
+    id: 'pool.died-for-whom',
+    voice: 'plain',
+    tone: 'wry',
+    question: 'Did Jesus die for everyone or only for the elect?',
+    quip: "'Limited' is the TULIP word that needs the most explaining. The short version: the cross is enough for the whole world.",
+    answer:
+      "Both are true in different ways. His death is of infinite worth, enough to cover the sins of the whole world, and the promise of the gospel is for everyone who believes. But the confessions say God's purpose was that Christ's death save his chosen people, and for them it works without fail.",
+    deeper: {
+      body: [
+        [
+          'The Canons of Dort say that the death of the Son of God is the only and most perfect sacrifice for sin. It is of infinite worth and value, ',
+          { quote: 'dort-II.3-sufficient' },
+          '.',
+        ],
+        [
+          'The Canons also say that the promise of the gospel is that everyone who believes in Christ crucified will have everlasting life. That promise, with the command to repent and believe, is to be declared to all persons without distinction ',
+          { cite: 'dort-II.5' },
+          '.',
+        ],
+        [
+          'Then the Canons say what God purposed. The saving power of his Son\'s death was to reach the elect and bring them to salvation. They say that by his blood Christ was to redeem effectually, out of every people, tribe, nation and language, ',
+          { quote: 'dort-II.8-only' },
+          '.',
+        ],
+        [
+          'The Westminster Confession says that Christ purchased reconciliation and an everlasting inheritance for all those whom the Father has given him ',
+          { cite: 'wcf-8.5' },
+          '. It adds that to all those for whom Christ purchased redemption, he certainly and effectually applies it ',
+          { cite: 'wcf-8.8' },
+          '.',
+        ],
+        [
+          "The verse shown below is among the best known in the Bible. It says that everyone who believes in him will have eternal life. The Canons agree with that promise, and they add that Christ's death also purchased faith for the people God gave him ",
+          { cite: 'dort-II.8' },
+          '.',
+        ],
+      ],
+      verse: 'bsb-john-3-16',
+      discuss: 'The offer of the gospel goes to everyone without distinction. Who is someone you would like to hear it, and how could you tell them?',
+    },
+    compare: null,
+    exceptions: {},
+    quiz: {
+      options: [
+        { text: 'Both. His death is enough for the whole world, and it saves everyone God gave to him.' },
+        {
+          text: 'He died to win forgiveness for every person. Each one gets it only by believing.',
+          kind: 'tradition',
+          tradition: 'arminian',
+          note: [
+            'This is the Arminian view. The Remonstrance of 1610 says that Jesus Christ ',
+            { quote: 'remon-2-all' },
+            ', and that no one actually enjoys this forgiveness except the believer ',
+            { cite: 'remon-2' },
+            '. Reformed churches agree the gospel is for everyone. They differ on what his death was meant to do.',
+          ],
+        },
+        {
+          text: 'Only for the chosen, so the good news is not meant for everyone.',
+          kind: 'error',
+          label: 'Gospel not for all',
+          note: [
+            'The Canons say the promise of the gospel is to be declared to all persons without distinction ',
+            { cite: 'dort-II.5' },
+            '. They also call his death ',
+            { quote: 'dort-II.3-sufficient' },
+            '.',
+          ],
+        },
+      ],
+    },
+  },
+  {
+    id: 'pool.irresistible-grace',
+    voice: 'plain',
+    tone: 'wry',
+    question: 'If grace is irresistible, does God drag people in against their will?',
+    quip: 'Irresistible sounds like a kidnapping. The Confession describes a change of heart instead, and then the person walks in gladly.',
+    answer:
+      'No. God changes the heart, so a person who once said no now comes freely, because God has made them willing. His grace works so surely that it does not fail, yet no one is dragged.',
+    deeper: {
+      body: [
+        [
+          'The Westminster Confession says God calls all those he has predestined to life, by his Word and Spirit, out of sin and death. He takes away their heart of stone and gives them a heart of flesh, and he renews their wills. It adds that ',
+          { quote: 'wcf-10.1-willing' },
+          '.',
+        ],
+        [
+          'The Canons of Dort call this new birth a supernatural work, ',
+          { quote: 'dort-III/IV.12-delightful' },
+          '. They say it is not done merely by outside preaching or moral persuasion, and that all in whose hearts God works in this way do believe. The will thus renewed becomes itself active, so the person is rightly said to believe and repent ',
+          { cite: 'dort-III/IV.12' },
+          '.',
+        ],
+        [
+          'The Canons say the same in another place. The grace of regeneration does not treat people like blocks of wood, and it does not take away the will or do violence to it. It heals the will and bends it, sweetly and powerfully ',
+          { cite: 'dort-III/IV.16' },
+          '.',
+        ],
+        [
+          'So the word irresistible does not mean the will is skipped. It means that when God works in this way, his grace does not fail. The verse shown below pictures God\'s people as willing on his day of battle. The Confession and the Canons say where that willingness comes from.',
+        ],
+      ],
+      verse: 'bsb-psalm-110-3',
+      discuss: 'Think of a time you changed your mind without anyone forcing you. What changed in you first?',
+    },
+    compare: null,
+    exceptions: {},
+    quiz: {
+      options: [
+        { text: 'No. God changes the heart, so people come freely because he has made them willing.' },
+        {
+          text: 'Grace is not irresistible. People can resist the Holy Spirit, and many do.',
+          kind: 'tradition',
+          tradition: 'arminian',
+          note: [
+            'This is the Arminian view. The Remonstrance of 1610 says that every good deed must be credited to the grace of God in Christ ',
+            { cite: 'remon-4' },
+            ', but that in the way it works, ',
+            { quote: 'remon-4-resist' },
+            ", since it is written of many that they have resisted the Holy Ghost. Reformed churches say that God's call changes the will, so it does not fail.",
+          ],
+        },
+        {
+          text: 'Yes. God overpowers the will of each person, whether they want it or not.',
+          kind: 'error',
+          label: 'Dragged in',
+          note: [
+            'Nobody comes unwillingly. The Confession says of those God calls that ',
+            { quote: 'wcf-10.1-willing' },
+            '. The Canons say this grace does not take away the will ',
+            { cite: 'dort-III/IV.16' },
             '.',
           ],
         },
