@@ -10,7 +10,7 @@ requires:
     provides: the approved line-up of 40 rows with the tulip batch (plan 05-02) and the approved voice for cards, options and notes (sign-offs 1 to 3)
 provides:
   - POOL[4] to POOL[8] (pool.blame-me, pool.mirror-images, pool.foreseen-faith, pool.died-for-whom, pool.irresistible-grace), tulip sub-batch a, each with every Phase 4 layer and a three-option quiz
-  - 38 new CITES records and the stored sections they resolve against (wcf 3.2, 8.5, 8.8; dort I.9, II.8 kept, III/IV.12; bsb Romans 9:19, 9:20, 9:22, 9:23, John 3:16, Psalm 110:3)
+  - 27 new CITES records and the sections newly pinned for them (wcf 3.2, 8.5, 8.8; dort I.9, III/IV.12; bsb Romans 9:19, 9:20, 9:22, 9:23, John 3:16, Psalm 110:3; Remonstrance Art. I and II, Dort I.5, I.6, I.10, I.15, II.3, II.5, II.8, III/IV.16 and WCF 3.1, 3.5, 3.7, 5.4, 6.1, 10.1, 10.2 were already stored)
   - POOL_IDS in src/content/pool.test.js extended to nine ids
 affects: [05-16, 05-17, 05-27]
 
