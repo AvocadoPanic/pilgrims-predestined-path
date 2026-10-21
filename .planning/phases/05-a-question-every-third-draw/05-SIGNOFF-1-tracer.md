@@ -194,4 +194,44 @@ To see the pick and reveal views printed above, switch "Quiz mode" On on the set
 
 ## Your reply
 
-Status: awaiting sign-off
+Date: 2026-10-21. Given at the blocking-human checkpoint of plan 05-09 (Task 2), typed directly by the user in the orchestrator session after being shown the card digest, this sheet's path, the browser JSON summary, both screenshot paths, the preview steps and Q1 to Q10 with their defaults.
+
+> approve
+
+### Answers to Q1 to Q10
+
+| Question | Answer |
+|---|---|
+| Q1. The board marker (gold ?, radius 9, dark outline, accessible name "Space {n}, {color}, question space") | Default kept |
+| Q2. The shared name "A Wayside Question" | Default kept |
+| Q3. The landing and rest lines | Default kept |
+| Q4. The Quiz mode switch and its helper text | Default kept |
+| Q5. The pick view (prompt, letters, tap commits, Pass in the footer) | Default kept |
+| Q6. The reveal (result lines, Correct answer mark, no red or green, quip placement) | Default kept |
+| Q7. The trap lines | Default kept |
+| Q8. The bonus feedback lines | Default kept |
+| Q9. Quiz mode carried through an update and Play Again, not in the seed link or deck code | Default kept |
+| Q10. Wording changes on the fatalism card, its options and notes | None |
+
+### Applied edits
+
+None. No source file was changed for this sign-off.
+
+### Exceptions
+
+None. No readability or tone exception was requested or recorded.
+
+### Browser check (Task 1, Edge 155 headless, local production preview)
+
+```json
+{"ok":true,"code":"22223G","numP":2,"poolDraw":1,"restDraw":2,"checks":{"total":43,"failed":[]},"bodyOverflowed":true,"screenshot":"C:\\Users\\James\\AppData\\Local\\Temp\\claude\\C--Users-James-github-pilgrims-predestined-path\\87ef5cf1-b8e6-4ce7-8ebb-5a0969c972df\\scratchpad\\ppp-pwacheck\\markers.png","zoomScreenshot":"C:\\Users\\James\\AppData\\Local\\Temp\\claude\\C--Users-James-github-pilgrims-predestined-path\\87ef5cf1-b8e6-4ce7-8ebb-5a0969c972df\\scratchpad\\ppp-pwacheck\\markers-zoom.png","errors":[]}
+```
+
+Screenshots (scratch, not committed):
+
+- C:\Users\James\AppData\Local\Temp\claude\C--Users-James-github-pilgrims-predestined-path\87ef5cf1-b8e6-4ce7-8ebb-5a0969c972df\scratchpad\ppp-pwacheck\markers.png
+- C:\Users\James\AppData\Local\Temp\claude\C--Users-James-github-pilgrims-predestined-path\87ef5cf1-b8e6-4ce7-8ebb-5a0969c972df\scratchpad\ppp-pwacheck\markers-zoom.png
+
+Marker contrast verdict: approved as built (no separate contrast comment given).
+
+Status: approved
