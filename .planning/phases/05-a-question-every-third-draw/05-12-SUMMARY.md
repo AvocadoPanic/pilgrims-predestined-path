@@ -10,7 +10,7 @@ requires:
     provides: the quiz record shape, quizOffenders with fixedRequired, and the approved option voice (plans 05-04, 05-06, 05-09 to 05-11)
 provides:
   - quiz on QUESTIONS[35], [65], [98], [8], [24], [42], [74], [90], [108] (three options each, right answer first, two labeled wrong options with verified notes)
-  - three new CITES records (wcf-18.4-revived, dort-I.14-published) built on sections already stored, so no source refresh was needed
+  - two new CITES records (wcf-18.4-revived, dort-I.14-published) built on sections already stored, so no source refresh was needed
   - QUIZ_READY in src/content/pool.test.js listing the nine spaces, so npm test fails if any of those cards loses its quiz
 affects: [05-13, 05-14, 05-27]
 

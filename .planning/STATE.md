@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 05
 current_phase_name: A Question Every Third Draw
 status: executing
-stopped_at: Completed 05-11-PLAN.md
-last_updated: "2026-10-21T03:41:36.345Z"
+stopped_at: Completed 05-12-PLAN.md
+last_updated: "2026-10-21T03:55:29.683Z"
 last_activity: 2026-10-20
 last_activity_desc: Phase 05 execution started
-state_head: 9c9bc8fb588ab32e73ca78782a9adfd78ebbbd93
+state_head: aa6e9c6d2f58293e7cd324632f9e62640c11fb6a
 progress:
   total_phases: 7
   completed_phases: 3
   total_plans: 63
-  completed_plans: 47
+  completed_plans: 48
   percent: 43
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-10-19)
 ## Current Position
 
 Phase: 05 (A Question Every Third Draw) — EXECUTING
-Plan: 12 of 27
+Plan: 13 of 27
 Status: Ready to execute
 Last activity: 2026-10-20 — Phase 05 execution started
 
@@ -107,6 +107,7 @@ Progress: [████░░░░░░] 43%
 | Phase 05 P09 | 135min | 3 tasks | 3 files |
 | Phase 05 P10 | 18 min | 2 tasks | 8 files |
 | Phase 05 P11 | 5 min | 2 tasks | 1 files |
+| Phase 05 P12 | 10 min | 3 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -190,6 +191,7 @@ Recent decisions affecting current work:
 - [Phase 05]: 05-09: tracer card pool.fatalism and Phase 5 UI defaults Q1-Q9 approved by the user as written (approve, 2026-10-21); no wording change, no exception
 - [Phase 05]: 05-10: core cards use the approved line-up sources and verses (none shared with the fixed counterparts); pool.know-chosen is tone warm; no tradition-kind options on the core three
 - [Phase 05]: 05-11: user approved the three core cards (why pray, why evangelize, know chosen) as drafted; Q1-Q4 defaults stand, no edits or exceptions
+- [Phase 05]: 05-12: fixed-card quizzes on the three trap and six character cards use only already-stored sections; tradition options on 35 (Catholic), 8 and 42 (Arminian) quote that tradition's own pinned text
 
 ### Pending Todos
 
@@ -213,6 +215,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-10-21T03:41:30.920Z
-Stopped at: Completed 05-11-PLAN.md
+Last session: 2026-10-21T03:55:24.500Z
+Stopped at: Completed 05-12-PLAN.md
 Resume file: None
