@@ -406,6 +406,44 @@ export const CITES = {
     loc: 'Romans 2:15',
     quote: 'So they show that the work of the law is written on their hearts, their consciences also bearing witness, and their thoughts either accusing or defending them',
   },
+  // Wayside question P20, whether election is about individuals or about the church as a group (tulip card eleven).
+  // Dort I.7 and WCF 3.4 are the sources, and WCF 25.1 joins the two (it is also on the Castle of Rome card); the verse
+  // block is Romans 8:30. Dort I.7 is also on the fairness card, whose verse is Romans 9:16 and which quotes other words
+  // of it. The Arminian option note quotes the whole condition of Remonstrance Art. I, so nothing in it is left out.
+  'dort-I.7-persons': { src: 'dort', loc: 'I.7', quote: 'a certain number of persons to redemption in Christ' },
+  'wcf-3.4': { src: 'wcf', loc: '3.4' },
+  'wcf-3.4-designed': { src: 'wcf', loc: '3.4', quote: 'particularly and unchangeably designed' },
+  'wcf-25.1-gathered': {
+    src: 'wcf',
+    loc: '25.1',
+    quote: 'consists of the whole number of the elect, that have been, are, or shall be gathered into one, under Christ the head thereof',
+  },
+  'remon-1-persevere': {
+    src: 'remon',
+    loc: 'Art. I',
+    quote: 'those who, through the grace of the Holy Ghost, shall believe on this his Son Jesus, and shall persevere in this faith and obedience of faith, through this grace, even to the end',
+  },
+  'bsb-romans-8-30': {
+    src: 'bsb',
+    loc: 'Romans 8:30',
+    quote: 'And those He predestined, He also called; those He called, He also justified; those He justified, He also glorified.',
+  },
+  // Wayside question P21, why Jesus needed to die if God chose us (tulip card twelve). WCF 3.6, 8.5 and 8.8, Heidelberg
+  // Q1 and Dort II.8 are the sources; the verse block is Ephesians 1:7. The Slough of Despond card quotes other words of
+  // Heidelberg Q1, and the died-for-whom card quotes other words of Dort II.8.
+  'wcf-3.6-redeemed': { src: 'wcf', loc: '3.6', quote: 'being fallen in Adam, are redeemed by Christ' },
+  'hc-Q1-satisfied': { src: 'hc', loc: 'Q1' },
+  'dort-II.8-purchased': {
+    src: 'dort',
+    loc: 'II.8',
+    quote: 'faith, which, together with all the other saving gifts of the Holy Spirit, he purchased for them by his death',
+  },
+  'dort-II.8-gracious': { src: 'dort', loc: 'II.8', quote: 'sovereign counsel and most gracious will and purpose of God the Father' },
+  'bsb-ephesians-1-7': {
+    src: 'bsb',
+    loc: 'Ephesians 1:7',
+    quote: 'In Him we have redemption through His blood, the forgiveness of our trespasses, according to the riches of His grace',
+  },
 };
 
 // The text shown for one citation, for example "WCF 5.3" or "Acts 27:31 (BSB)". Never typed by hand on a card.
@@ -2434,6 +2472,156 @@ export const POOL = [
             { quote: 'wcf-9.3-convert' },
             ', and Paul says no one will be justified by works of the law ',
             { cite: 'bsb-romans-3-20' },
+            '.',
+          ],
+        },
+      ],
+    },
+  },
+  {
+    id: 'pool.individual-or-church',
+    voice: 'plain',
+    tone: 'wry',
+    question: 'Is election about individuals or about the church as a group?',
+    quip: 'Election is not a list of loners. The Canons speak of a certain number of persons, and the Confession gathers them all into one church.',
+    answer:
+      'It is about individuals who become one church. God chose a certain number of persons in Christ, and he gathers them into one under Christ as their head. So election is personal, and it is never private.',
+    deeper: {
+      body: [
+        [
+          'The Canons of Dort say that God, out of mere grace, chose from the whole human race, which had fallen into sin through its own fault, ',
+          { quote: 'dort-I.7-persons' },
+          '. They add that God appointed Christ from eternity as the Mediator and head of the elect, and as the foundation of salvation ',
+          { cite: 'dort-I.7' },
+          '.',
+        ],
+        [
+          'The Westminster Confession speaks the same way. It says that the angels and men who are predestined are ',
+          { quote: 'wcf-3.4-designed' },
+          ', and that their number is so certain and definite that it cannot be increased or diminished ',
+          { cite: 'wcf-3.4' },
+          '.',
+        ],
+        [
+          'The Confession then speaks of the church. The universal church, which is invisible, consists of the whole number of the elect, who have been, are, or shall be gathered into one under Christ, the head of it. It is his spouse and his body ',
+          { cite: 'wcf-25.1' },
+          '. The persons chosen are not left apart from one another.',
+        ],
+        [
+          "Some readers prefer to speak of election mainly as God's choice of a people in Christ, with each person sharing in it by being joined to him. Paul writes in the plural when he says that God chose us in Christ before the foundation of the world ",
+          { cite: 'bsb-ephesians-1-4' },
+          '. The Confession and the Canons keep both sides: they speak of particular persons, and they say those persons are gathered into one body.',
+        ],
+        [
+          'The Canons end their account of election with the verse shown below ',
+          { cite: 'dort-I.7' },
+          '. It follows those whom God predestined through every step to glory: called, justified, glorified. A group is named, and every one in it arrives.',
+        ],
+      ],
+      verse: 'bsb-romans-8-30',
+      discuss: 'Think of a family or team you belong to. How are you your own person and part of the group at the same time?',
+    },
+    compare: null,
+    exceptions: {},
+    quiz: {
+      options: [
+        { text: 'Particular people. God chose a certain number of persons in Christ, and together they make up his church.' },
+        {
+          text: 'A group. God chose those who believe in Christ and keep believing, and each person joins them by faith.',
+          kind: 'tradition',
+          tradition: 'arminian',
+          note: [
+            'This is the Arminian view. The Remonstrance of 1610 says that God decided, before the foundation of the world, to save in Christ ',
+            { quote: 'remon-1-persevere' },
+            '. Reformed churches say that God chose particular persons, and that the church is the whole number of them.',
+          ],
+        },
+        {
+          text: 'Individuals only. Each chosen person stands alone, and the church has nothing to do with it.',
+          kind: 'error',
+          label: 'Chosen alone',
+          note: [
+            'No one is chosen to stand alone. The Confession says the universal church ',
+            { quote: 'wcf-25.1-gathered' },
+            ', and the Canons call Christ the head of the elect ',
+            { cite: 'dort-I.7' },
+            '.',
+          ],
+        },
+      ],
+    },
+  },
+  {
+    id: 'pool.why-the-cross',
+    voice: 'plain',
+    tone: 'wry',
+    question: 'If God chose us, why did Jesus need to die?',
+    quip: 'A plan with no road goes nowhere. The Confession says God chose his people for glory and chose the way there too: the cross.',
+    answer:
+      "Because the cross is part of the plan, not a rival to it. God chose his people for glory and also planned the way there: Christ redeems them by his death. In it he fully satisfied God's justice, so those he chose are forgiven and brought home.",
+    deeper: {
+      body: [
+        [
+          'The Westminster Confession says that as God appointed the elect to glory, he also foreordained all the means to it ',
+          { cite: 'wcf-3.6' },
+          '. Christ is among those means. Those who are elected, ',
+          { quote: 'wcf-3.6-redeemed' },
+          '. They are then called to faith by his Spirit, and are justified, adopted, sanctified, and kept by his power through faith unto salvation.',
+        ],
+        [
+          'The Confession says what the cross did. By his perfect obedience and the sacrifice of himself, Christ fully satisfied the justice of his Father. He purchased not only reconciliation but an everlasting inheritance in the kingdom of heaven, for all those whom the Father has given him ',
+          { cite: 'wcf-8.5' },
+          '.',
+        ],
+        [
+          'It adds that Christ certainly and effectually applies this redemption to all those for whom he purchased it. He makes intercession for them, and persuades them by his Spirit to believe and obey ',
+          { cite: 'wcf-8.8' },
+          '.',
+        ],
+        [
+          'The Canons of Dort say it was the will of God the Father that the saving power of his Son\'s death should reach the elect, and that Christ should give them ',
+          { quote: 'dort-II.8-purchased' },
+          '. Even faith, on this view, is a gift that the cross bought ',
+          { cite: 'dort-II.8' },
+          '.',
+        ],
+        [
+          'The Heidelberg Catechism puts the same truth in the first person. It says my only comfort is that I belong to my faithful Saviour, who with his precious blood has fully satisfied for all my sins ',
+          { cite: 'hc-Q1-satisfied' },
+          '. Paul wrote the verse shown below in the same passage in which he says that God chose us in Christ ',
+          { cite: 'bsb-ephesians-1-4' },
+          '. There he says we have redemption through his blood, so in this letter choosing and redeeming belong together.',
+        ],
+      ],
+      verse: 'bsb-ephesians-1-7',
+      discuss: 'Think of a gift someone gave you that cost them a lot. How did knowing the cost change the way you said thank you?',
+    },
+    compare: null,
+    exceptions: {},
+    quiz: {
+      options: [
+        { text: "Because the cross is part of God's plan. He chose his people for glory and chose Christ's death as the way there." },
+        {
+          text: 'It was not needed. God chose us, so forgiveness was already settled without the cross.',
+          kind: 'error',
+          label: 'Cross not needed',
+          note: [
+            'God chose the way as well as the goal. The Confession says those who are elected, ',
+            { quote: 'wcf-3.6-redeemed' },
+            ', and that Christ fully satisfied the justice of his Father ',
+            { cite: 'wcf-8.5' },
+            '.',
+          ],
+        },
+        {
+          text: "The cross changed God's mind. Jesus died to win over a God who did not want to save us.",
+          kind: 'error',
+          label: 'Cross wins God over',
+          note: [
+            "The cross did not change God's mind. The Canons call it the ",
+            { quote: 'dort-II.8-gracious' },
+            ', that the death of his Son should bring the elect to salvation ',
+            { cite: 'dort-II.8' },
             '.',
           ],
         },
