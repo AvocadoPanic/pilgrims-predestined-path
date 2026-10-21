@@ -464,6 +464,26 @@ export const CITES = {
     loc: 'Isaiah 55:1',
     quote: '"Come, all you who are thirsty, come to the waters; and you without money, come, buy, and eat! Come, buy wine and milk without money and without cost!',
   },
+  // Wayside question P12, whether an elect person can sin freely (comfort card two). Heidelberg Q64, Dort I.13 and V.13
+  // and WCF 17.3 are the sources; the verse block is Romans 6:2 and Romans 6:1 is a reference. Heidelberg Q64 is also on
+  // The Cloister, whose verse is Ephesians 2:10; this card quotes Dort and does not quote Q64 or Q86. WCF 17.3 is also on
+  // the Celestial City card, here cited for what it says about believers who stumble.
+  'dort-I.13-remiss': { src: 'dort', loc: 'I.13', quote: 'so far from encouraging remissness in the observance of the divine commands' },
+  'dort-V.13-licentious': { src: 'dort', loc: 'V.13', quote: 'produce licentiousness or a disregard to piety' },
+  'bsb-romans-6-1': { src: 'bsb', loc: 'Romans 6:1' },
+  'bsb-romans-6-2': { src: 'bsb', loc: 'Romans 6:2', quote: 'Certainly not! How can we who died to sin live in it any longer?' },
+  // Wayside question P14, whether I can tell who else is elect (comfort card three). Dort III/IV.7 and WCF 3.8 are the
+  // sources; the verse block is Matthew 7:21 and Romans 14:4 is a reference. Both sections are also on Queen Wisdom's card
+  // (verse Deuteronomy 29:29), which cites them for humility about God's secret plans; this card quotes other words of
+  // each, for the habit of labeling other people.
+  'dort-III/IV.7-pry': { src: 'dort', loc: 'III/IV.7', quote: "not curiously to pry into the severity and justice of God's judgments displayed in others" },
+  'wcf-3.8-assured': { src: 'wcf', loc: '3.8', quote: 'from the certainty of their effectual vocation, be assured of their eternal election' },
+  'bsb-matthew-7-21': {
+    src: 'bsb',
+    loc: 'Matthew 7:21',
+    quote: "Not everyone who says to Me, 'Lord, Lord,' will enter the kingdom of heaven, but only he who does the will of My Father in heaven.",
+  },
+  'bsb-romans-14-4': { src: 'bsb', loc: 'Romans 14:4' },
 };
 
 // The text shown for one citation, for example "WCF 5.3" or "Acts 27:31 (BSB)". Never typed by hand on a card.
@@ -2784,6 +2804,142 @@ export const POOL = [
             'The mark of hyper-Calvinism is not a stronger doctrine of election. It is the offer. The Canons say that all who are called by the gospel are ',
             { quote: 'dort-III/IV.8-called' },
             ', so the call is sincere.',
+          ],
+        },
+      ],
+    },
+  },
+  {
+    id: 'pool.sin-freely',
+    voice: 'plain',
+    tone: 'wry',
+    question: "If I'm elect, can I just sin freely?",
+    quip: 'The Heidelberg Catechism saw this loophole coming in 1563. Its answer to the same worry begins with No.',
+    answer:
+      'No. Election is a gift, not a license, and the grace that saves us also changes us. Believers still stumble, but faith in Christ bears fruit, and those who know how kind God is want to please him.',
+    deeper: {
+      body: [
+        [
+          'The Heidelberg Catechism asks a close question about the teaching of free grace: does it not make people careless and profane? It answers No, because it is impossible that those who are joined to Christ by true faith should fail to bring forth fruits of righteousness ',
+          { cite: 'hc-Q64' },
+          '.',
+        ],
+        [
+          'The Canons of Dort answer for election itself. They say that thinking about election is ',
+          { quote: 'dort-I.13-remiss' },
+          ', and just as far from lulling people into careless ease. In the just judgment of God, they say, careless living is the usual result of rash presumption, or of idle trifling with the grace of election, in people who refuse to walk in the ways of the elect.',
+        ],
+        [
+          'Believers are not made perfect. The Confession says they can fall into grievous sins through temptation and the corruption that remains in them, and stay in those sins for a time. When they do, they displease God, grieve his Holy Spirit, lose some of their comforts, and hurt others ',
+          { cite: 'wcf-17.3' },
+          '. A believer who sins does not get away with it. The cost is real.',
+        ],
+        [
+          'The Canons say the same about believers who have been brought back from a fall. Renewed confidence does not ',
+          { quote: 'dort-V.13-licentious' },
+          '. It makes them much more careful to keep to the ways of the Lord, because they would not want to lose the sight of his kind face, which the godly value more than life.',
+        ],
+        [
+          'Paul raises the same worry in his letter to the Romans. He asks whether we should keep on sinning so that grace may increase ',
+          { cite: 'bsb-romans-6-1' },
+          '. His answer is the verse shown below: a firm no, and then a question about how people who have died to sin can go on living in it.',
+        ],
+      ],
+      verse: 'bsb-romans-6-2',
+      discuss: 'Think of a gift you were given that you would never want to misuse. What makes you careful with it?',
+    },
+    compare: null,
+    exceptions: {},
+    quiz: {
+      options: [
+        { text: 'No. Election is a gift, not a license, and the grace that saves us also changes us.' },
+        {
+          text: 'Yes. If I am chosen, nothing I do can matter, so I can live however I like.',
+          kind: 'error',
+          label: 'Free pass',
+          note: [
+            'A chosen person is not set free to ignore God. The Canons say that thinking about election is ',
+            { quote: 'dort-I.13-remiss' },
+            '. The Catechism adds that those joined to Christ by true faith cannot fail to bring forth fruits of righteousness ',
+            { cite: 'hc-Q64' },
+            '.',
+          ],
+        },
+        {
+          text: 'No. A chosen person never sins again, so the question does not come up.',
+          kind: 'error',
+          label: 'Never sin again',
+          note: [
+            'Believers still sin. The Confession says they can fall into grievous sins through temptation and the corruption that remains in them, and stay in those sins for a time ',
+            { cite: 'wcf-17.3' },
+            '. Grace does not make them sinless, but it does not leave them as they were.',
+          ],
+        },
+      ],
+    },
+  },
+  {
+    id: 'pool.who-else-is-elect',
+    voice: 'plain',
+    tone: 'wry',
+    question: 'Can I tell who else is elect?',
+    quip: 'No clipboard came with the doctrine. If you catch yourself sorting the pews into elect and not elect, put the pencil down.',
+    answer:
+      "No. We look to Christ and his promises for our own assurance, but we cannot see into another person's heart. The confessions tell us not to pry into God's judgments on others, so sorting people is a job nobody gave us.",
+    deeper: {
+      body: [
+        [
+          "The Canons of Dort say that people who have received God's grace owe him humble and grateful hearts. They are to adore him, ",
+          { quote: 'dort-III/IV.7-pry' },
+          '. So the right response to grace is thanks, not a list of who is in and who is out.',
+        ],
+        [
+          "The Westminster Confession speaks of assurance about oneself. It says that people who attend to God's will in his Word, and obey it, may, ",
+          { quote: 'wcf-3.8-assured' },
+          ". An effectual vocation is God's calling a person to faith. The road to certainty runs through a person's own calling, and the Confession says nothing about reading anyone else's standing.",
+        ],
+        [
+          'In the verse shown below, Jesus says that not everyone who calls him Lord will enter the kingdom of heaven, but only the one who does the will of his Father ',
+          { cite: 'bsb-matthew-7-21' },
+          '. People cannot read that from the outside. It is a good reason to leave the verdict to God.',
+        ],
+        [
+          "Paul says something close to this about fellow Christians. He asks who we are to judge someone else's servant, and says that the servant stands or falls before his own master. He adds that the Lord is able to make him stand ",
+          { cite: 'bsb-romans-14-4' },
+          '.',
+        ],
+        [
+          'None of this should make anyone anxious about their own faith. The confessions send believers to the promises of God and to the calling they have received. About other people they ask for humility, and they leave the verdict with God.',
+        ],
+      ],
+      verse: 'bsb-matthew-7-21',
+      discuss: 'Think of a time someone made a guess about you before they knew you. What would you want them to ask first?',
+    },
+    compare: null,
+    exceptions: {},
+    quiz: {
+      options: [
+        { text: "No. We look to Christ for our own assurance, and we leave God's judgments on other people to God." },
+        {
+          text: 'Yes. If someone looks religious and acts kindly, we can be sure they are chosen.',
+          kind: 'error',
+          label: 'Judging by looks',
+          note: [
+            'Outward signs do not settle it. Jesus says that not everyone who calls him Lord will enter the kingdom of heaven ',
+            { cite: 'bsb-matthew-7-21' },
+            ", and the Canons ask us not to pry into God's judgments on others ",
+            { cite: 'dort-III/IV.7' },
+            '.',
+          ],
+        },
+        {
+          text: 'No. And if we cannot tell about others, nobody can be sure about themselves either.',
+          kind: 'error',
+          label: 'Nobody can be sure',
+          note: [
+            "We cannot read other people, but we can know our own standing. The Confession says that people who obey God's Word may be sure of their own election, from the certainty of their calling ",
+            { cite: 'wcf-3.8' },
+            '.',
           ],
         },
       ],
