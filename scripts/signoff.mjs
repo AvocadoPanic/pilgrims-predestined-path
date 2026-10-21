@@ -12,7 +12,8 @@
 // below them are written once, when the file is created, and are never rewritten.
 //
 // A Phase 5 batch adds dir (its phase folder), phase (5), pool (pool ids printed as pool cards) and quizFor (fixed
-// spaces whose quiz is printed). checkBatch(name) is what npm test runs for every committed sheet (review WR-03).
+// spaces whose quiz is printed), and optionally counterparts (pool id to the fixed space it must not repeat, printed
+// under that pool card). checkBatch(name) is what npm test runs for every committed sheet (review WR-03).
 //
 // Built-ins and the repo's own modules only.
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
@@ -121,6 +122,19 @@ const P5_TRACER_QUESTIONS = [
   'Q9. The Quiz mode switch carries through an update and Play Again, and is not part of a ?seed= link or a deck code (a deck code gives the same cards and the same question order with Quiz mode on or off). Keep? Putting it in the link or code would change a frozen contract and needs its own plan.',
   'Q10. Any wording change on the fatalism card, its three options or their notes? Give the exact new wording for each line, or say none. A line that scores above grade 8.0 needs your approval of an exception, which is recorded with the date you approve it.',
 ];
+
+// The questions on the Phase 5 core sheet (D-03 step 2): the three core cards after the fatalism tracer. The UI defaults
+// were settled at the tracer sign-off, so this sheet asks only about the new cards. Each question names its default.
+const P5_CORE_QUESTIONS = [
+  'Q1. Any wording change on the three cards or their options? Give the exact new wording for each line, or say none. A line that scores above grade 8.0 needs your approval of an exception, which is recorded with the date you approve it.',
+  'Q2. Does each card read as a different question from its fixed counterpart? Each card prints the fixed card it must not repeat (Sea of Providence, John Knox, Slough of Despond) with that card\'s question, quip and plain answer beside it. Keep each pair as it is, or say which card should be reworded.',
+  "Q3. Are the wrong-option labels and notes fair? Each wrong option states what a person might wrongly think, and its note rests on the section it cites. None of the three cards has a tradition-kind option, so no tradition is described here; if you want one added, say which. Keep them as they are?",
+  'Q4. The warm card (How can I tell whether I\'m one of God\'s chosen?). Read its quip, plain answer, options and notes as an anxious child or an anxious adult would hear them. It points to Christ and his promises, keeps reprobation and hell out of the quip, answer and options, and suggests talking with a parent or a pastor. Keep it as written, or say what to soften or add?',
+];
+
+// The fixed space each core pool card must not repeat (QST-03, RESEARCH Pitfall 13). The content tests hold the same pairs
+// in CORE_COUNTERPARTS (src/content/pool.test.js), which this script cannot import.
+const P5_CORE_COUNTERPARTS = { 'pool.pray-for-others': 103, 'pool.share-the-gospel': 24, 'pool.know-chosen': 35 };
 
 // The preview step 4 sentence the first three sheets were approved with. It said the other cards were not written
 // yet, which was true then and is not now. Those sheets are approved and their generated text is checked byte for
@@ -255,6 +269,19 @@ export const BATCHES = {
     wordingQ: 'Q10',
     lastItem: '6. The pick and reveal views and the Phase 5 UI defaults, in the questions at the end (Q1 to Q9), and your answer on the wording (Q10). This one card gates the rest of the pool and every quiz option: nothing else is written in this voice until you answer (D-03).',
     defaults: 'keep every UI default (Q1 to Q9) and make no wording change (Q10)',
+  },
+  'p5-core': {
+    n: 2,
+    dir: P5_DIR,
+    phase: 5,
+    pool: ['pool.pray-for-others', 'pool.share-the-gospel', 'pool.know-chosen'],
+    counterparts: P5_CORE_COUNTERPARTS,
+    file: '05-SIGNOFF-2-core.md',
+    title: 'Phase 5 Sign-Off 2: the core set (why pray, why evangelize, how can I know I am chosen)',
+    questions: P5_CORE_QUESTIONS,
+    wordingQ: 'Q1',
+    lastItem: '6. Your answers to the four questions at the end. The pick and reveal views and every Phase 5 UI default were settled when the tracer was approved and apply here unchanged.',
+    defaults: 'no wording change on the three cards or their options (Q1); yes, each card reads as a different question from its fixed counterpart (Q2); yes, the wrong-option labels and notes are fair (Q3); keep the warm card as written (Q4)',
   },
 };
 
@@ -500,12 +527,16 @@ function quizViewLines(card, showing, preview) {
 
 // The lines of one card, fixed or pool. heading and header differ; a pool card has no shortcut and no repeat landing.
 // quizViews (pool cards only) is the lines of the pick and reveal views, printed after Go deeper.
-function cardLines({ heading, header, card, view, wordingQ, shortcut, repeat, record, withQuiz, quizViews = null }) {
+function cardLines({ heading, header, card, view, wordingQ, shortcut, repeat, record, withQuiz, quizViews = null, counterpartLines = null }) {
   const L = [];
   L.push(heading);
   L.push('');
   L.push(`Voice: ${card.voice}. Tone: ${card.tone}. Record id: ${card.id}.`);
   L.push('');
+  if (counterpartLines) {
+    L.push(...counterpartLines);
+    L.push('');
+  }
   L.push('### How the card reads, as players see it');
   L.push('');
   L.push('**First view** (the first time any pilgrim lands here this game)');
@@ -604,10 +635,22 @@ function cardSection(number, at, view, wordingQ, { questions = QUESTIONS, withQu
 // the wayside name instead of a space name and icon. A pool question never repeats, so there is no repeat landing.
 // The pick and reveal views are printed in the game's order for the preview landing of this card (findPoolPreview), so
 // the options and the continue note on the sheet are the ones the reader sees at that landing.
-export function poolCardSection(number, card, view, wordingQ = 'the wording question', { pool = POOL } = {}) {
+export function poolCardSection(number, card, view, wordingQ = 'the wording question', { pool = POOL, counterpart = null, questions = QUESTIONS } = {}) {
   const preview = findPoolPreview([card.id], pool);
   const showing = preview ? previewShowing(preview, pool) : null;
+  // A core card that must not repeat a fixed card prints that card's question, quip and plain answer under its heading.
+  const fixed = counterpart === null ? null : questions[counterpart];
+  if (counterpart !== null && !fixed) throw new Error(`no card record for counterpart space ${counterpart}`);
+  const counterpartLines = fixed
+    ? [
+        `Fixed counterpart: ${spaceName(counterpart)} (space ${counterpart}): ${fixed.question}`,
+        '',
+        `- Its quip: ${fixed.quip}`,
+        `- Its plain answer: ${fixed.answer}`,
+      ]
+    : null;
   return cardLines({
+    counterpartLines,
     heading: `## Card ${number}: ${WAYSIDE.name} (${card.id})`,
     header: `? ${WAYSIDE.name}`,
     card,
@@ -750,7 +793,7 @@ export function buildBody(batch, data = {}) {
     const card = pool.find((c) => c.id === id);
     if (!card) throw new Error(`no pool record with id ${id}`);
     number += 1;
-    L.push(...poolCardSection(number, card, view, batch.wordingQ ?? 'Q5', { pool }));
+    L.push(...poolCardSection(number, card, view, batch.wordingQ ?? 'Q5', { pool, questions, counterpart: batch.counterparts?.[id] ?? null }));
     L.push('');
   }
   spaces.forEach((at) => {
@@ -853,15 +896,32 @@ function previewLines(batch, { poolIds, previewSpaces, pool }) {
     L.push(`5. Deck code ${code}, ${p.numP} pilgrims, draw ${p.draws}.`);
   };
   if (poolIds.length) {
-    const p = findPoolPreview(poolIds, pool);
-    if (!p) {
-      L.push(`Only the core cards (the first ${POOL_CORE} in the pool) have a fixed place in a game; the rest are dealt in each game's seeded order after the core, so no one game is the same for every reader. The views above show every state of each pool card. Run \`npm run dev\` and play until a pilgrim lands on a gold ? space to see one in the game.`);
-    } else {
-      steps(p, `first lands on a gold ? space that deals ${p.id}`, `lands on space ${p.at}, a gold ? space, and opens the card for ${p.id}.`);
+    // One pool card: its own preview game, then a line on how to see the pick and reveal views. Several cards (a batch
+    // of core cards): each opens in a different game, so each gets its own preview game, and the line on the views is
+    // printed once after them.
+    const viewHint = `To see the pick and reveal views printed above, switch "${QUIZ_UI.switchLabel}" On on the setup screen before you tap "${SETUP.start}". The pool card then opens in the pick view.`;
+    const several = poolIds.length > 1;
+    poolIds.forEach((id, i) => {
+      const p = findPoolPreview(several ? [id] : poolIds, pool);
+      if (several) {
+        L.push(`**Card ${i + 1} (${id})**`);
+        L.push('');
+      }
+      if (!p) {
+        L.push(`Only the core cards (the first ${POOL_CORE} in the pool) have a fixed place in a game; the rest are dealt in each game's seeded order after the core, so no one game is the same for every reader. The views above show every state of each pool card. Run \`npm run dev\` and play until a pilgrim lands on a gold ? space to see one in the game.`);
+      } else {
+        steps(p, `first lands on a gold ? space that deals ${p.id}`, `lands on space ${p.at}, a gold ? space, and opens the card for ${p.id}.`);
+        if (!several) {
+          L.push('');
+          L.push(viewHint);
+        }
+      }
       L.push('');
-      L.push(`To see the pick and reveal views printed above, switch "${QUIZ_UI.switchLabel}" On on the setup screen before you tap "${SETUP.start}". The pool card then opens in the pick view.`);
+    });
+    if (several) {
+      L.push(viewHint);
+      L.push('');
     }
-    L.push('');
   }
   if (previewSpaces.length) {
     const p = findPreview(previewSpaces, { pool: appPool(pool) });

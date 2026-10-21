@@ -9,6 +9,7 @@ import { QuestionView } from '../QuestionCard.jsx';
 import { normalize } from '../test-utils/bannedPhrases.js';
 import { loadSources } from '../test-utils/sources.js';
 import { gradeRounded, READABILITY_MAX } from '../test-utils/readability.js';
+import { BATCHES } from '../../scripts/signoff.mjs';
 import {
   shapeOffenders,
   quizOffenders,
@@ -39,7 +40,23 @@ import {
 // further down are test-local clones: no fake record is ever added to QUESTIONS or POOL.
 
 // Each pool id written so far, in POOL order. Later plans append each id as they write the card.
-export const POOL_IDS = ['pool.fatalism', 'pool.pray-for-others'];
+export const POOL_IDS = ['pool.fatalism', 'pool.pray-for-others', 'pool.share-the-gospel', 'pool.know-chosen'];
+
+// The core set after fatalism: each new core card and the fixed space whose question it must not repeat (RESEARCH
+// Pitfall 13). Sea of Providence (103) asks why pray, John Knox (24) why tell anyone, Slough of Despond (35) how to know.
+export const CORE_COUNTERPARTS = { 'pool.pray-for-others': 103, 'pool.share-the-gospel': 24, 'pool.know-chosen': 35 };
+
+// The pool cards that must read warm: every line-up row of weight heavy, and the core assurance card (ACC-07). A
+// later batch appends its heavy rows here as it writes them; an id not yet in POOL is skipped by the test.
+export const WARM_POOL = [
+  'pool.know-chosen',
+  'pool.adam-fall',
+  'pool.hell-for-no-reason',
+  'pool.not-elect',
+  'pool.babies-who-die',
+  'pool.judas',
+  'pool.love-for-the-not-chosen',
+];
 
 // The fixed spaces whose card must carry a quiz. Plans 05-12 and 05-13 grow this until all 18 are listed.
 export const QUIZ_READY = [];
@@ -592,5 +609,129 @@ describe('the fatalism tracer card (P01)', () => {
     }
     expect(p.deeper.verse).toBe('bsb-philippians-2-13');
     expect(p.deeper.verse).not.toBe(QUESTIONS[103].deeper.verse);
+  });
+});
+
+/* ═══════════════════ the core set (QST-03, D-04) ═══════════════════ */
+
+// The pool ids dealt on each pool landing of one game, in order, until the game ends or `limit` landings are seen.
+function poolLandingOrder(numP, seed, pool, limit = 4) {
+  const seen = [];
+  let s = reducer(initialState(), { type: 'START', numP, seed, pool });
+  for (let step = 0; step < 2000 && s.phase === 'play' && seen.length < limit; step += 1) {
+    if (s.ts === 'draw') s = reducer(s, { type: 'DRAW' });
+    else if (s.ts === 'question') {
+      if (s.question.kind === 'pool') seen.push(s.question.pid);
+      s = reducer(s, { type: 'CONTINUE' });
+    } else s = reducer(s, { type: 'NEXT' });
+  }
+  return seen;
+}
+
+// The sources a card's Go deeper body rests on, as "src loc" strings (quotations and bare citations alike).
+function deeperSections(card) {
+  const out = new Set();
+  for (const para of card.deeper.body) {
+    for (const seg of para) {
+      if (typeof seg === 'string') continue;
+      const rec = CITES[seg.quote ?? seg.cite];
+      out.add(`${rec.src} ${rec.loc}`);
+    }
+  }
+  return out;
+}
+
+describe('the core set (QST-03, D-04)', () => {
+  const coreIds = POOL_IDS.slice(0, POOL_CORE);
+
+  it('the first POOL_CORE pool cards are the line-up core rows in order, with the fatalism card first', () => {
+    expect(coreIds).toEqual(['pool.fatalism', 'pool.pray-for-others', 'pool.share-the-gospel', 'pool.know-chosen']);
+    expect(POOL.slice(0, POOL_CORE).map((p) => p.id)).toEqual(coreIds);
+    expect(POOL[0].id).toBe('pool.fatalism');
+  });
+
+  for (const [id, space] of Object.entries(CORE_COUNTERPARTS)) {
+    describe(`${id} beside the fixed card on space ${space}`, () => {
+      const card = POOL.find((p) => p.id === id);
+      const fixed = QUESTIONS[space];
+
+      it('both records exist', () => {
+        expect(card, id).toBeDefined();
+        expect(fixed, `space ${space}`).toBeDefined();
+      });
+
+      it('asks a different question, with a different quip and plain answer', () => {
+        expect(normalize(card.question)).not.toBe(normalize(fixed.question));
+        expect(normalize(card.quip)).not.toBe(normalize(fixed.quip));
+        expect(normalize(card.answer)).not.toBe(normalize(fixed.answer));
+      });
+
+      it('uses a different verse block', () => {
+        expect(card.deeper.verse).not.toBe(fixed.deeper.verse);
+        expect(`${CITES[card.deeper.verse].src} ${CITES[card.deeper.verse].loc}`).not.toBe(`${CITES[fixed.deeper.verse].src} ${CITES[fixed.deeper.verse].loc}`);
+      });
+
+      it('rests its Go deeper layer on none of the sections the fixed card rests on', () => {
+        const mine = deeperSections(card);
+        const theirs = deeperSections(fixed);
+        expect([...mine].filter((s) => theirs.has(s))).toEqual([]);
+      });
+
+      it('has no quiz option worded as an option of the fixed card, when the fixed card has a quiz', () => {
+        if (fixed.quiz === undefined) return;
+        const theirs = fixed.quiz.options.map((o) => normalize(o.text));
+        for (const o of card.quiz.options) expect(theirs, o.text).not.toContain(normalize(o.text));
+      });
+    });
+  }
+
+  it('the core sign-off batch prints exactly the three new core cards, each beside the counterpart the tests compare it with', () => {
+    expect(BATCHES['p5-core'].pool).toEqual(coreIds.slice(1));
+    expect(BATCHES['p5-core'].counterparts).toEqual(CORE_COUNTERPARTS);
+  });
+
+  it('every WARM_POOL id that is in the pool has tone warm, and the assurance card is among them', () => {
+    expect(WARM_POOL).toContain('pool.know-chosen');
+    expect(POOL.find((p) => p.id === 'pool.know-chosen').tone).toBe('warm');
+    for (const id of WARM_POOL) {
+      const card = POOL.find((p) => p.id === id);
+      if (card) expect(card.tone, id).toBe('warm');
+    }
+  });
+
+  it('the warm assurance card keeps reprobation and hell out of its quip, answer and options, and points to a trusted person', () => {
+    const card = POOL.find((p) => p.id === 'pool.know-chosen');
+    const gated = [card.quip, card.answer, ...card.quiz.options.map((o) => o.text), ...card.quiz.options.slice(1).map((o) => o.note.filter((s) => typeof s === 'string').join(''))];
+    for (const text of gated) expect(text, text).not.toMatch(/\b(reprobat\w*|hell|damn\w*|doom\w*|perish\w*|burn\w*|torment\w*|not chosen|not elect)\b/i);
+    expect(normalize(card.answer)).toMatch(/talk with someone you trust/);
+    expect(normalize(card.answer)).toContain('christ');
+  });
+
+  it('with the app pool, every game deals the fatalism card first and the other three core cards on the next three pool landings', () => {
+    const pool = { size: POOL.length, core: POOL_CORE };
+    const second = new Set();
+    let full = 0;
+    for (let seed = 1; seed <= 200; seed += 1) {
+      const numP = 2 + (seed % 3);
+      const order = poolLandingOrder(numP, seed, pool);
+      if (order.length >= 1) expect(order[0], `seed ${seed}, ${numP} pilgrims`).toBe(0);
+      if (order.length >= 2) second.add(order[1]);
+      if (order.length === 4) {
+        full += 1;
+        expect([...order.slice(1)].sort(), `seed ${seed}, ${numP} pilgrims`).toEqual([1, 2, 3]);
+      } else {
+        for (const pid of order.slice(1)) expect([1, 2, 3], `seed ${seed}`).toContain(pid);
+      }
+    }
+    expect(full).toBeGreaterThan(150);
+    expect([...second].sort()).toEqual([1, 2, 3]);
+  });
+
+  it('with a pool of 40 and a core of 4, the same order holds', () => {
+    for (let seed = 1; seed <= 60; seed += 1) {
+      const order = poolLandingOrder(2 + (seed % 3), seed, { size: 40, core: POOL_CORE });
+      if (order.length >= 1) expect(order[0]).toBe(0);
+      if (order.length === 4) expect([...order.slice(1)].sort()).toEqual([1, 2, 3]);
+    }
   });
 });

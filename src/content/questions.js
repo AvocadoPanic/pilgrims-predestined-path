@@ -289,6 +289,35 @@ export const CITES = {
     loc: 'Romans 10:1',
     quote: "Brothers, my heart's desire and prayer to God for the Israelites is for their salvation.",
   },
+  // Wayside question P17, sharing the gospel with someone who seems hopeless (core card three). WCF 7.3 and Dort II.5
+  // are the sources; the verse block is Acts 16:31. John Knox's card keeps WCF 3.6, 14.1, Dort I.3, Romans 10:14 and
+  // Acts 18:9 and 18:10, and none of them is used here.
+  'wcf-7.3': { src: 'wcf', loc: '7.3' },
+  'wcf-7.3-offered': { src: 'wcf', loc: '7.3', quote: 'freely offered unto sinners life and salvation by Jesus Christ' },
+  'dort-II.5': { src: 'dort', loc: 'II.5' },
+  'dort-II.5-declared': { src: 'dort', loc: 'II.5', quote: 'ought to be declared and published to all nations' },
+  'bsb-acts-16-30': { src: 'bsb', loc: 'Acts 16:30' },
+  'bsb-acts-16-31': {
+    src: 'bsb',
+    loc: 'Acts 16:31',
+    quote: 'They replied, "Believe in the Lord Jesus and you will be saved, you and your household."',
+  },
+  // Wayside question, how I can tell whether I am one of God's chosen (core card four, warm). Dort V.9 and V.10 and
+  // WCF 16.2 are the sources; the verse block is 2 Peter 1:10. The Slough of Despond card keeps WCF 18.1 to 18.3,
+  // Dort I.12, Institutes III.24.5, Heidelberg Q1 and 1 John 5:13, and none of them is used here.
+  'dort-V.9': { src: 'dort', loc: 'V.9' },
+  'dort-V.10': { src: 'dort', loc: 'V.10' },
+  'dort-V.10-promises': {
+    src: 'dort',
+    loc: 'V.10',
+    quote: "springs from faith in God's promises, which he has most abundantly revealed in his Word for our comfort",
+  },
+  'wcf-16.2-fruits': { src: 'wcf', loc: '16.2', quote: 'fruits and evidences of a true and lively faith' },
+  'bsb-2-peter-1-10': {
+    src: 'bsb',
+    loc: '2 Peter 1:10',
+    quote: 'Therefore, brothers, strive to make your calling and election sure. For if you practice these things you will never stumble,',
+  },
 };
 
 // The text shown for one citation, for example "WCF 5.3" or "Acts 27:31 (BSB)". Never typed by hand on a card.
@@ -1305,6 +1334,114 @@ export const POOL = [
           kind: 'error',
           label: 'Prayer as lever',
           note: ['The Confession says prayer is made according to God\'s will, so we ask and he decides ', { cite: 'wcf-21.3' }, '. Our prayers do not overrule his plan.'],
+        },
+      ],
+    },
+  },
+  {
+    id: 'pool.share-the-gospel',
+    voice: 'plain',
+    tone: 'wry',
+    question: 'Should I share the gospel with someone who seems hopeless?',
+    quip: 'Nobody asked you to check the guest list. You were asked to hand out the invitations.',
+    answer:
+      'Yes. The promise of the gospel and the call to repent and believe go to everyone, and God is the one who makes people willing to believe. So nobody is too hopeless to be told.',
+    deeper: {
+      body: [
+        [
+          'The Westminster Confession says that after the fall God made a second covenant, called the covenant of grace. In it he ',
+          { quote: 'wcf-7.3-offered' },
+          ', and he asks them to have faith in him so that they may be saved.',
+        ],
+        [
+          'The Confession also says who makes the difference. God promises to give his Holy Spirit to all those who are ordained to life, to make them willing and able to believe ',
+          { cite: 'wcf-7.3' },
+          '. The offer goes to sinners, and the willingness is his gift.',
+        ],
+        [
+          'The Canons of Dort say that the promise of the gospel is that everyone who believes in Christ crucified will have everlasting life. This promise, together with the command to repent and believe, ',
+          { quote: 'dort-II.5-declared' },
+          '. It goes to all persons without distinction, wherever God in his good pleasure sends the gospel.',
+        ],
+        [
+          'Someone once asked Paul and Silas what he must do to be saved ',
+          { cite: 'bsb-acts-16-30' },
+          '. Their reply is shown below. It is a call to believe in the Lord Jesus, and it comes with a promise.',
+        ],
+      ],
+      verse: 'bsb-acts-16-31',
+      discuss: 'Who is someone you think would never listen? What is one kind way you could share good news with them anyway?',
+    },
+    compare: null,
+    exceptions: {},
+    quiz: {
+      options: [
+        { text: 'Yes. The good news is for everyone, and God is the one who makes people willing to believe.' },
+        {
+          text: 'No. If they seem hopeless, God has probably not chosen them.',
+          kind: 'error',
+          label: 'Write them off',
+          note: ['The Canons say the promise and the call to repent and believe go to all persons without distinction ', { cite: 'dort-II.5' }, '. So no one is skipped for seeming unlikely.'],
+        },
+        {
+          text: 'Yes, and it is up to you to talk them into believing.',
+          kind: 'error',
+          label: 'Up to you',
+          note: ['The Confession says God promises to give his Holy Spirit to make his people willing and able to believe ', { cite: 'wcf-7.3' }, '. Telling the good news is our part, and making people willing is his.'],
+        },
+      ],
+    },
+  },
+  {
+    id: 'pool.know-chosen',
+    voice: 'plain',
+    tone: 'warm',
+    question: "How can I tell whether I'm one of God's chosen?",
+    quip: 'You do not need a secret message from heaven. God has already written the promises down.',
+    answer:
+      "You will not find out by searching for a secret message about God's plans. Look to Christ and the promises God has given in his Word, and notice the faith and the wish to do right that God grows in you. If this worry feels heavy, talk with someone you trust, such as a parent or a pastor.",
+    deeper: {
+      body: [
+        [
+          'The Canons of Dort say that true believers can and do gain assurance for themselves, in the measure of their faith. They come to be sure that they will always belong to the Church, that they experience forgiveness of sins, and that they will at last inherit eternal life ',
+          { cite: 'dort-V.9' },
+          '.',
+        ],
+        [
+          'The Canons then say where this assurance does not come from. It is not produced by any special revelation that goes against, or stands apart from, the Word of God. Instead it ',
+          { quote: 'dort-V.10-promises' },
+          '. It also comes from the testimony of the Holy Spirit, who tells our spirits that we are children and heirs of God, and from a serious and holy desire to keep a good conscience and do good works.',
+        ],
+        [
+          'The Westminster Confession says that the good works believers do in obedience to God are the ',
+          { quote: 'wcf-16.2-fruits' },
+          '. By them believers also strengthen their assurance. Fruit comes after faith. It does not earn it.',
+        ],
+        [
+          'Peter urges Christians to strive to make their calling and election sure ',
+          { cite: 'bsb-2-peter-1-10' },
+          '. The verse is shown below. His advice to strive fits what the Canons say: assurance comes in measure, and it can grow.',
+        ],
+      ],
+      verse: 'bsb-2-peter-1-10',
+      discuss: 'Who is someone you trust that you could talk with when you feel unsure about something big?',
+    },
+    compare: null,
+    exceptions: {},
+    quiz: {
+      options: [
+        { text: "By trusting in Christ and God's promises, and by noticing the faith and good desires God grows in you." },
+        {
+          text: 'By waiting for a special sign or message from God.',
+          kind: 'error',
+          label: 'Secret message',
+          note: ['The Canons say assurance does not come from a special revelation apart from the Word of God ', { cite: 'dort-V.10' }, '. It comes from trusting the promises he has given in his Word.'],
+        },
+        {
+          text: 'By never having a single doubt.',
+          kind: 'error',
+          label: 'No doubts allowed',
+          note: ["The Canons say assurance comes in the measure of a person's faith ", { cite: 'dort-V.9' }, '. A small faith can grow, so a hard day does not settle the question.'],
         },
       ],
     },
