@@ -622,6 +622,12 @@ export const CITES = {
   'bsb-matthew-22-3': { src: 'bsb', loc: 'Matthew 22:3' },
   'bsb-matthew-22-10': { src: 'bsb', loc: 'Matthew 22:10' },
   'bsb-matthew-22-14': { src: 'bsb', loc: 'Matthew 22:14', quote: 'For many are called, but few are chosen."' },
+  // Wayside question row 32, where Lutherans and Reformed agree and disagree (traditions card one). WCF 3.5, 3.7, 3.8 and
+  // 9.3 are the Reformed sources; the Lutheran side is the Formula of Concord (Epitome XI) and the Small Catechism, which
+  // appear only in the option note, and the Small Catechism is cited by reference with no word of Luther quoted. The verse
+  // block is Romans 8:33. The Martin Luther card (space 42) asks about faith and justification; this card is about election.
+  'wcf-3.5-grace-love': { src: 'wcf', loc: '3.5', quote: 'out of his mere free grace and love' },
+  'bsb-romans-8-33': { src: 'bsb', loc: 'Romans 8:33', quote: "Who will bring any charge against God's elect? It is God who justifies." },
 };
 
 // The text shown for one citation, for example "WCF 5.3" or "Acts 27:31 (BSB)". Never typed by hand on a card.
@@ -4132,6 +4138,72 @@ export const POOL = [
           note: [
             "The Confession says the call comes by God's free grace alone, not from anything in us ",
             { cite: 'wcf-10.2' },
+            '.',
+          ],
+        },
+      ],
+    },
+  },
+  {
+    id: 'pool.lutherans',
+    voice: 'plain',
+    tone: 'wry',
+    question: 'Where do Lutherans and Reformed agree and disagree?',
+    quip: 'Same grace, same Savior, and a long list of footnotes about election.',
+    answer:
+      'They agree that grace comes first and that people cannot save themselves. They speak differently about election. Reformed churches say God passes by the rest of mankind, and Lutherans speak of election as reaching only God\'s own children.',
+    deeper: {
+      body: [
+        [
+          'Lutheran and Reformed Christians agree that people cannot save themselves. The Westminster Confession says that a fallen person has lost all ability of will to any spiritual good that goes with salvation, and cannot turn himself to God ',
+          { cite: 'wcf-9.3' },
+          '.',
+        ],
+        [
+          'Reformed churches say that God chose his people in Christ ',
+          { quote: 'wcf-3.5-grace-love' },
+          '. The Confession also speaks of the rest of mankind. It says that God was pleased ',
+          { quote: 'wcf-3.7-sin' },
+          '. The reason it names is their sin.',
+        ],
+        [
+          'Here the two traditions speak differently about election. Lutheran churches speak of election as reaching only God\'s own children, and the Reformed Confession goes on to say more about those who are passed by. The Confession adds that this teaching is to be handled with special prudence and care ',
+          { cite: 'wcf-3.8' },
+          '.',
+        ],
+        [
+          'So Lutheran and Reformed Christians share the same grace and the same Savior. They part ways on how to speak about election, and that is a longer conversation than a game card.',
+        ],
+      ],
+      verse: 'bsb-romans-8-33',
+      discuss: 'Think of two people you love who see one thing differently. What do they still agree on?',
+    },
+    compare: null,
+    exceptions: {},
+    quiz: {
+      options: [
+        { text: 'They agree that grace comes first, and they speak differently about God\'s choice.' },
+        {
+          text: 'God\'s choice reaches only his own children, and his knowing ahead is not why anyone is lost.',
+          kind: 'tradition',
+          tradition: 'lutheran',
+          note: [
+            'This is the Lutheran view. In Luther\'s Small Catechism the believer confesses that he cannot come to Christ by his own reason or strength ',
+            { cite: 'sc-creed-3' },
+            '. The Epitome of the Formula of Concord says that election ',
+            { quote: 'fc-xi-4' },
+            ', and that God\'s foreknowledge is not the cause why anyone is lost ',
+            { cite: 'fc-xi-3' },
+            '. Reformed churches agree that grace comes first, and say more about those whom God passes by.',
+          ],
+        },
+        {
+          text: 'They agree on everything, so there is nothing left to discuss.',
+          kind: 'error',
+          label: 'No difference',
+          note: [
+            'The two traditions share much, but they do not put election in the same words. The Confession speaks of God passing by the rest of mankind, and it gives their sin as the reason ',
+            { cite: 'wcf-3.7' },
             '.',
           ],
         },
