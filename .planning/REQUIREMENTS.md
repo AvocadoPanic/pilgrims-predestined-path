@@ -37,9 +37,9 @@ Requirements for the initial release. Each maps to a roadmap phase.
 
 ### Questions
 
-- [ ] **QST-01**: About one draw in three lands on a question space (a seeded simulation test enforces 0.30 to 0.36 questions per draw); question spaces carry a visible marker and keep their color, so card movement is unchanged
+- [x] **QST-01**: About one draw in three lands on a question space (a seeded simulation test enforces 0.30 to 0.36 questions per draw); question spaces carry a visible marker and keep their color, so card movement is unchanged
 - [x] **QST-02**: Each of the 18 named, trap, shortcut and landmark spaces shows its own themed question (e.g. Sea of Providence: "If God has already decided everything, why pray?"; Slough of Despond: "How can I know I'm elect?")
-- [ ] **QST-03**: Generic question spaces draw from a pool with no repeats within a game; each game deals a core set first (fatalism, why pray, why evangelize, how can I know I'm elect, each worded differently from its fixed-space version); if the pool runs out the space acts as a rest stop
+- [x] **QST-03**: Generic question spaces draw from a pool with no repeats within a game; each game deals a core set first (fatalism, why pray, why evangelize, how can I know I'm elect, each worded differently from its fixed-space version); if the pool runs out the space acts as a rest stop
 - [x] **QST-04**: The pool is large enough that fewer than 1% of 4-player games run out (simulation-checked; expected 40 or more questions)
 - [x] **QST-05**: Every question card shows a one-line quip, a plain two-to-three sentence answer, and an expandable "Go deeper" with fuller explanation, citations and a one-line discussion prompt
 - [x] **QST-06**: Cards are framed as "What Reformed Christians say"; comparison cards state Catholic, Lutheran and Arminian positions from those traditions' own sources
@@ -50,11 +50,11 @@ Requirements for the initial release. Each maps to a roadmap phase.
 
 ### Quiz
 
-- [ ] **QUIZ-01**: Setup has a Quiz mode toggle, off by default
-- [ ] **QUIZ-02**: In quiz mode the active player picks one of 3 options (or Pass) before the answer is revealed; there is no timer
-- [ ] **QUIZ-03**: The reveal marks the right option with an icon and text (not color alone) and says which misconception each wrong option represents
-- [ ] **QUIZ-04**: A correct answer moves the active pilgrim forward 2 plain spaces, skipping traps, shortcuts and question spaces; the bonus never goes past space 132, never triggers another question, and is not given while trapped
-- [ ] **QUIZ-05**: A wrong answer or Pass has no penalty; the answer is still shown
+- [x] **QUIZ-01**: Setup has a Quiz mode toggle, off by default
+- [x] **QUIZ-02**: In quiz mode the active player picks one of 3 options (or Pass) before the answer is revealed; there is no timer
+- [x] **QUIZ-03**: The reveal marks the right option with an icon and text (not color alone) and says which misconception each wrong option represents
+- [x] **QUIZ-04**: A correct answer moves the active pilgrim forward 2 plain spaces, skipping traps, shortcuts and question spaces; the bonus never goes past space 132, never triggers another question, and is not given while trapped
+- [x] **QUIZ-05**: A wrong answer or Pass has no penalty; the answer is still shown
 
 ### Bible
 
@@ -121,9 +121,9 @@ Which phases cover which requirements. Updated during roadmap creation.
 | LAY-04 | Phase 6 | Pending |
 | LAY-05 | Phase 6 | Pending |
 | LAY-06 | Phase 6 | Pending |
-| QST-01 | Phase 5 | Pending |
+| QST-01 | Phase 5 | Complete |
 | QST-02 | Phase 4 | Complete |
-| QST-03 | Phase 5 | Pending |
+| QST-03 | Phase 5 | Complete |
 | QST-04 | Phase 5 | Complete |
 | QST-05 | Phase 4 | Complete |
 | QST-06 | Phase 4 | Complete |
@@ -131,11 +131,11 @@ Which phases cover which requirements. Updated during roadmap creation.
 | QST-08 | Phase 4 | Complete |
 | QST-09 | Phase 4 | Complete |
 | QST-10 | Phase 4 | Complete |
-| QUIZ-01 | Phase 5 | Pending |
-| QUIZ-02 | Phase 5 | Pending |
-| QUIZ-03 | Phase 5 | Pending |
-| QUIZ-04 | Phase 5 | Pending |
-| QUIZ-05 | Phase 5 | Pending |
+| QUIZ-01 | Phase 5 | Complete |
+| QUIZ-02 | Phase 5 | Complete |
+| QUIZ-03 | Phase 5 | Complete |
+| QUIZ-04 | Phase 5 | Complete |
+| QUIZ-05 | Phase 5 | Complete |
 | BIB-01 | Phase 7 | Pending |
 | BIB-02 | Phase 7 | Pending |
 | BIB-03 | Phase 7 | Pending |

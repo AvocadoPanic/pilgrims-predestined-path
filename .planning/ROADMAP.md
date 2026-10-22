@@ -282,7 +282,7 @@ Plans:
   4. The reveal marks the right option with an icon and text (not color alone) and names the misconception behind each wrong option; a wrong answer or Pass costs nothing and the answer is still shown.
   5. A correct answer moves the pilgrim forward 2 plain spaces, skipping traps, shortcuts and question spaces; the bonus never passes space 132, never triggers another question, and is not given while trapped.
 
-**Plans:** 26/27 plans executed
+**Plans:** 27/27 plans executed
 
 Plans:
 **Wave 1**
@@ -334,7 +334,7 @@ Plans:
 
 **Wave 23** *(blocked on Wave 22 completion)*
 
-- [ ] 05-27-PLAN.md - Release gates (pool size, quiz on every record), full Edge check, STOP go-ahead, one push, live two-deploy check
+- [x] 05-27-PLAN.md - Release gates (pool size, quiz on every record), full Edge check, STOP go-ahead, one push, live two-deploy check
 
 **UI hint**: yes
 
@@ -401,6 +401,6 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7
 | 2. Installable, With Safe Updates | 7/7 | Complete    | 2026-10-04 |
 | 3. Honest Copy on a Tested Engine | 9/9 | In Progress|  |
 | 4. Hard Questions on the Special Spaces | 15/15 | Complete    | 2026-10-19 |
-| 5. A Question Every Third Draw | 26/27 | In Progress | - |
+| 5. A Question Every Third Draw | 27/27 | In Progress | - |
 | 6. Phone and Projector Play | 0/TBD | Not started | - |
 | 7. Your Translation, Even Offline | 0/TBD | Not started | - |
