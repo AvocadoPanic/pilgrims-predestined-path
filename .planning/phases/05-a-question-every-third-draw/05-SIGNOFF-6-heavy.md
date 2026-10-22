@@ -1260,4 +1260,42 @@ To see the pick and reveal views printed above, switch "Quiz mode" On on the set
 
 ## Your reply
 
-Status: awaiting sign-off
+Date: 2026-10-21. Given at the blocking-human checkpoint of plan 05-23 (Task 1), typed directly by the user in the orchestrator session after being shown the whole heavy sheet (all nine heavy cards), the verify output, the judgment calls flagged below, and Q1 to Q4 with their defaults.
+
+> approve
+
+### Answers to Q1 to Q4
+
+The reply is the bare word "approve", so the defaults printed on the sheet stand.
+
+| Question | Answer |
+|---|---|
+| Q1. Wording changes on any card or option | None |
+| Q2. Any line wounds, frightens or overstates | No, keep every line as it is |
+| Q3. A heavy-topic word allowed on any card | None allowed |
+| Q4. Any card says more than its cited sections | No, keep every card as it is |
+
+### Items the orchestrator flagged before approval
+
+The user approved all of these as written; none was changed.
+
+- Card 5, option 3: the wording of the third option.
+- Card 2: the word "hell" in the question.
+- Card 4, option 2: the words "not chosen".
+- The Go deeper paragraphs that keep unsoftened source words from the confessions.
+- The medium-weight rows are warm by choice.
+- The closing double quote that shows after the BSB verse text for Luke 22:22, Matthew 22:14 and 2 Samuel 12:23. This is a display item, not a wording edit. It is left open for plan 05-27 and the release check and was not changed here.
+
+### Applied edits
+
+None. No source file was changed for this sign-off.
+
+### Tone allowances
+
+None. No heavy-topic word was allowed on any card.
+
+### Exceptions
+
+None. No readability or tone exception was requested or recorded.
+
+Status: approved
