@@ -701,6 +701,30 @@ export const CITES = {
   'dort-III/IV.12-believes': { src: 'dort', loc: 'III/IV.12', quote: 'man is himself rightly said to believe and repent' },
   'dort-V.3-preserves': { src: 'dort', loc: 'V.3', quote: 'mercifully confirms and powerfully preserves them therein, even to the end' },
   'bsb-ephesians-4-3': { src: 'bsb', loc: 'Ephesians 4:3', quote: 'and with diligence to preserve the unity of the Spirit through the bond of peace.' },
+  // Wayside question row 38, why Calvinists argue about this so much (traditions card seven; self-satire aimed at
+  // Calvinists only). The line-up plans WCF 31.3 for "councils may err", but in the pinned 1647 text of Schaff that sentence is
+  // chapter 31 section 4 (the section Schaff brackets as III), so the card cites 31.4; flagged for the traditions sign-off. Dort
+  // I.14 is quoted on the Wisdom card for other words (the secret ways of the Most High); this card quotes its "discretion
+  // and piety" clause. The verse block is 2 Timothy 2:24.
+  'dort-I.14': { src: 'dort', loc: 'I.14' },
+  'dort-I.14-discretion': { src: 'dort', loc: 'I.14', quote: 'with reverence, in the spirit of discretion and piety' },
+  'wcf-31.4': { src: 'wcf', loc: '31.4' },
+  'wcf-31.4-err': { src: 'wcf', loc: '31.4', quote: 'may err, and many have erred' },
+  'bsb-2-timothy-2-24': { src: 'bsb', loc: '2 Timothy 2:24', quote: 'And a servant of the Lord must not be quarrelsome, but must be kind to everyone, able to teach, and forbearing.' },
+  // Wayside question row 39, why God is kind to everyone (traditions card eight). Dort III/IV.4 and WCF 16.7 are the Reformed
+  // sources; the total depravity card (row 10) uses them for human nature, this card for God's kindness, and quotes other
+  // words. The name common grace is not in either text, and the card says it is the name Reformed Christians use, without
+  // a citation or a claim about who first used it. The verse block is Matthew 5:45; Acts 14:17 and Psalm 145:9 are references.
+  'dort-III/IV.4-order': { src: 'dort', loc: 'III/IV.4', quote: 'some regard for virtue, good order in society' },
+  'dort-III/IV.4-saving': { src: 'dort', loc: 'III/IV.4', quote: 'sufficient to bring him to a saving knowledge of God' },
+  'wcf-16.7-good-use': { src: 'wcf', loc: '16.7', quote: 'of good use both to themselves and others' },
+  'bsb-matthew-5-45': {
+    src: 'bsb',
+    loc: 'Matthew 5:45',
+    quote: 'that you may be sons of your Father in heaven. He causes His sun to rise on the evil and the good, and sends rain on the righteous and the unrighteous.',
+  },
+  'bsb-acts-14-17': { src: 'bsb', loc: 'Acts 14:17' },
+  'bsb-psalm-145-9': { src: 'bsb', loc: 'Psalm 145:9' },
 };
 
 // The text shown for one citation, for example "WCF 5.3" or "Acts 27:31 (BSB)". Never typed by hand on a card.
@@ -4624,6 +4648,147 @@ export const POOL = [
             'The Canons say that once God renews the will, ',
             { quote: 'dort-III/IV.12-believes' },
             '. His grace changes the heart. It does not bypass it.',
+          ],
+        },
+      ],
+    },
+  },
+  {
+    id: 'pool.calvinists-argue',
+    voice: 'plain',
+    tone: 'wry',
+    question: 'Why do Calvinists argue about this so much?',
+    quip: 'Calvinists can turn one verse into a three-hour debate. The confessions ask for care, then admit that even councils can be wrong.',
+    answer:
+      'Partly because Calvinists like to get things right, and the doctrine has many parts. The Reformed confessions ask for care and peace in handling it. They also admit that church councils can err, which leaves the door open for more debate.',
+    deeper: {
+      body: [
+        [
+          'The Canons of Dort say that election is to be taught in the church ',
+          { quote: 'dort-I.14-discretion' },
+          '. They name the aims as the glory of God\'s name and the comfort of his people ',
+          { cite: 'dort-I.14' },
+          '. Winning a debate is not on the list.',
+        ],
+        [
+          'The Westminster Confession calls predestination a high mystery, and it says the doctrine is to be handled with special prudence and care ',
+          { cite: 'wcf-3.8' },
+          '.',
+        ],
+        [
+          'The Confession is also modest about its own kind of document. It says that all synods or councils since the apostles\' times ',
+          { quote: 'wcf-31.4-err' },
+          '. So they are not the rule of faith or practice, but a help in both ',
+          { cite: 'wcf-31.4' },
+          '. A confession that admits it can be questioned gives Calvinists plenty to talk about.',
+        ],
+        [
+          'Paul says that a servant of the Lord must not be quarrelsome. The verse is shown below. A Calvinist who wins the argument and loses the kindness has missed the point.',
+        ],
+      ],
+      verse: 'bsb-2-timothy-2-24',
+      discuss: 'Think of an argument you had with someone you love. What would have helped you disagree and stay kind?',
+    },
+    compare: null,
+    exceptions: {},
+    quiz: {
+      options: [
+        { text: 'Partly because they care about getting it right. The confessions ask for care, and admit that councils can err.' },
+        {
+          text: 'They are told to win every argument. The confessions say so.',
+          kind: 'error',
+          label: 'Win every debate',
+          note: [
+            'The Canons ask that the doctrine be taught ',
+            { quote: 'dort-I.14-discretion' },
+            '. The Confession adds that it is to be handled with special prudence and care ',
+            { cite: 'wcf-3.8' },
+            '. None of this has stopped Calvinists from arguing, but the documents ask for something better.',
+          ],
+        },
+        {
+          text: 'They do not argue. The confessions settled every question.',
+          kind: 'error',
+          label: 'Nothing left to settle',
+          note: [
+            'The Confession says that all synods or councils since the apostles\' times ',
+            { quote: 'wcf-31.4-err' },
+            '. It says they are to be used as a help, and not made the rule of faith ',
+            { cite: 'wcf-31.4' },
+            '.',
+          ],
+        },
+      ],
+    },
+  },
+  {
+    id: 'pool.common-grace',
+    voice: 'plain',
+    tone: 'wry',
+    question: 'If God saves only his chosen, why is he kind to everyone?',
+    quip: 'The rain does not check the church roll first. God sends sun and rain on everyone, saved or not.',
+    answer:
+      'Because his kindness is wider than his saving grace. Jesus says the Father sends sun and rain on the evil and the good, and the Canons say some regard for goodness remains in fallen people. Reformed Christians call this common grace.',
+    deeper: {
+      body: [
+        [
+          'In the verse shown below, Jesus says that the Father causes his sun to rise on the evil and the good, and sends rain on the righteous and the unrighteous. The kindness reaches people whether or not they love him.',
+        ],
+        [
+          'Paul tells a crowd that God has not left himself without testimony, because he gives rain from heaven and fruitful seasons ',
+          { cite: 'bsb-acts-14-17' },
+          '. A psalm says that the LORD is good to all, and his compassion rests on all he has made ',
+          { cite: 'bsb-psalm-145-9' },
+          '.',
+        ],
+        [
+          'The Canons of Dort say that since the fall people still show ',
+          { quote: 'dort-III/IV.4-order' },
+          '. They add that this light cannot bring anyone to a saving knowledge of God, and that people pollute it in various ways ',
+          { cite: 'dort-III/IV.4' },
+          '. That is why Reformed Christians keep this kindness apart from saving grace.',
+        ],
+        [
+          'The Westminster Confession says that the works of people who do not believe may be ',
+          { quote: 'wcf-16.7-good-use' },
+          ', even though they do not come from a heart made pure by faith ',
+          { cite: 'wcf-16.7' },
+          '.',
+        ],
+        [
+          'So God\'s kindness to everyone is real, and it is not the same as saving people. It is a reason for thanks, and for kindness in return.',
+        ],
+      ],
+      verse: 'bsb-matthew-5-45',
+      discuss: 'Think of a good thing you got today that you did not earn, like sun or a meal. Who gave it?',
+    },
+    compare: null,
+    exceptions: {},
+    quiz: {
+      options: [
+        { text: 'His kindness reaches everyone, because his goodness is wider than the people he saves. That is called common grace.' },
+        {
+          text: 'His kindness to everyone shows that he will save everyone in the end.',
+          kind: 'error',
+          label: 'Kind means saved',
+          note: [
+            'Kindness to all is not the same as saving grace. The Canons say that the light which remains in people is not ',
+            { quote: 'dort-III/IV.4-saving' },
+            '.',
+          ],
+        },
+        {
+          text: 'It is not real kindness. God only seems kind to the people he has not chosen.',
+          kind: 'error',
+          label: 'No real kindness',
+          note: [
+            'Scripture says that the sun rises on the evil and the good ',
+            { cite: 'bsb-matthew-5-45' },
+            ', and that the LORD is good to all ',
+            { cite: 'bsb-psalm-145-9' },
+            '. The Confession says the deeds of people who do not believe may be ',
+            { quote: 'wcf-16.7-good-use' },
+            '.',
           ],
         },
       ],
