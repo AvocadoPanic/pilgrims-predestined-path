@@ -628,6 +628,36 @@ export const CITES = {
   // block is Romans 8:33. The Martin Luther card (space 42) asks about faith and justification; this card is about election.
   'wcf-3.5-grace-love': { src: 'wcf', loc: '3.5', quote: 'out of his mere free grace and love' },
   'bsb-romans-8-33': { src: 'bsb', loc: 'Romans 8:33', quote: "Who will bring any charge against God's elect? It is God who justifies." },
+  // Wayside question row 33, how Arminians differ and whether they are still Christians (traditions card two). WCF 3.5,
+  // 10.1, 11.2, 17.1 and 25.2 are the Reformed sources, and the Arminian side is the Remonstrance of 1610 in the option note
+  // only (Art. I, III and IV; Art. V leaves falling away open, so the card states no Arminian view of it). The verse block is
+  // Titus 3:5. The Path of Election card (space 85) carries the Remonstrance in a comparison block; this card quotes other
+  // words of it and the foreseen-faith card quotes Art. I for other words. That Arminians are Christians is this card's own
+  // reading of WCF 25.2, which does not name them, and the card says so.
+  'wcf-3.5-foresight-persevere': { src: 'wcf', loc: '3.5', quote: 'without any foresight of faith or good works, or perseverance in either of them' },
+  'wcf-17.1': { src: 'wcf', loc: '17.1' },
+  'remon-3-born': { src: 'remon', loc: 'Art. III', quote: 'be born again of God in Christ, through his Holy Spirit' },
+  'bsb-titus-3-5': {
+    src: 'bsb',
+    loc: 'Titus 3:5',
+    quote: 'He saved us, not by the righteous deeds we had done, but according to His mercy, through the washing of new birth and renewal by the Holy Spirit.',
+  },
+  // Wayside question row 34, whether Catholics believe in predestination (traditions card three). WCF 3.1, 3.5, 10.1 and
+  // 18.2 to 18.3 are the Reformed sources; the Catholic side is Trent Session VI canon XVII and the Catechism (1037, by
+  // reference only, never quoted) in the option note only. Row 34 planned Romans 8:30 as its verse, but the individual-or-
+  // church card already uses that verse, so the verse block is Ephesians 1:5 instead (flagged for the traditions sign-off).
+  'wcf-3.1-not-author': { src: 'wcf', loc: '3.1', quote: 'neither is God the author of sin' },
+  'wcf-18.2-infallible': { src: 'wcf', loc: '18.2', quote: 'an infallible assurance of faith' },
+  'trent-can-17-evil': {
+    src: 'trent',
+    loc: 'Session VI, canon XVII',
+    quote: 'are called indeed, but receive not grace, as being, by the divine power, predestined unto evil',
+  },
+  'bsb-ephesians-1-5': {
+    src: 'bsb',
+    loc: 'Ephesians 1:5',
+    quote: 'He predestined us for adoption as His sons through Jesus Christ, according to the good pleasure of His will,',
+  },
 };
 
 // The text shown for one citation, for example "WCF 5.3" or "Acts 27:31 (BSB)". Never typed by hand on a card.
@@ -4205,6 +4235,143 @@ export const POOL = [
             'The two traditions share much, but they do not put election in the same words. The Confession speaks of God passing by the rest of mankind, and it gives their sin as the reason ',
             { cite: 'wcf-3.7' },
             '.',
+          ],
+        },
+      ],
+    },
+  },
+  {
+    id: 'pool.arminians',
+    voice: 'plain',
+    tone: 'wry',
+    question: 'How do Arminians differ, and are they still Christians?',
+    quip: 'An argument inside the family. Both sides say we are saved by grace through Christ.',
+    answer:
+      'Yes, they are Christians. Arminians confess that no one is saved without grace, as Reformed Christians do. They differ on election, on whether grace can be resisted, and on how to speak of perseverance.',
+    deeper: {
+      body: [
+        [
+          'Reformed Christians and Arminians both say that a sinner is saved by grace through faith in Christ. The Westminster Confession says that faith, receiving and resting on Christ and his righteousness, is the alone instrument of justification ',
+          { cite: 'wcf-11.2' },
+          '.',
+        ],
+        [
+          'The first difference is election. The Confession says that God chose his people in Christ out of free grace, ',
+          { quote: 'wcf-3.5-foresight-persevere' },
+          '.',
+        ],
+        [
+          'The second difference is whether grace can be resisted. The Confession says that God draws those he has predestinated to life, and that ',
+          { quote: 'wcf-10.1-willing' },
+          '.',
+        ],
+        [
+          'The third difference is perseverance. The Confession says that those whom God has accepted in his Beloved can neither totally nor finally fall away from the state of grace, but will persevere to the end ',
+          { cite: 'wcf-17.1' },
+          '.',
+        ],
+        [
+          'Are Arminians still Christians? The Confession says that the visible Church consists of all those throughout the world who profess the true religion, and their children ',
+          { cite: 'wcf-25.2' },
+          '. Arminians confess salvation by grace through faith in Christ, so this card reads that section as including them. The Confession does not name Arminians, so that reading is this card\'s own.',
+        ],
+      ],
+      verse: 'bsb-titus-3-5',
+      discuss: 'Is there someone you disagree with and still call a brother or sister in Christ? What helps you stay kind?',
+    },
+    compare: null,
+    exceptions: {},
+    quiz: {
+      options: [
+        { text: 'Yes, they are Christians. They differ on election, resistible grace and perseverance, but both confess grace through Christ.' },
+        {
+          text: 'Election is of those who believe and hold on to the end, and grace can be resisted.',
+          kind: 'tradition',
+          tradition: 'arminian',
+          note: [
+            'This is the Arminian view. The Remonstrance of 1610 says that God decided to save in Christ ',
+            { quote: 'remon-1-believe' },
+            '. On the way grace works, it says ',
+            { quote: 'remon-4-resist' },
+            '. It also says that a person must ',
+            { quote: 'remon-3-born' },
+            '. Reformed churches agree that salvation is by grace, and say that God makes his people willing.',
+          ],
+        },
+        {
+          text: 'No. Anyone who disagrees about election is outside the church.',
+          kind: 'error',
+          label: 'Outside the church',
+          note: [
+            'The Confession says the visible Church is made up of all those in the world who profess the true religion ',
+            { cite: 'wcf-25.2' },
+            '. The Arminian note on this card gives the Remonstrance\'s own words on grace.',
+          ],
+        },
+      ],
+    },
+  },
+  {
+    id: 'pool.catholics-predestination',
+    voice: 'plain',
+    tone: 'wry',
+    question: 'Do Catholics believe in predestination?',
+    quip: 'Catholics use the word too. What they mean by it is best heard from the Council of Trent, not from this card.',
+    answer:
+      'Yes, Catholic teaching speaks of predestination, in its own words. The Council of Trent denies that God predestines anyone to evil. The two traditions do not mean the same thing by the word in every way.',
+    deeper: {
+      body: [
+        [
+          'Reformed churches use the word predestination for God\'s choice of his people in Christ, made out of free grace ',
+          { cite: 'wcf-3.5' },
+          '. The Confession adds that all those he has predestinated to life, and those only, he effectually calls ',
+          { cite: 'wcf-10.1' },
+          '.',
+        ],
+        [
+          'Reformed churches do not say that God is the author of sin. The Confession says that God ordains whatever comes to pass, yet so that ',
+          { quote: 'wcf-3.1-not-author' },
+          '.',
+        ],
+        [
+          'Reformed churches also teach that a believer can be sure of salvation. The Confession calls this ',
+          { quote: 'wcf-18.2-infallible' },
+          ', and says a believer can reach it in the right use of ordinary means ',
+          { cite: 'wcf-18.3' },
+          '.',
+        ],
+        [
+          'Catholic and Reformed Christians do not always mean the same thing by the same word. The best way to learn what Catholic Christians believe is to hear it in their own words, or to ask a Catholic friend kindly.',
+        ],
+      ],
+      verse: 'bsb-ephesians-1-5',
+      discuss: 'What is one thing you could ask a Catholic friend about what they believe? How could you ask it kindly?',
+    },
+    compare: null,
+    exceptions: {},
+    quiz: {
+      options: [
+        { text: 'Yes. Catholic teaching speaks of predestination, though not in the same way as the Reformed confessions.' },
+        {
+          text: 'The Church condemns saying that those who are called but get no grace are predestined to evil.',
+          kind: 'tradition',
+          tradition: 'catholic',
+          note: [
+            'This is the Catholic view. A canon of the Council of Trent condemns saying that justifying grace is only for the predestined, and that all others who are called ',
+            { quote: 'trent-can-17-evil' },
+            '. The Catechism of the Catholic Church says that God predestines no one to be lost. Being lost takes a willful turning from God that lasts to the end ',
+            { cite: 'ccc-1037' },
+            '. Reformed churches say that God calls those he has predestinated to life, and those only, and passes by the rest.',
+          ],
+        },
+        {
+          text: 'No. Only Reformed Christians use the word, and they say God predestines some people to sin.',
+          kind: 'error',
+          label: 'Only the Reformed',
+          note: [
+            'The Westminster Confession does not say that God predestines anyone to sin. It says God ordains whatever comes to pass, yet so that he is not the author of sin ',
+            { cite: 'wcf-3.1' },
+            '. The Catholic note on this card gives the Council of Trent\'s own use of the word.',
           ],
         },
       ],
