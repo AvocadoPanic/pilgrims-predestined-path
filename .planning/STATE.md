@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 05
 current_phase_name: A Question Every Third Draw
 status: executing
-stopped_at: Completed 05-23-PLAN.md
-last_updated: "2026-10-22T00:20:19.203Z"
+stopped_at: Completed 05-24-PLAN.md
+last_updated: "2026-10-22T02:46:22.125Z"
 last_activity: 2026-10-20
 last_activity_desc: Phase 05 execution started
-state_head: 2b18082568556f5690da06c40feba85c637b2439
+state_head: 0260c2a761fd8a1462b7d63ab31a53b39147f7ba
 progress:
   total_phases: 7
   completed_phases: 3
   total_plans: 63
-  completed_plans: 59
+  completed_plans: 60
   percent: 43
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-10-19)
 ## Current Position
 
 Phase: 05 (A Question Every Third Draw) — EXECUTING
-Plan: 24 of 27
+Plan: 25 of 27
 Status: Ready to execute
 Last activity: 2026-10-20 — Phase 05 execution started
 
@@ -119,6 +119,7 @@ Progress: [████░░░░░░] 43%
 | Phase 05 P21 | 60min | 3 tasks | 5 files |
 | Phase 05 P22 | 80min | 3 tasks | 6 files |
 | Phase 05 P23 | 6min | 2 tasks | 1 files |
+| Phase 05 P24 | 40 min | 3 tasks | 4 files |
 
 ## Accumulated Context
 
@@ -218,6 +219,8 @@ Recent decisions affecting current work:
 - [Phase 05]: 05-22: Pharaoh and many-called (line-up weight medium) are written warm like want-all-saved; each card that links a verse or person its sections never name says so in Go deeper
 - [Phase 05]: 05-22: the end of Dort III/IV.9 (fault lies in themselves), Dort I.6 on Pharaoh and John 3:16 on the love card are left out by choice, listed for the heavy sign-off
 - [Phase 05]: 05-23: all nine heavy cards approved as drafted (reply 'approve', 2026-10-21); no edits or tone allowances; stray closing quote in BSB blocks for Luke 22:22, Matthew 22:14, 2 Samuel 12:23 deferred to 05-27
+- [Phase 05]: 05-24: row 34 uses Ephesians 1:5 as its verse block because Romans 8:30 is already pool.individual-or-church's; row 36 asks about Romans 8 because a typed verse reference is refused in a plain string
+- [Phase 05]: 05-24: each tradition (Lutheran, Arminian, Catholic) is stated only in its own option note from its own sources, the Catechism by reference only, no Luther quotation, one uncited Reformed gloss per note
 
 ### Pending Todos
 
@@ -241,6 +244,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-10-22T00:20:04.664Z
-Stopped at: Completed 05-23-PLAN.md
+Last session: 2026-10-22T02:45:44.450Z
+Stopped at: Completed 05-24-PLAN.md
 Resume file: None
