@@ -658,6 +658,38 @@ export const CITES = {
     loc: 'Ephesians 1:5',
     quote: 'He predestined us for adoption as His sons through Jesus Christ, according to the good pleasure of His will,',
   },
+  // Wayside question row 35, what the Council of Trent says about being sure of salvation (traditions card four). WCF 18.2
+  // and 18.3 are the Reformed sources; the Catholic side is Trent Session VI chapter IX and chapter XII, in the option note
+  // only (canon XVI, also planned in the line-up, says the same of perseverance and is left out). The verse block is Romans
+  // 8:16. The Castle of Rome card cites WCF 18.2 and 18.3 and Trent ch. XII in its two layers; this card quotes other words.
+  'wcf-18.2-promises': { src: 'wcf', loc: '18.2', quote: 'the divine truth of the promises of salvation' },
+  'wcf-18.3-revelation': { src: 'wcf', loc: '18.3', quote: 'without extraordinary revelation' },
+  'wcf-18.3-looseness': { src: 'wcf', loc: '18.3', quote: 'so far is it from inclining men to looseness' },
+  'trent-6-9': { src: 'trent', loc: 'Session VI, ch. IX' },
+  'trent-6-9-certainty': {
+    src: 'trent',
+    loc: 'Session VI, ch. IX',
+    quote: 'no one can know with a certainty of faith, which cannot be subject to error, that he has obtained the grace of God',
+  },
+  'bsb-romans-8-16': { src: 'bsb', loc: 'Romans 8:16', quote: "The Spirit Himself testifies with our spirit that we are God's children." },
+  // Wayside question row 36, what 'foreknew' means (traditions card five). The row plans WCF 3.5, Dort I.9 and Remonstrance
+  // Art. I, which the foreseen-faith card also uses, so this card adds WCF 3.2 (God knows all things ahead) and keeps to the
+  // word study. The verse block is 1 Peter 1:2, because Romans 8:29 is the verse block of two fixed cards and is cited here
+  // as a reference. The reading of Romans 11:2 and 1 Peter 1:1 beside the confessions is this card's own, and says so. The
+  // Remonstrance article does not use the word foreknew, which the Arminian note says.
+  'wcf-3.2-knows': { src: 'wcf', loc: '3.2', quote: 'knows whatsoever may or can come to pass upon all supposed conditions' },
+  'remon-1-christs-sake': {
+    src: 'remon',
+    loc: 'Art. I',
+    quote: "to save in Christ, for Christ's sake, and through Christ, those who, through the grace of the Holy Ghost, shall believe on this his Son Jesus",
+  },
+  'bsb-romans-11-2': { src: 'bsb', loc: 'Romans 11:2' },
+  'bsb-1-peter-1-1': { src: 'bsb', loc: '1 Peter 1:1' },
+  'bsb-1-peter-1-2': {
+    src: 'bsb',
+    loc: '1 Peter 1:2',
+    quote: 'according to the foreknowledge of God the Father and sanctified by the Spirit for obedience to Jesus Christ and sprinkling by His blood: Grace and peace be yours in abundance.',
+  },
 };
 
 // The text shown for one citation, for example "WCF 5.3" or "Acts 27:31 (BSB)". Never typed by hand on a card.
@@ -4372,6 +4404,139 @@ export const POOL = [
             'The Westminster Confession does not say that God predestines anyone to sin. It says God ordains whatever comes to pass, yet so that he is not the author of sin ',
             { cite: 'wcf-3.1' },
             '. The Catholic note on this card gives the Council of Trent\'s own use of the word.',
+          ],
+        },
+      ],
+    },
+  },
+  {
+    id: 'pool.trent-assurance',
+    voice: 'plain',
+    tone: 'wry',
+    question: 'What does the Council of Trent say about being sure of salvation?',
+    quip: 'Trent says do not presume. The Confession says a believer can know. Same Bible, two very different assurance policies.',
+    answer:
+      'The Council of Trent says no one should claim to be sure he is among the predestinate, unless God reveals it. Reformed churches say a believer can be sure, because it rests on God\'s promises and the Spirit. It may take time, but ordinary means can bring it.',
+    deeper: {
+      body: [
+        [
+          'Reformed churches teach that a believer can be sure of salvation. The Confession says this assurance is not a fallible hope. It is founded on ',
+          { quote: 'wcf-18.2-promises' },
+          ', on the inward evidence of grace, and on the witness of the Spirit ',
+          { cite: 'wcf-18.2' },
+          '.',
+        ],
+        [
+          'The Confession adds that assurance does not belong to the essence of faith, so a true believer may wait long, and struggle with many difficulties, before he has it. But he may reach it ',
+          { quote: 'wcf-18.3-revelation' },
+          ', in the right use of ordinary means ',
+          { cite: 'wcf-18.3' },
+          '.',
+        ],
+        [
+          'The Confession also says that it is the duty of every believer to give all diligence to make his calling and election sure. It says that assurance leads to peace, joy, love and obedience, and not to looseness ',
+          { cite: 'wcf-18.3' },
+          '.',
+        ],
+        [
+          'This card gives the Reformed answer. Catholic Christians can speak for themselves, and a Catholic friend is a good person to ask.',
+        ],
+      ],
+      verse: 'bsb-romans-8-16',
+      discuss: 'What helps you trust a promise someone has made to you? How could that help you think about God\'s promises?',
+    },
+    compare: null,
+    exceptions: {},
+    quiz: {
+      options: [
+        { text: 'A believer can be sure he is saved. It rests on God\'s promises and the Spirit.' },
+        {
+          text: 'No one can be sure that he is among the predestinate, unless God reveals it.',
+          kind: 'tradition',
+          tradition: 'catholic',
+          note: [
+            'This is the Catholic view. The Council of Trent says that no one ought to presume to decide for certain that he is among the predestinate, because ',
+            { quote: 'trent-6-12' },
+            '. It also says that ',
+            { quote: 'trent-6-9-certainty' },
+            '. But it adds that no pious person ought to doubt the mercy of God, the merit of Christ and the power of the sacraments ',
+            { cite: 'trent-6-9' },
+            '. Reformed churches say that a believer can know, by the promises of God and the witness of the Spirit.',
+          ],
+        },
+        {
+          text: 'A believer who is sure of salvation may stop caring how he lives.',
+          kind: 'error',
+          label: 'Careless certainty',
+          note: [
+            'The Confession says of assurance, ',
+            { quote: 'wcf-18.3-looseness' },
+            '. It says assurance enlarges the heart in peace, joy, love and obedience ',
+            { cite: 'wcf-18.3' },
+            '.',
+          ],
+        },
+      ],
+    },
+  },
+  {
+    id: 'pool.foreknew',
+    voice: 'plain',
+    tone: 'wry',
+    question: 'What does \'foreknew\' mean in Romans 8?',
+    quip: 'Foreknew has two famous readings. One says God saw faith coming. The other says God set his love on his people first.',
+    answer:
+      'Reformed churches do not read \'foreknew\' as God watching to see who would believe, because the confessions say his choice was not based on foreseen faith. They read it as God setting his love on his people beforehand. Some Christians read it as God knowing ahead who would believe.',
+    deeper: {
+      body: [
+        [
+          'Paul says that those God foreknew he also predestined to be conformed to the image of his Son ',
+          { cite: 'bsb-romans-8-29' },
+          '. People have read the word in two ways. One reading is that God knew ahead who would believe. The other is that God set his love on his people beforehand.',
+        ],
+        [
+          'Other verses use the word for people God had already chosen. Paul writes that God did not reject his people, whom he foreknew ',
+          { cite: 'bsb-romans-11-2' },
+          '. Peter writes to the elect who were chosen ',
+          { cite: 'bsb-1-peter-1-1' },
+          ' according to the foreknowledge of God the Father, as the verse shown below says. This card reads these verses beside the confessions, and that reading is its own.',
+        ],
+        [
+          'The Westminster Confession says that God ',
+          { quote: 'wcf-3.2-knows' },
+          '. So Reformed churches do not deny that God knows ahead who will believe. They deny that his knowing is the reason for his choice. The Confession says he chose his people in Christ ',
+          { quote: 'wcf-3.5-foresight' },
+          '. The Canons of Dort say that election was not founded upon foreseen faith, and that people are chosen to faith ',
+          { cite: 'dort-I.9' },
+          '.',
+        ],
+      ],
+      verse: 'bsb-1-peter-1-2',
+      discuss: 'Think of someone who loved you before you knew them, like a grandparent. How does that help you hear the word foreknew?',
+    },
+    compare: null,
+    exceptions: {},
+    quiz: {
+      options: [
+        { text: 'God set his love on his people beforehand, and his choice did not wait to see their faith.' },
+        {
+          text: 'God foreknew who would believe by his grace, and chose to save those people.',
+          kind: 'tradition',
+          tradition: 'arminian',
+          note: [
+            'This is the Arminian view. The Remonstrance of 1610 says that God decided ',
+            { quote: 'remon-1-christs-sake' },
+            '. That article does not use the word foreknew, so reading the two together is this card\'s own step. Reformed churches say that God\'s choice rests on his grace alone, and not on anything he saw in us.',
+          ],
+        },
+        {
+          text: 'It means God does not know what the people he did not choose will do.',
+          kind: 'error',
+          label: 'Limited knowledge',
+          note: [
+            'The Confession says that God ',
+            { quote: 'wcf-3.2-knows' },
+            '. So the question is not what God knows. It is whether his knowing is the reason for his choice.',
           ],
         },
       ],
