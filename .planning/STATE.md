@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 05
 current_phase_name: A Question Every Third Draw
 status: executing
-stopped_at: Completed 05-22-PLAN.md
-last_updated: "2026-10-21T23:55:09.711Z"
+stopped_at: Completed 05-23-PLAN.md
+last_updated: "2026-10-22T00:20:19.203Z"
 last_activity: 2026-10-20
 last_activity_desc: Phase 05 execution started
-state_head: d8cc40f77db17d1161340ce9534db07723e53b85
+state_head: 2b18082568556f5690da06c40feba85c637b2439
 progress:
   total_phases: 7
   completed_phases: 3
   total_plans: 63
-  completed_plans: 58
+  completed_plans: 59
   percent: 43
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-10-19)
 ## Current Position
 
 Phase: 05 (A Question Every Third Draw) — EXECUTING
-Plan: 23 of 27
+Plan: 24 of 27
 Status: Ready to execute
 Last activity: 2026-10-20 — Phase 05 execution started
 
@@ -118,6 +118,7 @@ Progress: [████░░░░░░] 43%
 | Phase 05 P20 | 5 min | 2 tasks | 1 files |
 | Phase 05 P21 | 60min | 3 tasks | 5 files |
 | Phase 05 P22 | 80min | 3 tasks | 6 files |
+| Phase 05 P23 | 6min | 2 tasks | 1 files |
 
 ## Accumulated Context
 
@@ -216,6 +217,7 @@ Recent decisions affecting current work:
 - [Phase 05]: 05-21: Calvin's Institutes III.23.7 is not quoted on pool.adam-fall (neighbouring sentences are harsher than a warm card can carry); verse blocks that other cards cite bare get separate -verse cites so approved sheets do not change
 - [Phase 05]: 05-22: Pharaoh and many-called (line-up weight medium) are written warm like want-all-saved; each card that links a verse or person its sections never name says so in Go deeper
 - [Phase 05]: 05-22: the end of Dort III/IV.9 (fault lies in themselves), Dort I.6 on Pharaoh and John 3:16 on the love card are left out by choice, listed for the heavy sign-off
+- [Phase 05]: 05-23: all nine heavy cards approved as drafted (reply 'approve', 2026-10-21); no edits or tone allowances; stray closing quote in BSB blocks for Luke 22:22, Matthew 22:14, 2 Samuel 12:23 deferred to 05-27
 
 ### Pending Todos
 
@@ -239,6 +241,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-10-21T23:54:56.584Z
-Stopped at: Completed 05-22-PLAN.md
+Last session: 2026-10-22T00:20:04.664Z
+Stopped at: Completed 05-23-PLAN.md
 Resume file: None
