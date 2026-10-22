@@ -8,6 +8,7 @@ import { reducer, initialState } from '../game/engine.js';
 import { NAMED_IDX, DOT_IDX, SHORTCUT_IDX, LANDMARK_IDX } from '../game/board.js';
 import { QuestionView } from '../QuestionCard.jsx';
 import { normalize } from '../test-utils/bannedPhrases.js';
+import { POOL_SIZE_GATE } from '../test-utils/poolGate.js';
 import { loadSources } from '../test-utils/sources.js';
 import { gradeRounded, READABILITY_MAX } from '../test-utils/readability.js';
 import { BATCHES } from '../../scripts/signoff.mjs';
@@ -752,5 +753,29 @@ describe('the core set (QST-03, D-04)', () => {
       if (order.length >= 1) expect(order[0]).toBe(0);
       if (order.length === 4) expect([...order.slice(1)].sort()).toEqual([1, 2, 3]);
     }
+  });
+});
+
+// Plan 05-27: the release gates. The pool size is the approved line-up's number (src/test-utils/poolGate.js, the same
+// value the exhaustion simulation in src/game/density.test.js starts its games at), the core set leads with the
+// fatalism card, and every question record carries a valid three-option quiz that passes the shared verifier.
+describe('release gates (QST-03, QST-04, QUIZ-03)', () => {
+  it('the pool holds at least POOL_SIZE_GATE cards', () => {
+    expect(POOL.length).toBeGreaterThanOrEqual(POOL_SIZE_GATE);
+  });
+
+  it('the core set is four cards and the fatalism card is dealt first', () => {
+    expect(POOL_CORE).toBe(4);
+    expect(POOL[0].id).toBe('pool.fatalism');
+    expect(POOL.slice(0, POOL_CORE).map((p) => p.id)).toEqual(['pool.fatalism', 'pool.pray-for-others', 'pool.share-the-gospel', 'pool.know-chosen']);
+  });
+
+  it('all 18 fixed cards and every pool card carry a quiz that passes the verifier', () => {
+    expect(QUIZ_READY).toHaveLength(18);
+    expect(quizOffenders(QUESTIONS, CITES, POOL, { fixedRequired: QUIZ_READY })).toEqual([]);
+  });
+
+  it('every pool record has a quiz of three options', () => {
+    for (const card of POOL) expect(card.quiz?.options, card.id).toHaveLength(3);
   });
 });
