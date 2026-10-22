@@ -690,6 +690,17 @@ export const CITES = {
     loc: '1 Peter 1:2',
     quote: 'according to the foreknowledge of God the Father and sanctified by the Spirit for obedience to Jesus Christ and sprinkling by His blood: Grace and peace be yours in abundance.',
   },
+  // Wayside question row 37, what the Synod of Dort decided and why (traditions card six). The Canons are the only Reformed
+  // source, read head by head; the card claims no date, place or event, because no pinned text gives one. The Remonstrance
+  // is cited in the Arminian note only, and the card's only claim about the two documents is that they take up the same
+  // matters, which a reader can check against the printed text. The verse block is Ephesians 4:3. Other cards quote Dort
+  // I.7, I.9, II.8, III/IV.12 and V.3 for other words; this card quotes I.7 and V.3 for words they do not.
+  'dort-I.7-mere-grace': { src: 'dort', loc: 'I.7', quote: 'out of mere grace, according to the sovereign good pleasure of his own will' },
+  'dort-II.3': { src: 'dort', loc: 'II.3' },
+  'dort-III/IV.3-ref': { src: 'dort', loc: 'III/IV.3' },
+  'dort-III/IV.12-believes': { src: 'dort', loc: 'III/IV.12', quote: 'man is himself rightly said to believe and repent' },
+  'dort-V.3-preserves': { src: 'dort', loc: 'V.3', quote: 'mercifully confirms and powerfully preserves them therein, even to the end' },
+  'bsb-ephesians-4-3': { src: 'bsb', loc: 'Ephesians 4:3', quote: 'and with diligence to preserve the unity of the Spirit through the bond of peace.' },
 };
 
 // The text shown for one citation, for example "WCF 5.3" or "Acts 27:31 (BSB)". Never typed by hand on a card.
@@ -4537,6 +4548,82 @@ export const POOL = [
             'The Confession says that God ',
             { quote: 'wcf-3.2-knows' },
             '. So the question is not what God knows. It is whether his knowing is the reason for his choice.',
+          ],
+        },
+      ],
+    },
+  },
+  {
+    id: 'pool.synod-of-dort',
+    voice: 'plain',
+    tone: 'wry',
+    question: 'What did the Synod of Dort decide, and why?',
+    quip: 'Many articles, one steady theme. God saves, and he gets the credit.',
+    answer:
+      'The Canons of Dort set out what the Reformed churches teach about election, the death of Christ, sin and conversion, and keeping believers to the end. Their reason is that salvation is God\'s gift from first to last, so the praise is his. They take up the same matters as the five articles of the Remonstrance.',
+    deeper: {
+      body: [
+        [
+          'The Canons of Dort are the written decisions of the Synod. They move through four matters in order: election, the death of Christ, human sin and conversion, and the keeping of believers to the end. This card says nothing about dates or events around them, and keeps to what the Canons say.',
+        ],
+        [
+          'The first head says that God chose people ',
+          { quote: 'dort-I.7-mere-grace' },
+          ', and that his choice was not founded upon foreseen faith ',
+          { cite: 'dort-I.9' },
+          '.',
+        ],
+        [
+          'The second head says that the death of Christ is of infinite worth, and enough to cover the sins of the whole world ',
+          { cite: 'dort-II.3' },
+          '. It adds that God purposed it to save the elect ',
+          { cite: 'dort-II.8' },
+          '. The third and fourth heads, which are printed together, say that without the renewing grace of the Spirit people are neither able nor willing to return to God ',
+          { cite: 'dort-III/IV.3-ref' },
+          '. They add that God does this work in the will itself, so that a person believes for himself ',
+          { cite: 'dort-III/IV.12' },
+          '.',
+        ],
+        [
+          'The fifth head says that those who are converted could not last in grace on their own strength. But God ',
+          { quote: 'dort-V.3-preserves' },
+          '.',
+        ],
+        [
+          'The five articles of the Remonstrance, an Arminian statement, take up the same matters, so the two documents can be read side by side. This card reads them that way and goes no further.',
+        ],
+        [
+          'Paul asks believers to keep the unity of the Spirit through the bond of peace. The verse is shown below. Holding a teaching firmly and holding it in peace can go together, and that reading is this card\'s own.',
+        ],
+      ],
+      verse: 'bsb-ephesians-4-3',
+      discuss: 'Think of a time your family or team disagreed but stayed together. What helped you keep the peace?',
+    },
+    compare: null,
+    exceptions: {},
+    quiz: {
+      options: [
+        { text: 'It set out what Reformed churches teach on election, Christ\'s death, sin and grace, and being kept to the end.' },
+        {
+          text: 'It sided with the Remonstrance: God chose those who would believe, and grace can be resisted.',
+          kind: 'tradition',
+          tradition: 'arminian',
+          note: [
+            'This is the Arminian view, and it is not what the Canons say. The Remonstrance says that God decided to save ',
+            { quote: 'remon-1-believe' },
+            ', and it says of the way grace works that ',
+            { quote: 'remon-4-resist' },
+            '. Reformed churches say that God\'s choice did not wait on foreseen faith, and that his renewing grace does not fail.',
+          ],
+        },
+        {
+          text: 'It decided that God drags people to Christ against their will, so no one really believes.',
+          kind: 'error',
+          label: 'Forced faith',
+          note: [
+            'The Canons say that once God renews the will, ',
+            { quote: 'dort-III/IV.12-believes' },
+            '. His grace changes the heart. It does not bypass it.',
           ],
         },
       ],
