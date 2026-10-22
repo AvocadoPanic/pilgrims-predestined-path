@@ -725,6 +725,13 @@ export const CITES = {
   },
   'bsb-acts-14-17': { src: 'bsb', loc: 'Acts 14:17' },
   'bsb-psalm-145-9': { src: 'bsb', loc: 'Psalm 145:9' },
+  // Wayside question row 40, whether angels are predestined (traditions card nine; a short, light card). WCF 3.3 and 3.4 are
+  // the only sources, with 1 Timothy 5:21 (the phrase elect angels) as the verse block. The Confession's own words are
+  // some men and angels predestinated unto life and others foreordained to death; the card quotes the first part and
+  // points to the section for the rest, and says it goes no further than those two sections and the verse. Pairing the
+  // verse with the Confession is this card's own reading.
+  'wcf-3.3-angels': { src: 'wcf', loc: '3.3', quote: 'some men and angels are predestinated unto everlasting life' },
+  'bsb-1-timothy-5-21': { src: 'bsb', loc: '1 Timothy 5:21', quote: 'I solemnly charge you before God and Christ Jesus and the elect angels to maintain these principles without bias, and to do nothing out of partiality.' },
 };
 
 // The text shown for one citation, for example "WCF 5.3" or "Acts 27:31 (BSB)". Never typed by hand on a card.
@@ -4788,6 +4795,63 @@ export const POOL = [
             { cite: 'bsb-psalm-145-9' },
             '. The Confession says the deeds of people who do not believe may be ',
             { quote: 'wcf-16.7-good-use' },
+            '.',
+          ],
+        },
+      ],
+    },
+  },
+  {
+    id: 'pool.angels',
+    voice: 'plain',
+    tone: 'wry',
+    question: 'Are angels predestined too?',
+    quip: 'Even the angels are in the plan. Paul calls some of them elect, so the word is not only for people.',
+    answer:
+      'Yes, in a way. The Westminster Confession says that some angels, like some people, are predestinated to everlasting life, and Paul speaks of elect angels. This card keeps to those two texts and goes no further.',
+    deeper: {
+      body: [
+        [
+          'The Westminster Confession says that by the decree of God, ',
+          { quote: 'wcf-3.3-angels' },
+          '. The same section speaks of the others as foreordained to everlasting death, and this card does not go into that here.',
+        ],
+        [
+          'The next section says that these angels and men are particularly and unchangeably designed, and that their number is certain and fixed ',
+          { cite: 'wcf-3.4' },
+          '.',
+        ],
+        [
+          'In the verse shown below, Paul charges Timothy before God, Christ Jesus and the elect angels. Here the word elect is used of angels. Setting the Confession beside this verse is this card\'s own reading.',
+        ],
+      ],
+      verse: 'bsb-1-timothy-5-21',
+      discuss: 'Angels are part of what the Bible calls unseen. What helps you trust what you cannot see?',
+    },
+    compare: null,
+    exceptions: {},
+    quiz: {
+      options: [
+        { text: 'Yes, in a way. The Confession says some angels are predestinated to everlasting life, and Paul speaks of elect angels.' },
+        {
+          text: 'No. Predestination is only about people, and angels have nothing to do with it.',
+          kind: 'error',
+          label: 'Only people',
+          note: [
+            'The Confession says that ',
+            { quote: 'wcf-3.3-angels' },
+            '. Paul also speaks of the elect angels ',
+            { cite: 'bsb-1-timothy-5-21' },
+            '.',
+          ],
+        },
+        {
+          text: 'Yes, and the number of chosen angels grows or shrinks as time goes on.',
+          kind: 'error',
+          label: 'A changing number',
+          note: [
+            'The Confession says that the number of the chosen is ',
+            { quote: 'wcf-3.4-number' },
             '.',
           ],
         },

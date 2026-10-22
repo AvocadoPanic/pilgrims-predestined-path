@@ -218,6 +218,38 @@ const P5_HEAVY_QUESTIONS = [
   'Q4. Does any card say more than its cited sections on what the confessions leave unsaid? The card on babies who die says only what Westminster Confession 10.3 and the Canons of Dort I.17 say, and the cards on Judas, Pharaoh, God\'s love and the many called each say where the texts they cite stop. Keep them as they are, or say what to add or remove. Default: no change.',
 ];
 
+// The nine traditions rows of the approved line-up (05-LINEUP.md rows 32 to 40), in table order: the whole batch is printed on
+// one sheet (D-03 step 4). The content tests hold the same ids in POOL_IDS (src/content/pool.test.js), which this script cannot import.
+const P5_TRADITIONS_IDS = [
+  'pool.lutherans',
+  'pool.arminians',
+  'pool.catholics-predestination',
+  'pool.trent-assurance',
+  'pool.foreknew',
+  'pool.synod-of-dort',
+  'pool.calvinists-argue',
+  'pool.common-grace',
+  'pool.angels',
+];
+// The tradition-kind wrong options of the traditions cards, as { id, o }, read from the shipped data so the questions name what ships.
+const traditionsWrong = () =>
+  P5_TRADITIONS_IDS.flatMap((id) => (POOL.find((c) => c.id === id)?.quiz?.options ?? []).slice(1).filter((o) => o.kind === 'tradition').map((o) => ({ id, o })));
+const traditionsQuip = () => P5_TRADITIONS_IDS.map((id) => `"${POOL.find((c) => c.id === id)?.quip}" (${shortId(id)})`);
+// The questions on the traditions sheet (D-03 step 4): all nine traditions cards. The UI defaults were settled at the tracer sign-off.
+// Q5 lists the calls the two sub-batch summaries (05-24, 05-25) flagged for this sheet, so the answer needs no other file.
+const P5_TRADITIONS_QUESTIONS = [
+  'Q1. Any wording change on a card or its options? Give the exact new wording for each line, or say none. A line that scores above grade 8.0 needs your approval of an exception, which is recorded with the date you approve it.',
+  `Q2. Is each Catholic, Lutheran and Arminian position stated fairly, in its own words, judged against the section printed beside it? There are ${traditionsWrong().length} tradition options: ${['catholic', 'lutheran', 'arminian']
+    .map((t) => {
+      const ids = traditionsWrong().filter(({ o }) => o.tradition === t).map(({ id }) => shortId(id));
+      return `${t} on ${ids.join(' and ')}`;
+    })
+    .join('; ')}. Each other tradition appears only in its own option note, from its own source (the Formula of Concord Epitome, Trent Session VI in Waterworth's English, the Remonstrance of 1610), and the Catechism of the Catholic Church is cited by paragraph and never quoted. The last sentence of a tradition note says what Reformed churches say; it is the card's own gloss and cites no Reformed source, because a tradition note may cite only that tradition's sources and Scripture. Read each as a member of that tradition would. Keep them, or say what to change?`,
+  `Q3. Is the ribbing good-natured and at the level of culture, with the self-satire aimed at Calvinists and never at another tradition? The quips are: ${traditionsQuip().join(' ')} The card on why Calvinists argue is the lightest, and the card on angels is short and light. Keep them, or say which to change?`,
+  'Q4. Research marked the Lutheran and Arminian rows unverified (the drafts P18 and P19). They now rest only on the Formula of Concord and Remonstrance text printed on this sheet: the Lutheran option on Epitome XI.3 and XI.4, the Arminian options on Remonstrance Art. I, III and IV. Keep both rows, or drop one?',
+  'Q5. The calls listed here were made inside a card and are yours to overrule. (a) Row 34 uses Ephesians 1:5 as its verse block in place of the planned Romans 8:30, which another card already uses. (b) Row 36 asks What does \'foreknew\' mean in Romans 8?, because a question line may not hold a verse reference or double quotes. (c) Row 38 cites the Westminster Confession 31.4 for "may err, and many have erred", not 31.3 as the line-up planned: in the pinned 1647 text of Schaff that sentence is section 4. (d) Row 37 makes no claim about dates, places or events; it says only that the Canons and the Remonstrance take up the same matters, which the printed texts show. (e) Row 39 uses the name common grace without a citation, because no section quoted on the card uses the phrase, and it makes no claim about who first used it. (f) Row 40 quotes the first part of WCF 3.3 and tells the reader that the same section speaks of the others; the pairing of 1 Timothy 5:21 with the Confession is the card\'s own reading. (g) The Catholic note on row 34 paraphrases Catechism 1037 as "God predestines no one to be lost"; compare it with the vatican.va page. (h) Several own readings are marked on the cards, for example that Arminians are Christians (row 33), that the Remonstrance article does not use the word foreknew (row 36) and that the Reformed reading of foreknew is the card\'s own. Keep every call, or say which to change?',
+];
+
 // The preview step 4 sentence the first three sheets were approved with. It said the other cards were not written
 // yet, which was true then and is not now. Those sheets are approved and their generated text is checked byte for
 // byte, so they keep it; every later sheet uses the current sentence in buildBody.
@@ -414,6 +446,18 @@ export const BATCHES = {
     wordingQ: 'Q1',
     lastItem: '6. Your answers to the four questions at the end. The pick and reveal views and every Phase 5 UI default were settled when the tracer was approved and apply here unchanged.',
     defaults: 'no wording change on any card or option (Q1); no line wounds, frightens or overstates (Q2); no heavy-topic word allowed on any card (Q3); no card says more than its cited sections (Q4)',
+  },
+  'p5-traditions': {
+    n: 7,
+    dir: P5_DIR,
+    phase: 5,
+    pool: P5_TRADITIONS_IDS,
+    file: '05-SIGNOFF-7-traditions.md',
+    title: 'Phase 5 Sign-Off 7: other traditions and the debate',
+    questions: P5_TRADITIONS_QUESTIONS,
+    wordingQ: 'Q1',
+    lastItem: '6. Your answers to the five questions at the end. The pick and reveal views and every Phase 5 UI default were settled when the tracer was approved and apply here unchanged.',
+    defaults: 'no wording change on any card or option (Q1); yes, each Catholic, Lutheran and Arminian position is stated fairly in its own words (Q2); yes, the ribbing is good-natured and the self-satire is aimed at Calvinists (Q3); keep the Lutheran and Arminian rows (Q4); keep every call listed (Q5)',
   },
 };
 
