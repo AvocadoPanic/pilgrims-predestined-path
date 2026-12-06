@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useCallback, useMemo, useReducer, useSyncExternalStore } from "react";
 import { updates, installs } from "./pwa/store.js";
-import { layoutStore, wake } from "./ui/store.js";
+import { layoutStore, wake, soundStore } from "./ui/store.js";
 import { setupScreen } from "./layout/setupScreen.jsx";
 import { playScreen } from "./layout/playScreen.jsx";
 import { viewModel } from "./layout/viewModel.js";
@@ -27,7 +27,9 @@ export default function App(){
   const updateWaiting=useSyncExternalStore(updates.subscribe,updates.getSnapshot,updates.getServerSnapshot);
   const installMode=useSyncExternalStore(installs.subscribe,installs.getSnapshot,installs.getServerSnapshot);
   const layout=useSyncExternalStore(layoutStore.subscribe,layoutStore.getSnapshot,layoutStore.getServerSnapshot);
-  const ui={layout,large};
+  /* Sound (D-20, D-21): "on", "off", or "none" when the browser has no Web Audio (and always in Node). */
+  const sound=useSyncExternalStore(soundStore.subscribe,soundStore.getSnapshot,soundStore.getServerSnapshot);
+  const ui={layout,large,sound};
   /* The open sheet on the play and end screens: null or "journal". The Journal sheet belongs to the phone and the
      short wide layouts, so a window that becomes wide at full density closes it. */
   const[sheet,setSheet]=useState(null);
@@ -50,13 +52,14 @@ export default function App(){
     dispatch({type:"RESET"});
   };
   useEffect(()=>{const h=consumeStartHandoff();if(h){const a=handoffStart(h,replaySeed);setNumP(a.numP);if(h.seed)setReplaySeed(h.seed);if(a.quiz)setQuiz(true);if(a.large)setLarge(true);begin(a.numP,a.code,a.quiz);}},[]);
-  const onStart=()=>startFlow.start({waiting:updateWaiting,getNumP:()=>numP,getSeed:()=>replaySeed,getQuiz:()=>quiz,getLarge:()=>large,begin});
+  const onStart=()=>{soundStore.unlock();startFlow.start({waiting:updateWaiting,getNumP:()=>numP,getSeed:()=>replaySeed,getQuiz:()=>quiz,getLarge:()=>large,begin});};
 
   /* A Draw tap also brings a dragged board view back to the active pilgrim (snapKey below), and gives the wake lock
-     another try, for engines that want a tap before they grant it (not awaited, never throws). */
+     another try, for engines that want a tap before they grant it (not awaited, never throws). The taps on Start,
+     Draw and the handoff are where the sound store may make or resume its audio context; Draw then plays its cue. */
   const[snap,setSnap]=useState(0);
   const[dismissedKey,setDismissedKey]=useState(0);
-  const draw=useCallback(()=>{wake.ensure();setSnap(v=>v+1);dispatch({type:"DRAW"});},[]);
+  const draw=useCallback(()=>{wake.ensure();soundStore.unlock();soundStore.play("draw");setSnap(v=>v+1);dispatch({type:"DRAW"});},[]);
   const next=()=>dispatch({type:"NEXT"});
   const settle=()=>dispatch({type:"CONTINUE"});
   const answer=(pick)=>dispatch({type:"ANSWER",pick});
@@ -68,7 +71,7 @@ export default function App(){
      brings the camera back to the pilgrim whose turn it is. */
   const key=game.turnKey;
   const handoff=handoffFor({layout,phase,key,dismissedKey,player:game.players[cur],recap:game.recap});
-  const dismissHandoff=()=>{wake.ensure();setDismissedKey(key);setSnap(v=>v+1);};
+  const dismissHandoff=()=>{wake.ensure();soundStore.unlock();setDismissedKey(key);setSnap(v=>v+1);};
   /* Wide at full density has no handoff, so every turn there counts as dismissed: a handoff showing when the window
      becomes wide goes away with the deck ready, and a window that turns back mid-turn shows none until the next turn. */
   useEffect(()=>{if(layout==="wide-full")setDismissedKey(key);},[layout,key]);
@@ -79,8 +82,8 @@ export default function App(){
      The setup root and the play and end root have different keys so a new screen mounts a fresh element and
      opens at its own start (one shared element would keep the scroll position of the screen before it). */
   /* ─── SETUP ─── */
-  if(phase==="setup")return setupScreen({ui,setup:{numP,quiz,large,applying,updateWaiting,installMode,replaySeed},actions:{setNumP,toggleQuiz,toggleLarge,onStart,promptInstall:installs.promptInstall}});
+  if(phase==="setup")return setupScreen({ui,setup:{numP,quiz,large,applying,updateWaiting,installMode,replaySeed},actions:{setNumP,toggleQuiz,toggleLarge,toggleSound:soundStore.toggle,onStart,promptInstall:installs.promptInstall}});
 
   /* ─── PLAY/END ─── */
-  return playScreen({game,ui:{...ui,snapKey:snap+":"+cur,sheet,handoff},actions:{onDraw:ts==="draw"?draw:undefined,onNext:next,onContinue:settle,onAnswer:answer,onPlayAgain:playAgain,onOpenSheet:setSheet,onCloseSheet:()=>setSheet(null),onDismissHandoff:dismissHandoff,onToggleLarge:toggleLarge},refs:{journal:lr}});
+  return playScreen({game,ui:{...ui,snapKey:snap+":"+cur,sheet,handoff},actions:{onDraw:ts==="draw"?draw:undefined,onNext:next,onContinue:settle,onAnswer:answer,onPlayAgain:playAgain,onOpenSheet:setSheet,onCloseSheet:()=>setSheet(null),onDismissHandoff:dismissHandoff,onToggleLarge:toggleLarge,onToggleSound:soundStore.toggle},refs:{journal:lr}});
 }

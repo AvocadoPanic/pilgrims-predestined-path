@@ -1,5 +1,6 @@
 import { createLayoutStore } from './layoutStore.js';
 import { createWakeLock } from './wakeLock.js';
+import { createSound } from './sound.js';
 
 /* The app's one layout store. Every browser global is guarded, so this module loads in Node, in the hook harness
    and under renderToString, where the store answers wide-full. */
@@ -12,5 +13,13 @@ export const layoutStore =
    every call does nothing. */
 export const wake = createWakeLock({
   nav: typeof navigator !== 'undefined' ? navigator : undefined,
+  doc: typeof document !== 'undefined' ? document : undefined,
+});
+
+/* The app's one sound store (D-20, D-21). With no window (Node, the hook harness, renderToString) or no Web Audio it
+   reports 'none', makes no context and plays nothing. The context itself is made only by unlock() from a tap. */
+const AudioCtx = typeof window !== 'undefined' ? window.AudioContext || window.webkitAudioContext : undefined;
+export const soundStore = createSound({
+  AudioCtx,
   doc: typeof document !== 'undefined' ? document : undefined,
 });

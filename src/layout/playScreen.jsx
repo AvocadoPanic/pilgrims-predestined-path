@@ -10,6 +10,7 @@ import CardView from "./CardView.jsx";
 import Sheet from "./Sheet.jsx";
 import Handoff from "./Handoff.jsx";
 import { GearIcon } from "./icons.jsx";
+import SoundButton, { ICON_BUTTON } from "./SoundButton.jsx";
 import { switchRow } from "./controls.jsx";
 import QuestionCard from "../QuestionCard.jsx";
 
@@ -77,12 +78,13 @@ function standings(game){
 }
 
 /* The floating icon buttons at the top right of the board (UI-SPEC "Controls"): 44u discs on a dark backing with a
-   thin light border, 8u apart and 8u from the board's edges. The Settings button has an icon and an accessible name
-   and no text, so it adds no text run to the screens. */
-const ICON_BUTTON={display:"flex",alignItems:"center",justifyContent:"center",width:u(44),height:u(44),boxSizing:"border-box",margin:0,padding:0,borderRadius:"50%",background:"rgba(20,10,16,0.85)",border:"1px solid rgba(240,230,211,0.25)",boxShadow:ELEV_1,color:TEXT,cursor:"pointer"};
-function boardButtons(actions){
+   thin light border, 8u apart and 8u from the board's edges, Sound to the left of Settings. Both have an icon and an
+   accessible name and no text, so they add no text run to the screens. Sound is absent when the browser has no Web
+   Audio (ui.sound 'none'). */
+function boardButtons(ui,actions){
   return(
     <div style={{position:"absolute",top:u(8),right:u(8),display:"flex",gap:u(8)}}>
+      <SoundButton id="sound-button" state={ui.sound} onToggle={actions.onToggleSound}/>
       <button id="settings-button" type="button" aria-label={SETTINGS.title} onClick={()=>actions.onOpenSheet("settings")} style={ICON_BUTTON}><GearIcon/></button>
     </div>
   );
@@ -97,7 +99,7 @@ function board(game,ui,actions,style){
       <BoardViewport target={BOARD_POINTS[active.position]} targetIndex={active.position} snapKey={ui.snapKey} label={PLAY.boardLabel} style={{flex:"1 1 auto",minWidth:0,minHeight:0}}>
         <SVGBoard spaces={VIEW_SPACES} players={game.players} cur={game.cur} pts={BOARD_POINTS}/>
       </BoardViewport>
-      {boardButtons(actions)}
+      {boardButtons(ui,actions)}
     </div>
   );
 }
@@ -283,9 +285,10 @@ function compactScreen({game,ui,actions}){
 /* A plain function that App calls and returns, like setupScreen: the hook harness and the recorded games read
    every element it builds straight from App's element tree, so the turn message, the standings rows, the journal
    and the turn button must be built here and never inside a child component's own render.
-   game is viewModel(g). ui is { layout, large, snapKey, sheet, handoff }; sheet is null, "journal" or "settings".
+   game is viewModel(g). ui is { layout, large, sound, snapKey, sheet, handoff }; sheet is null, "journal" or
+   "settings"; sound is the sound store's snapshot, "on", "off" or "none".
    actions is { onDraw, onNext, onContinue, onAnswer, onPlayAgain, onOpenSheet, onCloseSheet, onDismissHandoff,
-   onToggleLarge }; onDraw is a function only while a draw is due. refs is { journal }.
+   onToggleLarge, onToggleSound }; onDraw is a function only while a draw is due. refs is { journal }.
    The harness has no matchMedia, so it always sees the wide layout at full density; the phone and compact trees
    are built by phoneScreen and compactScreen above and are checked by their render tests and the phone e2e group.
    Wide (UI-SPEC "Layout: Wide"): the board viewport on the left, the side panel on the right, and nothing but the
