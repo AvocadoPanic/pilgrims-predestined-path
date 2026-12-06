@@ -4,6 +4,7 @@ import { layoutStore } from "./ui/store.js";
 import { setupScreen } from "./layout/setupScreen.jsx";
 import { playScreen } from "./layout/playScreen.jsx";
 import { viewModel } from "./layout/viewModel.js";
+import { turnKey, handoffFor } from "./ui/turnView.js";
 import { saveStartHandoff, consumeStartHandoff, clearStartHandoff, handoffStart } from "./pwa/startHandoff.js";
 import { createStartWithUpdate } from "./pwa/startWithUpdate.js";
 import { reducer, initialState } from "./game/engine.js";
@@ -34,7 +35,7 @@ export default function App(){
   const[startFlow]=useState(()=>createStartWithUpdate({updates,save:saveStartHandoff,clear:clearStartHandoff,onApplyingChange:setApplying}));
   useEffect(()=>()=>startFlow.cancel(),[startFlow]);
 
-  const begin=(n,code=replaySeed,q=quiz)=>{const s=decodeSeed(code);dispatch({type:"START",numP:n,seed:s===null?freshSeed():s,quiz:q===true,pool:{size:POOL.length,core:Math.min(POOL_CORE,POOL.length)}});};
+  const begin=(n,code=replaySeed,q=quiz)=>{const s=decodeSeed(code);setDismissedKey(0);dispatch({type:"START",numP:n,seed:s===null?freshSeed():s,quiz:q===true,pool:{size:POOL.length,core:Math.min(POOL_CORE,POOL.length)}});};
   const playAgain=()=>{
     setReplaySeed(null);
     try{
@@ -48,11 +49,19 @@ export default function App(){
 
   /* A Draw tap also brings a dragged board view back to the active pilgrim (snapKey below). */
   const[snap,setSnap]=useState(0);
+  const[dismissedKey,setDismissedKey]=useState(0);
   const draw=useCallback(()=>{setSnap(v=>v+1);dispatch({type:"DRAW"});},[]);
   const next=()=>dispatch({type:"NEXT"});
   const settle=()=>dispatch({type:"CONTINUE"});
   const answer=(pick)=>dispatch({type:"ANSWER",pick});
   const toggleQuiz=()=>setQuiz(v=>!v);
+
+  /* The handoff (D-11 to D-13) is view state: the turn key counts the reducer's deal and turn events, and the key of
+     the last dismissed handoff is kept here, so the reducer and the deck stream never hear of it. Dismissing it also
+     brings the camera back to the pilgrim whose turn it is. */
+  const key=useMemo(()=>turnKey(g.events),[g.events]);
+  const handoff=handoffFor({layout,phase,key,dismissedKey,player:game.players[cur],recap:game.recap});
+  const dismissHandoff=()=>{setDismissedKey(key);setSnap(v=>v+1);};
 
   /* Each screen sits on one root, fixed to the window, that carries the layout attributes and the two scale units
      (rootProps); the page never scrolls. The setup root scrolls inside itself; on the play and end root only the
@@ -63,5 +72,5 @@ export default function App(){
   if(phase==="setup")return setupScreen({ui,setup:{numP,quiz,applying,updateWaiting,installMode,replaySeed},actions:{setNumP,toggleQuiz,onStart,promptInstall:installs.promptInstall}});
 
   /* ─── PLAY/END ─── */
-  return playScreen({game,ui:{...ui,snapKey:snap+":"+cur,sheet},actions:{onDraw:ts==="draw"?draw:undefined,onNext:next,onContinue:settle,onAnswer:answer,onPlayAgain:playAgain,onOpenSheet:setSheet,onCloseSheet:()=>setSheet(null)},refs:{journal:lr}});
+  return playScreen({game,ui:{...ui,snapKey:snap+":"+cur,sheet,turnKey:key,handoff},actions:{onDraw:ts==="draw"?draw:undefined,onNext:next,onContinue:settle,onAnswer:answer,onPlayAgain:playAgain,onOpenSheet:setSheet,onCloseSheet:()=>setSheet(null),onDismissHandoff:dismissHandoff},refs:{journal:lr}});
 }

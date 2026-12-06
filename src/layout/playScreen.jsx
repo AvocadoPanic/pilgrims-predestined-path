@@ -8,6 +8,7 @@ import BoardViewport from "./BoardViewport.jsx";
 import SVGBoard, { BOARD_POINTS } from "./SVGBoard.jsx";
 import CardView from "./CardView.jsx";
 import Sheet from "./Sheet.jsx";
+import Handoff from "./Handoff.jsx";
 import QuestionCard from "../QuestionCard.jsx";
 
 /* ═══════════════════ SMALL PARTS ═══════════════════ */
@@ -86,6 +87,12 @@ function board(game,ui,style){
 /* The question card, a bottom sheet on a phone and a centered overlay on a wide screen. */
 function question(game,actions,phone){
   return game.question&&<QuestionCard key={"q"+game.question.qn} question={game.question} onContinue={actions.onContinue} onNext={actions.onNext} onAnswer={actions.onAnswer} layout={phone?"sheet":"overlay"}/>;
+}
+
+/* The handoff (D-11 to D-13): on a phone and in compact density, at the start of every turn. ui.handoff is null or
+   { player, recap }; keyed by the turn, so each turn opens a fresh dialog with a fresh tap guard. */
+function handoff(game,ui,actions){
+  return ui.handoff&&<Handoff key={"h"+ui.turnKey} player={ui.handoff.player} recap={ui.handoff.recap?ui.handoff.recap.text:null} onDismiss={actions.onDismissHandoff}/>;
 }
 
 /* ═══════════════════ PHONE PARTS ═══════════════════ */
@@ -197,6 +204,7 @@ function phoneScreen({game,ui,actions}){
       </div>
       {question(game,actions,true)}
       {journalSheet(game,ui,actions,"bottom")}
+      {handoff(game,ui,actions)}
     </div>
   );
 }
@@ -229,6 +237,7 @@ function compactScreen({game,ui,actions}){
       </aside>
       {question(game,actions,false)}
       {journalSheet(game,ui,actions,"center")}
+      {handoff(game,ui,actions)}
     </div>
   );
 }
