@@ -87,6 +87,8 @@ created: "2026-10-22"
 | T-05-44 | Tampering | scratch script pushing early, twice or with force | medium | mitigate | origin/main reflog shows one Phase 5 "update by push" (e66c7f1 to 6619b0d, 2026-10-22), a fast-forward; ls-remote main equals 6619b0d; no remote tags | closed |
 | T-05-45 | Info disclosure | pushing untracked files | medium | mitigate | origin/main tree holds none of .claude/plans, WORKLOG.md, .planning/intel, state.json, milestone.lock or bash.exe.stackdump; the contents API for .claude/plans returns 404 | closed |
 | T-05-SC | Tampering | npm installs; scratch playwright-core@1.63.0 | high | mitigate | package.json and package-lock.json unchanged between 3b0a40a and HEAD; no playwright package in either (the two lockfile hits are vitest's optional peer metadata, present at base); the scratch install is playwright-core 1.63.0 with no scripts, outside the repo | closed |
+| T-05-46 | Denial of service | openCard, called from QuestionCard's mount effect and onClose | low | mitigate | src/QuestionCard.jsx:77 returns early with no dialog, an open dialog or no showModal function; :79 skips any target without a focus function; unit-tested in src/QuestionCard.test.jsx (first focus when the card opens, G-05-2) | closed |
+| T-05-47 | Tampering | option A focused when the card opens | low | accept | Accepted at plan time in 05-28; see Accepted Risks Log | closed |
 
 *Status: open, closed, open below high threshold (non-blocking)*
 *Severity: critical > high > medium > low; only open threats at or above workflow.security_block_on count toward threats_open*
@@ -98,13 +100,16 @@ Notes:
 - Informational: three POOL question lines differ from the line-up table. Two swap double quotes for single quotes, which V7 requires; the third (row 36) drops a typed verse reference. All three were documented in 05-24 and 05-25 and approved on the traditions sheet. All 40 ids match.
 - T-05-43: the real-device repeat of the no-reload check is a pending UAT item (05-VALIDATION.md, Manual-Only).
 - T-05-01 to T-05-45 and T-05-SC were written at plan time in the 27 plans. T-05-SC repeats in every plan and is listed once.
+- T-05-46 and T-05-47 were written at plan time in gap plan 05-28. For 05-28, T-05-SC holds again: package.json and package-lock.json are unchanged between 51a9a28 and HEAD.
 - Every SUMMARY `## Threat Flags` section (all 27) says "None", so there are no unregistered flags.
 
 ---
 
 ## Accepted Risks Log
 
-No accepted risks.
+| Threat ID | Risk | Rationale | Accepted |
+|-----------|------|-----------|----------|
+| T-05-47 | An Enter key held down on the draw button can auto-repeat onto option A and commit it | Option A is the focus target the 05 UI spec names and what the browser already chose when the body did not overflow; a wrong pick costs nothing (QUIZ-05) | 2026-12-05, plan 05-28 |
 
 *Accepted risks do not resurface in future audit runs.*
 
@@ -115,6 +120,7 @@ No accepted risks.
 | Audit Date | Threats Total | Closed | Open | Run By |
 |------------|---------------|--------|------|--------|
 | 2026-10-22 | 46 | 46 | 0 | gsd-security-auditor |
+| 2026-12-05 | 48 | 48 | 0 | /gsd-secure-phase 05 (L1 short-circuit after gap plan 05-28) |
 
 ---
 
@@ -126,3 +132,11 @@ No accepted risks.
 - [x] `status: verified` set in frontmatter
 
 **Approval:** verified 2026-10-22
+
+## Security Audit 2026-12-06
+
+| Metric | Count |
+|---|---|
+| Threats found | 48 |
+| Closed | 48 |
+| Open | 0 |
