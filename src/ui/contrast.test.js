@@ -13,12 +13,13 @@ const pair = (id) => {
 
 // The ratios as the UI-SPEC "Contrast contract" table prints them, one per pair id. A pair added to the
 // tokens module needs a row here, and a row here needs a pair, so the table and the data cannot drift apart.
+// Four rows are not in the UI-SPEC table: the trapped line and the trap dot on the deck back (plan 06-16).
 const PRINTED = {
   'text-on-bg': 16.27, 'text-on-surface': 15.17, 'text-on-low': 15.7, 'text-on-high': 14.2,
   'muted-on-bg': 6.03, 'muted-on-surface': 5.62, 'muted-on-low': 5.82, 'muted-on-high': 5.26,
   'accent-on-bg': 9, 'accent-on-surface': 8.39, 'accent-on-low': 8.68, 'accent-on-high': 7.85,
   'message-on-surface': 8.13, 'message-on-low': 8.42, 'message-on-high': 7.61,
-  'muted-on-deck-back': 4.92, 'muted-on-correct-tint': 5.01,
+  'muted-on-deck-back': 4.92, 'muted-on-correct-tint': 5.01, 'text-on-deck-back': 13.26,
   'accent-on-deck-back': 7.33, 'accent-on-selected-surface': 5.9, 'accent-on-selected-high': 5.41,
   'setback-on-surface': 6.42, 'setback-on-low': 6.64, 'setback-on-high': 6.01, 'setback-on-halo': 6.89,
   'stuck-on-surface': 7.99, 'stuck-on-low': 8.27, 'stuck-on-high': 7.48,
@@ -29,10 +30,12 @@ const PRINTED = {
   'pilgrim-0-ink-on-fill': 5.44, 'pilgrim-1-ink-on-fill': 5.07, 'pilgrim-2-ink-on-fill': 4.72, 'pilgrim-3-ink-on-fill': 6.7,
   'text-on-halo': 16.27, 'muted-on-halo': 6.03, 'accent-on-halo': 9,
   'dot-orange-on-high': 5.77, 'dot-blue-on-high': 5.26, 'dot-green-on-high': 5.65,
+  'dot-orange-on-deck-back': 5.39, 'dot-blue-on-deck-back': 4.91, 'dot-green-on-deck-back': 5.27,
 };
 
-// The only pairs allowed a 3:1 minimum: the trap dot, a non-text mark, in its three board colors.
-const NON_TEXT_MARKS = ['dot-blue-on-high', 'dot-green-on-high', 'dot-orange-on-high'];
+// The only pairs allowed a 3:1 minimum: the trap dot, a non-text mark, in its three board colors, on the active
+// standings row and on the deck back.
+const NON_TEXT_MARKS = ['dot-blue-on-deck-back', 'dot-blue-on-high', 'dot-green-on-deck-back', 'dot-green-on-high', 'dot-orange-on-deck-back', 'dot-orange-on-high'];
 
 describe('contrast contract (LAY-04)', () => {
   it('has at least 40 pairs with unique ids (Edge LAY-04 empty)', () => {
@@ -48,7 +51,7 @@ describe('contrast contract (LAY-04)', () => {
   it('holds text at 4.5 and only the listed non-text marks at 3', () => {
     const below = CONTRAST_PAIRS.filter((p) => p.min !== 4.5);
     expect(below.map((p) => p.id).sort()).toEqual(NON_TEXT_MARKS);
-    expect(below.map((p) => p.min)).toEqual([3, 3, 3]);
+    expect(below.map((p) => p.min)).toEqual([3, 3, 3, 3, 3, 3]);
   });
 
   it('reproduces the six ratios the plan names to two decimals', () => {

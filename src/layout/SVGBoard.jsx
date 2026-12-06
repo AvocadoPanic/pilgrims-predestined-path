@@ -1,7 +1,11 @@
 import { useMemo } from "react";
-import { CHX } from "../ui/tokens.js";
+import { CHX, TEXT, TEXT_MUTED, ACCENT, SETBACK, HALO, PILGRIMS } from "../ui/tokens.js";
 import { BOARD, WAYSIDE } from "../content/copy.js";
 import QuestionMarker from "../QuestionMarker.jsx";
+
+/* Every board label below is drawn over a dark halo: a 2.5-unit stroke in HALO painted under the fill (paintOrder
+   stroke), with round joins, the technique of the Phase 5 "?" marker. A label then stays readable over a neighboring
+   space, the road or the glow, and each fill is a contrast pair on HALO (D-17). */
 
 /* ═══════════════════ PATH GEOMETRY ═══════════════════ */
 const WAYPOINTS=[
@@ -163,7 +167,7 @@ export default function SVGBoard({spaces,players,cur,pts}){
           {sp.type==="dot"&&<circle cx={p[0]} cy={p[1]} r={3} fill="#fff"/>}
 
           {/* Start label */}
-          {i===0&&<text x={p[0]} y={p[1]-16} textAnchor="middle" fontSize="10" fontWeight="700" fill="#c0392b" fontFamily="'EB Garamond',Georgia,serif">{BOARD.start}</text>}
+          {i===0&&<text x={p[0]} y={p[1]-16} textAnchor="middle" fontSize="10" fontWeight="700" fill={SETBACK} stroke={HALO} strokeWidth={2.5} paintOrder="stroke" strokeLinejoin="round" fontFamily="'EB Garamond',Georgia,serif">{BOARD.start}</text>}
 
           {/* Final */}
           {sp.type==="final"&&<text x={p[0]} y={p[1]+4} textAnchor="middle" fontSize="12" fill="#3a2a00">✠</text>}
@@ -173,10 +177,10 @@ export default function SVGBoard({spaces,players,cur,pts}){
             <circle cx={p[0]} cy={p[1]} r={14} fill="rgba(217,138,170,0.2)" stroke="#D98AAA" strokeWidth="1" strokeDasharray="2,2"/>
             <text x={p[0]} y={p[1]-20} textAnchor="middle" fontSize="16">{sp.special.icon}</text>
             {sp.special.name.split(" ").length <= 2 ? (
-              <text x={p[0]} y={p[1]+26} textAnchor="middle" fontSize="8.5" fontWeight="600" fill="#f0e6d3" fontFamily="'EB Garamond',Georgia,serif">{sp.special.name}</text>
+              <text x={p[0]} y={p[1]+26} textAnchor="middle" fontSize="8.5" fontWeight="600" fill={TEXT} stroke={HALO} strokeWidth={2.5} paintOrder="stroke" strokeLinejoin="round" fontFamily="'EB Garamond',Georgia,serif">{sp.special.name}</text>
             ) : (
               sp.special.name.split(" ").map((w,wi)=>(
-                <text key={wi} x={p[0]} y={p[1]+24+wi*10} textAnchor="middle" fontSize="8" fontWeight="600" fill="#f0e6d3" fontFamily="'EB Garamond',Georgia,serif">{w}</text>
+                <text key={wi} x={p[0]} y={p[1]+24+wi*10} textAnchor="middle" fontSize="8" fontWeight="600" fill={TEXT} stroke={HALO} strokeWidth={2.5} paintOrder="stroke" strokeLinejoin="round" fontFamily="'EB Garamond',Georgia,serif">{w}</text>
               ))
             )}
           </g>}
@@ -185,20 +189,20 @@ export default function SVGBoard({spaces,players,cur,pts}){
           {sp.type==="landmark"&&<g>
             <text x={p[0]} y={p[1]-14} textAnchor="middle" fontSize="12">{sp.special.icon}</text>
             {sp.special.name.split("\n").map((line,li)=>(
-              <text key={li} x={p[0]} y={p[1]+20+li*9} textAnchor="middle" fontSize="7" fill="#9a8a7a" fontFamily="'EB Garamond',Georgia,serif">{line}</text>
+              <text key={li} x={p[0]} y={p[1]+20+li*9} textAnchor="middle" fontSize="7" fill={TEXT_MUTED} stroke={HALO} strokeWidth={2.5} paintOrder="stroke" strokeLinejoin="round" fontFamily="'EB Garamond',Georgia,serif">{line}</text>
             ))}
           </g>}
 
           {/* Dot space labels */}
           {sp.type==="dot"&&<g>
             {sp.special.name.split("\n").map((line,li)=>(
-              <text key={li} x={p[0]} y={p[1]+18+li*9} textAnchor="middle" fontSize="7" fontWeight="600" fill="#f0e6d3" fontFamily="'EB Garamond',Georgia,serif">{line}</text>
+              <text key={li} x={p[0]} y={p[1]+18+li*9} textAnchor="middle" fontSize="7" fontWeight="600" fill={TEXT} stroke={HALO} strokeWidth={2.5} paintOrder="stroke" strokeLinejoin="round" fontFamily="'EB Garamond',Georgia,serif">{line}</text>
             ))}
           </g>}
 
           {/* Shortcut indicators */}
           {sp.type==="shortcut"&&<g>
-            <text x={p[0]} y={p[1]+18} textAnchor="middle" fontSize="7" fill="#daa520" fontFamily="'EB Garamond',Georgia,serif">{sp.special.name}</text>
+            <text x={p[0]} y={p[1]+18} textAnchor="middle" fontSize="7" fill={ACCENT} stroke={HALO} strokeWidth={2.5} paintOrder="stroke" strokeLinejoin="round" fontFamily="'EB Garamond',Georgia,serif">{sp.special.name}</text>
             {/* Draw line to destination */}
             <line x1={p[0]} y1={p[1]} x2={pts[sp.special.to][0]} y2={pts[sp.special.to][1]}
               stroke="#daa520" strokeWidth="1.5" strokeDasharray="4,3" opacity="0.5"/>
@@ -210,14 +214,14 @@ export default function SVGBoard({spaces,players,cur,pts}){
               <circle cx={p[0]-6+pi*12} cy={p[1]-12-pi*4} r={8}
                 fill={pl.color} stroke={cur===pl.id?"#fff":"rgba(0,0,0,0.4)"}
                 strokeWidth={cur===pl.id?2.5:1.5} filter="url(#softshadow)"/>
-              <text x={p[0]-6+pi*12} y={p[1]-9-pi*4} textAnchor="middle" fontSize="9" fontWeight="bold" fill="#fff">{pl.id+1}</text>
+              <text x={p[0]-6+pi*12} y={p[1]-9-pi*4} textAnchor="middle" fontSize="9" fontWeight="bold" fill={PILGRIMS[pl.id].ink}>{pl.id+1}</text>
             </g>
           ))}
         </g>;
       })}
 
       {/* Title at top */}
-      <text x="460" y="78" textAnchor="middle" fontSize="10" letterSpacing="3" fill="#daa520" fontFamily="'EB Garamond',Georgia,serif" opacity="0.7">{BOARD.glorification}</text>
+      <text x="460" y="78" textAnchor="middle" fontSize="10" letterSpacing="3" fill={ACCENT} stroke={HALO} strokeWidth={2.5} paintOrder="stroke" strokeLinejoin="round" fontFamily="'EB Garamond',Georgia,serif">{BOARD.glorification}</text>
     </svg>
   );
 }

@@ -140,6 +140,8 @@ export const CONTRAST_PAIRS = [
   { id: 'message-on-low', fg: MESSAGE, bg: SURFACE_LOW, min: 4.5 },
   { id: 'message-on-high', fg: MESSAGE, bg: SURFACE_HIGH, min: 4.5 },
   { id: 'muted-on-deck-back', fg: TEXT_MUTED, bg: DECK_LIGHT, min: 4.5 },
+  /* The trapped line on the deck of a trapped pilgrim. */
+  { id: 'text-on-deck-back', fg: TEXT, bg: DECK_LIGHT, min: 4.5 },
   { id: 'muted-on-correct-tint', fg: TEXT_MUTED, bg: CORRECT_TINT, min: 4.5 },
   { id: 'accent-on-deck-back', fg: ACCENT, bg: DECK_LIGHT, min: 4.5 },
   { id: 'accent-on-selected-surface', fg: ACCENT, bg: SELECTED_ON_SURFACE, min: 4.5 },
@@ -164,10 +166,14 @@ export const CONTRAST_PAIRS = [
   { id: 'muted-on-halo', fg: TEXT_MUTED, bg: HALO, min: 4.5 },
   { id: 'accent-on-halo', fg: ACCENT, bg: HALO, min: 4.5 },
   { id: 'setback-on-halo', fg: SETBACK, bg: HALO, min: 4.5 },
-  /* Non-text marks: the trap dot in its three board colors. */
+  /* Non-text marks: the trap dot in its three board colors, in the standings and on the deck back beside the
+     trapped line. */
   { id: 'dot-orange-on-high', fg: CHX.orange, bg: SURFACE_HIGH, min: 3 },
   { id: 'dot-blue-on-high', fg: CHX.blue, bg: SURFACE_HIGH, min: 3 },
   { id: 'dot-green-on-high', fg: CHX.green, bg: SURFACE_HIGH, min: 3 },
+  { id: 'dot-orange-on-deck-back', fg: CHX.orange, bg: DECK_LIGHT, min: 3 },
+  { id: 'dot-blue-on-deck-back', fg: CHX.blue, bg: DECK_LIGHT, min: 3 },
+  { id: 'dot-green-on-deck-back', fg: CHX.green, bg: DECK_LIGHT, min: 3 },
 ];
 
 /* Pairs the contract rules out: each stays under 4.5, which is why only TEXT may sit on a drawn card face
