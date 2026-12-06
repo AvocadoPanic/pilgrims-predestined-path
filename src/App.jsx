@@ -96,7 +96,9 @@ export default function App(){
   useEffect(()=>{const h=consumeStartHandoff();if(h){const a=handoffStart(h,replaySeed);setNumP(a.numP);if(h.seed)setReplaySeed(h.seed);if(a.quiz)setQuiz(true);begin(a.numP,a.code,a.quiz);}},[]);
   const onStart=()=>startFlow.start({waiting:updateWaiting,getNumP:()=>numP,getSeed:()=>replaySeed,getQuiz:()=>quiz,begin});
 
-  const draw=useCallback(()=>dispatch({type:"DRAW"}),[]);
+  /* A Draw tap also brings a dragged board view back to the active pilgrim (snapKey below). */
+  const[snap,setSnap]=useState(0);
+  const draw=useCallback(()=>{setSnap(v=>v+1);dispatch({type:"DRAW"});},[]);
   const next=()=>dispatch({type:"NEXT"});
   const settle=()=>dispatch({type:"CONTINUE"});
   const answer=(pick)=>dispatch({type:"ANSWER",pick});
@@ -129,7 +131,7 @@ export default function App(){
 
       <div style={{display:"flex",gap:"10px",flex:1,flexWrap:"wrap",justifyContent:"center",alignItems:"flex-start"}}>
         {/* Board: a zoomed view that follows the active pilgrim. The height is a stand-in until the phone and wide layouts give the board its box. */}
-        <BoardViewport target={BOARD_POINTS[players[cur].position]} targetIndex={players[cur].position} label={PLAY.boardLabel} style={{flex:"1 1 400px",minWidth:"300px",height:"min(60dvh, calc(100dvh - 140px))",borderRadius:"12px",border:"1px solid rgba(218,165,32,0.12)"}}>
+        <BoardViewport target={BOARD_POINTS[players[cur].position]} targetIndex={players[cur].position} snapKey={snap+":"+cur} label={PLAY.boardLabel} style={{flex:"1 1 400px",minWidth:"300px",height:"min(60dvh, calc(100dvh - 140px))",borderRadius:"12px",border:"1px solid rgba(218,165,32,0.12)"}}>
           <SVGBoard spaces={VIEW_SPACES} players={players} cur={cur} pts={BOARD_POINTS}/>
         </BoardViewport>
 

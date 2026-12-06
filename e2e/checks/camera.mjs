@@ -2,13 +2,15 @@
 // The reducer runs beside the page (the mirror driver), so every check knows which space the view must be on.
 //
 // Parts: the view follows the pilgrim on the phone and at 1080p; a resize re-centers at once; with reduced motion
-// nothing glides; and the smoothness spike times a long glide under 4x CPU throttle on both presets.
+// nothing glides; a touch drag, a wheel and the arrow keys pan the view and the next Draw or Home brings it back;
+// and the smoothness spike times a long glide under 4x CPU throttle on both presets.
 // With --out <dir> the spike's numbers are also written to <dir>/camera-glide.json.
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { startGame, draw, passTurn, continueCard, unitPx } from '../lib/harness.mjs';
 import { findScenario, mirror } from '../seeds.mjs';
 import { encodeSeed } from '../../src/game/seedCode.js';
+import { PLAY } from '../../src/content/copy.js';
 
 const VIEW = '[data-camera-target]';
 const BOARD_W = 920;
@@ -260,6 +262,226 @@ async function resize(ctx, game) {
   }
 }
 
+// Where the page could scroll: the document and the screen root, which scrolls inside itself.
+const scrolls = (page) =>
+  page.evaluate(() => {
+    const root = document.querySelector('[data-screen]');
+    return { doc: document.scrollingElement ? document.scrollingElement.scrollTop : 0, root: root ? root.scrollTop : 0 };
+  });
+
+// Waits until the stage is somewhere other than at (or a timeout), then two frames.
+async function movedFrom(page, at) {
+  await page
+    .waitForFunction((was) => {
+      const c = window.__cam.read();
+      return c !== null && (Math.abs(c.x - was.x) > 0.5 || Math.abs(c.y - was.y) > 0.5);
+    }, { x: at.x, y: at.y }, { timeout: 2000 })
+    .catch(() => {});
+  await twoFrames(page);
+  return readCamera(page);
+}
+
+// One axis of a pan: the stage moved by want CSS px, or as far as the board edge allows in that direction.
+function pannedBy(before, after, axis, want) {
+  const size = axis === 'x' ? 'sw' : 'sh';
+  const view = axis === 'x' ? 'w' : 'h';
+  const lo = before[view] - before[size];
+  const goal = Math.min(0, Math.max(lo, before[axis] + want));
+  return Math.abs(after[axis] - goal) <= EDGE_PX;
+}
+
+// The phone: a one-finger drag through CDP touch events pans the view 1:1 without scrolling the page; a 4px touch
+// is a tap and leaves the view alone; the next Draw brings the view back to the active pilgrim (D-04).
+async function drag(ctx, game) {
+  const { page, context, cdp, errors } = await ctx.openPage(ctx, 'phone', { seed: game.code });
+  try {
+    const m = mirror({ code: game.code, numP: game.numP, quiz: game.quiz });
+    await startGame(page, { pilgrims: game.numP, quiz: game.quiz });
+    await install(page);
+    await settle(page, activeSpace(m));
+    await page.evaluate((sel) => {
+      const seen = { down: [], move: 0, up: 0, cancel: 0 };
+      window.__pointers = seen;
+      const view = document.querySelector(sel);
+      view.addEventListener('pointerdown', (e) => seen.down.push(e.pointerType), true);
+      view.addEventListener('pointermove', () => (seen.move += 1), true);
+      view.addEventListener('pointerup', () => (seen.up += 1), true);
+      document.addEventListener('pointercancel', () => (seen.cancel += 1), true);
+    }, VIEW);
+    const box = await page.locator(VIEW).boundingBox();
+    const cx = Math.round(box.x + box.width / 2), cy = Math.round(box.y + box.height / 2);
+    const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y, id: 1 }] });
+
+    // A finger moving down 10 times 20px pulls the board down 200px: the view looks further up the path.
+    const scrollBefore = await scrolls(page);
+    const before = await readCamera(page);
+    await touch('touchStart', cx, cy);
+    for (let i = 1; i <= 10; i++) await touch('touchMove', cx, cy + i * 20);
+    await touch('touchEnd');
+    const after = await movedFrom(page, before);
+    const pointers = await page.evaluate(() => window.__pointers);
+    const scrollAfter = await scrolls(page);
+    ctx.check(
+      'phone drag: a 200px touch drag moves the board 200px, or to the board edge',
+      before !== null && after !== null && after.y !== before.y && pannedBy(before, after, 'y', 200) && pannedBy(before, after, 'x', 0),
+      `before: ${say(before)}; after: ${say(after)}`,
+    );
+    ctx.check('phone drag: the drag reached the board as touch pointer events', pointers.down.length === 1 && pointers.down[0] === 'touch' && pointers.move >= 10 && pointers.up === 1, JSON.stringify(pointers));
+    ctx.check('phone drag: no pointercancel fired', pointers.cancel === 0, JSON.stringify(pointers));
+    ctx.check('phone drag: the page did not scroll', scrollAfter.doc === 0 && scrollBefore.doc === 0 && scrollAfter.root === scrollBefore.root, `before ${JSON.stringify(scrollBefore)}, after ${JSON.stringify(scrollAfter)}`);
+    ctx.check('phone drag: the view stays where the drag left it', after !== null && after.ms === 0 && after.running === 0, say(after));
+
+    // A touch that moves 4px is a tap: nothing moves.
+    await touch('touchStart', cx, cy);
+    await touch('touchMove', cx + 4, cy);
+    await touch('touchEnd');
+    await page.waitForTimeout(150);
+    await twoFrames(page);
+    const tapped = await readCamera(page);
+    ctx.check('phone tap: a 4px touch leaves the view where it was', tapped !== null && after !== null && tapped.x === after.x && tapped.y === after.y, `before: ${say(after)}; after: ${say(tapped)}`);
+
+    // The next Draw brings the view back to the active pilgrim.
+    if (m.state.ts !== 'draw') throw new Error(`expected a draw turn, the turn state is ${m.state.ts}`);
+    await tap(page, m);
+    await checkCentered(ctx, page, 'phone snap-back: after the next draw', m);
+    ctx.check('phone drag: no page error', errors.length === 0, errors.join(' | '));
+  } finally {
+    await context.close();
+  }
+}
+
+// The fewest taps that end in a draw leaving the active pilgrim on its space (a trapped pilgrim drawing the wrong
+// color), so the target does not change and only the Draw tap itself can bring a dragged view back.
+function findStillDraw() {
+  let best = null;
+  for (let seed = 1; seed <= SEEDS && best === null; seed++) {
+    const code = encodeSeed(seed);
+    const m = mirror({ code, numP: 2 });
+    const steps = [];
+    for (let n = 0; n < 120 && m.state.phase === 'play'; n++) {
+      const s = m.state;
+      if (s.ts === 'draw') {
+        const who = s.cur;
+        const from = s.players[who].position;
+        m.draw();
+        if (m.state.cur === who && m.state.players[who].position === from && m.state.phase === 'play') {
+          best = { code, steps: [...steps], at: from };
+          break;
+        }
+        steps.push('draw');
+      } else if (s.ts === 'question') {
+        m.cont();
+        steps.push('cont');
+      } else {
+        m.pass();
+        steps.push('pass');
+      }
+    }
+  }
+  return best;
+}
+
+// The phone: drag the board, then make a draw that leaves the active pilgrim where it is. The view must still come
+// back to the pilgrim, which proves the Draw tap itself snaps back (snapKey), not only a new target.
+async function snapInPlace(ctx, still) {
+  const { page, context, cdp, errors } = await ctx.openPage(ctx, 'phone', { seed: still.code });
+  try {
+    const m = mirror({ code: still.code, numP: 2 });
+    await startGame(page, { pilgrims: 2 });
+    await install(page);
+    for (let i = 0; i < still.steps.length; i++) await tap(page, m);
+    await settle(page, activeSpace(m));
+    const rest = await readCamera(page);
+    const box = await page.locator(VIEW).boundingBox();
+    const cx = Math.round(box.x + box.width / 2), cy = Math.round(box.y + box.height / 2);
+    const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y, id: 1 }] });
+    // Up and left or down and right, whichever has room, so the drag is sure to move the view.
+    const sx = rest !== null && rest.x > (rest.w - rest.sw) / 2 ? -20 : 20;
+    const sy = rest !== null && rest.y > (rest.h - rest.sh) / 2 ? -20 : 20;
+    await touch('touchStart', cx, cy);
+    for (let i = 1; i <= 10; i++) await touch('touchMove', cx + i * sx, cy + i * sy);
+    await touch('touchEnd');
+    const moved = await movedFrom(page, rest);
+    ctx.check('phone snap-back in place: the drag moved the view off the pilgrim', moved !== null && rest !== null && (moved.x !== rest.x || moved.y !== rest.y), `before: ${say(rest)}; after: ${say(moved)}`);
+    const who = m.state.cur;
+    await tap(page, m);
+    const stayed = m.state.cur === who && activeSpace(m) === still.at;
+    ctx.check(`phone snap-back in place: the draw left the active pilgrim on space ${still.at}`, stayed, `active pilgrim ${m.state.cur} on space ${activeSpace(m)}`);
+    const back = await checkCentered(ctx, page, 'phone snap-back in place: after a draw that does not move the pilgrim', m);
+    ctx.check('phone snap-back in place: the view is back where it rested before the drag', back !== null && rest !== null && Math.abs(back.x - rest.x) <= EDGE_PX && Math.abs(back.y - rest.y) <= EDGE_PX, `at rest: ${say(rest)}; after the draw: ${say(back)}`);
+    ctx.check('phone snap-back in place: no page error', errors.length === 0, errors.join(' | '));
+  } finally {
+    await context.close();
+  }
+}
+
+// The projector: a mouse wheel over the board pans it; with the board focused the arrow keys pan by 48px and Home
+// brings the view back; the board's accessible name is the copy string.
+async function wheelAndKeys(ctx, game) {
+  const { page, context, errors } = await ctx.openPage(ctx, 'projector', { seed: game.code });
+  try {
+    const m = mirror({ code: game.code, numP: game.numP, quiz: game.quiz });
+    await startGame(page, { pilgrims: game.numP, quiz: game.quiz });
+    await install(page);
+    await settle(page, activeSpace(m));
+    const named = await page.getByRole('group', { name: PLAY.boardLabel, exact: true }).count();
+    const label = await page.locator(VIEW).getAttribute('aria-label');
+    ctx.check('projector: the board viewport\'s accessible name is the board label', named === 1 && label === PLAY.boardLabel, `aria-label ${JSON.stringify(label)}, ${named} group(s) by that name`);
+
+    const rest = await readCamera(page);
+    const box = await page.locator(VIEW).boundingBox();
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    const scrollBefore = await scrolls(page);
+    // Scroll right and up: the view looks right and up the path, so the board moves left and down.
+    await page.mouse.wheel(120, -120);
+    const wheeled = await movedFrom(page, rest);
+    const scrollAfter = await scrolls(page);
+    ctx.check(
+      'projector wheel: a wheel over the board pans it by the wheel deltas, or to the board edge',
+      rest !== null && wheeled !== null && (wheeled.x !== rest.x || wheeled.y !== rest.y) && pannedBy(rest, wheeled, 'x', -120) && pannedBy(rest, wheeled, 'y', 120),
+      `before: ${say(rest)}; after: ${say(wheeled)}`,
+    );
+    ctx.check('projector wheel: the page did not scroll', scrollAfter.doc === 0 && scrollAfter.root === scrollBefore.root, `before ${JSON.stringify(scrollBefore)}, after ${JSON.stringify(scrollAfter)}`);
+
+    await page.locator(VIEW).focus();
+    const focused = await page.evaluate((sel) => document.activeElement === document.querySelector(sel), VIEW);
+    ctx.check('projector keys: the board viewport takes focus', focused);
+    await page.keyboard.press('ArrowRight');
+    const right = await movedFrom(page, wheeled);
+    ctx.check(
+      'projector keys: ArrowRight moves the view 48px to the right, or to the board edge',
+      wheeled !== null && right !== null && right.x !== wheeled.x && pannedBy(wheeled, right, 'x', -48) && pannedBy(wheeled, right, 'y', 0),
+      `before: ${say(wheeled)}; after: ${say(right)}`,
+    );
+    await page.keyboard.press('ArrowUp');
+    const up = await movedFrom(page, right);
+    ctx.check(
+      'projector keys: ArrowUp moves the view 48px up, or to the board edge',
+      right !== null && up !== null && pannedBy(right, up, 'y', 48) && pannedBy(right, up, 'x', 0),
+      `before: ${say(right)}; after: ${say(up)}`,
+    );
+    await page.keyboard.press('Home');
+    await movedFrom(page, up);
+    await settle(page, activeSpace(m));
+    const home = await readCamera(page);
+    ctx.check(
+      'projector keys: Home brings the view back to the active pilgrim',
+      centered(home) && rest !== null && Math.abs(home.x - rest.x) <= EDGE_PX && Math.abs(home.y - rest.y) <= EDGE_PX,
+      `at rest: ${say(rest)}; after Home: ${say(home)}`,
+    );
+
+    // The next Draw brings a panned view back too.
+    await page.keyboard.press('ArrowRight');
+    await movedFrom(page, home);
+    if (m.state.ts !== 'draw') throw new Error(`expected a draw turn, the turn state is ${m.state.ts}`);
+    await tap(page, m);
+    await checkCentered(ctx, page, 'projector snap-back: after the next draw', m);
+    ctx.check('projector wheel and keys: no page error', errors.length === 0, errors.join(' | '));
+  } finally {
+    await context.close();
+  }
+}
+
 // The fewest taps that end in a draw moving the active pilgrim at least LONG_JUMP spaces (a character card).
 function findLongJump() {
   let best = null;
@@ -396,6 +618,11 @@ export default async function camera(ctx) {
   await follow(ctx, 'phone', game, 12);
   await follow(ctx, 'projector', game, 21);
   await resize(ctx, game);
+  await drag(ctx, game);
+  await wheelAndKeys(ctx, game);
+  const still = findStillDraw();
+  ctx.check('a draw that leaves the active pilgrim on its space was found', still !== null);
+  if (still !== null) await snapInPlace(ctx, still);
 
   const jump = findLongJump();
   ctx.check(`a draw that moves a pilgrim at least ${LONG_JUMP} spaces was found`, jump !== null);

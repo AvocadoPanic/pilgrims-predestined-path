@@ -41,6 +41,14 @@ describe('BoardViewport, rendered with no measured size (UI-SPEC "Board Camera")
     expect(style).toContain('touch-action:pinch-zoom');
   });
 
+  it('keeps a drag from selecting the board text', () => {
+    expect(styleOf(parts(html()).view)).toContain('user-select:none');
+  });
+
+  it('renders the same with a snapKey, which only matters once the view is measured', () => {
+    expect(parts(html({ snapKey: '3:1' }))).toEqual(parts(html()));
+  });
+
   it("merges the caller's style into the viewport", () => {
     const style = styleOf(parts(html({ style: { height: '300px', borderRadius: '12px' } })).view);
     expect(style).toContain('height:300px');
@@ -61,6 +69,10 @@ describe('BoardViewport, rendered with no measured size (UI-SPEC "Board Camera")
 
   it('moves the stage with a transition on transform only, and with none before the first measurement', () => {
     expect(styleOf(parts(html()).stage)).toContain(`transition:transform 0ms ${MOTION.glide.ease}`);
+  });
+
+  it('keeps the stage on its own compositor layer, the remedy the glide spike measured', () => {
+    expect(styleOf(parts(html()).stage)).toContain('will-change:transform');
   });
 
   it('puts its children inside the stage', () => {

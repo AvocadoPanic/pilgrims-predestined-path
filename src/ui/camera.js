@@ -44,3 +44,9 @@ export function clampDrag({ view, target, zoom, drag }) {
     y: trim(view.h, BOARD_H * zoom, target.y, zoom, drag.y),
   };
 }
+
+/* A pointer that has moved dx, dy CSS px since it went down is still a tap while the movement is under the
+   threshold; from the threshold on it is a drag (D-04: 8 CSS px). */
+export function isTap(dx, dy, threshold = 8) {
+  return Math.hypot(dx, dy) < threshold;
+}

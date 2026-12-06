@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { BOARD_W, BOARD_H, cameraOffset, glideMs, clampDrag } from './camera.js';
+import { BOARD_W, BOARD_H, cameraOffset, glideMs, clampDrag, isTap } from './camera.js';
 import { CAMERA_ZOOM, MOTION } from './tokens.js';
 
 const read = (rel) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8').replace(/\r/g, '');
@@ -141,5 +141,53 @@ describe('clampDrag (D-04: a drag never leaves the board)', () => {
 
   it('allows no drag on an axis where the board is smaller than the view', () => {
     expect(clampDrag({ view: { w: 2000, h: 570 }, target: MIDDLE, zoom: 1.75, drag: { x: 300, y: -40 } })).toEqual({ x: 0, y: -40 });
+  });
+});
+
+describe('clampDrag at each edge of the board (D-04: no rubber band)', () => {
+  const offsetWith = (target, drag) => cameraOffset({ ...PHONE, target, drag });
+  // The stage is 1610 by 1890 in a 390 by 570 view: x runs from 0 to -1220 and y from 0 to -1320.
+  const EDGES = [
+    { name: 'left', target: { x: 0, y: 540 }, out: { x: 500, y: 0 }, back: { x: -10, y: 0 }, axis: 'x', at: 0 },
+    { name: 'right', target: { x: 920, y: 540 }, out: { x: -500, y: 0 }, back: { x: 10, y: 0 }, axis: 'x', at: -1220 },
+    { name: 'top', target: { x: 460, y: 0 }, out: { x: 0, y: 500 }, back: { x: 0, y: -10 }, axis: 'y', at: 0 },
+    { name: 'bottom', target: { x: 460, y: 1080 }, out: { x: 0, y: -500 }, back: { x: 0, y: 10 }, axis: 'y', at: -1320 },
+  ];
+
+  EDGES.forEach(({ name, target, out, back, axis, at }) => {
+    it(`at the ${name} edge, a drag outward is trimmed so the view stays at the edge`, () => {
+      const held = clampDrag({ ...PHONE, target, drag: out });
+      expect(offsetWith(target, held)[axis]).toBe(at);
+      expect(offsetWith(target, held)).toEqual(offsetWith(target, { x: 0, y: 0 }));
+    });
+
+    it(`at the ${name} edge, the first 10px dragged back moves the view 10px`, () => {
+      const held = clampDrag({ ...PHONE, target, drag: out });
+      const moved = offsetWith(target, { x: held.x + back.x, y: held.y + back.y });
+      expect(moved[axis]).toBe(at + back[axis]);
+    });
+  });
+});
+
+describe('isTap (D-04: a movement under 8 CSS px is a tap)', () => {
+  it('7.9px is a tap', () => {
+    expect(isTap(7.9, 0)).toBe(true);
+    expect(isTap(0, -7.9)).toBe(true);
+  });
+
+  it('8px is a drag', () => {
+    expect(isTap(8, 0)).toBe(false);
+    expect(isTap(0, -8)).toBe(false);
+  });
+
+  it('measures the straight-line distance', () => {
+    expect(isTap(5, 6)).toBe(true);
+    expect(isTap(6, 6)).toBe(false);
+  });
+
+  it('no movement is a tap, and the threshold can be given', () => {
+    expect(isTap(0, 0)).toBe(true);
+    expect(isTap(10, 0, 12)).toBe(true);
+    expect(isTap(12, 0, 12)).toBe(false);
   });
 });
