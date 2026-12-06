@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 06
 current_phase_name: Phone and Projector Play
 status: executing
-stopped_at: Completed 06-20-PLAN.md
-last_updated: "2026-12-06T22:00:33.643Z"
+stopped_at: Completed 06-21-PLAN.md
+last_updated: "2026-12-06T23:23:57.773Z"
 last_activity: 2026-12-06
-last_activity_desc: "Plan 06-20 completed: Sound switch on setup (floating button on phones) and in Settings, data-sound on the root; Chrome proves the mute survives a reload and foreign values, blocked storage and no Web Audio change nothing; npm test 1560 passed, e2e sound (86), setup, large-text, contrast pass; e2e handoff tap-guard check fails also before 06-20 (WINDOWS 10)"
-state_head: 271c6e392c99d523e41e62781e64c9338cfa56e8
+last_activity_desc: "Plan 06-21 completed: tokens in one persistent SVG layer that glides 240ms between spaces (jumps under reduced motion); pure presenter (beatsFor, createPresenter) and the motion store, not yet wired into App (06-22); npm test 1602 passed, e2e motion (9), camera (102), look (38) pass"
+state_head: 51caead9edd6a37a9e0a4171c2d8398fb83a843f
 progress:
   total_phases: 7
   completed_phases: 5
   total_plans: 93
-  completed_plans: 84
+  completed_plans: 85
   percent: 71
 ---
 
@@ -28,9 +28,9 @@ See: .planning/PROJECT.md (updated 2026-12-05)
 ## Current Position
 
 Phase: 06 (Phone and Projector Play) — EXECUTING
-Plan: 21 of 29
+Plan: 22 of 29
 Status: Ready to execute
-Last activity: 2026-12-06 — Plan 06-20 completed: Sound switch on setup (floating button on phones) and in Settings, data-sound on the root; Chrome proves the mute survives a reload and foreign values, blocked storage and no Web Audio change nothing; npm test 1560 passed, e2e sound (86), setup, large-text, contrast pass; e2e handoff tap-guard check fails also before 06-20 (WINDOWS 10)
+Last activity: 2026-12-06 — Plan 06-21 completed: tokens in one persistent SVG layer that glides 240ms between spaces (jumps under reduced motion); pure presenter (beatsFor, createPresenter) and the motion store, not yet wired into App (06-22); npm test 1602 passed, e2e motion (9), camera (102), look (38) pass
 
 Progress: [████████████████████] 64/64 plans ([███████░░░] 71%)
 
@@ -147,6 +147,7 @@ Progress: [████████████████████] 64/64 p
 | Phase 06 P18 | 53 min | 2 tasks | 9 files |
 | Phase 06 P19 | 17 min | 2 tasks | 9 files |
 | Phase 06 P20 | 23min | 1 tasks | 6 files |
+| Phase 06 P21 | 35min | 2 tasks | 10 files |
 
 ## Accumulated Context
 
@@ -310,6 +311,10 @@ Recent decisions affecting current work:
 - [Phase 06]: 06-19: the mute is the only value kept between visits: localStorage ppp:sound, only the exact 'off' mutes, in-memory fallback for the visit; the 8 step ticks per move cap belongs to 06-26
 - [Phase 06]: 06-19: ICON_BUTTON lives in src/layout/SoundButton.jsx and is shared by the Settings button; the Sound button sits left of Settings, 8u apart, in every layout
 - [Phase 06]: 06-20: the setup Sound switch stays enabled while an update applies (sound is a device preference the start handoff does not carry); the phone setup Sound button is last in document order so Quiz mode stays the first switch
+- [Phase 06]: 06-21: token lift is part of the g[data-token] transform (translate then scale), because colors.test.jsx needs the token digit as a direct child of g[data-token]
+- [Phase 06]: 06-21: presenter turn hold is 400ms only when a group in the same present() call moved a token; a later Pass to gets 0ms (UI-SPEC rules 2 and 3)
+- [Phase 06]: 06-21: board geometry moved to src/layout/boardPoints.js so store.js loads in Node; SVGBoard re-exports BOARD_POINTS
+- [Phase 06]: 06-21: 06-22 must call presenter.present with the next state before the render that shows new positions, or the token flashes to its destination for one frame
 
 ### Pending Todos
 
@@ -339,6 +344,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-06T22:00:28.395Z
-Stopped at: Completed 06-20-PLAN.md
+Last session: 2026-12-06T23:23:52.551Z
+Stopped at: Completed 06-21-PLAN.md
 Resume file: None
