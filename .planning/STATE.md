@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 06
 current_phase_name: Phone and Projector Play
 status: executing
-stopped_at: Completed 06-18-PLAN.md
-last_updated: "2026-12-06T21:12:51.769Z"
+stopped_at: Completed 06-19-PLAN.md
+last_updated: "2026-12-06T21:32:11.017Z"
 last_activity: 2026-12-06
-last_activity_desc: "Plan 06-18 completed: lantern light, three-stroke road, gem highlights and filter-free shadows on the board; deck as a card back and drawn card as a card face; all thirteen e2e groups pass (look frame gap phone 17ms, projector 83.4ms)"
-state_head: 23c8d98ef3c2d65783abfa692368fe724b882b18
+last_activity_desc: "Plan 06-19 completed: Web Audio sound engine with the ten UI-SPEC cues, strict remembered mute under ppp:sound, Sound button beside Settings on the play screen; Draw plays the first cue only after a tap; npm test 1530 passed, e2e sound (22) and smoke pass"
+state_head: 0c36044c734513c567ecfe562ceba90797fcf13a
 progress:
   total_phases: 7
   completed_phases: 5
   total_plans: 93
-  completed_plans: 82
+  completed_plans: 83
   percent: 71
 ---
 
@@ -28,9 +28,9 @@ See: .planning/PROJECT.md (updated 2026-12-05)
 ## Current Position
 
 Phase: 06 (Phone and Projector Play) — EXECUTING
-Plan: 19 of 29
+Plan: 20 of 29
 Status: Ready to execute
-Last activity: 2026-12-06 — Plan 06-18 completed: lantern light, three-stroke road, gem highlights and filter-free shadows on the board; deck as a card back and drawn card as a card face; all thirteen e2e groups pass (look frame gap phone 17ms, projector 83.4ms)
+Last activity: 2026-12-06 — Plan 06-19 completed: Web Audio sound engine with the ten UI-SPEC cues, strict remembered mute under ppp:sound, Sound button beside Settings on the play screen; Draw plays the first cue only after a tap; npm test 1530 passed, e2e sound (22) and smoke pass
 
 Progress: [████████████████████] 64/64 plans ([███████░░░] 71%)
 
@@ -145,6 +145,7 @@ Progress: [████████████████████] 64/64 p
 | Phase 06 P16 | 29 min | 2 tasks | 8 files |
 | Phase 06 P17 | 28 min | 1 tasks | 5 files |
 | Phase 06 P18 | 53 min | 2 tasks | 9 files |
+| Phase 06 P19 | 17 min | 2 tasks | 9 files |
 
 ## Accumulated Context
 
@@ -304,6 +305,9 @@ Recent decisions affecting current work:
 - [Phase 06]: 06-17: 320x568 Large text tallest card (board 99px, row grows on draw) recorded as WINDOWS 9, needs a user decision
 - [Phase 06]: 06-18: drawn card uses 12u padding, an 8u mark gap, no line gap and stacked double swatches so the one-row face fits ACTION_ROW_H; the lantern centers on the active token, not the space point
 - [Phase 06]: WINDOWS 9 (320x568 Large text drawn card grows the action row; board drops to about 104px on that draw) accepted by the user as a known limit, reply 'A', 2026-12-06
+- [Phase 06]: 06-19: the sound engine's overlap guard and 70ms step gap use the audio context's clock; play() never waits for the context to report running (a context made in a tap starts suspended) and refuses only after the browser refused resume()
+- [Phase 06]: 06-19: the mute is the only value kept between visits: localStorage ppp:sound, only the exact 'off' mutes, in-memory fallback for the visit; the 8 step ticks per move cap belongs to 06-26
+- [Phase 06]: 06-19: ICON_BUTTON lives in src/layout/SoundButton.jsx and is shared by the Settings button; the Sound button sits left of Settings, 8u apart, in every layout
 
 ### Pending Todos
 
@@ -333,6 +337,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-06T21:10:03.448Z
-Stopped at: Completed 06-18-PLAN.md
+Last session: 2026-12-06T21:32:06.096Z
+Stopped at: Completed 06-19-PLAN.md
 Resume file: None
