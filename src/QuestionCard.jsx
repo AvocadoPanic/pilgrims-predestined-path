@@ -1,41 +1,38 @@
 import { Fragment, useState, useEffect, useRef } from 'react';
 import { QUESTIONS, POOL, CITES, citeLabel } from './content/questions.js';
 import { SPACE_TEXT, QUESTION_UI, QUIZ_UI, WAYSIDE } from './content/copy.js';
-import { u } from './ui/tokens.js';
+import { FONT, SIZE, u, SURFACE, SURFACE_LOW, TEXT, TEXT_MUTED, ACCENT, CTA_INK, SCRIM_BG, HATCH, GOLD_FILL, ELEV_2, DIVIDER as DIVIDER_COLOR } from './ui/tokens.js';
 
-/* The question card (Phase 4, D-01 to D-04). Self-contained: it takes its render model by props, owns its colors
-   and sizes, and imports nothing from the game engine, so a later phase can swap the outer shell (dialog, scrim,
-   card frame) without touching the content or the four card states. */
+/* The question card (Phase 4, D-01 to D-04). Self-contained: it takes its render model by props, reads its colors
+   and sizes from the tokens module, and imports nothing from the game engine, so a later phase can swap the outer
+   shell (dialog, scrim, card frame) without touching the content or the four card states. */
 
 /* ═══════════════════ LOOK ═══════════════════ */
-const FONT = "'EB Garamond',Georgia,serif";
-const SURFACE = '#1a0e16';
-const FOOTER_BG = '#140a10';
-const TEXT = '#f0e6d3';
-const MUTED = '#9a8a7a';
-const ACCENT = '#daa520';
-const SCRIM_BG = 'rgba(10,6,8,0.72)';
-const DIVIDER = '1px solid rgba(240,230,211,0.15)';
+/* Every size is on the scale (Phase 6): type in text units, spacing and control sizes in layout units, so the card
+   grows with the room and with Large text. Border widths stay 1px and 2px. */
+const FOOTER_BG = SURFACE_LOW;
+const MUTED = TEXT_MUTED;
+const DIVIDER = '1px solid ' + DIVIDER_COLOR;
 const CARD_BORDER = '2px solid rgba(218,165,32,0.5)';
-const HATCH = 'repeating-linear-gradient(45deg,transparent,transparent 8px,rgba(218,165,32,0.3) 8px,rgba(218,165,32,0.3) 9px)';
-const SIZE_BODY = '18px';
-const SIZE_LABEL = '14px';
-const SIZE_HEADING = '24px';
-const SIZE_DISPLAY = '32px';
-const CARD_WIDTH = 'min(560px, calc(100vw - 32px))';
-const CARD_MAX_HEIGHT = 'calc(100dvh - 32px)';
+const SIZE_BODY = SIZE.body;
+const SIZE_LABEL = SIZE.label;
+const SIZE_HEADING = SIZE.heading;
+const SIZE_DISPLAY = SIZE.display;
+const CARD_WIDTH = 'min(' + u(640) + ', calc(100vw - ' + u(64) + '))';
+const CARD_MAX_HEIGHT = 'calc(100dvh - ' + u(32) + ')';
+const PAD_BUTTON = u(8) + ' ' + u(16);
 
 const WRAP = { overflowWrap: 'break-word' };
 const BODY_TEXT = { ...WRAP, fontSize: SIZE_BODY, lineHeight: 1.5, color: TEXT, fontWeight: 400, margin: 0 };
 const LABEL_TEXT = { ...WRAP, fontSize: SIZE_LABEL, lineHeight: 1.4, color: MUTED, fontWeight: 400, margin: 0 };
-const SECONDARY_BUTTON = { ...WRAP, minHeight: '44px', padding: '8px 16px', background: 'transparent', border: '1px solid ' + MUTED, borderRadius: '8px', color: TEXT, fontFamily: FONT, fontSize: SIZE_BODY, lineHeight: 1.5, cursor: 'pointer', textAlign: 'center' };
-const CONTINUE_BUTTON = { ...WRAP, width: '100%', minHeight: '48px', padding: '8px 16px', background: 'linear-gradient(135deg,#daa520,#c49520)', border: 'none', borderRadius: '8px', color: '#1a0a0a', fontFamily: FONT, fontSize: SIZE_BODY, fontWeight: 700, letterSpacing: '2px', textTransform: 'uppercase', cursor: 'pointer' };
+const SECONDARY_BUTTON = { ...WRAP, minHeight: u(44), padding: PAD_BUTTON, background: 'transparent', border: '1px solid ' + MUTED, borderRadius: u(8), color: TEXT, fontFamily: FONT, fontSize: SIZE_BODY, lineHeight: 1.5, cursor: 'pointer', textAlign: 'center' };
+const CONTINUE_BUTTON = { ...WRAP, width: '100%', minHeight: u(48), padding: PAD_BUTTON, background: GOLD_FILL, border: 'none', borderRadius: u(8), color: CTA_INK, fontFamily: FONT, fontSize: SIZE_BODY, fontWeight: 700, letterSpacing: u(2), textTransform: 'uppercase', cursor: 'pointer' };
 const DIALOG_RESET = { position: 'fixed', inset: 0, width: '100%', height: '100%', maxWidth: 'none', maxHeight: 'none', margin: 0, padding: 0, border: 'none', background: 'transparent', color: 'inherit', overflow: 'hidden', fontFamily: FONT };
 const CORRECT_TINT = 'rgba(218,165,32,0.08)';
-const OPTION_BUTTON = { ...SECONDARY_BUTTON, width: '100%', minHeight: '56px', padding: '16px', textAlign: 'left', display: 'flex', gap: '16px', alignItems: 'flex-start' };
-const LETTER_CHIP = { flex: '0 0 auto', width: '32px', height: '32px', boxSizing: 'border-box', borderRadius: '50%', border: '1px solid ' + MUTED, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: SIZE_LABEL, lineHeight: 1, fontWeight: 700, color: TEXT };
-const PASS_BUTTON = { ...SECONDARY_BUTTON, width: '100%', minHeight: '48px' };
-const SCRIM = { width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px', boxSizing: 'border-box', background: SCRIM_BG };
+const OPTION_BUTTON = { ...SECONDARY_BUTTON, width: '100%', minHeight: u(56), padding: u(16), textAlign: 'left', display: 'flex', gap: u(16), alignItems: 'flex-start' };
+const LETTER_CHIP = { flex: '0 0 auto', width: u(32), height: u(32), boxSizing: 'border-box', borderRadius: '50%', border: '1px solid ' + MUTED, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: SIZE_LABEL, lineHeight: 1, fontWeight: 700, color: TEXT };
+const PASS_BUTTON = { ...SECONDARY_BUTTON, width: '100%', minHeight: u(48) };
+const SCRIM = { width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: u(16), boxSizing: 'border-box', background: SCRIM_BG };
 
 /* Two shells for the same card (D-05, D-09). On a phone the card is a bottom sheet: the scrim puts it on the bottom
    edge with no padding, it spans the width, and its height stops short of the top so a strip of the dimmed board
@@ -43,7 +40,7 @@ const SCRIM = { width: '100%', height: '100%', display: 'flex', alignItems: 'cen
 const SHEET_SCRIM = { ...SCRIM, alignItems: 'flex-end', padding: 0 };
 const SHEET_MAX_HEIGHT = 'min(85dvh, calc(100dvh - env(safe-area-inset-top) - ' + u(108) + '))';
 const SHEET_FRAME = { width: '100%', maxHeight: SHEET_MAX_HEIGHT, borderTop: CARD_BORDER, borderLeft: CARD_BORDER, borderRight: CARD_BORDER, borderBottom: 'none', borderRadius: u(12) + ' ' + u(12) + ' 0 0' };
-const OVERLAY_FRAME = { width: CARD_WIDTH, maxHeight: CARD_MAX_HEIGHT, border: CARD_BORDER, borderRadius: '12px' };
+const OVERLAY_FRAME = { width: CARD_WIDTH, maxHeight: CARD_MAX_HEIGHT, border: CARD_BORDER, borderRadius: u(12) };
 const SHEET_FOOTER_BOTTOM = 'max(' + u(16) + ', env(safe-area-inset-bottom))';
 
 /* ═══════════════════ HELPERS ═══════════════════ */
@@ -116,7 +113,7 @@ function segments(list) {
 
 function paragraphs(list) {
   return list.map((para, i) => (
-    <p key={i} style={{ ...BODY_TEXT, marginTop: i === 0 ? 0 : '16px' }}>
+    <p key={i} style={{ ...BODY_TEXT, marginTop: i === 0 ? 0 : u(16) }}>
       {segments(para)}
     </p>
   ));
@@ -158,11 +155,11 @@ export function QuestionView({ at, card, again, shortcut, revealed, deeperOpen, 
 
   const pickBody = () => (
     <>
-      {trappedLine ? <p style={{ ...BODY_TEXT, marginTop: '16px' }}>{trappedLine}</p> : null}
-      <p id={promptId} style={{ ...LABEL_TEXT, marginTop: trappedLine ? '16px' : '24px' }}>
+      {trappedLine ? <p style={{ ...BODY_TEXT, marginTop: u(16) }}>{trappedLine}</p> : null}
+      <p id={promptId} style={{ ...LABEL_TEXT, marginTop: trappedLine ? u(16) : u(24) }}>
         {QUIZ_UI.prompt}
       </p>
-      <div role="group" aria-labelledby={promptId} style={{ marginTop: '16px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+      <div role="group" aria-labelledby={promptId} style={{ marginTop: u(16), display: 'flex', flexDirection: 'column', gap: u(8) }}>
         {order.map((src, i) => (
           <button key={i} ref={i === 0 ? firstRef : undefined} type="button" onClick={() => onAnswer(i)} style={OPTION_BUTTON}>
             <span style={LETTER_CHIP}>{QUIZ_UI.letters[i]}</span>
@@ -175,19 +172,19 @@ export function QuestionView({ at, card, again, shortcut, revealed, deeperOpen, 
 
   const revealBody = () => (
     <>
-      <p ref={resultRef} tabIndex={-1} style={{ ...BODY_TEXT, marginTop: '24px', fontWeight: 700, outline: 'none' }}>
+      <p ref={resultRef} tabIndex={-1} style={{ ...BODY_TEXT, marginTop: u(24), fontWeight: 700, outline: 'none' }}>
         {QUIZ_UI.result[result]}
       </p>
-      <ol style={{ listStyle: 'none', margin: '16px 0 0', padding: 0 }}>
+      <ol style={{ listStyle: 'none', margin: u(16) + ' 0 0', padding: 0 }}>
         {order.map((src, i) => {
           const opt = card.quiz.options[src];
           const right = src === 0;
           const mine = pick === i;
           const heading = opt.kind === 'tradition' ? QUIZ_UI.notReformed : typeof opt.label === 'string' && opt.label.length > 0 ? opt.label : null;
-          const tag = mine ? <span style={{ ...WRAP, fontSize: SIZE_LABEL, lineHeight: 1.4, fontWeight: 700, color: TEXT, border: '1px solid ' + MUTED, borderRadius: '4px', padding: '4px 8px' }}>{QUIZ_UI.yourPick}</span> : null;
+          const tag = mine ? <span style={{ ...WRAP, fontSize: SIZE_LABEL, lineHeight: 1.4, fontWeight: 700, color: TEXT, border: '1px solid ' + MUTED, borderRadius: u(4), padding: u(4) + ' ' + u(8) }}>{QUIZ_UI.yourPick}</span> : null;
           const status = right ? (
             <>
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: u(4) }}>
                 <CheckIcon />
                 <span style={{ ...WRAP, fontSize: SIZE_LABEL, lineHeight: 1.4, fontWeight: 700, color: ACCENT }}>{QUIZ_UI.correct}</span>
               </span>
@@ -202,29 +199,29 @@ export function QuestionView({ at, card, again, shortcut, revealed, deeperOpen, 
           const hasStatus = right || mine || heading !== null;
           const hasNote = !right && Array.isArray(opt.note) && opt.note.length > 0;
           return (
-            <li key={i} style={{ marginTop: i === 0 ? 0 : '16px', padding: '16px', borderRadius: '8px', boxSizing: 'border-box', border: right ? '2px solid ' + ACCENT : DIVIDER, background: right ? CORRECT_TINT : 'transparent' }}>
-              <div style={{ display: 'flex', gap: '16px', alignItems: 'flex-start' }}>
+            <li key={i} data-correct={right ? 'true' : undefined} style={{ marginTop: i === 0 ? 0 : u(16), padding: u(16), borderRadius: u(8), boxSizing: 'border-box', border: right ? '2px solid ' + ACCENT : DIVIDER, background: right ? CORRECT_TINT : 'transparent' }}>
+              <div style={{ display: 'flex', gap: u(16), alignItems: 'flex-start' }}>
                 <span style={LETTER_CHIP}>{QUIZ_UI.letters[i]}</span>
                 <span style={{ ...WRAP, minWidth: 0, flex: '1 1 auto', fontSize: SIZE_BODY, lineHeight: 1.5, color: TEXT }}>{opt.text}</span>
               </div>
-              {hasStatus ? <div style={{ marginLeft: '48px', marginTop: '4px', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px' }}>{status}</div> : null}
-              {right ? <p style={{ ...BODY_TEXT, marginLeft: '48px', marginTop: '8px', fontStyle: 'italic' }}>{card.quip}</p> : null}
-              {hasNote ? <p style={{ ...BODY_TEXT, marginLeft: '48px', marginTop: '8px' }}>{segments(opt.note)}</p> : null}
+              {hasStatus ? <div style={{ marginLeft: u(48), marginTop: u(4), display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: u(8) }}>{status}</div> : null}
+              {right ? <p style={{ ...BODY_TEXT, marginLeft: u(48), marginTop: u(8), fontStyle: 'italic' }}>{card.quip}</p> : null}
+              {hasNote ? <p style={{ ...BODY_TEXT, marginLeft: u(48), marginTop: u(8) }}>{segments(opt.note)}</p> : null}
             </li>
           );
         })}
       </ol>
-      <p ref={answerRef} tabIndex={-1} style={{ ...BODY_TEXT, marginTop: '24px', outline: 'none' }}>
+      <p ref={answerRef} tabIndex={-1} style={{ ...BODY_TEXT, marginTop: u(24), outline: 'none' }}>
         {card.answer}
       </p>
     </>
   );
 
   return (
-    <div data-question-space={at} data-question-kind={pool ? 'pool' : 'fixed'} data-card-state={state} data-quiz-result={answered ? result : undefined} data-bonus={bonusHook} style={{ ...(sheet ? SHEET_FRAME : OVERLAY_FRAME), display: 'flex', flexDirection: 'column', background: SURFACE, boxShadow: '0 8px 32px rgba(0,0,0,0.6)', position: 'relative', overflow: 'hidden', fontFamily: FONT, color: TEXT, boxSizing: 'border-box' }}>
+    <div data-question-space={at} data-question-kind={pool ? 'pool' : 'fixed'} data-card-state={state} data-quiz-result={answered ? result : undefined} data-bonus={bonusHook} style={{ ...(sheet ? SHEET_FRAME : OVERLAY_FRAME), display: 'flex', flexDirection: 'column', background: SURFACE, boxShadow: ELEV_2, position: 'relative', overflow: 'hidden', fontFamily: FONT, color: TEXT, boxSizing: 'border-box' }}>
       <div aria-hidden="true" style={{ position: 'absolute', inset: 0, opacity: 0.04, background: HATCH, pointerEvents: 'none' }} />
-      <div style={{ position: 'relative', flex: '1 1 auto', minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain', padding: '24px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+      <div style={{ position: 'relative', flex: '1 1 auto', minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain', padding: u(24) }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: u(8) }}>
           {pool ? (
             <span aria-hidden="true" style={{ fontSize: SIZE_DISPLAY, lineHeight: 1, fontWeight: 400, color: ACCENT }}>
               ?
@@ -234,14 +231,14 @@ export function QuestionView({ at, card, again, shortcut, revealed, deeperOpen, 
               {sp.icon}
             </span>
           ) : null}
-          <h2 id={titleId} style={{ ...WRAP, margin: 0, fontSize: SIZE_LABEL, lineHeight: 1.4, fontWeight: 700, color: ACCENT, textTransform: 'uppercase', letterSpacing: '2px' }}>
+          <h2 id={titleId} style={{ ...WRAP, margin: 0, fontSize: SIZE_LABEL, lineHeight: 1.4, fontWeight: 700, color: ACCENT, textTransform: 'uppercase', letterSpacing: u(2) }}>
             {name}
           </h2>
         </div>
         {card ? (
           <>
-            <p style={{ ...LABEL_TEXT, marginTop: '4px', textTransform: 'uppercase', letterSpacing: '1px' }}>{QUESTION_UI.frame}</p>
-            {again ? null : <h3 style={{ ...WRAP, margin: '16px 0 0', fontSize: SIZE_HEADING, lineHeight: 1.2, fontWeight: 700, color: TEXT }}>{card.question}</h3>}
+            <p style={{ ...LABEL_TEXT, marginTop: u(4), textTransform: 'uppercase', letterSpacing: u(1) }}>{QUESTION_UI.frame}</p>
+            {again ? null : <h3 style={{ ...WRAP, margin: u(16) + ' 0 0', fontSize: SIZE_HEADING, lineHeight: 1.2, fontWeight: 700, color: TEXT }}>{card.question}</h3>}
             {quizView ? (
               picking ? (
                 pickBody()
@@ -250,46 +247,46 @@ export function QuestionView({ at, card, again, shortcut, revealed, deeperOpen, 
               )
             ) : (
               <>
-                <p style={{ ...BODY_TEXT, marginTop: '16px', fontStyle: 'italic' }}>{card.quip}</p>
+                <p style={{ ...BODY_TEXT, marginTop: u(16), fontStyle: 'italic' }}>{card.quip}</p>
                 {revealed ? (
-                  <p ref={answerRef} tabIndex={-1} style={{ ...BODY_TEXT, marginTop: '24px', outline: 'none' }}>
+                  <p ref={answerRef} tabIndex={-1} style={{ ...BODY_TEXT, marginTop: u(24), outline: 'none' }}>
                     {card.answer}
                   </p>
                 ) : (
-                  <button type="button" ref={firstRef} onClick={onReveal} style={{ ...SECONDARY_BUTTON, marginTop: '24px' }}>
+                  <button type="button" ref={firstRef} onClick={onReveal} style={{ ...SECONDARY_BUTTON, marginTop: u(24) }}>
                     {again ? QUESTION_UI.showAnswerAgain : QUESTION_UI.showAnswer}
                   </button>
                 )}
               </>
             )}
             {open ? (
-              <button type="button" onClick={onToggleDeeper} aria-expanded={deeperOpen ? 'true' : 'false'} aria-controls={deeperId} style={{ ...SECONDARY_BUTTON, marginTop: '16px' }}>
+              <button type="button" onClick={onToggleDeeper} aria-expanded={deeperOpen ? 'true' : 'false'} aria-controls={deeperId} style={{ ...SECONDARY_BUTTON, marginTop: u(16) }}>
                 {deeperOpen ? QUESTION_UI.showLess : QUESTION_UI.goDeeper}
               </button>
             ) : null}
             {open && deeperOpen ? (
-              <div id={deeperId} style={{ marginTop: '16px', paddingTop: '16px', borderTop: DIVIDER }}>
+              <div id={deeperId} style={{ marginTop: u(16), paddingTop: u(16), borderTop: DIVIDER }}>
                 {paragraphs(card.deeper.body)}
                 {card.compare ? (
-                  <div style={{ marginTop: '16px', paddingTop: '16px', borderTop: DIVIDER }}>
-                    <p style={{ ...LABEL_TEXT, marginBottom: '8px', textTransform: 'uppercase', letterSpacing: '1px' }}>{QUESTION_UI.tradition[card.compare.tradition]}</p>
+                  <div style={{ marginTop: u(16), paddingTop: u(16), borderTop: DIVIDER }}>
+                    <p style={{ ...LABEL_TEXT, marginBottom: u(8), textTransform: 'uppercase', letterSpacing: u(1) }}>{QUESTION_UI.tradition[card.compare.tradition]}</p>
                     {paragraphs(card.compare.body)}
                   </div>
                 ) : null}
                 {verse ? (
-                  <div style={{ marginTop: '16px', borderLeft: '4px solid ' + ACCENT, paddingLeft: '16px' }}>
+                  <div style={{ marginTop: u(16), borderLeft: u(4) + ' solid ' + ACCENT, paddingLeft: u(16) }}>
                     <p style={BODY_TEXT}>{verse.quote}</p>
-                    <p style={{ ...LABEL_TEXT, marginTop: '4px' }}>{citeLabel(card.deeper.verse)}</p>
+                    <p style={{ ...LABEL_TEXT, marginTop: u(4) }}>{citeLabel(card.deeper.verse)}</p>
                   </div>
                 ) : null}
-                <p style={{ ...LABEL_TEXT, marginTop: '24px' }}>{QUESTION_UI.talkItOver}</p>
-                <p style={{ ...BODY_TEXT, marginTop: '4px' }}>{card.deeper.discuss}</p>
+                <p style={{ ...LABEL_TEXT, marginTop: u(24) }}>{QUESTION_UI.talkItOver}</p>
+                <p style={{ ...BODY_TEXT, marginTop: u(4) }}>{card.deeper.discuss}</p>
               </div>
             ) : null}
           </>
         ) : null}
       </div>
-      <div style={{ position: 'relative', flex: '0 0 auto', padding: '16px 24px', ...(sheet ? { paddingBottom: SHEET_FOOTER_BOTTOM } : {}), borderTop: DIVIDER, background: FOOTER_BG }}>
+      <div style={{ position: 'relative', flex: '0 0 auto', padding: u(16) + ' ' + u(24), ...(sheet ? { paddingBottom: SHEET_FOOTER_BOTTOM } : {}), borderTop: DIVIDER, background: FOOTER_BG }}>
         {picking ? (
           <button type="button" onClick={() => onAnswer('pass')} style={PASS_BUTTON}>
             {QUIZ_UI.pass}
@@ -297,11 +294,11 @@ export function QuestionView({ at, card, again, shortcut, revealed, deeperOpen, 
         ) : (
           <>
             {notes.map((note, i) => (
-              <p key={i} style={{ ...LABEL_TEXT, marginBottom: '8px' }}>
+              <p key={i} style={{ ...LABEL_TEXT, marginBottom: u(8) }}>
                 {note}
               </p>
             ))}
-            <button type="button" onClick={onContinue} style={CONTINUE_BUTTON}>
+            <button type="button" data-press="" onClick={onContinue} style={CONTINUE_BUTTON}>
               {QUESTION_UI.continue}
             </button>
           </>
@@ -311,10 +308,10 @@ export function QuestionView({ at, card, again, shortcut, revealed, deeperOpen, 
   );
 }
 
-// The 16px check that marks the right option together with the correct-answer words; decorative, so aria-hidden.
+// The 16u check that marks the right option together with the correct-answer words; decorative, so aria-hidden.
 function CheckIcon() {
   return (
-    <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke={ACCENT} strokeWidth="2" style={{ flex: '0 0 auto' }}>
+    <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke={ACCENT} strokeWidth="2" style={{ flex: '0 0 auto', width: u(16), height: u(16) }}>
       <polyline points="3,8.5 6.5,12 13,4.5" />
     </svg>
   );

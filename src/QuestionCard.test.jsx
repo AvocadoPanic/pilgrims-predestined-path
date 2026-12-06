@@ -5,6 +5,7 @@ import { renderToString } from 'react-dom/server';
 import QuestionCard, { QuestionView, cardState, continueTurn, openCard, quizReady } from './QuestionCard.jsx';
 import { QUESTIONS, CITES, citeLabel } from './content/questions.js';
 import { QUESTION_UI, QUIZ_UI, WAYSIDE, SPACE_TEXT } from './content/copy.js';
+import { FONT_SIZES, TEXT_COLORS, RETIRED_TEXT_COLORS } from './ui/tokens.js';
 
 // The quiz options every test-local record in this file carries: authored index 0 is right, then an error named
 // 'Fatalism' and a position the Arminians hold. They are test data, not content.
@@ -808,13 +809,13 @@ describe('the bonus note in the footer (QUIZ-04, D-13 to D-16)', () => {
     expect(html).not.toContain('moves ahead');
   });
 
-  it('the note wraps in the footer: label size, muted, 8px above Continue, no clipping', () => {
+  it('the note wraps in the footer: label size, muted, 8u above Continue, no clipping', () => {
     const html = decoded(view({ ...CORRECT, bonus: B2 }));
     const note = html.slice(html.lastIndexOf('<p', at(html, QUIZ_UI.bonusNote(2, 64))), at(html, QUIZ_UI.bonusNote(2, 64)));
     expect(note).toContain('overflow-wrap:break-word');
-    expect(note).toContain('font-size:14px');
+    expect(note).toContain('font-size:calc(14 * var(--t))');
     expect(note).toContain('color:#9a8a7a');
-    expect(note).toContain('margin-bottom:8px');
+    expect(note).toContain('margin-bottom:calc(8 * var(--u))');
     expect(/text-overflow|line-clamp|ellipsis|white-space:nowrap|max-height|overflow:hidden/i.test(note)).toBe(false);
   });
 
@@ -1091,5 +1092,84 @@ describe('first focus when the card opens (G-05-2, UI-SPEC)', () => {
     const card = read('./QuestionCard.jsx');
     expect(card.match(/\.showModal\(\)/g)).toHaveLength(1);
     expect(card.split('openCard(dialogRef.current, firstRef.current, resultRef.current, answerRef.current)').length - 1).toBe(2);
+  });
+});
+
+// ─── Phase 6: every size on the scale (LAY-02, UI-SPEC Typography and Spacing) ───
+
+describe('the card is on the scale units', () => {
+  // Every inline style in the HTML, each with the text that directly follows its element's open tag.
+  const styles = (html) => [...decoded(html).matchAll(/style="([^"]*)"[^>]*>([^<]*)/g)].map((m) => ({ style: m[1], text: m[2] }));
+  const prop = (style, name) => {
+    const m = style.match(new RegExp(`(?:^|;)${name}:([^;]+)`));
+    return m ? m[1] : null;
+  };
+  const QZ = { card: quizCard(), quiz: true, order: ORDER };
+  const STATES = {
+    first: {},
+    'revealed with Go deeper open': { revealed: true, deeperOpen: true },
+    again: { again: true },
+    'quiz pick': { ...QZ },
+    'quiz reveal with Go deeper open': { ...QZ, pick: 1, result: 'correct', deeperOpen: true, bonus: { trapped: false, hop: null, steps: 2, to: 64 } },
+    'quiz reveal, wrong': { ...QZ, pick: 0, result: 'wrong' },
+    'fallback with no record': { at: 4, card: undefined },
+  };
+
+  Object.entries(STATES).forEach(([name, over]) => {
+    it(`${name}: every font size is one of the four sizes in text units, and every text color is on the list`, () => {
+      [view(over), view({ ...over, layout: 'sheet' })].forEach((html) => {
+        const all = styles(html);
+        const sizes = all.map((s) => prop(s.style, 'font-size')).filter((v) => v !== null);
+        expect(sizes.length).toBeGreaterThan(1);
+        expect([...new Set(sizes)].filter((v) => !FONT_SIZES.includes(v))).toEqual([]);
+        expect(/font-size:[^;"]*px/.test(html)).toBe(false);
+        const colors = all.map((s) => prop(s.style, 'color')).filter((v) => v !== null);
+        expect(colors.length).toBeGreaterThan(0);
+        expect([...new Set(colors)].filter((c) => !TEXT_COLORS.includes(c))).toEqual([]);
+        RETIRED_TEXT_COLORS.forEach((c) => expect(html.toLowerCase()).not.toContain(c));
+      });
+    });
+  });
+
+  it('the overlay frame is min(640u, 100vw - 64u) wide and at most 100dvh - 32u tall, with 12u corners', () => {
+    const frame = decoded(view());
+    const tag = frame.slice(0, frame.indexOf('>'));
+    expect(tag).toContain('width:min(calc(640 * var(--u)), calc(100vw - calc(64 * var(--u))))');
+    expect(tag).toContain('max-height:calc(100dvh - calc(32 * var(--u)))');
+    expect(tag).toContain('border-radius:calc(12 * var(--u))');
+    expect(tag).toContain('border:2px solid rgba(218,165,32,0.5)');
+    expect(tag).not.toContain('560px');
+  });
+
+  it('the overlay scrim pads the card by 16u', () => {
+    const html = decoded(renderToString(<QuestionCard question={{ at: 103, again: false, to: null }} onContinue={NOOP} onNext={NOOP} />));
+    const i = html.indexOf('<div');
+    expect(html.slice(i, html.indexOf('>', i))).toContain('padding:calc(16 * var(--u))');
+  });
+
+  // The hatch texture is the shared HATCH token from the tokens module, a pattern rather than a layout size.
+  it('no padding, margin, gap, width, height, radius or letter-spacing is in pixels; only 1px and 2px borders are', () => {
+    ['first', 'revealed with Go deeper open', 'quiz pick', 'quiz reveal with Go deeper open'].forEach((name) => {
+      const html = view(STATES[name]);
+      const px = [...decoded(html).matchAll(/([a-z-]+):([^;"]*\dpx[^;"]*)/g)].map((m) => m[1] + ':' + m[2]);
+      expect(px.filter((d) => !/^border(-top|-left|-right|-bottom)?:[12]px solid /.test(d) && !d.startsWith('background:repeating-linear-gradient('))).toEqual([]);
+    });
+  });
+
+  it('marks the Continue button for the press motion and the right option in the quiz reveal', () => {
+    expect(count(decoded(view({ revealed: true })), 'data-press=""')).toBe(1);
+    const reveal = decoded(view({ ...QZ, pick: 1, result: 'correct' }));
+    expect(count(reveal, 'data-correct="true"')).toBe(1);
+    const right = reveal.slice(reveal.indexOf('data-correct="true"'));
+    expect(right.slice(0, right.indexOf('</li>'))).toContain(OPT[0].text);
+    expect(count(decoded(view({ ...QZ })), 'data-press')).toBe(0);
+    expect(count(decoded(view({ ...QZ })), 'data-correct')).toBe(0);
+  });
+
+  it('the card source reads its look from the tokens module', () => {
+    const src = read('./QuestionCard.jsx');
+    expect(src).toContain("from './ui/tokens.js'");
+    expect(src).not.toContain('560px');
+    expect(/'\d+px'/.test(src.replace(/'[12]px solid [^']*'/g, ''))).toBe(false);
   });
 });

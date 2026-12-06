@@ -186,8 +186,9 @@ describe('the end screen', () => {
 // ─── The phone arrangement (LAY-01, D-01): chip strip, board viewport, bottom bar ───
 
 const withQuestion = find(2, (s) => s.ts === 'question');
-// The HTML without the question card's dialog, whose type moves onto the scale in its own plan.
-const withoutDialog = (html) => html.replace(/<dialog[\s\S]*?<\/dialog>/g, '');
+// The question card's dialog keeps the inherited text color of its reset (color:inherit), which is not a text color of
+// its own; every element inside the card is held to the same type and color rules as the rest of the screen.
+const withoutDialogReset = (html) => html.replace(/(<dialog[^>]*style="[^"]*?);?color:inherit/g, '$1');
 // The chip list items, in document order.
 const chipItems = (html) => [...decoded(html).matchAll(/<li aria-label="([^"]*)"[\s\S]*?<\/li>/g)].map((m) => ({ label: m[1], html: m[0] }));
 
@@ -249,8 +250,9 @@ describe('the phone play screen', () => {
     expect(trappedChip.html).toContain(`color:${CHX.orange};padding-right:calc(4 * var(--u))">${TRAP_DOT}<`);
   });
 
-  it('uses only the four type sizes and only text colors from TEXT_COLORS outside the board and the card dialog', () => {
-    for (const g of [fresh2, afterDraw, fresh3, four, trapped, stuck, withQuestion]) expectTypeRules(withoutDialog(render(g, 'phone').html));
+  it('uses only the four type sizes and only text colors from TEXT_COLORS outside the board, the open card included', () => {
+    for (const g of [fresh2, afterDraw, fresh3, four, trapped, stuck, withQuestion]) expectTypeRules(withoutDialogReset(render(g, 'phone').html));
+    expect(withoutDialogReset(render(withQuestion, 'phone').html)).toContain('data-shell="sheet"');
   });
 
   it('keeps the visually hidden heading and builds no standings names or journal outside a sheet', () => {

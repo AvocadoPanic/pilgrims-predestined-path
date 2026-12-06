@@ -15,6 +15,10 @@ const PHONE_TOP_INSET = 47;
 // The sheet's top edge may rise no higher than this share of the window.
 const TOP_SHARE = 0.15;
 
+// CARD_NOTES=1 prints the measured frames as one JSON line before the group line.
+const NOTES = [];
+const note = (n) => NOTES.push(n);
+
 // Two frames, so what is read afterwards belongs to the screen that was just rendered.
 const settle = (page) => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
 const say = (b) => (b === null ? 'missing' : `left ${b.left.toFixed(1)} top ${b.top.toFixed(1)} right ${b.right.toFixed(1)} bottom ${b.bottom.toFixed(1)}`);
@@ -74,6 +78,11 @@ const readCard = (page) =>
       active: active ? { tag: active.tagName, text: active.textContent } : null,
       activeInDialog: d && active ? d.contains(active) : false,
       chips: [...document.querySelectorAll(`ul[aria-label="${pilgrims}"] > li[aria-label]`)].map((li) => li.getAttribute('aria-current')),
+      headingPx: frame && frame.querySelector('h3') ? parseFloat(getComputedStyle(frame.querySelector('h3')).fontSize) : null,
+      quipPx: (() => {
+        const q = body ? [...body.querySelectorAll('p')].find((el) => getComputedStyle(el).fontStyle === 'italic') : null;
+        return q ? parseFloat(getComputedStyle(q).fontSize) : null;
+      })(),
     };
   }, PLAY.pilgrims);
 
@@ -106,6 +115,7 @@ async function phoneSheet(ctx, game) {
     const unit = await unitPx(page, 'u');
     let c = await readCard(page);
     checkSheet(ctx, label, c, unit, PHONE_TOP_INSET);
+    note({ preset: 'phone', frame: c.frame && { top: +c.frame.top.toFixed(1), width: +c.frame.width.toFixed(1), height: +c.frame.height.toFixed(1) } });
     const reveal = button(c, QUESTION_UI.showAnswer);
     const cont = button(c, QUESTION_UI.continue);
     ctx.check(`${label}: the reveal button is inside the window`, reveal !== null && inWindow(reveal.box, c), reveal ? say(reveal.box) : 'missing');
@@ -158,8 +168,42 @@ async function phoneSheet(ctx, game) {
   }
 }
 
+// Laptop, projector and a phone on its side: the first question opens as the centered overlay, wider than the old
+// 560px cap on the big screens, inside the window, with its type on the room's scale.
+async function overlay(ctx, game, preset) {
+  const label = `${preset} overlay`;
+  const { page, context, errors } = await ctx.openPage(ctx, preset, { seed: game.code });
+  try {
+    const mm = mirror({ code: game.code, numP: game.numP, quiz: game.quiz });
+    await startGame(page, { pilgrims: game.numP, quiz: game.quiz });
+    await playTo(page, game, mm);
+    if (mm.state.ts !== 'question') throw new Error(`expected a question, the turn state is ${mm.state.ts}`);
+    const c = await readCard(page);
+    const f = c.frame;
+    ctx.check(`${label}: the card is an open dialog in the overlay shell`, c.open === true && c.shell === 'overlay', `open ${c.open}, data-shell ${c.shell}`);
+    ctx.check(`${label}: the card lies inside the window`, inWindow(f, c), say(f));
+    const cont = button(c, QUESTION_UI.continue);
+    ctx.check(`${label}: Continue is inside the window`, cont !== null && inWindow(cont.box, c), cont ? say(cont.box) : 'missing');
+    ctx.check(`${label}: no page error`, errors.length === 0, errors.join(' | '));
+    note({ preset, frame: f && { left: +f.left.toFixed(1), top: +f.top.toFixed(1), width: +f.width.toFixed(1), height: +f.height.toFixed(1) }, headingPx: c.headingPx, quipPx: c.quipPx });
+    if (preset === 'phoneWide') return;
+    const dx = f === null ? Infinity : (f.left + f.right) / 2 - c.win.width / 2;
+    const dy = f === null ? Infinity : (f.top + f.bottom) / 2 - c.win.height / 2;
+    ctx.check(`${label}: the card is centered within 2px`, Math.abs(dx) <= 2 && Math.abs(dy) <= 2, `off center by ${dx.toFixed(1)}, ${dy.toFixed(1)}`);
+    ctx.check(`${label}: the card is wider than the old 560px cap`, f !== null && f.width > 560, f ? `${f.width.toFixed(1)}px wide` : 'missing');
+    const tu = await unitPx(page, 't');
+    ctx.check(`${label}: the question heading is 24 text units (${(24 * tu).toFixed(1)}px)`, c.headingPx !== null && Math.abs(c.headingPx - 24 * tu) <= 1, `${c.headingPx}px`);
+    ctx.check(`${label}: body text is 18 text units (${(18 * tu).toFixed(1)}px)`, c.quipPx !== null && Math.abs(c.quipPx - 18 * tu) <= 1, `${c.quipPx}px`);
+    if (preset === 'projector') ctx.check(`${label}: at 1080p the heading is 43.2px`, c.headingPx !== null && Math.abs(c.headingPx - 43.2) <= 1, `${c.headingPx}px`);
+  } finally {
+    await context.close();
+  }
+}
+
 export default async function card(ctx) {
   const first = findScenario('firstQuestion');
   if (!first) throw new Error('no firstQuestion scenario');
   await phoneSheet(ctx, first);
+  for (const preset of ['laptop', 'projector', 'phoneWide']) await overlay(ctx, first, preset);
+  if (process.env.CARD_NOTES) console.log(JSON.stringify({ notes: NOTES }));
 }
