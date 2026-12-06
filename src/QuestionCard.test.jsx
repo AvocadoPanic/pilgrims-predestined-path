@@ -1000,6 +1000,32 @@ describe('first focus when the card opens (G-05-2, UI-SPEC)', () => {
     ].forEach((over) => expect(owners(over)).toHaveLength(0));
   });
 
+  it('the Phase 4 first state puts firstRef on Show the answer, not on Continue', () => {
+    const found = owners({});
+    expect(found).toHaveLength(1);
+    expect(textOf(found[0])).toBe(QUESTION_UI.showAnswer);
+  });
+
+  it('the repeat state puts firstRef on Show answer again', () => {
+    const found = owners({ again: true });
+    expect(found).toHaveLength(1);
+    expect(textOf(found[0])).toBe(QUESTION_UI.showAnswerAgain);
+  });
+
+  it('the Phase 4 revealed and deeper states carry no firstRef', () => {
+    [{ revealed: true }, { revealed: true, deeperOpen: true }, { again: true, revealed: true }].forEach((over) => expect(owners(over)).toHaveLength(0));
+  });
+
+  it('a record whose quiz is not ready, under quiz true, opens on Show the answer', () => {
+    const found = owners({ quiz: true, order: ORDER });
+    expect(found).toHaveLength(1);
+    expect(textOf(found[0])).toBe(QUESTION_UI.showAnswer);
+  });
+
+  it('a missing record names no first control', () => {
+    expect(owners({ card: undefined })).toHaveLength(0);
+  });
+
   it('the card source shows the dialog in exactly one place, and both call sites pass the focus targets in spec order', () => {
     const card = read('./QuestionCard.jsx');
     expect(card.match(/\.showModal\(\)/g)).toHaveLength(1);

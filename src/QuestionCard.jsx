@@ -245,7 +245,7 @@ export function QuestionView({ at, card, again, shortcut, revealed, deeperOpen, 
                     {card.answer}
                   </p>
                 ) : (
-                  <button type="button" onClick={onReveal} style={{ ...SECONDARY_BUTTON, marginTop: '24px' }}>
+                  <button type="button" ref={firstRef} onClick={onReveal} style={{ ...SECONDARY_BUTTON, marginTop: '24px' }}>
                     {again ? QUESTION_UI.showAnswerAgain : QUESTION_UI.showAnswer}
                   </button>
                 )}
