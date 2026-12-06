@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 06
 current_phase_name: Phone and Projector Play
 status: executing
-stopped_at: Completed 06-10-PLAN.md
-last_updated: "2026-12-06T17:13:16.676Z"
+stopped_at: Completed 06-11-PLAN.md
+last_updated: "2026-12-06T17:32:10.532Z"
 last_activity: 2026-12-06
-last_activity_desc: "Plan 06-10 completed: question card as a bottom sheet on phones and a wider centered overlay, every card size on the scale units, longest card checked at every size"
-state_head: 2fb2130ef9bc738978d4fa4f5872970e86eeacda
+last_activity_desc: "Plan 06-11 completed: setup screen on the type scale and AA palette, phone column with Start pinned in a bottom bar, two columns when wide, switchRow and countButtons shared"
+state_head: 71cb16f7e6b80555d886d641b7842a29e2844e57
 progress:
   total_phases: 7
   completed_phases: 5
   total_plans: 93
-  completed_plans: 74
+  completed_plans: 75
   percent: 71
 ---
 
@@ -28,9 +28,9 @@ See: .planning/PROJECT.md (updated 2026-12-05)
 ## Current Position
 
 Phase: 06 (Phone and Projector Play) — EXECUTING
-Plan: 11 of 29
+Plan: 12 of 29
 Status: Ready to execute
-Last activity: 2026-12-06 — Plan 06-10 completed: question card as a bottom sheet on phones and a wider centered overlay, every card size on the scale units, longest card checked at every size
+Last activity: 2026-12-06 — Plan 06-11 completed: setup screen on the type scale and AA palette, phone column with Start pinned in a bottom bar, two columns when wide, switchRow and countButtons shared
 
 Progress: [████████████████████] 64/64 plans ([███████░░░] 71%)
 
@@ -137,6 +137,7 @@ Progress: [████████████████████] 64/64 p
 | Phase 06 P08 | 16 min | 1 tasks | 3 files |
 | Phase 06 P09 | 22 min | 3 tasks | 7 files |
 | Phase 06 P10 | 19 min | 3 tasks | 5 files |
+| Phase 06 P11 | 15 min | 2 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -278,6 +279,10 @@ Recent decisions affecting current work:
 - [Phase 06]: 06-10: QuestionCard takes layout ('sheet' on a phone, else overlay) and extra (rendered after the scrim inside the dialog); the dialog carries data-shell; sheet max height min(85dvh, 100dvh - top inset - 108u), overlay min(640u, 100vw - 64u) by 100dvh - 32u
 - [Phase 06]: 06-10: longestCard scenario 2223W9 opens fixed.rome at space 118 (5445 characters), ranked by question, quip, answer, deeper and comparison bodies, quiz options and notes
 - [Phase 06]: 06-10: phone render tests hold the open card to the type and color rules; only the dialog reset's color:inherit is set aside
+- [Phase 06]: 06-11: setup is two arrangements: on a phone one scrolling column (title, controls, epigraph, rules, TULIP, footer) with Start and the update line in a bottom bar in the play bar frame; wide is two columns (max 1120u, 48u gap), the left reading column scrolls on its own and the right column holds the controls block with Start at its bottom, then the footer
+- [Phase 06]: 06-11: switchRow and countButtons in src/layout/controls.jsx are plain functions returning elements (switchRow returns [button, helper p]); 06-13 and 06-20 add their switch rows inside [data-setup-block=controls] after Quiz mode, which stays the first role=switch
+- [Phase 06]: 06-11: epigraph, rules and TULIP sit on SURFACE blocks like the controls block, because MESSAGE has contrast pairs on SURFACE, LOW and HIGH only; the setup root keeps overflowY auto and safe center as a last resort
+- [Phase 06]: 06-11: each TULIP row is three runs (letter, name, gloss); the setup-tulip-rows harness entry's current side drops the name and gloss runs
 
 ### Pending Todos
 
@@ -307,6 +312,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-06T17:13:11.737Z
-Stopped at: Completed 06-10-PLAN.md
+Last session: 2026-12-06T17:32:04.281Z
+Stopped at: Completed 06-11-PLAN.md
 Resume file: None
