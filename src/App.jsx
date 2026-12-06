@@ -62,6 +62,9 @@ export default function App(){
   const key=game.turnKey;
   const handoff=handoffFor({layout,phase,key,dismissedKey,player:game.players[cur],recap:game.recap});
   const dismissHandoff=()=>{setDismissedKey(key);setSnap(v=>v+1);};
+  /* Wide at full density has no handoff, so every turn there counts as dismissed: a handoff showing when the window
+     becomes wide goes away with the deck ready, and a window that turns back mid-turn shows none until the next turn. */
+  useEffect(()=>{if(layout==="wide-full")setDismissedKey(key);},[layout,key]);
 
   /* Each screen sits on one root, fixed to the window, that carries the layout attributes and the two scale units
      (rootProps); the page never scrolls. The setup root scrolls inside itself; on the play and end root only the

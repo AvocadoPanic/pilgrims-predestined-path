@@ -112,7 +112,9 @@ function checkNoScroll(ctx, label, m) {
 function checkMirror(ctx, label, m, mm) {
   const vm = viewModel(mm.state);
   ctx.check(`${label}: the active row is ${vm.players[vm.cur].name}`, activeRow(m) === vm.cur && m.rows.filter((r) => r.current === 'true').length === 1, `aria-current on row ${activeRow(m)}`);
-  ctx.check(`${label}: the turn message matches the reducer`, m.messageText === vm.msg, `page ${JSON.stringify(m.messageText)}, reducer ${JSON.stringify(vm.msg)}`);
+  // After a Continue passes the turn the message starts with the Pass-to prefix (06-12) until that pilgrim draws.
+  const msg = (vm.passPrefix ? PLAY.passPrefix(vm.passPrefix.name) : '') + vm.msg;
+  ctx.check(`${label}: the turn message matches the reducer`, m.messageText === msg, `page ${JSON.stringify(m.messageText)}, want ${JSON.stringify(msg)}`);
   ctx.check(`${label}: the journal has the reducer's ${vm.log.length} line(s)`, m.journalLines.length === vm.log.length, `${m.journalLines.length} line(s) on the page`);
 }
 

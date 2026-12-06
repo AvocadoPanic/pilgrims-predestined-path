@@ -1,10 +1,14 @@
-// Handoff group (LAY-05, D-11 to D-13): on a phone, at the start of every turn a full-screen dialog in the next
-// pilgrim's field color names who plays next; it ignores taps for its first 400ms, a later tap shows the board with
-// focus on the deck, and it never draws. The reducer runs beside the page (the mirror driver in e2e/seeds.mjs), so
-// every check knows which pilgrim the handoff must name and which recap line it must show.
-import { mirror } from '../seeds.mjs';
+// Handoff group (LAY-05, D-11 to D-13): on a phone, a tablet and in wide compact density, at the start of every turn
+// a full-screen dialog in the next pilgrim's field color names who plays next; it ignores taps for its first 400ms
+// and Escape, a later tap shows the board with focus on the deck, and it never draws. On a laptop and a projector
+// there is no handoff; after a Continue on a question card the turn message starts with the Pass-to prefix until that
+// pilgrim draws. A window that becomes wide at full density drops a showing handoff, and turning back mid-turn shows
+// none until the next turn. The reducer runs beside the page (the mirror driver in e2e/seeds.mjs), so every check
+// knows which pilgrim the handoff must name, which recap line it must show and what the turn message must say.
+import { startGame, draw, passTurn, continueCard, dismissHandoff } from '../lib/harness.mjs';
+import { findScenario, mirror } from '../seeds.mjs';
 import { encodeSeed } from '../../src/game/seedCode.js';
-import { PLAY, SETUP } from '../../src/content/copy.js';
+import { PLAY, SETUP, QUESTION_UI } from '../../src/content/copy.js';
 import { PILGRIMS } from '../../src/ui/tokens.js';
 import { viewModel } from '../../src/layout/viewModel.js';
 
@@ -57,19 +61,71 @@ const readHandoff = (page) =>
     { lastTurn: PLAY.lastTurn },
   );
 
-// The play screen behind the handoff: the turn message, whether the deck is there, and where focus is.
+// The play screen behind the handoff: the layout, the turn message, whether the deck is there, and where focus is.
 const readPlay = (page) =>
   page.evaluate(() => {
     const root = document.querySelector('[data-screen]');
     const message = root ? root.querySelector('p[aria-live="polite"]') : null;
     const deck = document.querySelector('#draw-card');
+    const active = root ? root.querySelector('li[aria-current="true"]') : null;
     return {
+      layout: root ? root.getAttribute('data-layout') : null,
+      density: root ? root.getAttribute('data-density') : null,
       message: message ? message.textContent : null,
       deck: deck !== null && deck.getBoundingClientRect().height > 0,
+      deckEnabled: deck !== null && !deck.disabled && !deck.closest('[inert]'),
       focus: document.activeElement ? document.activeElement.id : null,
       openDialogs: document.querySelectorAll('dialog[open]').length,
+      activeIndex: active ? [...active.parentElement.children].indexOf(active) : null,
     };
   });
+
+// Records, from now on, whether a handoff dialog ever existed and whether a handoff and a question card were ever
+// open at the same time. readWatch returns { seen, both }.
+const watch = (page) =>
+  page.evaluate(() => {
+    window.__handoffWatch = { seen: false, both: false };
+    const look = () => {
+      if (document.querySelector('dialog[data-handoff]')) window.__handoffWatch.seen = true;
+      if (document.querySelector('dialog[data-handoff][open]') && document.querySelector('dialog[data-shell][open]')) window.__handoffWatch.both = true;
+    };
+    new MutationObserver(look).observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ['open'] });
+    look();
+  });
+const readWatch = (page) => page.evaluate(() => window.__handoffWatch);
+
+// Polls until test(read) holds or about two seconds pass; returns the last read.
+async function until(page, read, test) {
+  let m = await read(page);
+  for (let i = 0; i < 40 && !test(m); i++) {
+    await page.waitForTimeout(50);
+    m = await read(page);
+  }
+  return m;
+}
+
+// Plays a scenario's recorded taps on the page and in the mirror (the helpers dismiss every handoff on the way).
+async function playSteps(page, mm, steps) {
+  for (const step of steps) {
+    if (step.a === 'draw') {
+      await draw(page);
+      mm.draw();
+    } else if (step.a === 'pass') {
+      await passTurn(page);
+      mm.pass();
+    } else if (step.a === 'cont') {
+      await continueCard(page);
+      mm.cont();
+    } else throw new Error(`the handoff group cannot play step ${JSON.stringify(step)}`);
+  }
+}
+
+// The turn message the wide full-density screen must show for the mirror's state: the prefix when the view model
+// names a pilgrim, then the reducer's message.
+const wideMessage = (mm) => {
+  const vm = viewModel(mm.state);
+  return (vm.passPrefix ? PLAY.passPrefix(vm.passPrefix.name) : '') + vm.msg;
+};
 
 // Presses Start on the setup screen without dismissing the handoff it opens.
 async function start(page, numP) {
@@ -102,7 +158,8 @@ function checkShown(ctx, label, h, mm, id, { recap }) {
 }
 
 // Start, the tap guard, a dismissal that does not draw, then a plain landing passed with the Pass-to button.
-async function firstTurns(ctx, preset) {
+// extras (the phone): Escape on an open handoff, then a double tap on Pass to.
+async function firstTurns(ctx, preset, { layout, density = null, extras = false } = {}) {
   const code = plainFirst(2);
   ctx.check(`${preset}: a deck whose first draw is a plain landing was found`, code !== null);
   if (code === null) return;
@@ -113,6 +170,8 @@ async function firstTurns(ctx, preset) {
     await start(page, 2);
     const opened = await waitOpen(page, 0);
     ctx.check(`${label}: after Start a handoff for pilgrim 0 is open`, opened);
+    const shell = await readPlay(page);
+    ctx.check(`${label}: the play root is in the ${layout} layout${density ? ` at ${density} density` : ''}`, shell.layout === layout && shell.density === density, `data-layout ${shell.layout}, data-density ${shell.density}`);
     if (!opened) return;
     checkShown(ctx, `${label} after Start`, await readHandoff(page), mm, 0, { recap: null });
 
@@ -143,6 +202,172 @@ async function firstTurns(ctx, preset) {
     const second = await waitOpen(page, 1);
     ctx.check(`${label}: after Pass to a handoff for pilgrim 1 is open`, second);
     if (second) checkShown(ctx, `${label} after Pass to`, await readHandoff(page), mm, 1, { recap: viewModel(mm.state).recap.text });
+
+    if (extras && second) {
+      // Escape does nothing, twice in a row (the second Escape skips the cancel event in Chrome and closes outright).
+      await page.keyboard.press('Escape');
+      await page.waitForTimeout(100);
+      await page.keyboard.press('Escape');
+      await page.waitForTimeout(150);
+      h = await readHandoff(page);
+      ctx.check(`${label}: Escape twice leaves the handoff open`, h.open && h.id === '1', `open ${h.open}, data-handoff ${h.id}`);
+      await dismissHandoff(page);
+
+      // Play on to a turn that ends with the Pass-to button, then double tap it: the turn passes once.
+      for (let n = 0; n < 200 && mm.state.phase === 'play' && mm.state.ts !== 'next'; n++) {
+        if (mm.state.ts === 'draw') {
+          await draw(page);
+          mm.draw();
+        } else {
+          await continueCard(page);
+          mm.cont();
+        }
+      }
+      if (mm.state.phase === 'play' && mm.state.ts === 'next') {
+        const turnsBefore = viewModel(mm.state).turnKey;
+        const passTo = viewModel(mm.state).next;
+        await page.getByRole('button', { name: PLAY.passTo(passTo.name), exact: true }).dblclick();
+        mm.pass();
+        const shown = await waitOpen(page, passTo.id);
+        h = await readHandoff(page);
+        ctx.check(`${label}: a double tap on Pass to opens the handoff for ${passTo.name} only`, shown && h.open && h.id === String(passTo.id) && h.count === 1, `open ${h.open}, data-handoff ${h.id}, ${h.count} handoff dialog(s)`);
+        await dismissHandoff(page);
+        await settle(page);
+        const after = await readPlay(page);
+        ctx.check(
+          `${label}: after the double tap the turn count rose by one and ${passTo.name} is active`,
+          viewModel(mm.state).turnKey === turnsBefore + 1 && after.activeIndex === passTo.id && after.message === viewModel(mm.state).msg,
+          `active chip ${after.activeIndex}, message ${JSON.stringify(after.message)}, mirror ${JSON.stringify(viewModel(mm.state).msg)}`,
+        );
+      } else ctx.check(`${label}: a turn ended with the Pass-to button for the double tap`, false, `phase ${mm.state.phase}`);
+    }
+    ctx.check(`${label}: no page error`, errors.length === 0, errors.join(' | '));
+  } finally {
+    await context.close();
+  }
+}
+
+// The firstQuestion scenario on the phone: Continue on the card is followed by the handoff for the next pilgrim with
+// the recap, and the card and the handoff are never open together.
+async function afterContinue(ctx, preset, game) {
+  const { page, context, errors } = await ctx.openPage(ctx, preset, { seed: game.code });
+  const label = `${preset} Continue`;
+  try {
+    const mm = mirror({ code: game.code, numP: game.numP, quiz: game.quiz });
+    await startGame(page, { pilgrims: game.numP, quiz: game.quiz });
+    await watch(page);
+    await playSteps(page, mm, game.steps);
+    ctx.check(`${label}: the question card is open`, mm.state.ts === 'question' && (await page.locator('dialog[data-shell][open]').count()) === 1);
+    await page.locator('dialog[data-shell][open]').getByRole('button', { name: QUESTION_UI.continue }).click();
+    mm.cont();
+    const shown = await waitOpen(page, mm.state.cur);
+    ctx.check(`${label}: Continue on the card is followed by a handoff`, shown);
+    if (shown) checkShown(ctx, label, await readHandoff(page), mm, mm.state.cur, { recap: viewModel(mm.state).recap.text });
+    await dismissHandoff(page);
+    const w = await readWatch(page);
+    ctx.check(`${label}: the card and the handoff were never open together`, w.seen && !w.both, JSON.stringify(w));
+    ctx.check(`${label}: no page error`, errors.length === 0, errors.join(' | '));
+  } finally {
+    await context.close();
+  }
+}
+
+// Wide full density: no handoff at any point of six turns; the turn message carries the prefix after a Continue on
+// a question card and loses it when that pilgrim draws; after the Pass-to button there is none.
+async function wideFull(ctx, preset, game) {
+  const { page, context, errors } = await ctx.openPage(ctx, preset, { seed: game.code });
+  const label = `${preset} wide`;
+  try {
+    const mm = mirror({ code: game.code, numP: game.numP, quiz: game.quiz });
+    await page.getByRole('button', { name: String(game.numP), exact: true }).click();
+    await watch(page);
+    await page.getByRole('button', { name: SETUP.start }).click();
+    await page.waitForSelector('#draw-card', { state: 'attached' });
+    await settle(page);
+    let m = await readPlay(page);
+    ctx.check(`${label}: the play root is wide at full density`, m.layout === 'wide' && m.density === 'full', `data-layout ${m.layout}, data-density ${m.density}`);
+    ctx.check(`${label}: after Start focus is not trapped and the deck is ready`, m.deckEnabled && m.openDialogs === 0);
+    await playSteps(page, mm, game.steps);
+    await page.locator('dialog[data-shell][open]').getByRole('button', { name: QUESTION_UI.continue }).click();
+    mm.cont();
+    await settle(page);
+    m = await readPlay(page);
+    const name = viewModel(mm.state).players[mm.state.cur].name;
+    ctx.check(`${label}: after Continue the message starts with ${JSON.stringify(PLAY.passPrefix(name))}`, m.message !== null && m.message.startsWith(`Pass to ${name}. `) && m.message === wideMessage(mm), `page ${JSON.stringify(m.message)}, want ${JSON.stringify(wideMessage(mm))}`);
+    await draw(page);
+    mm.draw();
+    await settle(page);
+    m = await readPlay(page);
+    ctx.check(`${label}: after ${name} draws the message has no prefix`, m.message !== null && !m.message.startsWith('Pass to ') && m.message === viewModel(mm.state).msg, `page ${JSON.stringify(m.message)}`);
+
+    // On to six draws in all, the message checked after every tap; one Pass-to pass is checked for no prefix.
+    let draws = game.steps.filter((s) => s.a === 'draw').length + 1;
+    let passChecked = false;
+    let mismatches = 0;
+    let last = '';
+    for (let n = 0; n < 200 && mm.state.phase === 'play' && (draws < 6 || !passChecked); n++) {
+      const ts = mm.state.ts;
+      if (ts === 'draw') {
+        await draw(page);
+        mm.draw();
+        draws += 1;
+      } else if (ts === 'question') {
+        await page.locator('dialog[data-shell][open]').getByRole('button', { name: QUESTION_UI.continue }).click();
+        mm.cont();
+      } else {
+        await page.getByRole('button', { name: PLAY.passTo(viewModel(mm.state).next.name), exact: true }).click();
+        mm.pass();
+        if (!passChecked) {
+          await settle(page);
+          m = await readPlay(page);
+          ctx.check(`${label}: after the Pass-to button the message has no prefix`, m.message === viewModel(mm.state).msg && !m.message.startsWith('Pass to '), `page ${JSON.stringify(m.message)}`);
+          passChecked = true;
+        }
+      }
+      await settle(page);
+      m = await readPlay(page);
+      if (m.message !== wideMessage(mm)) {
+        mismatches += 1;
+        last = `page ${JSON.stringify(m.message)}, want ${JSON.stringify(wideMessage(mm))}`;
+      }
+    }
+    ctx.check(`${label}: six turns were played`, draws >= 6, `${draws} draw(s)`);
+    ctx.check(`${label}: the turn message followed the prefix rule after every tap`, mismatches === 0, last);
+    const w = await readWatch(page);
+    ctx.check(`${label}: no handoff dialog existed at any point`, !w.seen && (await page.locator('dialog[data-handoff]').count()) === 0, JSON.stringify(w));
+    ctx.check(`${label}: no page error`, errors.length === 0, errors.join(' | '));
+  } finally {
+    await context.close();
+  }
+}
+
+// Rotation: a phone with a handoff showing turns wide at full density (1366 by 650), then back (390 by 844) in the
+// same turn, then the next Pass to.
+async function rotation(ctx) {
+  const code = plainFirst(2);
+  if (code === null) return;
+  const { page, context, errors } = await ctx.openPage(ctx, 'phone', { seed: code });
+  const label = 'rotation';
+  try {
+    const mm = mirror({ code, numP: 2 });
+    await start(page, 2);
+    ctx.check(`${label}: a handoff shows on the phone after Start`, await waitOpen(page, 0));
+    await page.setViewportSize({ width: 1366, height: 650 });
+    let m = await until(page, readPlay, (r) => r.layout === 'wide' && r.openDialogs === 0);
+    let h = await readHandoff(page);
+    ctx.check(`${label}: wide at full density, the handoff is gone`, m.layout === 'wide' && m.density === 'full' && !h.open && h.count === 0, `layout ${m.layout}, density ${m.density}, ${h.count} handoff dialog(s)`);
+    ctx.check(`${label}: wide at full density, the deck is ready`, m.deck && m.deckEnabled && m.openDialogs === 0, JSON.stringify(m));
+    await page.setViewportSize({ width: 390, height: 844 });
+    m = await until(page, readPlay, (r) => r.layout === 'phone');
+    await page.waitForTimeout(300);
+    h = await readHandoff(page);
+    m = await readPlay(page);
+    ctx.check(`${label}: back on the phone in the same turn, no handoff shows`, m.layout === 'phone' && !h.open && h.count === 0 && m.deckEnabled, `layout ${m.layout}, ${h.count} handoff dialog(s)`);
+    await draw(page);
+    mm.draw();
+    await page.getByRole('button', { name: PLAY.passTo(viewModel(mm.state).next.name), exact: true }).click();
+    mm.pass();
+    ctx.check(`${label}: after the next Pass to the handoff shows again`, await waitOpen(page, mm.state.cur));
     ctx.check(`${label}: no page error`, errors.length === 0, errors.join(' | '));
   } finally {
     await context.close();
@@ -150,5 +375,14 @@ async function firstTurns(ctx, preset) {
 }
 
 export default async function handoff(ctx) {
-  await firstTurns(ctx, 'phone');
+  const question = findScenario('firstQuestion');
+  ctx.check('the firstQuestion scenario was found', question !== null);
+  await firstTurns(ctx, 'phone', { layout: 'phone', extras: true });
+  await firstTurns(ctx, 'tablet', { layout: 'phone' });
+  await firstTurns(ctx, 'phoneWide', { layout: 'wide', density: 'compact' });
+  if (question !== null) {
+    await afterContinue(ctx, 'phone', question);
+    for (const preset of ['laptop', 'projector']) await wideFull(ctx, preset, question);
+  }
+  await rotation(ctx);
 }

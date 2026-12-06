@@ -108,6 +108,15 @@ export const INTENTIONAL_COPY_CHANGES = [
     legacy: null,
     current: new RegExp('^(' + ['orange', 'blue', 'green'].map((c) => escapeRe(PLAY.trapped(c))).join('|') + ')$'),
   },
+  // LAY-05: in wide full density a turn that follows a question card opens with the prefix naming the pilgrim whose
+  // turn it now is, then the reducer's turn wording. The harness settles a card and then passes the turn, so recorded
+  // turn messages after a card carry it; the legacy side is the turn-msg pattern.
+  {
+    id: 'pass-to-prefix',
+    where: 'trace',
+    legacy: /^.+, the decree awaits\./,
+    current: new RegExp('^' + escapeRe(PLAY.passPrefix(NAME_SENTINEL)).split(NAME_SENTINEL).join('.+') + '.+, the road awaits\\.'),
+  },
 ];
 
 // LAY-04, D-17: the journal colors the legacy game recorded, each mapped to the AA color that replaces it. The current
