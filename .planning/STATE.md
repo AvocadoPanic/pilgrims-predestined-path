@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 06
 current_phase_name: Phone and Projector Play
 status: executing
-stopped_at: Completed 06-04-PLAN.md
-last_updated: "2026-12-06T13:50:11.610Z"
+stopped_at: Completed 06-05-PLAN.md
+last_updated: "2026-12-06T14:10:56.863Z"
 last_activity: 2026-12-06
 last_activity_desc: Phase 06 execution started
-state_head: e9deaf84c2e2ad170e5563e95f4b9ab5e24dc4b8
+state_head: cabe0ce821375066e81ce6cfd1df9a8c090e4039
 progress:
   total_phases: 7
   completed_phases: 5
   total_plans: 93
-  completed_plans: 68
+  completed_plans: 69
   percent: 71
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-12-05)
 ## Current Position
 
 Phase: 06 (Phone and Projector Play) — EXECUTING
-Plan: 5 of 29
+Plan: 6 of 29
 Status: Ready to execute
 Last activity: 2026-12-06 — Phase 06 execution started
 
@@ -130,6 +130,7 @@ Progress: [████████████████████] 64/64 p
 | Phase 06 P03 | 12 min | 2 tasks | 5 files |
 | Phase 06 P06-01 | 8min | 3 tasks | 9 files |
 | Phase 06 P04 | 13 min | 1 tasks | 6 files |
+| Phase 06 P05 | 15 min | 2 tasks | 9 files |
 
 ## Accumulated Context
 
@@ -249,6 +250,10 @@ Recent decisions affecting current work:
 - [Phase 06]: 06-04: each screen root has its own key (setup, game) so a screen mounts a fresh element and opens at its start; with one shared element the setup screen opened 85px down after Play Again on the phone
 - [Phase 06]: 06-04: the shell e2e group plays a short game to the end screen and checks setup, play and end on phone and projector, plus the start of each screen and scroll carry-over (43 checks)
 - [Phase 06]: 06-04: under the e2e reduced-motion setting the new 0.01ms transition rule makes a computed style read in the same tick as a change return the old value; wait a frame before reading
+- [Phase 06]: 06-05: the layout store registers each subscriber on both media query lists; with no matchMedia, a throwing one, or one that returns nothing it answers wide-full, and a list that cannot take listeners makes subscribe a no-op
+- [Phase 06]: 06-05: rootProps gives every screen root overflow hidden and each screen adds overflowY auto; setupScreen keeps key setup and justifyContent safe center on its root, App keeps key game on the play and end root
+- [Phase 06]: 06-05: ui.large is the constant false in App until plan 06-13 adds the large-text state and switch (WINDOWS.md entry 4, open)
+- [Phase 06]: 06-05: the shell e2e group has 126 checks; its resize walk changes layout or density at every step and reads the root only after it reports the wanted layout plus two frames
 
 ### Pending Todos
 
@@ -278,6 +283,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-06T13:50:06.841Z
-Stopped at: Completed 06-04-PLAN.md
+Last session: 2026-12-06T14:10:52.061Z
+Stopped at: Completed 06-05-PLAN.md
 Resume file: None

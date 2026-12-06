@@ -362,7 +362,7 @@ Plans:
   3. A player can switch on Large text, and all text meets WCAG AA contrast (4.5:1 for normal text) against its background, checked by a test.
   4. After each turn the screen shows "Pass to [next pilgrim]", and on browsers that support Screen Wake Lock the screen stays awake for the whole game.
 
-**Plans:** 4/29 plans executed
+**Plans:** 5/29 plans executed
 
 Plans:
 - [x] 06-01-PLAN.md - Tracer: browser checks on the installed Chrome (nested e2e package behind a blocking package approval), device presets, seed helper, a page-shell check that fails today
@@ -372,7 +372,7 @@ Plans:
 **Waves 2 to 6** *(each blocked on the one before)*
 
 - [x] 06-04-PLAN.md - Tracer: fixed page shell with no page scroll or margin
-- [ ] 06-05-PLAN.md - Follow-on to 06-04: layout store, scale units and root attributes; setup as a plain screen function
+- [x] 06-05-PLAN.md - Follow-on to 06-04: layout store, scale units and root attributes; setup as a plain screen function
 - [ ] 06-06-PLAN.md - Tracer: zoomed board camera centered on the active pilgrim, glide and smoothness spike, drag, wheel and keys
 - [ ] 06-07-PLAN.md - Tracer: wide play screen from a pure view model (side panel on the room scale, Pass to label, recap line, AA journal colors) through the recorded-race harness
 - [ ] 06-08-PLAN.md - Follow-on to 06-07: view model and wide screen pinned by tests; legibility measured at laptop and projector sizes
@@ -459,5 +459,5 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7
 | 3. Honest Copy on a Tested Engine | 9/9 | Complete    | 2026-12-05 |
 | 4. Hard Questions on the Special Spaces | 15/15 | Complete    | 2026-10-19 |
 | 5. A Question Every Third Draw | 28/28 | Complete    | 2026-12-05 |
-| 6. Phone and Projector Play | 4/29 | In Progress | - |
+| 6. Phone and Projector Play | 5/29 | In Progress | - |
 | 7. Your Translation, Even Offline | 0/TBD | Not started | - |
