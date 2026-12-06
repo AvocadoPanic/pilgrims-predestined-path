@@ -202,3 +202,88 @@ describe('the look keeps the board (D-19)', () => {
     expect(got.sort()).toEqual(want.sort());
   });
 });
+
+// The token layer (plan 06-21, D-19 M3 to M5): one persistent group per pilgrim, drawn after every space and label,
+// placed by a CSS transform with a transition, so a change of space glides (and jumps under reduced motion, through
+// the app.css rule). The players prop keeps the true positions; shownPositions, when given, is where the tokens are
+// drawn while a move plays.
+const tokenGroups = (markup) =>
+  [...markup.replace(/<!--[\s\S]*?-->/g, '').matchAll(/<g data-token="(\d)"([^>]*)>/g)].map((m) => ({ id: Number(m[1]), at: m.index, a: attrs(m[2]) }));
+const translateOf = (style) => {
+  const m = /transform:translate\(([-\d.]+)px, ([-\d.]+)px\) scale\(([\d.]+)\)/.exec(style);
+  return m ? { x: Number(m[1]), y: Number(m[2]), scale: Number(m[3]) } : null;
+};
+const tokenPoint = (space, fan = 0) => ({ x: BOARD_POINTS[space][0] - 6 + fan * 12, y: BOARD_POINTS[space][1] - 12 - fan * 4 });
+const board = (props) => renderToString(<SVGBoard spaces={VIEW_SPACES} players={PLAYERS} cur={0} pts={BOARD_POINTS} {...props} />);
+
+describe('the token layer (D-19 motion)', () => {
+  it('draws exactly one token group per pilgrim, after the last space and after the title', () => {
+    const groups = tokenGroups(clean);
+    expect(groups.map((g) => g.id)).toEqual([0, 1, 2, 3]);
+    const lastSpace = Math.max(...[...clean.matchAll(/data-space="\d+"/g)].map((m) => m.index));
+    const title = clean.indexOf(`>${BOARD.glorification}<`);
+    for (const g of groups) {
+      expect(g.at).toBeGreaterThan(lastSpace);
+      expect(g.at).toBeGreaterThan(title);
+    }
+  });
+
+  it('places each token by a transform at its true space when no shownPositions is given, with a 240ms linear glide', () => {
+    for (const g of tokenGroups(clean)) {
+      const t = translateOf(g.a.style);
+      const want = tokenPoint(PLAYERS[g.id].position);
+      expect(t, `token ${g.id}`).toEqual({ x: want.x, y: want.y, scale: 1 });
+      expect(g.a.style).toContain('transition:transform 240ms linear');
+    }
+  });
+
+  it('follows shownPositions when given, while the players prop is left as it was', () => {
+    const players = PLAYERS.map((p) => ({ ...p }));
+    const before = JSON.stringify(players);
+    const shown = [7, 20, 40, 60];
+    const markup = renderToString(<SVGBoard spaces={VIEW_SPACES} players={players} cur={0} pts={BOARD_POINTS} shownPositions={shown} tokenMs={110} />);
+    for (const g of tokenGroups(markup)) {
+      const want = tokenPoint(shown[g.id]);
+      expect(translateOf(g.a.style), `token ${g.id}`).toEqual({ x: want.x, y: want.y, scale: 1 });
+      expect(g.a.style).toContain('transition:transform 110ms linear');
+    }
+    expect(JSON.stringify(players)).toBe(before);
+  });
+
+  it('fans out pilgrims that share a displayed space, by their order in players', () => {
+    const markup = board({ shownPositions: [10, 10, 10, 30] });
+    const t = Object.fromEntries(tokenGroups(markup).map((g) => [g.id, translateOf(g.a.style)]));
+    expect(t[0]).toEqual({ ...tokenPoint(10, 0), scale: 1 });
+    expect(t[1]).toEqual({ ...tokenPoint(10, 1), scale: 1 });
+    expect(t[2]).toEqual({ ...tokenPoint(10, 2), scale: 1 });
+    expect(new Set(Object.values(t).map((v) => `${v.x},${v.y}`)).size).toBe(4);
+    // Two pilgrims on one true space differ too.
+    const same = renderToString(<SVGBoard spaces={VIEW_SPACES} players={[{ ...PLAYERS[0], position: 5 }, { ...PLAYERS[1], position: 5 }]} cur={0} pts={BOARD_POINTS} />);
+    const two = tokenGroups(same).map((g) => g.a.style);
+    expect(two.length).toBe(2);
+    expect(two[0]).not.toBe(two[1]);
+  });
+
+  it('scales only the lifted token to 1.25 and brightens only the ridden shortcut line', () => {
+    const markup = board({ lift: 2, ride: 48 });
+    for (const g of tokenGroups(markup)) expect(translateOf(g.a.style).scale, `token ${g.id}`).toBe(g.id === 2 ? 1.25 : 1);
+    const lines = (m) => Object.fromEntries([...m.matchAll(/<line data-shortcut-line="(\d+)"([^>]*)>/g)].map((x) => [x[1], attrs(x[2]).opacity]));
+    expect(lines(clean)).toEqual({ 48: '0.5', 85: '0.5' });
+    expect(lines(markup)).toEqual({ 48: '1', 85: '0.5' });
+  });
+
+  it('centers the lantern on the active token where it is drawn', () => {
+    const markup = board({ shownPositions: [12, 3, 6, 9] });
+    const lantern = [...markup.matchAll(/<rect data-lantern=""([^>]*)>/g)].map((m) => attrs(m[1]))[0];
+    const want = tokenPoint(12);
+    expect(lantern.style).toContain(`transform:translate(${want.x}px, ${want.y}px)`);
+  });
+
+  it('keeps the same board text runs, as a set, as before the tokens moved to their own layer', () => {
+    // The runs a board drew with tokens inside the space groups: every label and icon, plus one digit per pilgrim.
+    const runs = (markup) => [...markup.replace(/<!--[\s\S]*?-->/g, '').matchAll(/<text\b[^>]*>([^<]*)<\/text>/g)].map((m) => decode(m[1]).trim()).sort();
+    const noTokens = renderToString(<SVGBoard spaces={VIEW_SPACES} players={[]} cur={0} pts={BOARD_POINTS} />);
+    expect(runs(clean)).toEqual([...runs(noTokens), ...PLAYERS.map((p) => String(p.id + 1))].sort());
+    expect(runs(board({ shownPositions: [100, 2, 50, 133] }))).toEqual(runs(clean));
+  });
+});

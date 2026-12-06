@@ -57,11 +57,24 @@ const LANTERN_MS=700;
 /* A token's center: the pi-th pilgrim on a space sits up and to the right of the one before. */
 const tokenAt=(p,pi)=>[p[0]-6+pi*12,p[1]-12-pi*4];
 
+/* ═══════════════════ TOKEN MOTION (D-19, M3 to M5) ═══════════════════ */
+/* Tokens are one layer drawn over every space and label. Each is a persistent group, keyed by its pilgrim, drawn
+   around its own origin and placed by a CSS transform, so a change of space is a transition of that transform:
+   a glide in place of a jump. Under prefers-reduced-motion the app.css rule cuts every transition to 0.01ms, so
+   the token jumps. TOKEN_MS is the glide when no timeline says otherwise; linear, as the steps of M3 are. */
+const TOKEN_MS=240;
+/* A token in flight on a character card is drawn at this scale (M4). */
+const LIFT_SCALE=1.25;
+
 /* ═══════════════════ SVG BOARD ═══════════════════ */
 /* The board art, drawn in a 920 by 1080 box. It fills whatever box it is placed in and never moves itself:
    BoardViewport sizes the box and moves it to follow the active pilgrim.
+   players holds the true positions (the reducer's); the trace harness reads them from this prop. The optional
+   shownPositions (one space index per pilgrim id) is where the timeline shows each token while a move plays;
+   tokenMs is the transition for the current token update, lift the pilgrim id in flight and ride the shortcut
+   space whose line is being ridden. With none of them the board draws the true positions.
    The test harness calls this function directly with faked hooks, so useMemo is the only hook it may use. */
-export default function SVGBoard({spaces,players,cur,pts}){
+export default function SVGBoard({spaces,players,cur,pts,shownPositions=null,tokenMs=TOKEN_MS,lift=null,ride=null}){
   /* background trees */
   const trees=useMemo(()=>{
     const t=[];
@@ -86,9 +99,85 @@ export default function SVGBoard({spaces,players,cur,pts}){
     return d;
   },[pts]);
 
-  /* The lantern's center: the active pilgrim's token, or the start when no pilgrim is active. */
-  const active=players.find(pl=>pl.id===cur);
-  const lamp=active?tokenAt(pts[active.position],players.filter(pl=>pl.position===active.position).indexOf(active)):pts[0];
+  /* Where each token is drawn: its displayed space, and its place in the fan of pilgrims sharing that space
+     (their order in players, as before). */
+  const shown=Array.isArray(shownPositions);
+  const placeOf=pl=>shown&&pts[shownPositions[pl.id]]!==undefined?shownPositions[pl.id]:pl.position;
+  const placed=players.map(pl=>{
+    const at=placeOf(pl);
+    return {pl,xy:tokenAt(pts[at],players.filter(o=>placeOf(o)===at).indexOf(pl))};
+  });
+
+  /* The lantern's center: the active pilgrim's token where it is drawn, or the start when no pilgrim is active. */
+  const active=placed.find(t=>t.pl.id===cur);
+  const lamp=active?active.xy:pts[0];
+
+  /* The spaces and their labels depend only on the board data and the ridden shortcut, so a token update does not
+     rebuild them. */
+  const spaceLayer=useMemo(()=>pts.map((p,i)=>{
+        const sp=spaces[i];
+        const bg=sp.color==="pink"?CHX.pink:sp.type==="final"?"#daa520":CHX[sp.color]||"#555";
+        const r=sp.type==="normal"?8:sp.type==="dot"?9:sp.type==="final"?11:9;
+        const sw=sp.type==="dot"?2.5:sp.type==="final"?2:sp.type==="shortcut"?1.5:0.8;
+
+        return <g key={i}>
+          {/* Space circle */}
+          {sp.question&&<QuestionMarker x={p[0]} y={p[1]} fill={bg} label={WAYSIDE.markerLabel(i,sp.color)}/>}
+          {!sp.question&&<circle cx={p[0]} cy={p[1]} r={r+1} fill="rgba(0,0,0,0.3)"/>}
+          {!sp.question&&<circle data-space={i} cx={p[0]} cy={p[1]} r={r} fill={bg}
+            stroke={sp.type==="dot"?"#fff":sp.type==="final"?"#f5d76e":sp.type==="shortcut"?"rgba(255,255,255,0.6)":"rgba(0,0,0,0.25)"}
+            strokeWidth={sw}
+            strokeDasharray={sp.type==="shortcut"?"3,2":"none"}
+          />}
+          {/* Gem highlight over the disc, inside its stroke; the disc below keeps its color */}
+          {!sp.question&&<circle cx={p[0]} cy={p[1]} r={r-sw/2} fill="url(#gem)"/>}
+
+          {/* Dot indicator */}
+          {sp.type==="dot"&&<circle cx={p[0]} cy={p[1]} r={3} fill="#fff"/>}
+
+          {/* Start label */}
+          {i===0&&<text x={p[0]} y={p[1]-16} textAnchor="middle" fontSize="10" fontWeight="700" fill={SETBACK} stroke={HALO} strokeWidth={2.5} paintOrder="stroke" strokeLinejoin="round" fontFamily="'EB Garamond',Georgia,serif">{BOARD.start}</text>}
+
+          {/* Final */}
+          {sp.type==="final"&&<text x={p[0]} y={p[1]+4} textAnchor="middle" fontSize="12" fill="#3a2a00">✠</text>}
+
+          {/* Named location labels */}
+          {sp.type==="named"&&<g>
+            <circle cx={p[0]} cy={p[1]} r={14} fill="rgba(217,138,170,0.2)" stroke="#D98AAA" strokeWidth="1" strokeDasharray="2,2"/>
+            <text x={p[0]} y={p[1]-20} textAnchor="middle" fontSize="16">{sp.special.icon}</text>
+            {sp.special.name.split(" ").length <= 2 ? (
+              <text x={p[0]} y={p[1]+26} textAnchor="middle" fontSize="8.5" fontWeight="600" fill={TEXT} stroke={HALO} strokeWidth={2.5} paintOrder="stroke" strokeLinejoin="round" fontFamily="'EB Garamond',Georgia,serif">{sp.special.name}</text>
+            ) : (
+              sp.special.name.split(" ").map((w,wi)=>(
+                <text key={wi} x={p[0]} y={p[1]+24+wi*10} textAnchor="middle" fontSize="8" fontWeight="600" fill={TEXT} stroke={HALO} strokeWidth={2.5} paintOrder="stroke" strokeLinejoin="round" fontFamily="'EB Garamond',Georgia,serif">{w}</text>
+              ))
+            )}
+          </g>}
+
+          {/* Landmark labels */}
+          {sp.type==="landmark"&&<g>
+            <text x={p[0]} y={p[1]-14} textAnchor="middle" fontSize="12">{sp.special.icon}</text>
+            {sp.special.name.split("\n").map((line,li)=>(
+              <text key={li} x={p[0]} y={p[1]+20+li*9} textAnchor="middle" fontSize="7" fill={TEXT_MUTED} stroke={HALO} strokeWidth={2.5} paintOrder="stroke" strokeLinejoin="round" fontFamily="'EB Garamond',Georgia,serif">{line}</text>
+            ))}
+          </g>}
+
+          {/* Dot space labels */}
+          {sp.type==="dot"&&<g>
+            {sp.special.name.split("\n").map((line,li)=>(
+              <text key={li} x={p[0]} y={p[1]+18+li*9} textAnchor="middle" fontSize="7" fontWeight="600" fill={TEXT} stroke={HALO} strokeWidth={2.5} paintOrder="stroke" strokeLinejoin="round" fontFamily="'EB Garamond',Georgia,serif">{line}</text>
+            ))}
+          </g>}
+
+          {/* Shortcut indicators */}
+          {sp.type==="shortcut"&&<g>
+            <text x={p[0]} y={p[1]+18} textAnchor="middle" fontSize="7" fill={ACCENT} stroke={HALO} strokeWidth={2.5} paintOrder="stroke" strokeLinejoin="round" fontFamily="'EB Garamond',Georgia,serif">{sp.special.name}</text>
+            {/* Draw line to destination, at full opacity while a token rides it (M5) */}
+            <line data-shortcut-line={i} x1={p[0]} y1={p[1]} x2={pts[sp.special.to][0]} y2={pts[sp.special.to][1]}
+              stroke="#daa520" strokeWidth="1.5" strokeDasharray="4,3" opacity={ride===i?"1":"0.5"}/>
+          </g>}
+        </g>;
+  }),[spaces,pts,ride]);
 
   return(
     <svg viewBox="0 0 920 1080" style={{width:"100%",height:"100%",display:"block"}}>
@@ -180,89 +269,27 @@ export default function SVGBoard({spaces,players,cur,pts}){
       <path d={pathD} fill="none" stroke="rgba(240,230,211,0.06)" strokeWidth="16" strokeLinecap="round" strokeLinejoin="round"/>
 
       {/* Individual spaces */}
-      {pts.map((p,i)=>{
-        const sp=spaces[i];
-        const ang=getAngle(pts,i);
-        const bg=sp.color==="pink"?CHX.pink:sp.type==="final"?"#daa520":CHX[sp.color]||"#555";
-        const r=sp.type==="normal"?8:sp.type==="dot"?9:sp.type==="final"?11:9;
-        const sw=sp.type==="dot"?2.5:sp.type==="final"?2:sp.type==="shortcut"?1.5:0.8;
-        const here=players.filter(pl=>pl.position===i);
-
-        return <g key={i}>
-          {/* Space circle */}
-          {sp.question&&<QuestionMarker x={p[0]} y={p[1]} fill={bg} label={WAYSIDE.markerLabel(i,sp.color)}/>}
-          {!sp.question&&<circle cx={p[0]} cy={p[1]} r={r+1} fill="rgba(0,0,0,0.3)"/>}
-          {!sp.question&&<circle data-space={i} cx={p[0]} cy={p[1]} r={r} fill={bg}
-            stroke={sp.type==="dot"?"#fff":sp.type==="final"?"#f5d76e":sp.type==="shortcut"?"rgba(255,255,255,0.6)":"rgba(0,0,0,0.25)"}
-            strokeWidth={sw}
-            strokeDasharray={sp.type==="shortcut"?"3,2":"none"}
-          />}
-          {/* Gem highlight over the disc, inside its stroke; the disc below keeps its color */}
-          {!sp.question&&<circle cx={p[0]} cy={p[1]} r={r-sw/2} fill="url(#gem)"/>}
-
-          {/* Dot indicator */}
-          {sp.type==="dot"&&<circle cx={p[0]} cy={p[1]} r={3} fill="#fff"/>}
-
-          {/* Start label */}
-          {i===0&&<text x={p[0]} y={p[1]-16} textAnchor="middle" fontSize="10" fontWeight="700" fill={SETBACK} stroke={HALO} strokeWidth={2.5} paintOrder="stroke" strokeLinejoin="round" fontFamily="'EB Garamond',Georgia,serif">{BOARD.start}</text>}
-
-          {/* Final */}
-          {sp.type==="final"&&<text x={p[0]} y={p[1]+4} textAnchor="middle" fontSize="12" fill="#3a2a00">✠</text>}
-
-          {/* Named location labels */}
-          {sp.type==="named"&&<g>
-            <circle cx={p[0]} cy={p[1]} r={14} fill="rgba(217,138,170,0.2)" stroke="#D98AAA" strokeWidth="1" strokeDasharray="2,2"/>
-            <text x={p[0]} y={p[1]-20} textAnchor="middle" fontSize="16">{sp.special.icon}</text>
-            {sp.special.name.split(" ").length <= 2 ? (
-              <text x={p[0]} y={p[1]+26} textAnchor="middle" fontSize="8.5" fontWeight="600" fill={TEXT} stroke={HALO} strokeWidth={2.5} paintOrder="stroke" strokeLinejoin="round" fontFamily="'EB Garamond',Georgia,serif">{sp.special.name}</text>
-            ) : (
-              sp.special.name.split(" ").map((w,wi)=>(
-                <text key={wi} x={p[0]} y={p[1]+24+wi*10} textAnchor="middle" fontSize="8" fontWeight="600" fill={TEXT} stroke={HALO} strokeWidth={2.5} paintOrder="stroke" strokeLinejoin="round" fontFamily="'EB Garamond',Georgia,serif">{w}</text>
-              ))
-            )}
-          </g>}
-
-          {/* Landmark labels */}
-          {sp.type==="landmark"&&<g>
-            <text x={p[0]} y={p[1]-14} textAnchor="middle" fontSize="12">{sp.special.icon}</text>
-            {sp.special.name.split("\n").map((line,li)=>(
-              <text key={li} x={p[0]} y={p[1]+20+li*9} textAnchor="middle" fontSize="7" fill={TEXT_MUTED} stroke={HALO} strokeWidth={2.5} paintOrder="stroke" strokeLinejoin="round" fontFamily="'EB Garamond',Georgia,serif">{line}</text>
-            ))}
-          </g>}
-
-          {/* Dot space labels */}
-          {sp.type==="dot"&&<g>
-            {sp.special.name.split("\n").map((line,li)=>(
-              <text key={li} x={p[0]} y={p[1]+18+li*9} textAnchor="middle" fontSize="7" fontWeight="600" fill={TEXT} stroke={HALO} strokeWidth={2.5} paintOrder="stroke" strokeLinejoin="round" fontFamily="'EB Garamond',Georgia,serif">{line}</text>
-            ))}
-          </g>}
-
-          {/* Shortcut indicators */}
-          {sp.type==="shortcut"&&<g>
-            <text x={p[0]} y={p[1]+18} textAnchor="middle" fontSize="7" fill={ACCENT} stroke={HALO} strokeWidth={2.5} paintOrder="stroke" strokeLinejoin="round" fontFamily="'EB Garamond',Georgia,serif">{sp.special.name}</text>
-            {/* Draw line to destination */}
-            <line x1={p[0]} y1={p[1]} x2={pts[sp.special.to][0]} y2={pts[sp.special.to][1]}
-              stroke="#daa520" strokeWidth="1.5" strokeDasharray="4,3" opacity="0.5"/>
-          </g>}
-
-          {/* Player tokens: a soft shadow below (no filter), the token, its gem highlight, its number */}
-          {here.map((pl,pi)=>{
-            const [tx,ty]=tokenAt(p,pi);
-            const tw=cur===pl.id?2.5:1.5;
-            return <g key={pl.id} data-token={pl.id} data-active={cur===pl.id?"true":undefined}>
-              <ellipse cx={tx} cy={ty+9} rx={8} ry={3} fill="rgba(0,0,0,0.45)"/>
-              <circle cx={tx} cy={ty} r={8}
-                fill={pl.color} stroke={cur===pl.id?"#fff":"rgba(0,0,0,0.4)"}
-                strokeWidth={tw}/>
-              <circle cx={tx} cy={ty} r={8-tw/2} fill="url(#gem)"/>
-              <text x={p[0]-6+pi*12} y={p[1]-9-pi*4} textAnchor="middle" fontSize="9" fontWeight="bold" fill={PILGRIMS[pl.id].ink}>{pl.id+1}</text>
-            </g>;
-          })}
-        </g>;
-      })}
+      {spaceLayer}
 
       {/* Title at top */}
       <text x="460" y="78" textAnchor="middle" fontSize="10" letterSpacing="3" fill={ACCENT} stroke={HALO} strokeWidth={2.5} paintOrder="stroke" strokeLinejoin="round" fontFamily="'EB Garamond',Georgia,serif">{BOARD.glorification}</text>
+
+      {/* Player tokens, over every space and label: a soft shadow below (no filter), the token, its gem highlight,
+          its number, all drawn around the group's origin. The group's transform places it and scales it while in
+          flight; its transition is the glide between spaces. */}
+      {placed.map(({pl,xy})=>{
+        const tw=cur===pl.id?2.5:1.5;
+        const scale=lift===pl.id?LIFT_SCALE:1;
+        return <g key={pl.id} data-token={pl.id} data-active={cur===pl.id?"true":undefined}
+          style={{transform:`translate(${xy[0]}px, ${xy[1]}px) scale(${scale})`,transition:`transform ${tokenMs}ms linear`}}>
+          <ellipse cx={0} cy={9} rx={8} ry={3} fill="rgba(0,0,0,0.45)"/>
+          <circle cx={0} cy={0} r={8}
+            fill={pl.color} stroke={cur===pl.id?"#fff":"rgba(0,0,0,0.4)"}
+            strokeWidth={tw}/>
+          <circle cx={0} cy={0} r={8-tw/2} fill="url(#gem)"/>
+          <text x={0} y={3} textAnchor="middle" fontSize="9" fontWeight="bold" fill={PILGRIMS[pl.id].ink}>{pl.id+1}</text>
+        </g>;
+      })}
     </svg>
   );
 }

@@ -493,7 +493,10 @@ describe('legacy App characterization', () => {
   describe.skipIf(RECORD)('against the recorded fixture', () => {
     const fixture = RECORD ? null : readFixture();
     let live = [];
-    const opts = { legacyNames: LEGACY_NAMES, currentNames: CURRENT_NAMES, changes: INTENTIONAL_COPY_CHANGES, colorMap: JOURNAL_COLOR_MAP };
+    // unordered: ['board'] (plan 06-21, reviewed): the token digits moved out of the space groups into their own
+    // layer drawn over every space and label, so the board's runs come in a new order. The board screen is compared
+    // as a sorted list: every run is still compared and repeated runs are counted, only their order is not.
+    const opts = { legacyNames: LEGACY_NAMES, currentNames: CURRENT_NAMES, changes: INTENTIONAL_COPY_CHANGES, colorMap: JOURNAL_COLOR_MAP, unordered: ['board'] };
 
     beforeAll(() => {
       live = replay(fixture.games.map(({ seed, numP }) => ({ seed, numP })));
