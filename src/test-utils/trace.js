@@ -143,8 +143,33 @@ function compareText(out, where, field, legacyStr, currentStr, opts) {
   if (ls !== cs) out.push(`${where} ${field}: legacy ${JSON.stringify(legacyStr)} vs current ${JSON.stringify(currentStr)}`);
 }
 
+// A reviewed color map must not be able to hide a difference (plan 06-03, T-06-06). The journal color is the only
+// trace of a line's type, so two recorded colors may not end up wanting one current color, and every key must be a
+// color some recorded journal line uses. A recorded color with no entry wants itself. Returns a list of problems,
+// [] when the map is sound.
+export function validateColorMap(map, recordedColors) {
+  const problems = [];
+  if (!map) return problems;
+  const recorded = [...new Set(recordedColors)];
+  const keys = Object.keys(map);
+  const sources = new Map();
+  for (const color of [...recorded, ...keys.filter((k) => !recorded.includes(k))]) {
+    const wanted = Object.hasOwn(map, color) ? map[color] : color;
+    sources.set(wanted, [...(sources.get(wanted) || []), color]);
+  }
+  for (const [wanted, from] of sources) {
+    if (from.length > 1) problems.push(`color map: recorded colors ${from.join(', ')} all want the current color ${wanted}`);
+  }
+  for (const k of keys) {
+    if (!recorded.includes(k)) problems.push(`color map: key ${k} is not a color of any recorded journal line`);
+  }
+  return problems;
+}
+
 // Returns [] when the traces agree, else a list of mismatch descriptions.
-export function compareTrace(legacy, current, { legacyNames = [], currentNames = [], changes = [] } = {}) {
+// colorMap (off by default) maps a recorded journal color to the current journal color that replaces it. Only own
+// keys are read; a recorded color with no entry must match exactly. Check a map with validateColorMap before use.
+export function compareTrace(legacy, current, { legacyNames = [], currentNames = [], changes = [], colorMap = null } = {}) {
   const out = [];
   const opts = { legacyNames, currentNames, changes };
   if (legacy.length !== current.length) out.push(`step count: legacy ${legacy.length} vs current ${current.length}`);
@@ -174,7 +199,12 @@ export function compareTrace(legacy, current, { legacyNames = [], currentNames =
     } else {
       l.log.forEach((line, j) => {
         compareText(out, where, `log[${j}].text`, line.text, curLog[j].text, opts);
-        if (line.color !== curLog[j].color) out.push(`${where} log[${j}].color: legacy ${line.color} vs current ${curLog[j].color}`);
+        if (colorMap) {
+          const wanted = Object.hasOwn(colorMap, line.color) ? colorMap[line.color] : line.color;
+          if (wanted !== curLog[j].color) out.push(`${where} log[${j}].color: legacy ${line.color} wants ${wanted} vs current ${curLog[j].color}`);
+        } else if (line.color !== curLog[j].color) {
+          out.push(`${where} log[${j}].color: legacy ${line.color} vs current ${curLog[j].color}`);
+        }
         if (line.italic !== curLog[j].italic) out.push(`${where} log[${j}].italic: legacy ${line.italic} vs current ${curLog[j].italic}`);
       });
     }
@@ -188,7 +218,9 @@ export function compareTrace(legacy, current, { legacyNames = [], currentNames =
 }
 
 // legacy and current are objects of text-run arrays keyed by screen name.
-export function compareScreens(legacy, current, { legacyNames = [], currentNames = [], changes = [] } = {}) {
+// unordered (off by default) names screens whose runs are compared as sorted lists: every run is still compared and
+// repeated runs are counted, but the order on screen is not.
+export function compareScreens(legacy, current, { legacyNames = [], currentNames = [], changes = [], unordered = [] } = {}) {
   const out = [];
   const screenChanges = changes.filter((ch) => ch.where === 'screen');
   const keys = [...new Set([...Object.keys(legacy), ...Object.keys(current)])];
@@ -203,12 +235,18 @@ export function compareScreens(legacy, current, { legacyNames = [], currentNames
     const c = current[key]
       .filter((r) => !screenChanges.some((ch) => matches(ch.current, r)))
       .map((r) => normalizeNames(r, currentNames));
+    const sorted = unordered.includes(key);
+    if (sorted) {
+      l.sort();
+      c.sort();
+    }
+    const run = sorted ? 'sorted run' : 'run';
     if (l.length !== c.length) {
       out.push(`screen ${key}: legacy ${l.length} runs vs current ${c.length} runs`);
     }
     const n = Math.min(l.length, c.length);
     for (let i = 0; i < n; i++) {
-      if (l[i] !== c[i]) out.push(`screen ${key} run ${i}: legacy ${JSON.stringify(l[i])} vs current ${JSON.stringify(c[i])}`);
+      if (l[i] !== c[i]) out.push(`screen ${key} ${run} ${i}: legacy ${JSON.stringify(l[i])} vs current ${JSON.stringify(c[i])}`);
     }
   }
   return out;
