@@ -2,6 +2,7 @@ import { SETUP, UPDATE, INSTALL, WAYSIDE, QUIZ_UI, SETTINGS } from "../content/c
 import { SIZE, FONT, u, RADIUS, SURFACE, SURFACE_LOW, DIVIDER, EDGE_LIGHT, GLOW_GOLD, GOLD_FILL, CTA_INK, TEXT, TEXT_MUTED, ACCENT, MESSAGE } from "../ui/tokens.js";
 import { rootProps } from "./shell.js";
 import { switchRow, countButtons } from "./controls.jsx";
+import SoundButton from "./SoundButton.jsx";
 
 /* Renders a copy segment array: a string is text, {em} and {strong} become elements. Called as a function so the runs stay plain children. */
 function rich(segs){return segs.map((g,i)=>typeof g==="string"?g:g.em!==undefined?<em key={i}>{g.em}</em>:<strong key={i}>{g.strong}</strong>);}
@@ -19,8 +20,12 @@ const BAR={flex:"0 0 auto",boxSizing:"border-box",background:SURFACE_LOW,borderT
 /* ═══════════════════ SETUP SCREEN ═══════════════════ */
 /* A plain function that App calls and returns; it is never rendered as a component, so the hook harness
    and the recorded screen baselines read every text run of it straight from App's element tree.
-   ui is { layout, large }. setup is { numP, quiz, large, applying, updateWaiting, installMode, replaySeed }.
-   actions is { setNumP, toggleQuiz, toggleLarge, onStart, promptInstall }.
+   ui is { layout, large, sound }. setup is { numP, quiz, large, applying, updateWaiting, installMode, replaySeed }.
+   actions is { setNumP, toggleQuiz, toggleLarge, toggleSound, onStart, promptInstall }.
+   The controls block holds three switch rows, the quiz switch first; the third (Sound) and, on a phone, the round Sound
+   button floating at the top right of the screen show only while ui.sound is on or off. Both flip the one sound
+   store, so they always agree. The floating button comes last in the document, after the bar, so it never becomes
+   the first switch of the screen.
    Six blocks: title, controls, epigraph, rules, TULIP, footer lines. In both arrangements the document order is
    the visual order.
    Phone: one scrolling column with the controls before the reading text, and a bottom bar that keeps Start (and the
@@ -31,9 +36,12 @@ const BAR={flex:"0 0 auto",boxSizing:"border-box",background:SURFACE_LOW,borderT
    reach. Its key is its own, so the screen mounts a fresh element and opens at its start. */
 export function setupScreen({ui,setup,actions}){
   const{numP,quiz,large=false,applying,updateWaiting,installMode,replaySeed}=setup;
-  const{setNumP,toggleQuiz,toggleLarge,onStart,promptInstall}=actions;
+  const{setNumP,toggleQuiz,toggleLarge,toggleSound,onStart,promptInstall}=actions;
   const root=rootProps("setup",ui);
   const wide=ui.layout!=="phone";
+  /* The Sound controls exist only while the sound store reports on or off; with no Web Audio ('none', and always in
+     Node) there is no trace of them. */
+  const hasSound=ui.sound==="on"||ui.sound==="off";
 
   const title=(
     <div key="title" data-setup-block="title" style={{textAlign:"center"}}>
@@ -60,6 +68,11 @@ export function setupScreen({ui,setup,actions}){
       <div>
         {switchRow({label:SETTINGS.large,on:large,onWord:SETTINGS.on,offWord:SETTINGS.off,helper:SETTINGS.largeHelper,helperId:"large-help",disabled:applying,onToggle:toggleLarge})}
       </div>
+      {hasSound&&(
+        <div>
+          {switchRow({label:SETTINGS.sound,on:ui.sound==="on",onWord:SETTINGS.on,offWord:SETTINGS.off,helper:SETTINGS.soundHelper,helperId:"sound-help",onToggle:toggleSound})}
+        </div>
+      )}
       {wide&&start}
     </div>
   );
@@ -121,6 +134,7 @@ export function setupScreen({ui,setup,actions}){
           {updateLine}
           {start}
         </div>
+        <SoundButton id="setup-sound-button" state={ui.sound} onToggle={toggleSound} style={{position:"fixed",top:`calc(${u(8)} + env(safe-area-inset-top))`,right:`calc(${u(8)} + env(safe-area-inset-right))`}}/>
       </div>
     );
   }

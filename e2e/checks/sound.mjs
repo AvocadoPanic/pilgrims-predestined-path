@@ -8,9 +8,19 @@
 //   button:   the Sound button is a switch named Sound, checked; a tap unchecks it and shows the slash icon; a Draw
 //             while off starts no oscillator; a second tap checks it and the next Draw starts one again
 //   layouts:  on the projector the Sound button sits to the left of Settings, 8u apart
+// Plan 06-20 adds (D-21):
+//   shared:       data-sound is on at first; the setup row, the floating setup button, the play button and the
+//                 Settings row all show and flip one state, and data-sound follows
+//   persistence:  after muting, localStorage ppp:sound is "off" and a reload starts muted with the slash icon
+//   foreign:      a stored OFF, 0, false, {"muted":true} or empty string starts with sound on (a stored off, the
+//                 control case, starts muted)
+//   blocked:      with setItem throwing, every control still flips and no page error is logged
+//   unsupported:  with no AudioContext, no element named Sound on setup or in play, and data-sound none
+//   hidden tab:   with the page's visibility forced to hidden, a Draw starts no oscillator
 import { startGame, draw, passTurn, continueCard, unitPx } from '../lib/harness.mjs';
 import { findScenario } from '../seeds.mjs';
-import { SETTINGS, QUESTION_UI } from '../../src/content/copy.js';
+import { SETTINGS, QUESTION_UI, QUIZ_UI } from '../../src/content/copy.js';
+import { SOUND_KEY } from '../../src/ui/settingsStore.js';
 
 // Runs in the page before its own scripts.
 function spyAudio() {
@@ -163,6 +173,283 @@ async function wideButtons(ctx) {
   }
 }
 
+// ─── The Sound controls on setup and in Settings, and the remembered choice (D-21, plan 06-20) ───
+
+const rootSound = (page) => page.evaluate(() => {
+  const root = document.querySelector('[data-screen]');
+  return root ? root.getAttribute('data-sound') : null;
+});
+const setupRow = (page) => page.locator('[data-setup-block="controls"]').getByRole('switch', { name: SETTINGS.sound, exact: true });
+const settingsRow = (page) => page.locator('dialog[data-sheet="settings"]').getByRole('switch', { name: SETTINGS.sound, exact: true });
+const stored = (page) => page.evaluate((key) => window.localStorage.getItem(key), SOUND_KEY);
+// The icon inside the Sound button with this id: { icon, slash } or null.
+const iconOf = (page, id) =>
+  page.evaluate((sel) => {
+    const svg = document.querySelector(`${sel} svg`);
+    return svg ? { icon: svg.getAttribute('data-icon'), slash: svg.querySelector('[data-slash]') !== null } : null;
+  }, `#${id}`);
+// The aria-checked of each Sound control present now: setup row, floating setup button, play button, Settings row.
+const states = (page) =>
+  page.evaluate((name) => {
+    const at = (el) => (el ? el.getAttribute('aria-checked') : null);
+    const block = document.querySelector('[data-setup-block="controls"]');
+    const row = block ? [...block.querySelectorAll('button[role="switch"]')].find((b) => b.textContent.startsWith(name)) : null;
+    const sheet = document.querySelector('dialog[data-sheet="settings"]');
+    const sheetRow = sheet ? [...sheet.querySelectorAll('button[role="switch"]')].find((b) => b.textContent.startsWith(name)) : null;
+    const root = document.querySelector('[data-screen]');
+    return {
+      root: root ? root.getAttribute('data-sound') : null,
+      setupRow: at(row),
+      setupButton: at(document.getElementById('setup-sound-button')),
+      playButton: at(document.getElementById('sound-button')),
+      settingsRow: at(sheetRow),
+    };
+  }, SETTINGS.sound);
+// True when every control present reads the one value (true for sound on) and the root says the same.
+const agree = (s, on) =>
+  s.root === (on ? 'on' : 'off') && Object.entries(s).filter(([k, v]) => k !== 'root' && v !== null).every(([, v]) => v === (on ? 'true' : 'false'));
+const openSettings = async (page) => {
+  await page.locator('#settings-button').click();
+  return page.waitForSelector('dialog[data-sheet="settings"][open]', { timeout: 5000 }).then(() => true, () => false);
+};
+const closeSettings = async (page) => {
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('dialog[data-sheet="settings"]', { state: 'detached', timeout: 5000 }).catch(() => {});
+};
+// An init script that stores value under the sound key before the app's own scripts run.
+const presetScript = (value) => `try { window.localStorage.setItem(${JSON.stringify(SOUND_KEY)}, ${JSON.stringify(value)}); } catch {}`;
+
+// The setup switch, the floating setup button, the play button and the Settings row show and flip one state.
+async function oneState(ctx) {
+  const label = 'shared';
+  const { page, context, errors } = await ctx.openPage(ctx, 'phone', { init: spyAudio });
+  try {
+    await page.waitForSelector('[data-screen="setup"]', { timeout: 5000 });
+    let s = await states(page);
+    ctx.check(`${label}: data-sound is on at first`, s.root === 'on', JSON.stringify(s));
+    ctx.check(`${label}: the setup screen has the Sound row and the floating Sound button, both checked`, s.setupRow === 'true' && s.setupButton === 'true', JSON.stringify(s));
+    ctx.check(`${label}: the Sound row helper is shown`, (await page.getByText(SETTINGS.soundHelper, { exact: true }).count()) === 1);
+    const first = await page.evaluate(() => {
+      const sw = document.querySelector('[data-screen="setup"] button[role="switch"]');
+      return sw ? sw.textContent : null;
+    });
+    ctx.check(`${label}: Quiz mode is still the first switch on setup`, first !== null && first.startsWith(QUIZ_UI.switchLabel), String(first));
+    const box = await page.evaluate(() => {
+      const b = document.getElementById('setup-sound-button');
+      if (!b) return null;
+      const r = b.getBoundingClientRect();
+      return { top: r.top, right: r.right, width: r.width, height: r.height, innerWidth: window.innerWidth };
+    });
+    const u = await unitPx(page, 'u');
+    ctx.check(
+      `${label}: the floating setup button is a 44u disc 8u from the right edge, below the top safe area`,
+      box !== null && Math.abs(box.width - 44 * u) < 1 && Math.abs(box.innerWidth - box.right - 8 * u) < 1 && box.top >= 47 + 8 * u - 1 && box.top <= 47 + 8 * u + 1,
+      JSON.stringify(box),
+    );
+
+    await setupRow(page).click();
+    s = await states(page);
+    ctx.check(`${label}: the setup row turns sound off; the floating button and data-sound follow`, agree(s, false), JSON.stringify(s));
+    const slash = await iconOf(page, 'setup-sound-button');
+    ctx.check(`${label}: the floating setup button shows the slash while off`, slash !== null && slash.icon === 'sound-off' && slash.slash, JSON.stringify(slash));
+    await page.locator('#setup-sound-button').click();
+    s = await states(page);
+    ctx.check(`${label}: the floating setup button turns sound on; the row and data-sound follow`, agree(s, true), JSON.stringify(s));
+    await setupRow(page).click();
+
+    await startGame(page, { pilgrims: 2 });
+    s = await states(page);
+    ctx.check(`${label}: the play button carries the choice made on setup (off)`, agree(s, false) && s.playButton === 'false', JSON.stringify(s));
+    const opened = await openSettings(page);
+    ctx.check(`${label}: Settings opens`, opened);
+    s = await states(page);
+    ctx.check(`${label}: the Settings Sound row shows off too`, agree(s, false) && s.settingsRow === 'false', JSON.stringify(s));
+    await settingsRow(page).click();
+    s = await states(page);
+    ctx.check(`${label}: the Settings row turns sound on and data-sound follows`, agree(s, true) && s.settingsRow === 'true', JSON.stringify(s));
+    await closeSettings(page);
+    s = await states(page);
+    ctx.check(`${label}: after Settings closes the play button shows on`, agree(s, true) && s.playButton === 'true', JSON.stringify(s));
+    await page.locator('#sound-button').click();
+    await openSettings(page);
+    s = await states(page);
+    ctx.check(`${label}: the play button turns sound off and the Settings row shows it`, agree(s, false) && s.settingsRow === 'false' && s.playButton === 'false', JSON.stringify(s));
+    await closeSettings(page);
+    ctx.check(`${label}: no page error`, errors.length === 0, errors.join(' | '));
+  } finally {
+    await context.close();
+  }
+}
+
+// After muting, the stored value is exactly off, and a reload starts muted with the slash icon.
+async function persistence(ctx) {
+  const label = 'persistence';
+  const { page, context, errors } = await ctx.openPage(ctx, 'phone');
+  try {
+    await page.waitForSelector('[data-screen="setup"]', { timeout: 5000 });
+    const before = await stored(page);
+    ctx.check(`${label}: nothing is stored before the first choice`, before === null, String(before));
+    await setupRow(page).click();
+    const value = await stored(page);
+    ctx.check(`${label}: after muting, localStorage ${SOUND_KEY} is "off"`, value === 'off', JSON.stringify(value));
+    await page.reload({ waitUntil: 'load' });
+    await page.waitForSelector('[data-screen="setup"]', { timeout: 5000 });
+    const s = await states(page);
+    const icon = await iconOf(page, 'setup-sound-button');
+    ctx.check(`${label}: after a reload the page starts muted (data-sound off, every control off)`, agree(s, false), JSON.stringify(s));
+    ctx.check(`${label}: after a reload the setup button shows the slash icon`, icon !== null && icon.icon === 'sound-off' && icon.slash, JSON.stringify(icon));
+    await startGame(page, { pilgrims: 2 });
+    const playIcon = await iconOf(page, 'sound-button');
+    ctx.check(`${label}: the play screen after the reload shows the slash icon too`, playIcon !== null && playIcon.icon === 'sound-off' && playIcon.slash, JSON.stringify(playIcon));
+    await page.locator('#sound-button').click();
+    const back = await stored(page);
+    ctx.check(`${label}: turning sound back on stores "on"`, back === 'on', JSON.stringify(back));
+    ctx.check(`${label}: no page error`, errors.length === 0, errors.join(' | '));
+    ctx.note({ step: 'persistence', stored: value, afterReload: s.root });
+  } finally {
+    await context.close();
+  }
+}
+
+// A value another project might store under the key never mutes: only the exact string off does. The control case,
+// a preset off, proves the preset reaches the app before it reads the key.
+const FOREIGN = ['OFF', '0', 'false', '{"muted":true}', ''];
+async function foreign(ctx) {
+  const results = [];
+  for (const value of ['off', ...FOREIGN]) {
+    const { page, context, errors } = await ctx.openPage(ctx, 'phone', { init: presetScript(value) });
+    try {
+      await page.waitForSelector('[data-screen="setup"]', { timeout: 5000 });
+      const s = await states(page);
+      const kept = await stored(page);
+      const icon = await iconOf(page, 'setup-sound-button');
+      if (value === 'off') {
+        ctx.check(`foreign: control, a stored "off" starts muted`, kept === 'off' && agree(s, false), `stored ${JSON.stringify(kept)}, ${JSON.stringify(s)}`);
+      } else {
+        ctx.check(
+          `foreign: a stored ${JSON.stringify(value)} starts with sound on`,
+          kept === value && agree(s, true) && icon !== null && icon.icon === 'sound-on' && !icon.slash,
+          `stored ${JSON.stringify(kept)}, ${JSON.stringify(s)}, icon ${JSON.stringify(icon)}`,
+        );
+      }
+      ctx.check(`foreign: a stored ${JSON.stringify(value)} logs no page error`, errors.length === 0, errors.join(' | '));
+      results.push({ value, root: s.root });
+    } finally {
+      await context.close();
+    }
+  }
+  ctx.note({ step: 'foreign', results });
+}
+
+// A storage that throws on write: every control still flips, the choice holds for the visit, and nothing is logged.
+async function blockedStorage(ctx) {
+  const label = 'blocked storage';
+  const init = `Storage.prototype.setItem = function setItem() { throw new DOMException('blocked by the test', 'SecurityError'); };`;
+  const { page, context, errors } = await ctx.openPage(ctx, 'phone', { init });
+  try {
+    await page.waitForSelector('[data-screen="setup"]', { timeout: 5000 });
+    const throws = await page.evaluate(() => {
+      try {
+        window.localStorage.setItem('ppp:probe', '1');
+        return false;
+      } catch {
+        return true;
+      }
+    });
+    ctx.check(`${label}: setItem throws in this page`, throws);
+    await setupRow(page).click();
+    let s = await states(page);
+    ctx.check(`${label}: the setup row still turns sound off`, agree(s, false), JSON.stringify(s));
+    await page.locator('#setup-sound-button').click();
+    s = await states(page);
+    ctx.check(`${label}: the floating setup button still turns sound on`, agree(s, true), JSON.stringify(s));
+    await setupRow(page).click();
+    await startGame(page, { pilgrims: 2 });
+    s = await states(page);
+    ctx.check(`${label}: the choice lasts into the game (off)`, agree(s, false), JSON.stringify(s));
+    await page.locator('#sound-button').click();
+    s = await states(page);
+    ctx.check(`${label}: the play button still flips the control`, agree(s, true), JSON.stringify(s));
+    ctx.check(`${label}: nothing was stored`, (await stored(page)) === null);
+    ctx.check(`${label}: no page error`, errors.length === 0, errors.join(' | '));
+  } finally {
+    await context.close();
+  }
+}
+
+// No Web Audio: no element named Sound on setup or in play (Settings open too), and data-sound none.
+async function unsupported(ctx) {
+  const label = 'unsupported';
+  const init = `delete window.AudioContext; delete window.webkitAudioContext; if (window.AudioContext) window.AudioContext = undefined; if (window.webkitAudioContext) window.webkitAudioContext = undefined;`;
+  const named = async (page) =>
+    (await page.getByRole('switch', { name: SETTINGS.sound, exact: true }).count()) +
+    (await page.getByRole('button', { name: SETTINGS.sound, exact: true }).count()) +
+    (await page.locator(`[aria-label="${SETTINGS.sound}"]`).count());
+  for (const preset of ['phone', 'projector']) {
+    const { page, context, errors } = await ctx.openPage(ctx, preset, { init });
+    try {
+      await page.waitForSelector('[data-screen="setup"]', { timeout: 5000 });
+      const gone = await page.evaluate(() => typeof window.AudioContext === 'undefined' && typeof window.webkitAudioContext === 'undefined');
+      ctx.check(`${label} ${preset}: the page has no AudioContext`, gone);
+      ctx.check(`${label} ${preset}: data-sound is none on setup`, (await rootSound(page)) === 'none');
+      ctx.check(`${label} ${preset}: no element named Sound on setup`, (await named(page)) === 0, `${await named(page)} found`);
+      ctx.check(`${label} ${preset}: no Sound helper on setup`, (await page.getByText(SETTINGS.soundHelper).count()) === 0);
+      await startGame(page, { pilgrims: 2 });
+      ctx.check(`${label} ${preset}: data-sound is none in play`, (await rootSound(page)) === 'none');
+      ctx.check(`${label} ${preset}: no element named Sound in play`, (await named(page)) === 0, `${await named(page)} found`);
+      const opened = await openSettings(page);
+      ctx.check(`${label} ${preset}: Settings opens with only the Large text switch`, opened && (await page.locator('dialog[data-sheet="settings"] button[role="switch"]').count()) === 1);
+      ctx.check(`${label} ${preset}: no element named Sound with Settings open`, (await named(page)) === 0, `${await named(page)} found`);
+      await closeSettings(page);
+      ctx.check(`${label} ${preset}: no page error`, errors.length === 0, errors.join(' | '));
+    } finally {
+      await context.close();
+    }
+  }
+}
+
+// With the page's visibility forced to hidden a Draw starts no oscillator; visible again, a Draw sounds.
+async function hiddenTab(ctx, game) {
+  const label = 'hidden tab';
+  const { page, context, errors } = await ctx.openPage(ctx, 'phone', { seed: game.code, init: spyAudio });
+  try {
+    await startGame(page, { pilgrims: game.numP });
+    await draw(page);
+    let a = await running(page);
+    ctx.check(`${label}: control, a visible Draw starts an oscillator`, a.oscillators.length > 0, say(a));
+    await finishTurn(page);
+    await page.waitForTimeout(600);
+    const hidden = await page.evaluate(() => {
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
+      Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+      document.dispatchEvent(new Event('visibilitychange'));
+      return document.visibilityState;
+    });
+    ctx.check(`${label}: the page reports hidden`, hidden === 'hidden', hidden);
+    const before = (await readAudio(page)).oscillators.length;
+    await draw(page);
+    await quiet(page);
+    a = await readAudio(page);
+    ctx.check(`${label}: a Draw while hidden starts no oscillator`, a.oscillators.length === before, say(a));
+    await finishTurn(page);
+    await page.waitForTimeout(600);
+    await page.evaluate(() => {
+      delete document.visibilityState;
+      delete document.hidden;
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    const after = (await readAudio(page)).oscillators.length;
+    await draw(page);
+    await quiet(page);
+    a = await readAudio(page);
+    ctx.check(`${label}: control, visible again a Draw starts an oscillator`, a.oscillators.length > after, say(a));
+    ctx.check(`${label}: no page error`, errors.length === 0, errors.join(' | '));
+    ctx.note({ step: 'hidden draw', oscillators: 0 });
+  } finally {
+    await context.close();
+  }
+}
+
 export default async function soundGroup(ctx) {
   const notes = [];
   const c = { ...ctx, note: (n) => notes.push(n) };
@@ -170,5 +457,11 @@ export default async function soundGroup(ctx) {
   ctx.check('the short-game scenario was found', game !== null);
   if (game !== null) await gestureAndButton(c, game);
   await wideButtons(c);
+  await oneState(c);
+  await persistence(c);
+  await foreign(c);
+  await blockedStorage(c);
+  await unsupported(c);
+  if (game !== null) await hiddenTab(c, game);
   if (process.env.SOUND_NOTES) console.log(JSON.stringify({ notes }));
 }

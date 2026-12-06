@@ -104,8 +104,9 @@ function board(game,ui,actions,style){
   );
 }
 
-/* The Settings sheet (UI-SPEC "Settings sheet", D-15): the big-type switch row and its helper, then the pinned
-   footer. The switch takes effect at once and never touches the game. variant is 'bottom' on a phone and 'center'
+/* The Settings sheet (UI-SPEC "Settings sheet", D-15, D-21): the big-type switch row and its helper, the Sound switch
+   row (no helper; absent when the browser has no Web Audio), then the pinned footer. Each switch takes effect at once
+   and never touches the game; the Sound row and the Sound button flip the one sound store. variant is 'bottom' on a phone and 'center'
    in a wide window. */
 function settingsSheet(ui,actions,variant){
   if(ui.sheet!=="settings")return null;
@@ -113,6 +114,7 @@ function settingsSheet(ui,actions,variant){
     <Sheet name="settings" title={SETTINGS.title} variant={variant} openerId="settings-button" onClose={actions.onCloseSheet} closeLabel={PLAY.closeSheet}>
       <div style={{display:"flex",flexDirection:"column",gap:u(4)}}>
         {switchRow({label:SETTINGS.large,on:!!ui.large,onWord:SETTINGS.on,offWord:SETTINGS.off,helper:SETTINGS.largeHelper,helperId:"settings-large-help",onToggle:actions.onToggleLarge})}
+        {(ui.sound==="on"||ui.sound==="off")&&switchRow({label:SETTINGS.sound,on:ui.sound==="on",onWord:SETTINGS.on,offWord:SETTINGS.off,onToggle:actions.onToggleSound})}
       </div>
     </Sheet>
   );

@@ -324,11 +324,11 @@ async function midGame(ctx, preset) {
     const open = await readMid(page, PLAY.pilgrims);
     ctx.check(`${label}: focus is on the sheet's first control, the switch`, open.focus !== null && open.focus.inSheet && open.focus.role === 'switch', JSON.stringify(open.focus));
 
-    await page.locator('dialog[data-sheet="settings"] button[role="switch"]').click();
+    await page.locator('dialog[data-sheet="settings"]').getByRole('switch', { name: SETTINGS.large, exact: true }).click();
     await camRest(page);
     const after = await readMid(page, PLAY.pilgrims);
     const tOn = await unitPx(page, 't');
-    const checked = await page.locator('dialog[data-sheet="settings"] button[role="switch"]').getAttribute('aria-checked');
+    const checked = await page.locator('dialog[data-sheet="settings"]').getByRole('switch', { name: SETTINGS.large, exact: true }).getAttribute('aria-checked');
     ctx.check(`${label}: the switch is on, data-large-text is on and the sheet is still open`, checked === 'true' && after.large === 'on' && after.sheetOpen, `aria-checked ${checked}, data-large-text ${after.large}, sheet open ${after.sheetOpen}`);
     ctx.check(`${label}: the text unit grew by ${RATIO}`, near(tOn / tOff, RATIO, RATIO_TOLERANCE), `${tOff}px then ${tOn}px`);
     ctx.check(`${label}: the turn message grew by ${RATIO}`, near(after.messagePx, before.messagePx * RATIO, FONT_TOLERANCE), `${before.messagePx}px then ${after.messagePx}px`);
