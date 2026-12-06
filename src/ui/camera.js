@@ -19,11 +19,28 @@ export function cameraOffset({ view, target, zoom, drag = { x: 0, y: 0 } }) {
   };
 }
 
-/* Skeletons so the tests load and fail on what they assert; the next commit fills them in. */
-export function glideMs() {
-  return 0;
+/* How long the view takes to glide distUnits board units, in whole ms: 0.9ms per unit, never under 450 and
+   never over 1100 (the glide row of the motion tokens, repeated here because this module imports nothing). */
+export function glideMs(distUnits) {
+  return Math.round(Math.min(1100, Math.max(450, 0.9 * distUnits)));
 }
 
-export function clampDrag({ drag }) {
+/* One axis of clampDrag. rest is where the stage would sit with no drag and no bounds. */
+const trim = (view, content, target, zoom, drag) => {
+  if (content <= view) return 0;
+  const rest = view / 2 - target * zoom;
+  if (rest + drag > 0) return 0 - rest;
+  if (rest + drag < view - content) return view - content - rest;
   return drag;
+};
+
+/* The drag trimmed to what the bounds allow: cameraOffset gives the same picture for it as for the drag passed
+   in, a second pass changes nothing, and the first pixel dragged back the other way moves the view. With no
+   drag and a target near a board edge the answer is the drag that holds the view where it already rests, which
+   is the place a new drag has to start from. */
+export function clampDrag({ view, target, zoom, drag }) {
+  return {
+    x: trim(view.w, BOARD_W * zoom, target.x, zoom, drag.x),
+    y: trim(view.h, BOARD_H * zoom, target.y, zoom, drag.y),
+  };
 }

@@ -1,7 +1,14 @@
 // Board camera group: the board is shown through a zoomed view that keeps the active pilgrim in the middle.
 // The reducer runs beside the page (the mirror driver), so every check knows which space the view must be on.
-import { startGame, draw, unitPx } from '../lib/harness.mjs';
+//
+// Parts: the view follows the pilgrim on the phone and at 1080p; a resize re-centers at once; with reduced motion
+// nothing glides; and the smoothness spike times a long glide under 4x CPU throttle on both presets.
+// With --out <dir> the spike's numbers are also written to <dir>/camera-glide.json.
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { startGame, draw, passTurn, continueCard, unitPx } from '../lib/harness.mjs';
 import { findScenario, mirror } from '../seeds.mjs';
+import { encodeSeed } from '../../src/game/seedCode.js';
 
 const VIEW = '[data-camera-target]';
 const BOARD_W = 920;
@@ -10,39 +17,82 @@ const ZOOM_TOLERANCE = 0.02;
 // How far from the middle of the view the active token may sit, as a share of the view, on each axis.
 const CENTER_SHARE = 0.1;
 const EDGE_PX = 1;
+const TURNS = 6;
+// The smoothness spike (RESEARCH Pattern 3 quality gate). The limit is fixed; a slow glide fails, it is not raised.
+const THROTTLE = 4;
+const RECORD_MS = 1300;
+const GAP_LIMIT_MS = 100;
+const LONG_JUMP = 60;
+const SEEDS = 5000;
+// With reduced motion no animation may last longer than this.
+const REDUCED_LIMIT_MS = 200;
 
-// Where the view, the stage (the whole zoomed board) and the active token are. Positions are in CSS px from the
-// top left corner of the view's inner box, so x and y of the stage are the camera's translate as painted.
-const readCamera = (page) =>
+// Page-side helpers, installed once per page. window.__cam.read() says where the view, the stage (the whole zoomed
+// board) and the active token are. Positions are in CSS px from the top left corner of the view's inner box, so
+// x and y of the stage are the camera's translate as painted, mid-glide included.
+const install = (page) =>
   page.evaluate((sel) => {
-    const view = document.querySelector(sel);
-    if (!view) return null;
-    const stage = view.firstElementChild;
-    const v = view.getBoundingClientRect();
-    const s = stage.getBoundingClientRect();
-    const left = v.left + view.clientLeft;
-    const top = v.top + view.clientTop;
-    const disc = view.querySelector('[data-token][data-active="true"] circle');
-    const d = disc ? disc.getBoundingClientRect() : null;
-    return {
-      index: view.getAttribute('data-camera-target'),
-      w: view.clientWidth,
-      h: view.clientHeight,
-      x: s.left - left,
-      y: s.top - top,
-      sw: s.width,
-      sh: s.height,
-      token: d ? { x: d.left + d.width / 2 - left, y: d.top + d.height / 2 - top } : null,
-      activeTokens: view.querySelectorAll('[data-token][data-active="true"]').length,
+    // An inline duration in ms; NaN when the stage has none.
+    const ms = (text) => (text.endsWith('ms') ? parseFloat(text) : text.endsWith('s') ? parseFloat(text) * 1000 : NaN);
+    const read = () => {
+      const view = document.querySelector(sel);
+      if (!view) return null;
+      const stage = view.firstElementChild;
+      const v = view.getBoundingClientRect();
+      const s = stage.getBoundingClientRect();
+      const left = v.left + view.clientLeft;
+      const top = v.top + view.clientTop;
+      const disc = view.querySelector('[data-token][data-active="true"] circle');
+      const d = disc ? disc.getBoundingClientRect() : null;
+      return {
+        index: view.getAttribute('data-camera-target'),
+        w: view.clientWidth,
+        h: view.clientHeight,
+        x: s.left - left,
+        y: s.top - top,
+        sw: s.width,
+        sh: s.height,
+        token: d ? { x: d.left + d.width / 2 - left, y: d.top + d.height / 2 - top } : null,
+        activeTokens: view.querySelectorAll('[data-token][data-active="true"]').length,
+        ms: ms(stage.style.transitionDuration),
+        running: stage.getAnimations().filter((a) => a.playState === 'running').length,
+      };
     };
+    // The longest animation on the page while the watch runs, by its end time in ms.
+    const watch = () => {
+      const seen = { longest: 0, count: 0, stop: false };
+      const tick = () => {
+        for (const a of document.getAnimations()) {
+          const timing = a.effect ? a.effect.getComputedTiming() : null;
+          const end = timing ? Number(timing.endTime) : 0;
+          seen.count += 1;
+          if (end > seen.longest) seen.longest = end;
+        }
+        if (!seen.stop) requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+      return seen;
+    };
+    window.__cam = { read, watch };
   }, VIEW);
 
-// Waits until the view says it is on the wanted space, then two frames so the stage is painted where it belongs.
+const readCamera = (page) => page.evaluate(() => window.__cam.read());
+const twoFrames = (page) => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+
+// Waits until the view says it is on the wanted space and no glide is running, then two frames so the stage is
+// painted where it belongs.
 async function settle(page, index) {
   const ok = await page
-    .waitForFunction(([sel, want]) => document.querySelector(sel)?.getAttribute('data-camera-target') === String(want), [VIEW, index], { timeout: 3000 })
+    .waitForFunction(
+      (want) => {
+        const c = window.__cam.read();
+        return c !== null && c.index === String(want) && c.running === 0;
+      },
+      index,
+      { timeout: 4000 },
+    )
     .then(() => true, () => false);
-  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  await twoFrames(page);
   return ok;
 }
 
@@ -64,7 +114,7 @@ const say = (c) =>
     ? 'no board viewport'
     : `view ${c.w} by ${c.h}, stage at ${c.x.toFixed(1)}, ${c.y.toFixed(1)} sized ${c.sw.toFixed(1)} by ${c.sh.toFixed(1)}, ` +
       (c.token ? `active token at ${c.token.x.toFixed(1)}, ${c.token.y.toFixed(1)}` : 'no active token') +
-      `, ${c.activeTokens} active token(s), data-camera-target ${c.index}`;
+      `, ${c.activeTokens} active token(s), data-camera-target ${c.index}, transition ${c.ms}ms, ${c.running} running`;
 
 const activeSpace = (m) => m.state.players[m.state.cur].position;
 
@@ -102,23 +152,242 @@ async function checkZoom(ctx, page, label, leastLabelPx) {
   );
 }
 
+// One tap, on the page and in the mirror: draw, Continue on a question card, or pass the turn.
+async function tap(page, m) {
+  const ts = m.state.ts;
+  if (ts === 'draw') {
+    await draw(page);
+    m.draw();
+    return 'draw';
+  }
+  if (ts === 'question') {
+    await continueCard(page);
+    m.cont();
+    return 'Continue';
+  }
+  await passTurn(page);
+  m.pass();
+  return 'pass';
+}
+
+// Runs act while watching every animation on the page, and returns the longest one seen.
+async function longestAnimation(page, act) {
+  await page.evaluate(() => {
+    window.__seen = window.__cam.watch();
+  });
+  await act();
+  await page.waitForTimeout(300);
+  return page.evaluate(() => {
+    window.__seen.stop = true;
+    return { longest: window.__seen.longest, count: window.__seen.count };
+  });
+}
+
+// The view follows the active pilgrim through TURNS draws and turn changes. Runs with reduced motion, the
+// setting of every context that does not ask for motion, so the first draw is also the reduced-motion check.
+async function follow(ctx, preset, game, leastLabelPx) {
+  const { page, context, errors } = await ctx.openPage(ctx, preset, { seed: game.code });
+  try {
+    const m = mirror({ code: game.code, numP: game.numP, quiz: game.quiz });
+    await startGame(page, { pilgrims: game.numP, quiz: game.quiz });
+    await install(page);
+    await checkZoom(ctx, page, preset, leastLabelPx);
+    await checkCentered(ctx, page, `${preset} after Start`, m);
+
+    let draws = 0;
+    for (let n = 0; n < 40 && m.state.phase === 'play' && (draws < TURNS || m.state.ts !== 'draw'); n++) {
+      let what;
+      if (draws === 0) {
+        const seen = await longestAnimation(page, async () => {
+          what = await tap(page, m);
+        });
+        ctx.check(
+          `${preset} reduced motion: nothing animates for longer than ${REDUCED_LIMIT_MS}ms after a draw`,
+          seen.longest <= REDUCED_LIMIT_MS,
+          `the longest animation seen lasts ${seen.longest}ms (${seen.count} sample(s))`,
+        );
+      } else {
+        what = await tap(page, m);
+      }
+      if (what === 'draw') draws += 1;
+      await checkCentered(ctx, page, `${preset} after ${what} ${draws}`, m);
+    }
+    ctx.check(`${preset}: ${TURNS} draws and turn changes were played`, draws === TURNS && m.state.ts === 'draw', `${draws} draw(s), turn state ${m.state.ts}, phase ${m.state.phase}`);
+    ctx.check(`${preset}: no page error`, errors.length === 0, errors.join(' | '));
+  } finally {
+    await context.close();
+  }
+}
+
+// 390 by 844 resized to 390 by 750, the stand-in for a phone toolbar moving (RESEARCH Pitfall 5). Motion is on,
+// so a view that glided to its new place would be caught: the place is read inside the frame of the resize.
+async function resize(ctx, game) {
+  const { page, context, errors } = await ctx.openPage(ctx, 'phone', { seed: game.code, motion: true });
+  try {
+    const m = mirror({ code: game.code, numP: game.numP, quiz: game.quiz });
+    await startGame(page, { pilgrims: game.numP, quiz: game.quiz });
+    await install(page);
+    await tap(page, m);
+    await settle(page, activeSpace(m));
+    const before = await readCamera(page);
+    ctx.check('resize: the draw before it was a glide', before !== null && before.ms >= 450 && before.ms <= 1100, say(before));
+
+    // A second observer, made after the app's own, so it runs after it in the same frame.
+    await page.evaluate((sel) => {
+      const view = document.querySelector(sel);
+      const was = view.clientHeight;
+      window.__atResize = null;
+      const sizes = new ResizeObserver(() => {
+        if (window.__atResize === null && view.clientHeight !== was) window.__atResize = window.__cam.read();
+      });
+      sizes.observe(view);
+    }, VIEW);
+    await page.setViewportSize({ width: 390, height: 750 });
+    const resized = await page.waitForFunction(() => window.__atResize !== null, null, { timeout: 4000 }).then(() => true, () => false);
+    const at = await page.evaluate(() => window.__atResize);
+    ctx.check('resize to 390x750: the board viewport changed size', resized && at !== null && before !== null && at.h !== before.h, `before: ${say(before)}; in the frame of the resize: ${say(at)}`);
+    ctx.check('resize to 390x750: the active token is centered in the frame of the resize', centered(at), say(at));
+    ctx.check('resize to 390x750: the stage transition is 0ms for that update', at !== null && at.ms === 0 && at.running === 0, say(at));
+    await twoFrames(page);
+    const after = await readCamera(page);
+    ctx.check('resize to 390x750: the active token is still centered two frames later', centered(after) && after.running === 0, say(after));
+    ctx.check('resize: no page error', errors.length === 0, errors.join(' | '));
+  } finally {
+    await context.close();
+  }
+}
+
+// The fewest taps that end in a draw moving the active pilgrim at least LONG_JUMP spaces (a character card).
+function findLongJump() {
+  let best = null;
+  for (let seed = 1; seed <= SEEDS && (best === null || best.draws > 1); seed++) {
+    const code = encodeSeed(seed);
+    const m = mirror({ code, numP: 2 });
+    const steps = [];
+    let draws = 0;
+    const cap = best === null ? 12 : best.draws - 1;
+    while (m.state.phase === 'play' && draws < cap) {
+      const s = m.state;
+      if (s.ts === 'draw') {
+        const who = s.cur;
+        const from = s.players[who].position;
+        m.draw();
+        draws += 1;
+        const to = m.state.players[who].position;
+        if (Math.abs(to - from) >= LONG_JUMP) {
+          best = { code, steps: [...steps], draws, from, to };
+          break;
+        }
+        steps.push('draw');
+      } else if (s.ts === 'question') {
+        m.cont();
+        steps.push('cont');
+      } else {
+        m.pass();
+        steps.push('pass');
+      }
+    }
+  }
+  return best;
+}
+
+// The spike: with motion on and the CPU throttled, record every animation frame for RECORD_MS from the draw
+// that makes the long jump. Returns the numbers; the caller judges them.
+async function recordGlide(ctx, preset, jump) {
+  const { page, context, cdp, errors } = await ctx.openPage(ctx, preset, { seed: jump.code, motion: true });
+  try {
+    const m = mirror({ code: jump.code, numP: 2 });
+    await startGame(page, { pilgrims: 2 });
+    await install(page);
+    for (let i = 0; i < jump.steps.length; i++) await tap(page, m);
+    await settle(page, activeSpace(m));
+    const before = await readCamera(page);
+
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: THROTTLE });
+    await page.evaluate((ms) => {
+      const rec = { t0: null, stamps: [], places: [], done: false };
+      window.__glide = rec;
+      document.addEventListener('click', () => { rec.t0 = performance.now(); }, { capture: true, once: true });
+      const tick = (now) => {
+        const c = window.__cam.read();
+        rec.stamps.push(now);
+        rec.places.push(c ? `${c.x.toFixed(2)},${c.y.toFixed(2)}` : '');
+        if (rec.t0 !== null && now - rec.t0 >= ms) rec.done = true;
+        else requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    }, RECORD_MS);
+    await tap(page, m);
+    await page.waitForFunction(() => window.__glide.done === true, null, { timeout: 20000 });
+    const rec = await page.evaluate(() => window.__glide);
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+    const settled = await settle(page, activeSpace(m));
+    const after = await readCamera(page);
+
+    // Frames from the last one before the draw to the end of the record; a gap is the time between two of them.
+    let first = 0;
+    for (let i = 0; i < rec.stamps.length; i++) if (rec.stamps[i] <= rec.t0) first = i;
+    const stamps = rec.stamps.slice(first);
+    const places = rec.places.slice(first);
+    const gaps = [];
+    for (let i = 1; i < stamps.length; i++) gaps.push(Math.round((stamps[i] - stamps[i - 1]) * 10) / 10);
+    const largest = Math.max(0, ...gaps);
+    // For the record only, never judged: the largest gap once the stage has been seen to move. It separates the
+    // frames of the glide from the frame that carries the draw itself.
+    let moved = places.length;
+    for (let i = places.length - 1; i >= 1; i--) if (places[i] !== places[i - 1]) moved = i;
+    const whileMoving = Math.max(0, ...gaps.slice(moved));
+    return {
+      preset,
+      seed: jump.code,
+      from: jump.from,
+      to: jump.to,
+      throttle: THROTTLE,
+      recordMs: RECORD_MS,
+      frames: stamps.length,
+      largestGapMs: largest,
+      largestGapAtMs: Math.round(stamps[gaps.indexOf(largest) + 1] - rec.t0),
+      largestGapWhileMovingMs: whileMoving,
+      placesSeen: new Set(places).size,
+      glideMs: after === null ? null : after.ms,
+      gapsMs: gaps,
+      before,
+      after,
+      settled,
+      errors,
+    };
+  } finally {
+    await context.close();
+  }
+}
+
+async function smooth(ctx, jump, results) {
+  for (const preset of ['phone', 'projector']) {
+    const r = await recordGlide(ctx, preset, jump);
+    results.push(r);
+    const told = `largest frame gap ${r.largestGapMs}ms, ending ${r.largestGapAtMs}ms after the draw, over ${r.frames} frames in ${r.recordMs}ms (${r.largestGapWhileMovingMs}ms once the stage is moving), glide ${r.glideMs}ms from space ${r.from} to ${r.to}, the stage was seen in ${r.placesSeen} places`;
+    ctx.check(`${preset} glide: the view glides for 450 to 1100ms and ends centered on space ${r.to}`, r.settled && r.glideMs >= 450 && r.glideMs <= 1100 && r.placesSeen >= 5 && centered(r.after), `${told}; ${say(r.after)}`);
+    ctx.check(`${preset} glide: the largest frame gap at ${THROTTLE}x CPU throttle is at most ${GAP_LIMIT_MS}ms`, r.largestGapMs <= GAP_LIMIT_MS, told);
+    ctx.check(`${preset} glide: no page error`, r.errors.length === 0, r.errors.join(' | '));
+  }
+}
+
 export default async function camera(ctx) {
   const game = findScenario('firstQuestion');
   ctx.check('a game that reaches a question was found', game !== null);
   if (game === null) return;
 
-  const { page, context, errors } = await ctx.openPage(ctx, 'phone', { seed: game.code });
-  try {
-    const m = mirror({ code: game.code, numP: game.numP, quiz: game.quiz });
-    await startGame(page, { pilgrims: game.numP, quiz: game.quiz });
-    await checkZoom(ctx, page, 'phone', 12);
-    await checkCentered(ctx, page, 'phone after Start', m);
+  await follow(ctx, 'phone', game, 12);
+  await follow(ctx, 'projector', game, 21);
+  await resize(ctx, game);
 
-    await draw(page);
-    m.draw();
-    await checkCentered(ctx, page, 'phone after draw 1', m);
-    ctx.check('phone: no page error', errors.length === 0, errors.join(' | '));
+  const jump = findLongJump();
+  ctx.check(`a draw that moves a pilgrim at least ${LONG_JUMP} spaces was found`, jump !== null);
+  if (jump === null) return;
+  const results = [];
+  try {
+    await smooth(ctx, jump, results);
   } finally {
-    await context.close();
+    if (ctx.args.out) writeFileSync(join(ctx.out, 'camera-glide.json'), JSON.stringify(results.map(({ before, after, errors, ...numbers }) => numbers), null, 1));
   }
 }
