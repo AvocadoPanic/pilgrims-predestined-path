@@ -98,6 +98,15 @@ export const INTENTIONAL_COPY_CHANGES = [
   { id: 'setup-wayside-rule', where: 'screen', legacy: null, current: exact(WAYSIDE.rulesLine) },
   // QUIZ-01: the Quiz mode switch on setup adds its label, its state word and its helper line.
   { id: 'setup-quiz-switch', where: 'screen', legacy: null, current: new RegExp('^(' + [QUIZ_UI.switchLabel, QUIZ_UI.off, QUIZ_UI.helper].map(escapeRe).join('|') + ')$') },
+  // LAY-05, D-11: the turn button names the pilgrim who plays next. LAY-02, D-10: a trapped pilgrim's standings row
+  // adds the line that says which color frees them.
+  { id: 'pass-to-button', where: 'screen', legacy: /^Next Pilgrim \u2192$/, current: fromCopy(PLAY.passTo) },
+  {
+    id: 'standings-trapped-line',
+    where: 'screen',
+    legacy: null,
+    current: new RegExp('^(' + ['orange', 'blue', 'green'].map((c) => escapeRe(PLAY.trapped(c))).join('|') + ')$'),
+  },
 ];
 
 // LAY-04, D-17: the journal colors the legacy game recorded, each mapped to the AA color that replaces it. The current
@@ -185,14 +194,14 @@ function playGame(numP, seed) {
       cv.props.onDraw();
       act = 'draw';
     } else {
-      const nb = buttonByText(tree, (t) => t.startsWith('Next Pilgrim'));
+      const nb = buttonByText(tree, (t) => t.startsWith('Pass to '));
       if (!nb) break;
       nb.props.onClick();
       act = 'next';
     }
     tree = render(App);
     // A special space opens a question card the legacy game never had. Settle it with CONTINUE alone
-    // (the shortcut hop happens here), so the step pairs with the legacy step and "Next Pilgrim" is still pressed next.
+    // (the shortcut hop happens here), so the step pairs with the legacy step and the Pass-to button is still pressed next.
     const qc = find(tree, (e) => typeof e.type === 'function' && 'onContinue' in e.props && 'onNext' in e.props);
     if (qc) {
       qc.props.onContinue();

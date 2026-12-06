@@ -4,7 +4,7 @@
 //   node e2e/seeds.mjs     prints one JSON object with every scenario; exit code 1 when one cannot be found
 //
 // A step is { a: 'draw' } | { a: 'pass' } | { a: 'cont' } | { a: 'answer', i }. They are the same taps a player makes:
-// 'pass' is the Next Pilgrim button, 'cont' is the Continue button on a question card (it also passes the turn).
+// 'pass' is the Pass-to button, 'cont' is the Continue button on a question card (it also passes the turn).
 import { pathToFileURL } from 'node:url';
 import { reducer, initialState } from '../src/game/engine.js';
 import { encodeSeed, decodeSeed } from '../src/game/seedCode.js';

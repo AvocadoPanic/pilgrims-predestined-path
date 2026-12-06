@@ -21,7 +21,7 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join, resolve } from 'node:path';
 
 import { QUESTIONS, CITES, POOL, POOL_CORE, citeLabel } from '../src/content/questions.js';
-import { SPACE_TEXT, QUESTION_UI, QUIZ_UI, WAYSIDE, SETUP, CARD, PLAY, PLAYER_NAMES, ANCHORS } from '../src/content/copy.js';
+import { SPACE_TEXT, QUESTION_UI, QUIZ_UI, WAYSIDE, SETUP, CARD, PLAYER_NAMES, ANCHORS } from '../src/content/copy.js';
 import { NAMED_IDX, DOT_IDX, SHORTCUT_IDX, LANDMARK_IDX } from '../src/game/board.js';
 import { reducer, initialState } from '../src/game/engine.js';
 import { encodeSeed } from '../src/game/seedCode.js';
@@ -39,6 +39,10 @@ import {
   quizOffenders,
   gatedText,
 } from '../src/test-utils/contentRules.js';
+
+// The turn button label of the builds the Phase 4 and Phase 5 sheets were signed against. Plan 06-07 retired it from
+// the copy module (the button now names the pilgrim who plays next); the signed sheets keep the label their readers saw.
+const SIGNED_NEXT_LABEL = 'Next Pilgrim \u2192';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const PHASE_DIR = join(ROOT, '.planning', 'phases', '04-hard-questions-on-the-special-spaces');
@@ -1054,7 +1058,7 @@ function phase4PreviewLines(batch) {
     L.push('1. In the project folder run `npm run dev`.');
     L.push(`2. Open ${PREVIEW_URL}?seed=${code}`);
     L.push(`3. Choose ${p.numP} pilgrims and tap "${SETUP.start}". The setup screen says "${SETUP.replaying(code)}".`);
-    L.push(`4. Tap "${CARD.draw}" ${p.draws} time${p.draws === 1 ? '' : 's'}, tapping "${PLAY.next}" after each draw that does not open a card. Draw number ${p.draws} (${PLAYER_NAMES[p.pilgrim]}) lands on ${spaceName(p.space)} and opens this card. ${batch.previewTail ?? CURRENT_PREVIEW_TAIL}`);
+    L.push(`4. Tap "${CARD.draw}" ${p.draws} time${p.draws === 1 ? '' : 's'}, tapping "${SIGNED_NEXT_LABEL}" after each draw that does not open a card. Draw number ${p.draws} (${PLAYER_NAMES[p.pilgrim]}) lands on ${spaceName(p.space)} and opens this card. ${batch.previewTail ?? CURRENT_PREVIEW_TAIL}`);
     L.push(`5. Deck code ${code}, ${p.numP} pilgrims, draw ${p.draws}.`);
   }
   return L;
@@ -1074,7 +1078,7 @@ function previewLines(batch, { poolIds, previewSpaces, pool }) {
     L.push('1. In the project folder run `npm run dev`.');
     L.push(`2. Open ${PREVIEW_URL}?seed=${code}`);
     L.push(`3. Choose ${p.numP} pilgrims and tap "${SETUP.start}". The setup screen says "${SETUP.replaying(code)}".`);
-    L.push(`4. Tap "${CARD.draw}" ${p.draws} time${p.draws === 1 ? '' : 's'}, tapping "${PLAY.next}" after each draw that does not open a card. Draw number ${p.draws} (${PLAYER_NAMES[p.pilgrim]}) ${landing} ${batch.pathNote ?? P5_PATH_NOTE}`);
+    L.push(`4. Tap "${CARD.draw}" ${p.draws} time${p.draws === 1 ? '' : 's'}, tapping "${SIGNED_NEXT_LABEL}" after each draw that does not open a card. Draw number ${p.draws} (${PLAYER_NAMES[p.pilgrim]}) ${landing} ${batch.pathNote ?? P5_PATH_NOTE}`);
     L.push(`5. Deck code ${code}, ${p.numP} pilgrims, draw ${p.draws}.`);
   };
   if (poolIds.length) {

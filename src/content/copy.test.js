@@ -161,7 +161,8 @@ describe('copy shape', () => {
     expect(typeof SETUP.overshoot).toBe('string');
     expect(SETUP.replaying('ABC234')).toBe('Replaying deck ABC234');
     expect(typeof PLAY.header).toBe('string');
-    expect(typeof PLAY.next).toBe('string');
+    // LAY-05, D-11: the old turn button label is retired; the button says PLAY.passTo(name).
+    expect(PLAY.next).toBeUndefined();
     expect(typeof PLAY.logTitle).toBe('string');
     expect(END.lines.length).toBeGreaterThan(0);
     expect(END.winner('Hopeful')).toBe('Hopeful has reached Glorification.');
@@ -436,7 +437,7 @@ function quizUiStrings() {
 
 // Every string Phase 6 adds: the new PLAY keys (functions called with their samples) and all of SETTINGS.
 function phase6Strings() {
-  const { header, next, logTitle, ...added } = PLAY;
+  const { header, logTitle, ...added } = PLAY;
   const out = [];
   collect(added, out);
   collect(SETTINGS, out);
@@ -522,7 +523,7 @@ describe('Phase 6 strings hold the UI-SPEC wording (LAY-05)', () => {
   });
 
   it('holds exactly the Copywriting Contract strings on the play screen', () => {
-    const { header, next, logTitle, passTo, passPrefix, trapped, chipName, floater, ...plain } = PLAY;
+    const { header, logTitle, passTo, passPrefix, trapped, chipName, floater, ...plain } = PLAY;
     expect([passTo, passPrefix, trapped, chipName, floater].map((f) => typeof f)).toEqual(['function', 'function', 'function', 'function', 'function']);
     expect(plain).toEqual({
       handoffHint: 'Tap to see the board.',
@@ -546,9 +547,8 @@ describe('Phase 6 strings hold the UI-SPEC wording (LAY-05)', () => {
     });
   });
 
-  it('leaves the three existing play strings as they were', () => {
+  it('leaves the two remaining older play strings as they were', () => {
     expect(PLAY.header).toBe("\u2720 The Pilgrim's Predestined Path \u2720");
-    expect(PLAY.next).toBe('Next Pilgrim \u2192');
     expect(PLAY.logTitle).toBe("The Pilgrim's Journal");
   });
 

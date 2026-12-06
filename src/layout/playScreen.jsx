@@ -1,7 +1,7 @@
 import { Fragment } from "react";
 import { PLAY, END } from "../content/copy.js";
 import { encodeSeed } from "../game/seedCode.js";
-import { CHX, SIZE, t, u, SURFACE, SURFACE_HIGH, HATCH, EDGE_LIGHT, MESSAGE, TEXT, TEXT_MUTED, ACCENT, VISUALLY_HIDDEN, journalStyle } from "../ui/tokens.js";
+import { CHX, SIZE, t, u, SURFACE, SURFACE_HIGH, HATCH, EDGE_LIGHT, GLOW_GOLD, GOLD_FILL, CTA_INK, MESSAGE, TEXT, TEXT_MUTED, ACCENT, VISUALLY_HIDDEN, journalStyle } from "../ui/tokens.js";
 import { rootProps } from "./shell.js";
 import { VIEW_SPACES } from "./viewModel.js";
 import BoardViewport from "./BoardViewport.jsx";
@@ -16,6 +16,21 @@ function TokenDisc({n,fill,ink}){
   return <span aria-hidden="true" style={{display:"inline-flex",alignItems:"center",justifyContent:"center",width:u(24),height:u(24),borderRadius:"50%",background:fill,color:ink,fontSize:SIZE.label,fontWeight:700,lineHeight:1}}>{n}</span>;
 }
 
+/* The recap under the action area (D-12): the label, then the newest journal line that is not a system line, in its
+   journal color. A component, so the recap adds no text run to the play screen and the journal is read once. */
+function RecapLine({entry}){
+  return(
+    <div style={{marginTop:u(8),overflowWrap:"break-word"}}>
+      <span style={{fontSize:SIZE.label,lineHeight:1.4,color:TEXT_MUTED,marginRight:u(8)}}>{PLAY.lastTurn}</span>
+      <span style={{fontSize:SIZE.body,lineHeight:1.5,...journalStyle(entry)}}>{entry.text}</span>
+    </div>
+  );
+}
+
+/* The primary button: gold fill, dark ink, Body 700, sentence case, and a label that wraps rather than cuts.
+   data-press marks it for the press motion. */
+const PRIMARY={width:"100%",boxSizing:"border-box",padding:`${u(8)} ${u(16)}`,borderRadius:u(8),background:GOLD_FILL,border:"none",boxShadow:`${GLOW_GOLD}, ${EDGE_LIGHT}`,cursor:"pointer",fontFamily:"inherit",fontSize:SIZE.body,fontWeight:700,lineHeight:1.2,color:CTA_INK,whiteSpace:"normal",overflowWrap:"break-word"};
+
 /* ═══════════════════ PLAY AND END SCREEN ═══════════════════ */
 /* A plain function that App calls and returns, like setupScreen: the hook harness and the recorded games read
    every element it builds straight from App's element tree, so the turn message, the standings rows, the journal
@@ -24,7 +39,8 @@ function TokenDisc({n,fill,ink}){
    onPlayAgain }; onDraw is a function only while a draw is due. refs is { journal }.
    Wide (UI-SPEC "Layout: Wide"): the board viewport on the left, the side panel on the right, and nothing but the
    panel and the journal ever scrolls. A phone, until its own layout arrives, stacks the same two regions with the
-   panel at most 55% of the height. */
+   panel at 55% of the height. Its height is fixed, not "up to", so a new journal line or the recap line never
+   resizes the board viewport, which would cut the camera's glide short. */
 export function playScreen({game,ui,actions,refs}){
   const phone=ui.layout==="phone";
   const root=rootProps(game.phase,ui);
@@ -33,7 +49,7 @@ export function playScreen({game,ui,actions,refs}){
     position:"relative",isolation:"isolate",boxSizing:"border-box",background:SURFACE,boxShadow:EDGE_LIGHT,padding:u(16),
     display:"flex",flexDirection:"column",overflowY:"auto",overflowWrap:"break-word",
     ...(phone
-      ?{flex:"0 0 auto",width:"100%",maxHeight:"55%",borderTop:"1px solid rgba(218,165,32,0.25)"}
+      ?{flex:"0 0 55%",width:"100%",height:"55%",borderTop:"1px solid rgba(218,165,32,0.25)"}
       :{flex:"0 0 auto",width:`min(${u(340)}, 40vw)`,height:"100%",borderLeft:"1px solid rgba(218,165,32,0.25)"}),
   };
   return(
@@ -58,6 +74,7 @@ export function playScreen({game,ui,actions,refs}){
                   <span style={{fontSize:SIZE.body,fontWeight:on?700:400,color:TEXT,lineHeight:1.5,minWidth:0}}>{p.name}</span>
                   <span style={{fontSize:SIZE.label,fontWeight:700,color:on?TEXT:TEXT_MUTED,lineHeight:1.4,textAlign:"right"}}>{`#${p.position}`}</span>
                   {p.trap&&<span style={{gridColumn:"1",gridRow:"2",justifySelf:"center",fontSize:SIZE.label,lineHeight:1.4,color:CHX[p.trap]}}>●</span>}
+                  {p.trap&&<span style={{gridColumn:"2 / 4",gridRow:"2",fontSize:SIZE.label,lineHeight:1.4,color:TEXT}}>{PLAY.trapped(p.trap)}</span>}
                 </div>
               </li>
             );
@@ -70,18 +87,20 @@ export function playScreen({game,ui,actions,refs}){
         {game.phase==="play"&&(
           <div style={{minHeight:u(160),display:"flex",flexDirection:"column",gap:u(8)}}>
             <CardView card={game.card} drawn={!!game.card} onDraw={actions.onDraw} stuckColor={active.trap}/>
-            {game.ts==="next"&&<button onClick={actions.onNext} style={{width:"100%",minHeight:u(56),padding:`${u(8)} ${u(16)}`,borderRadius:u(8),background:"rgba(218,165,32,0.15)",border:"1px solid rgba(218,165,32,0.3)",cursor:"pointer",fontFamily:"inherit",fontSize:SIZE.body,color:ACCENT,overflowWrap:"break-word"}}>{PLAY.next}</button>}
+            {game.ts==="next"&&<button data-press="" onClick={actions.onNext} style={{...PRIMARY,minHeight:u(56)}}>{PLAY.passTo(game.next.name)}</button>}
           </div>
         )}
+        {game.phase==="play"&&game.recap&&<RecapLine entry={game.recap}/>}
 
+        {/* The end block takes the place of the action area and the recap line; standings and journal stay. */}
         {game.phase==="end"&&game.winner&&(
-          <div style={{textAlign:"center"}}>
-            <div style={{fontSize:"30px",color:"#daa520",marginBottom:"4px"}}>✦</div>
-            <p style={{color:"#daa520",fontSize:"15px",fontWeight:700,margin:"0 0 4px"}}>{END.title}</p>
-            <p style={{color:"#9a8a7a",fontSize:"11px",fontStyle:"italic",margin:"0 0 3px"}}>{END.winner(game.winner.name)}</p>
-            <p style={{color:"#6a5a4a",fontSize:"10px",margin:"0 0 10px"}}>{END.lines.map((l,i)=><Fragment key={i}>{i>0&&<br/>}{l}</Fragment>)}</p>
-            <button onClick={actions.onPlayAgain} style={{padding:"8px 18px",borderRadius:"6px",background:"linear-gradient(135deg,#daa520,#c49520)",border:"none",cursor:"pointer",fontFamily:"'EB Garamond',Georgia,serif",fontSize:"11px",fontWeight:700,color:"#1a0a0a",letterSpacing:"1px"}}>{END.playAgain}</button>
-            <p style={{color:"#6a5a4a",fontSize:"10px",margin:"18px 0 0"}}>{END.deck(encodeSeed(game.seed))}</p>
+          <div style={{textAlign:"center",display:"flex",flexDirection:"column",alignItems:"center",gap:u(8)}}>
+            <div aria-hidden="true" style={{fontSize:SIZE.display,fontWeight:400,lineHeight:1,color:ACCENT}}>✦</div>
+            <p style={{color:ACCENT,fontSize:SIZE.heading,fontWeight:700,lineHeight:1.2,margin:0}}>{END.title}</p>
+            <p style={{color:TEXT,fontSize:SIZE.body,lineHeight:1.5,margin:0}}>{END.winner(game.winner.name)}</p>
+            <p style={{color:TEXT_MUTED,fontSize:SIZE.body,lineHeight:1.5,margin:0}}>{END.lines.map((l,i)=><Fragment key={i}>{i>0&&<br/>}{l}</Fragment>)}</p>
+            <button data-press="" onClick={actions.onPlayAgain} style={{...PRIMARY,minHeight:u(48),marginTop:u(8)}}>{END.playAgain}</button>
+            <p style={{color:TEXT_MUTED,fontSize:SIZE.label,lineHeight:1.4,margin:0}}>{END.deck(encodeSeed(game.seed))}</p>
           </div>
         )}
 

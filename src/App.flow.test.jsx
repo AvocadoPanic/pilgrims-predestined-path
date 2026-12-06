@@ -9,7 +9,8 @@ vi.mock('./pwa/store.js', async () => (await import('./test-utils/hookHarness.js
 
 import App from './App.jsx';
 import QuestionMarker from './QuestionMarker.jsx';
-import { WAYSIDE, QUIZ_UI, PLAYER_NAMES } from './content/copy.js';
+import { WAYSIDE, QUIZ_UI, PLAYER_NAMES, PLAY, END } from './content/copy.js';
+import { MESSAGE } from './ui/tokens.js';
 import { QUESTION_IDX, SPACES } from './game/board.js';
 
 // Flow tests for the seed link UI. The real seeded engine deals the decks (no shuffle mock), and the
@@ -104,7 +105,7 @@ function playToEnd(tree) {
       }
       continue;
     }
-    const nb = buttonByText(tree, (t) => t.startsWith('Next Pilgrim'));
+    const nb = buttonByText(tree, (t) => t.startsWith('Pass to '));
     if (!nb) return { tree, cards };
     nb.props.onClick();
     tree = render(App);
@@ -129,7 +130,7 @@ function untilQuestion(tree) {
       tree = render(App);
       continue;
     }
-    const nb = buttonByText(tree, (t) => t.startsWith('Next Pilgrim'));
+    const nb = buttonByText(tree, (t) => t.startsWith('Pass to '));
     if (!nb) return { tree, qc: null };
     nb.props.onClick();
     tree = render(App);
@@ -473,4 +474,75 @@ describe('Quiz mode on the card (QUIZ-01, QUIZ-02)', () => {
     expect(before.length).toBeGreaterThan(0);
   });
 
+});
+
+// ─── The side panel: the Pass-to button, the journal and the turn message (LAY-02, LAY-05, D-10, D-11) ───
+
+const board = (tree) => find(tree, (e) => typeof e.type === 'function' && 'spaces' in e.props && 'pts' in e.props);
+const passButton = (tree) => buttonByText(tree, (t) => t.startsWith('Pass to '));
+const withRef = (tree) => findAll(tree, (e) => 'ref' in e.props && e.props.ref);
+const messages = (tree) => findAll(tree, (e) => e.type === 'p' && e.props.style && e.props.style.color === MESSAGE);
+const standingsRows = (tree) =>
+  findAll(tree, (e) => e.type === 'div' && [e.props.children].flat(Infinity).some((k) => k && k.type === 'span' && /^#\d+$/.test(textRuns(k).join(''))));
+
+describe('the Pass-to button names the pilgrim who plays next (LAY-05, D-11)', () => {
+  it.each([2, 3, 4])('with %i pilgrims, every plain landing names players[(cur + 1) mod count] and one click makes that pilgrim active', (count) => {
+    freshDeckIs222227();
+    let tree = startGame(open(), count);
+    let passes = 0;
+    let wrapped = false;
+    for (let n = 0; n < MAX_ACTIONS && (passes < 2 * count || !wrapped); n++) {
+      const qc = questionCard(tree);
+      if (qc) {
+        continueTurn(qc.props.onContinue, qc.props.onNext);
+        tree = render(App);
+        continue;
+      }
+      const cv = cardView(tree);
+      if (cv && typeof cv.props.onDraw === 'function') {
+        cv.props.onDraw();
+        tree = render(App);
+        continue;
+      }
+      const nb = passButton(tree);
+      expect(nb, 'a draw that ends the game comes after the passes this test needs').toBeTruthy();
+      const cur = board(tree).props.cur;
+      const want = (cur + 1) % count;
+      expect(textRuns(nb).join('')).toBe(PLAY.passTo(PLAYER_NAMES[want]));
+      nb.props.onClick();
+      tree = render(App);
+      expect(board(tree).props.cur).toBe(want);
+      passes++;
+      if (cur === count - 1) wrapped = true;
+    }
+    expect(passes).toBeGreaterThanOrEqual(2 * count);
+    expect(wrapped, 'the turn came back round to the first pilgrim').toBe(true);
+  });
+});
+
+describe('the play and end trees keep the shape the recorded games read (LAY-02)', () => {
+  it('the play tree has exactly one element with a ref and exactly one paragraph in the turn message color', () => {
+    freshDeckIs222227();
+    let tree = startGame(open(), 3);
+    expect(withRef(tree)).toHaveLength(1);
+    expect(messages(tree)).toHaveLength(1);
+    expect(standingsRows(tree)).toHaveLength(3);
+    cardView(tree).props.onDraw();
+    tree = render(App);
+    expect(withRef(tree)).toHaveLength(1);
+    expect(messages(tree)).toHaveLength(1);
+  });
+
+  it('the end tree keeps the standings rows, the journal and one turn message paragraph, and has no deck', () => {
+    freshDeckIs222227();
+    const { tree } = playToEnd(startGame(open(), 4));
+    expect(textRuns(tree)).toContain(END.title);
+    expect(cardView(tree)).toBeNull();
+    expect(standingsRows(tree)).toHaveLength(4);
+    const journal = withRef(tree);
+    expect(journal).toHaveLength(1);
+    expect(textRuns(journal[0])[0]).toBe(PLAY.logTitle);
+    expect(textRuns(journal[0]).length).toBeGreaterThan(1);
+    expect(messages(tree)).toHaveLength(1);
+  });
 });

@@ -163,7 +163,6 @@ export const INSTALL = {
 // Play screen.
 export const PLAY = {
   header: "✠ The Pilgrim's Predestined Path ✠",
-  next: 'Next Pilgrim →',
   logTitle: "The Pilgrim's Journal",
   // Phase 6 (D-11, D-12, D-15, D-21): the Pass-to button and handoff, the recap, the journal sheet, the standings and the board name.
   passTo: (name) => `Pass to ${name}`,

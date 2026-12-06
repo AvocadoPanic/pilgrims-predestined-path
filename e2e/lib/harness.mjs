@@ -73,10 +73,10 @@ export async function draw(page) {
   await page.locator('#draw-card').click();
 }
 
-// Clicks the first visible button that passes the turn ("Pass to ..." or "Next Pilgrim ...").
+// Clicks the first visible button that passes the turn (its label is PLAY.passTo with the next pilgrim's name).
 export async function passTurn(page) {
-  const label = PLAY.next.replace(/\s*→\s*$/, '');
-  const starts = (t) => t.trimStart().startsWith('Pass to') || t.trimStart().startsWith(label);
+  const prefix = PLAY.passTo('');
+  const starts = (t) => t.trimStart().startsWith(prefix);
   const buttons = page.locator('button:visible');
   const n = await buttons.count();
   for (let i = 0; i < n; i++) {
