@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 06
 current_phase_name: Phone and Projector Play
 status: executing
-stopped_at: Completed 06-19-PLAN.md
-last_updated: "2026-12-06T21:32:11.017Z"
+stopped_at: Completed 06-20-PLAN.md
+last_updated: "2026-12-06T22:00:33.643Z"
 last_activity: 2026-12-06
-last_activity_desc: "Plan 06-19 completed: Web Audio sound engine with the ten UI-SPEC cues, strict remembered mute under ppp:sound, Sound button beside Settings on the play screen; Draw plays the first cue only after a tap; npm test 1530 passed, e2e sound (22) and smoke pass"
-state_head: 0c36044c734513c567ecfe562ceba90797fcf13a
+last_activity_desc: "Plan 06-20 completed: Sound switch on setup (floating button on phones) and in Settings, data-sound on the root; Chrome proves the mute survives a reload and foreign values, blocked storage and no Web Audio change nothing; npm test 1560 passed, e2e sound (86), setup, large-text, contrast pass; e2e handoff tap-guard check fails also before 06-20 (WINDOWS 10)"
+state_head: 271c6e392c99d523e41e62781e64c9338cfa56e8
 progress:
   total_phases: 7
   completed_phases: 5
   total_plans: 93
-  completed_plans: 83
+  completed_plans: 84
   percent: 71
 ---
 
@@ -28,9 +28,9 @@ See: .planning/PROJECT.md (updated 2026-12-05)
 ## Current Position
 
 Phase: 06 (Phone and Projector Play) — EXECUTING
-Plan: 20 of 29
+Plan: 21 of 29
 Status: Ready to execute
-Last activity: 2026-12-06 — Plan 06-19 completed: Web Audio sound engine with the ten UI-SPEC cues, strict remembered mute under ppp:sound, Sound button beside Settings on the play screen; Draw plays the first cue only after a tap; npm test 1530 passed, e2e sound (22) and smoke pass
+Last activity: 2026-12-06 — Plan 06-20 completed: Sound switch on setup (floating button on phones) and in Settings, data-sound on the root; Chrome proves the mute survives a reload and foreign values, blocked storage and no Web Audio change nothing; npm test 1560 passed, e2e sound (86), setup, large-text, contrast pass; e2e handoff tap-guard check fails also before 06-20 (WINDOWS 10)
 
 Progress: [████████████████████] 64/64 plans ([███████░░░] 71%)
 
@@ -146,6 +146,7 @@ Progress: [████████████████████] 64/64 p
 | Phase 06 P17 | 28 min | 1 tasks | 5 files |
 | Phase 06 P18 | 53 min | 2 tasks | 9 files |
 | Phase 06 P19 | 17 min | 2 tasks | 9 files |
+| Phase 06 P20 | 23min | 1 tasks | 6 files |
 
 ## Accumulated Context
 
@@ -308,6 +309,7 @@ Recent decisions affecting current work:
 - [Phase 06]: 06-19: the sound engine's overlap guard and 70ms step gap use the audio context's clock; play() never waits for the context to report running (a context made in a tap starts suspended) and refuses only after the browser refused resume()
 - [Phase 06]: 06-19: the mute is the only value kept between visits: localStorage ppp:sound, only the exact 'off' mutes, in-memory fallback for the visit; the 8 step ticks per move cap belongs to 06-26
 - [Phase 06]: 06-19: ICON_BUTTON lives in src/layout/SoundButton.jsx and is shared by the Settings button; the Sound button sits left of Settings, 8u apart, in every layout
+- [Phase 06]: 06-20: the setup Sound switch stays enabled while an update applies (sound is a device preference the start handoff does not carry); the phone setup Sound button is last in document order so Quiz mode stays the first switch
 
 ### Pending Todos
 
@@ -337,6 +339,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-06T21:32:06.096Z
-Stopped at: Completed 06-19-PLAN.md
+Last session: 2026-12-06T22:00:28.395Z
+Stopped at: Completed 06-20-PLAN.md
 Resume file: None
