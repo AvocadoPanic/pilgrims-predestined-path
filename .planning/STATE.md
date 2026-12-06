@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 06
 current_phase_name: Phone and Projector Play
 status: executing
-stopped_at: Completed 06-06-PLAN.md
-last_updated: "2026-12-06T15:31:29.360Z"
+stopped_at: Completed 06-07-PLAN.md
+last_updated: "2026-12-06T16:02:46.251Z"
 last_activity: 2026-12-06
 last_activity_desc: Plan 06-06 completed after the user's option A decision
-state_head: f7249b4cdaeb0ccc8765d29c8bcbc83659549112
+state_head: e7339a3ab62a1e034bbb1b51645326e4ddc4ae34
 progress:
   total_phases: 7
   completed_phases: 5
   total_plans: 93
-  completed_plans: 70
+  completed_plans: 71
   percent: 71
 ---
 
@@ -28,8 +28,8 @@ See: .planning/PROJECT.md (updated 2026-12-05)
 ## Current Position
 
 Phase: 06 (Phone and Projector Play) — EXECUTING
-Plan: 7 of 29
-Status: executing
+Plan: 8 of 29
+Status: Ready to execute
 Last activity: 2026-12-06 — Plan 06-06 completed after the user's option A decision
 
 Progress: [████████████████████] 64/64 plans ([███████░░░] 71%)
@@ -133,6 +133,7 @@ Progress: [████████████████████] 64/64 p
 | Phase 06 P05 | 15 min | 2 tasks | 9 files |
 | Phase 06 P06 | 33 min (halted) | 2 tasks | 7 files |
 | Phase 06 P06 | 57 min (continuation: option A gate, Task 3) | 3 tasks | 7 files |
+| Phase 06 P07 | 22min | 2 tasks | 12 files |
 
 ## Accumulated Context
 
@@ -263,6 +264,9 @@ Recent decisions affecting current work:
 - [Phase 06]: 06-06: user chose option A on 2026-12-06 ("A Opus"): the frame-gap gate judges the glide from the first frame in which the stage moves, limit still 100ms; the slow draw frame is WINDOWS.md entry 7, owned by plan 06-22
 - [Phase 06]: 06-06: will-change: transform is on for the camera stage; under option A the first moving frames still reached 117 to 200ms on some runs without it (also before Task 3), and 17 to 100ms with it over 20 samples
 - [Phase 06]: 06-06: a new target or snapKey drops the board drag with a glide, a resize drops it at once, Home glides back; App bumps snap on Draw and passes snapKey={snap+":"+cur}; the wheel listener is non-passive on the viewport and prevents the default only when the board moved
+- [Phase 06]: 06-07: the phone stack (until 06-09) gives the side panel a fixed 55% of the height, not up to 55%, because a growing panel resized the board viewport and cut the camera glide to 0ms
+- [Phase 06]: 06-07: the Phase 4 and 5 sign-off sheets keep the retired Next Pilgrim label as a local constant in scripts/signoff.mjs, so signoff --check stays byte-identical after PLAY.next was removed
+- [Phase 06]: 06-07: JOURNAL_COLOR_MAP maps the eight recorded journal colors one to one onto TEXT_MUTED, the four pilgrim tints, SETBACK, ACCENT and STUCK, checked by validateColorMap and a key-set test
 
 ### Pending Todos
 
@@ -292,6 +296,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-06T15:30:06.626Z
-Stopped at: Completed 06-06-PLAN.md
+Last session: 2026-12-06T16:02:41.438Z
+Stopped at: Completed 06-07-PLAN.md
 Resume file: None
