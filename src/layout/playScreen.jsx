@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useRef } from "react";
-import { PLAY, END } from "../content/copy.js";
+import { PLAY, END, SETTINGS } from "../content/copy.js";
 import { encodeSeed } from "../game/seedCode.js";
 import { CHX, SIZE, t, u, RADIUS, SURFACE, SURFACE_LOW, SURFACE_HIGH, HATCH, DIVIDER, EDGE_LIGHT, ELEV_1, GLOW_GOLD, GOLD_FILL, CTA_INK, MESSAGE, TEXT, TEXT_MUTED, ACCENT, VISUALLY_HIDDEN, journalStyle } from "../ui/tokens.js";
 import { rootProps } from "./shell.js";
@@ -9,6 +9,8 @@ import SVGBoard, { BOARD_POINTS } from "./SVGBoard.jsx";
 import CardView from "./CardView.jsx";
 import Sheet from "./Sheet.jsx";
 import Handoff from "./Handoff.jsx";
+import { GearIcon } from "./icons.jsx";
+import { switchRow } from "./controls.jsx";
 import QuestionCard from "../QuestionCard.jsx";
 
 /* ═══════════════════ SMALL PARTS ═══════════════════ */
@@ -74,13 +76,43 @@ function standings(game){
   );
 }
 
-/* The board viewport: a zoomed view that follows the active pilgrim, full bleed. */
-function board(game,ui,style){
+/* The floating icon buttons at the top right of the board (UI-SPEC "Controls"): 44u discs on a dark backing with a
+   thin light border, 8u apart and 8u from the board's edges. The Settings button has an icon and an accessible name
+   and no text, so it adds no text run to the screens. */
+const ICON_BUTTON={display:"flex",alignItems:"center",justifyContent:"center",width:u(44),height:u(44),boxSizing:"border-box",margin:0,padding:0,borderRadius:"50%",background:"rgba(20,10,16,0.85)",border:"1px solid rgba(240,230,211,0.25)",boxShadow:ELEV_1,color:TEXT,cursor:"pointer"};
+function boardButtons(actions){
+  return(
+    <div style={{position:"absolute",top:u(8),right:u(8),display:"flex",gap:u(8)}}>
+      <button id="settings-button" type="button" aria-label={SETTINGS.title} onClick={()=>actions.onOpenSheet("settings")} style={ICON_BUTTON}><GearIcon/></button>
+    </div>
+  );
+}
+
+/* The board viewport: a zoomed view that follows the active pilgrim, full bleed. It sits in a positioned holder that
+   takes the place the viewport had in the screen (style) and carries the floating buttons over its top right corner. */
+function board(game,ui,actions,style){
   const active=game.players[game.cur];
   return(
-    <BoardViewport target={BOARD_POINTS[active.position]} targetIndex={active.position} snapKey={ui.snapKey} label={PLAY.boardLabel} style={style}>
-      <SVGBoard spaces={VIEW_SPACES} players={game.players} cur={game.cur} pts={BOARD_POINTS}/>
-    </BoardViewport>
+    <div style={{position:"relative",display:"flex",...style}}>
+      <BoardViewport target={BOARD_POINTS[active.position]} targetIndex={active.position} snapKey={ui.snapKey} label={PLAY.boardLabel} style={{flex:"1 1 auto",minWidth:0,minHeight:0}}>
+        <SVGBoard spaces={VIEW_SPACES} players={game.players} cur={game.cur} pts={BOARD_POINTS}/>
+      </BoardViewport>
+      {boardButtons(actions)}
+    </div>
+  );
+}
+
+/* The Settings sheet (UI-SPEC "Settings sheet", D-15): the big-type switch row and its helper, then the pinned
+   footer. The switch takes effect at once and never touches the game. variant is 'bottom' on a phone and 'center'
+   in a wide window. */
+function settingsSheet(ui,actions,variant){
+  if(ui.sheet!=="settings")return null;
+  return(
+    <Sheet name="settings" title={SETTINGS.title} variant={variant} openerId="settings-button" onClose={actions.onCloseSheet} closeLabel={PLAY.closeSheet}>
+      <div style={{display:"flex",flexDirection:"column",gap:u(4)}}>
+        {switchRow({label:SETTINGS.large,on:!!ui.large,onWord:SETTINGS.on,offWord:SETTINGS.off,helper:SETTINGS.largeHelper,helperId:"settings-large-help",onToggle:actions.onToggleLarge})}
+      </div>
+    </Sheet>
   );
 }
 
@@ -195,7 +227,7 @@ function phoneScreen({game,ui,actions}){
       <div data-strip="" style={{flex:"0 0 auto",boxSizing:"content-box",minHeight:u(48),paddingTop:"env(safe-area-inset-top)",paddingLeft:u(8),paddingRight:u(8),background:SURFACE_LOW,boxShadow:EDGE_LIGHT,borderBottom:`1px solid ${DIVIDER}`,display:"flex",alignItems:"center",justifyContent:"center"}}>
         {chips(game)}
       </div>
-      {board(game,ui,{flex:"1 1 auto",minHeight:0})}
+      {board(game,ui,actions,{flex:"1 1 auto",minHeight:0})}
       <div data-bar="" style={{flex:"0 0 auto",position:"relative",boxSizing:"border-box",background:SURFACE_LOW,borderTop:"1px solid rgba(218,165,32,0.25)",boxShadow:`0 ${u(-4)} ${u(16)} rgba(0,0,0,0.5), ${EDGE_LIGHT}`,padding:u(8),paddingBottom:`max(${u(8)}, env(safe-area-inset-bottom))`,display:"flex",flexDirection:"column",gap:u(8),overflowWrap:"break-word",...(ended?{maxHeight:"60dvh",overflowY:"auto",overscrollBehavior:"contain"}:{})}}>
         {journalRow(game,actions)}
         <p aria-live="polite" style={messageStyle(game,0)}>{game.msg}</p>
@@ -204,6 +236,7 @@ function phoneScreen({game,ui,actions}){
       </div>
       {question(game,actions,true)}
       {journalSheet(game,ui,actions,"bottom")}
+      {settingsSheet(ui,actions,"bottom")}
       {handoff(game,ui,actions)}
     </div>
   );
@@ -224,7 +257,7 @@ function compactScreen({game,ui,actions}){
   return(
     <div key="game" {...root} style={{...root.style,display:"flex",flexDirection:"row",paddingLeft:"env(safe-area-inset-left)",paddingRight:"env(safe-area-inset-right)"}}>
       <h1 style={VISUALLY_HIDDEN}>{PLAY.header}</h1>
-      {board(game,ui,{flex:"1 1 auto",minWidth:0,height:"100%"})}
+      {board(game,ui,actions,{flex:"1 1 auto",minWidth:0,height:"100%"})}
       <aside style={panel}>
         <div aria-hidden="true" style={{position:"absolute",inset:0,zIndex:-1,opacity:0.04,background:HATCH,pointerEvents:"none"}}/>
         <div data-strip="" style={{flex:"0 0 auto",minHeight:u(44),display:"flex",alignItems:"center",justifyContent:"center"}}>
@@ -237,6 +270,7 @@ function compactScreen({game,ui,actions}){
       </aside>
       {question(game,actions,false)}
       {journalSheet(game,ui,actions,"center")}
+      {settingsSheet(ui,actions,"center")}
       {handoff(game,ui,actions)}
     </div>
   );
@@ -246,9 +280,9 @@ function compactScreen({game,ui,actions}){
 /* A plain function that App calls and returns, like setupScreen: the hook harness and the recorded games read
    every element it builds straight from App's element tree, so the turn message, the standings rows, the journal
    and the turn button must be built here and never inside a child component's own render.
-   game is viewModel(g). ui is { layout, large, snapKey, sheet }; sheet is null or the name of the open sheet.
-   actions is { onDraw, onNext, onContinue, onAnswer, onPlayAgain, onOpenSheet, onCloseSheet }; onDraw is a
-   function only while a draw is due. refs is { journal }.
+   game is viewModel(g). ui is { layout, large, snapKey, sheet, handoff }; sheet is null, "journal" or "settings".
+   actions is { onDraw, onNext, onContinue, onAnswer, onPlayAgain, onOpenSheet, onCloseSheet, onDismissHandoff,
+   onToggleLarge }; onDraw is a function only while a draw is due. refs is { journal }.
    The harness has no matchMedia, so it always sees the wide layout at full density; the phone and compact trees
    are built by phoneScreen and compactScreen above and are checked by their render tests and the phone e2e group.
    Wide (UI-SPEC "Layout: Wide"): the board viewport on the left, the side panel on the right, and nothing but the
@@ -266,7 +300,7 @@ export function playScreen({game,ui,actions,refs}){
   return(
     <div key="game" {...root} style={{...root.style,display:"flex",flexDirection:"row",paddingLeft:"env(safe-area-inset-left)",paddingRight:"env(safe-area-inset-right)"}}>
       <h1 style={VISUALLY_HIDDEN}>{PLAY.header}</h1>
-      {board(game,ui,{flex:"1 1 auto",minWidth:0,height:"100%"})}
+      {board(game,ui,actions,{flex:"1 1 auto",minWidth:0,height:"100%"})}
 
       <aside style={panel}>
         <div aria-hidden="true" style={{position:"absolute",inset:0,zIndex:-1,opacity:0.04,background:HATCH,pointerEvents:"none"}}/>
@@ -299,6 +333,7 @@ export function playScreen({game,ui,actions,refs}){
       </aside>
 
       {question(game,actions,false)}
+      {settingsSheet(ui,actions,"center")}
     </div>
   );
 }

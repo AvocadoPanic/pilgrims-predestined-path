@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { renderToString } from 'react-dom/server';
 import { reducer, initialState } from '../game/engine.js';
 import { POOL, POOL_CORE } from '../content/questions.js';
-import { PLAY, END, PLAYER_NAMES } from '../content/copy.js';
+import { PLAY, END, PLAYER_NAMES, SETTINGS } from '../content/copy.js';
 import { encodeSeed } from '../game/seedCode.js';
 import { CHX, FONT_SIZES, MESSAGE, TEXT_COLORS, journalStyle } from '../ui/tokens.js';
 import { viewModel } from './viewModel.js';
@@ -32,13 +32,13 @@ function find(numP, wanted, { seeds = 400, maxTaps = 2000 } = {}) {
 const NOOP = () => {};
 let rendered = 0;
 // The play or end screen for reducer state g, with the actions App passes (onDraw only while a draw is due).
-function render(g, layout = 'wide-full') {
+function render(g, layout = 'wide-full', more = {}) {
   rendered += 1;
   const game = viewModel(g);
   const element = playScreen({
     game,
-    ui: { layout, large: false, snapKey: `0:${g.cur}` },
-    actions: { onDraw: g.ts === 'draw' ? NOOP : undefined, onNext: NOOP, onContinue: NOOP, onAnswer: NOOP, onPlayAgain: NOOP },
+    ui: { layout, large: false, snapKey: `0:${g.cur}`, ...more },
+    actions: { onDraw: g.ts === 'draw' ? NOOP : undefined, onNext: NOOP, onContinue: NOOP, onAnswer: NOOP, onPlayAgain: NOOP, onOpenSheet: NOOP, onCloseSheet: NOOP, onToggleLarge: NOOP },
     refs: { journal: { current: null } },
   });
   return { game, html: renderToString(element) };
@@ -329,6 +329,88 @@ describe('compact density', () => {
     expect(text).toContain(`>${END.playAgain}</button>`);
     expect(text).toContain('id="journal-row"');
     expect(text).not.toContain('id="draw-card"');
+  });
+});
+
+// ─── The Settings button and sheet (LAY-03, D-15, D-16) ───
+
+const LAYOUTS = ['phone', 'wide-full', 'wide-compact'];
+// The Settings button's whole element, from its open tag to its close tag.
+const settingsButton = (html) => {
+  const text = decoded(html);
+  const at = text.indexOf('id="settings-button"');
+  if (at < 0) return null;
+  const open = text.lastIndexOf('<button', at);
+  return text.slice(open, text.indexOf('</button>', at) + '</button>'.length);
+};
+
+describe('the Settings button', () => {
+  it('floats over the board in every layout, on the play and the end screen, named Settings and holding only its icon', () => {
+    for (const layout of LAYOUTS) {
+      for (const g of [fresh2, afterDraw, withQuestion, ended]) {
+        const button = settingsButton(render(g, layout).html);
+        expect(button, `${layout} ${g.phase}`).not.toBeNull();
+        expect(button).toContain(`aria-label="${SETTINGS.title}"`);
+        expect(button).toContain('<svg aria-hidden="true"');
+        expect(button.replace(/<[^>]*>/g, '')).toBe('');
+      }
+    }
+  });
+
+  it('sits in the board holder after the board viewport, 8u from the top and right edges', () => {
+    for (const layout of LAYOUTS) {
+      const text = decoded(render(fresh2, layout).html);
+      const board = text.indexOf('data-camera-target');
+      const button = text.indexOf('id="settings-button"');
+      expect(board).toBeGreaterThan(-1);
+      expect(button).toBeGreaterThan(board);
+      expect(text).toMatch(/position:absolute;top:calc\(8 \* var\(--u\)\);right:calc\(8 \* var\(--u\)\)[^>]*><button id="settings-button"/);
+    }
+  });
+
+  it('renders no Settings sheet until it is open', () => {
+    for (const layout of LAYOUTS) expect(decoded(render(afterDraw, layout).html)).not.toContain('data-sheet="settings"');
+  });
+});
+
+describe('the Settings sheet', () => {
+  it('holds the title, the big-type switch with its helper and state, and the close label, in every layout', () => {
+    for (const layout of LAYOUTS) {
+      for (const large of [false, true]) {
+        const text = decoded(render(afterDraw, layout, { sheet: 'settings', large }).html);
+        expect(text).toContain('data-sheet="settings"');
+        expect(text).toContain(`data-variant="${layout === 'phone' ? 'bottom' : 'center'}"`);
+        expect(text).toContain(`>${SETTINGS.title}</h2>`);
+        expect(text).toMatch(new RegExp(`role="switch" aria-checked="${large}" aria-describedby="settings-large-help"`));
+        expect(text).toContain(`>${SETTINGS.large}<`);
+        expect(text).toContain(`>${large ? SETTINGS.on : SETTINGS.off}<`);
+        expect(text).toContain(`id="settings-large-help"`);
+        expect(text).toContain(`>${SETTINGS.largeHelper}</p>`);
+        expect(text).toContain(`>${PLAY.closeSheet}</button>`);
+      }
+    }
+  });
+
+  it('keeps the four type sizes and the text colors inside the sheet', () => {
+    for (const layout of LAYOUTS) {
+      const html = render(afterDraw, layout, { sheet: 'settings', large: true }).html.replace(/(<dialog[^>]*style="[^"]*?);?color:inherit/g, '$1');
+      expectTypeRules(html);
+    }
+  });
+});
+
+describe('Large text on the play screen', () => {
+  it('marks the root data-large-text on and makes the text unit 1.3333 layout units', () => {
+    for (const layout of LAYOUTS) {
+      for (const g of [fresh2, ended]) {
+        const text = decoded(render(g, layout, { large: true }).html);
+        expect(text).toContain('data-large-text="on"');
+        expect(text).toContain('--t:calc(var(--u) * 1.3333)');
+      }
+      const off = decoded(render(fresh2, layout).html);
+      expect(off).toContain('data-large-text="off"');
+      expect(off).toContain('--t:var(--u)');
+    }
   });
 });
 

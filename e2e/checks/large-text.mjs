@@ -7,8 +7,11 @@
 //     layout units, Body text grows by 1.3333; after Start the turn message is 18 text units, the board stage is
 //     1.75 text units per board unit, the smallest board labels are big enough and the active token is centered.
 // LARGE_NOTES=1 prints the measured sizes as one JSON line before the group line.
-import { dismissHandoff, unitPx } from '../lib/harness.mjs';
-import { SETUP, QUIZ_UI, SETTINGS } from '../../src/content/copy.js';
+import { startGame, draw, passTurn, continueCard, dismissHandoff, unitPx } from '../lib/harness.mjs';
+import { mirror } from '../seeds.mjs';
+import { encodeSeed } from '../../src/game/seedCode.js';
+import { SETUP, QUIZ_UI, SETTINGS, PLAY, QUESTION_UI, FLAVORS, CARD, cardLabel } from '../../src/content/copy.js';
+import { viewModel } from '../../src/layout/viewModel.js';
 
 const RATIO = 1.3333;
 const RATIO_TOLERANCE = 0.01;
@@ -210,9 +213,317 @@ async function compactSetup(ctx) {
   }
 }
 
+// The first deck code whose first draw, with two pilgrims, is a plain landing, so the turn ends with a drawn card and
+// the Pass-to button on screen.
+function plainFirst() {
+  for (let s = 1; s <= 2000; s++) {
+    const code = encodeSeed(s);
+    const m = mirror({ code, numP: 2 });
+    const before = m.state.events.length;
+    m.draw();
+    const added = m.state.events.slice(before);
+    if (m.state.ts === 'next' && added.some((e) => e.type === 'move') && !added.some((e) => e.type === 'rest')) return code;
+  }
+  return null;
+}
+
+// Mid-game sizes and what the screen says about the game: the turn message and, on a phone, the Journal row label in
+// the bar, or on a wide screen the active standings name in the panel; one fixed 7-unit board label; the pilgrims'
+// positions, the active pilgrim, the message and the drawn card's text.
+const readMid = (page, pilgrims) =>
+  page.evaluate((pilgrimsLabel) => {
+    const root = document.querySelector('[data-screen]');
+    const px = (el) => (el ? parseFloat(getComputedStyle(el).fontSize) : null);
+    const message = root.querySelector('p[aria-live="polite"]');
+    const list = root.querySelector(`ul[aria-label="${pilgrimsLabel}"]`);
+    const items = list ? [...list.children] : [];
+    const activeRow = items.find((li) => li.getAttribute('aria-current') === 'true') || null;
+    const row = root.querySelector('#journal-row');
+    // On a wide screen: the name in the active standings row (its grid's second child).
+    const name = activeRow && activeRow.firstElementChild ? activeRow.firstElementChild.children[1] : null;
+    const labels = [...document.querySelectorAll('[data-camera-target] svg text[font-size="7"][fill="#9a8a7a"]')];
+    // The drawn card: in the phone and compact action row it is inside the row's first cell; in the wide panel it is
+    // the first child of the block that holds it and the Pass-to button.
+    const actionRow = root.querySelector('[data-action-row]');
+    const holder = actionRow ? actionRow.firstElementChild : [...root.querySelectorAll('aside > div')].find((d) => d.querySelector(':scope > button[data-press], #draw-card')) || null;
+    const drawn = holder ? holder.firstElementChild : null;
+    const sheet = document.querySelector('dialog[data-sheet="settings"]');
+    const sheetTitle = sheet ? sheet.querySelector('h2') : null;
+    return {
+      large: root.getAttribute('data-large-text'),
+      messagePx: px(message),
+      barPx: row ? px(row.querySelector('span')) : px(name),
+      labelH: labels.length > 0 ? labels[0].getBoundingClientRect().height : null,
+      labelText: labels.length > 0 ? labels[0].textContent : null,
+      shown: {
+        positions: items.map((li) => (li.textContent.match(/#(\d+)/) || [])[1] || null).map(Number),
+        active: activeRow ? items.indexOf(activeRow) : null,
+        message: message ? message.textContent : null,
+        card: drawn ? drawn.textContent : null,
+      },
+      sheetOpen: sheet !== null && sheet.open,
+      sheetTitlePx: px(sheetTitle),
+      focus: document.activeElement ? { id: document.activeElement.id, role: document.activeElement.getAttribute('role'), inSheet: sheet !== null && sheet.contains(document.activeElement) } : null,
+    };
+  }, pilgrims);
+
+// The open question card's heading and Body sizes.
+const readCardType = (page) =>
+  page.evaluate(() => {
+    const frame = document.querySelector('dialog[data-shell][open] [data-card-state]');
+    if (!frame) return null;
+    const px = (el) => (el ? parseFloat(getComputedStyle(el).fontSize) : null);
+    // Body text in the card's first state: the quip (an italic Body paragraph), or else a button in the body
+    // (Show the answer); Continue in the footer is Body too.
+    const body = frame.children[1];
+    const quip = body ? [...body.querySelectorAll('p')].find((p) => getComputedStyle(p).fontStyle === 'italic') : null;
+    const bodyButton = body ? body.querySelector('button') : null;
+    return {
+      headingPx: px(frame.querySelector('h3')),
+      bodyPx: px(quip || bodyButton),
+      bodyFrom: quip ? 'quip' : bodyButton ? bodyButton.textContent : null,
+      continuePx: px(frame.querySelector('button[data-press]')),
+    };
+  });
+
+// A click at the middle of the Settings button's place on the screen; true when a Settings sheet opened.
+async function clickSettingsSpot(page) {
+  const b = await page.evaluate(() => {
+    const r = document.getElementById('settings-button')?.getBoundingClientRect();
+    return r ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null;
+  });
+  if (b === null) return null;
+  await page.mouse.click(b.x, b.y);
+  await page.waitForTimeout(150);
+  return (await page.locator('dialog[data-sheet="settings"]').count()) > 0;
+}
+
+// Mid-game: open Settings, switch big type on, and everything grows by 1.3333 with the game left as it was; then the
+// next question card is on the text scale, and neither the card nor (on a phone) the handoff lets Settings open.
+async function midGame(ctx, preset) {
+  const code = plainFirst();
+  ctx.check(`${preset} mid-game: a deck whose first draw is a plain landing was found`, code !== null);
+  if (code === null) return;
+  const label = `${preset} mid-game`;
+  const phone = preset === 'phone';
+  const { page, context, errors } = await ctx.openPage(ctx, preset, { seed: code });
+  try {
+    const mm = mirror({ code, numP: 2 });
+    await startGame(page, { pilgrims: 2 });
+    await draw(page);
+    mm.draw();
+    await camRest(page);
+    const before = await readMid(page, PLAY.pilgrims);
+    const tOff = await unitPx(page, 't');
+
+    await page.locator('#settings-button').click();
+    const opened = await page.waitForSelector('dialog[data-sheet="settings"][open]', { timeout: 5000 }).then(() => true, () => false);
+    ctx.check(`${label}: the Settings button opens the Settings sheet`, opened);
+    if (!opened) return;
+    await settle(page);
+    const open = await readMid(page, PLAY.pilgrims);
+    ctx.check(`${label}: focus is on the sheet's first control, the switch`, open.focus !== null && open.focus.inSheet && open.focus.role === 'switch', JSON.stringify(open.focus));
+
+    await page.locator('dialog[data-sheet="settings"] button[role="switch"]').click();
+    await camRest(page);
+    const after = await readMid(page, PLAY.pilgrims);
+    const tOn = await unitPx(page, 't');
+    const checked = await page.locator('dialog[data-sheet="settings"] button[role="switch"]').getAttribute('aria-checked');
+    ctx.check(`${label}: the switch is on, data-large-text is on and the sheet is still open`, checked === 'true' && after.large === 'on' && after.sheetOpen, `aria-checked ${checked}, data-large-text ${after.large}, sheet open ${after.sheetOpen}`);
+    ctx.check(`${label}: the text unit grew by ${RATIO}`, near(tOn / tOff, RATIO, RATIO_TOLERANCE), `${tOff}px then ${tOn}px`);
+    ctx.check(`${label}: the turn message grew by ${RATIO}`, near(after.messagePx, before.messagePx * RATIO, FONT_TOLERANCE), `${before.messagePx}px then ${after.messagePx}px`);
+    ctx.check(
+      `${label}: ${phone ? 'the Journal row label in the bar' : 'the active standings name in the panel'} grew by ${RATIO}`,
+      near(after.barPx, before.barPx * RATIO, FONT_TOLERANCE),
+      `${before.barPx}px then ${after.barPx}px`,
+    );
+    ctx.check(`${label}: the sheet's own title grew by ${RATIO}`, near(after.sheetTitlePx, open.sheetTitlePx * RATIO, FONT_TOLERANCE), `${open.sheetTitlePx}px then ${after.sheetTitlePx}px`);
+    ctx.check(
+      `${label}: the board label "${before.labelText}" is ${RATIO} times higher`,
+      before.labelText === after.labelText && near(after.labelH, before.labelH * RATIO, 2),
+      `${r2(before.labelH)}px then ${r2(after.labelH)}px`,
+    );
+    note(`${preset}.mid`, { tOff: r2(tOff), tOn: r2(tOn), message: [before.messagePx, after.messagePx], bar: [before.barPx, after.barPx], title: [open.sheetTitlePx, after.sheetTitlePx], label: [r2(before.labelH), r2(after.labelH)] });
+
+    await page.keyboard.press('Escape');
+    const closed = await page.waitForSelector('dialog[data-sheet="settings"]', { state: 'detached', timeout: 5000 }).then(() => true, () => false);
+    const backOnButton = await page.waitForFunction(() => document.activeElement && document.activeElement.id === 'settings-button', null, { timeout: 2000 }).then(() => true, () => false);
+    ctx.check(`${label}: Escape closes the Settings sheet`, closed);
+    ctx.check(`${label}: focus is back on the Settings button`, backOnButton);
+
+    const vm = viewModel(mm.state);
+    const want = {
+      positions: vm.players.map((p) => p.position),
+      active: vm.cur,
+      message: phone ? vm.msg : (vm.passPrefix ? PLAY.passPrefix(vm.passPrefix.name) : '') + vm.msg,
+    };
+    const shown = (await readMid(page, PLAY.pilgrims)).shown;
+    ctx.check(
+      `${label}: positions, whose turn and the message equal the mirror after the switch`,
+      JSON.stringify(shown.positions) === JSON.stringify(want.positions) && shown.active === want.active && shown.message === want.message,
+      `page ${JSON.stringify({ positions: shown.positions, active: shown.active, message: shown.message })}, mirror ${JSON.stringify(want)}`,
+    );
+    ctx.check(`${label}: the drawn card is the one shown before the switch`, shown.card !== null && shown.card === before.shown.card, `before ${JSON.stringify(before.shown.card)}, after ${JSON.stringify(shown.card)}`);
+    ctx.check(`${label}: the screen is unchanged apart from size`, JSON.stringify(shown) === JSON.stringify(before.shown), `before ${JSON.stringify(before.shown)}, after ${JSON.stringify(shown)}`);
+
+    // Play on to the next question card.
+    await passTurn(page);
+    mm.pass();
+    for (let n = 0; n < 400 && mm.state.phase === 'play' && mm.state.ts !== 'question'; n++) {
+      if (mm.state.ts === 'draw') {
+        await draw(page);
+        mm.draw();
+      } else {
+        await passTurn(page);
+        mm.pass();
+      }
+    }
+    const reached = mm.state.ts === 'question' && (await page.waitForSelector('dialog[data-shell][open]', { timeout: 5000 }).then(() => true, () => false));
+    ctx.check(`${label}: play reached the next question card`, reached, `turn state ${mm.state.ts}, phase ${mm.state.phase}`);
+    if (!reached) return;
+    await settle(page);
+    const card = await readCardType(page);
+    ctx.check(`${label} card: the heading is 24 text units (${r2(24 * tOn)}px)`, card !== null && near(card.headingPx, 24 * tOn, FONT_TOLERANCE), JSON.stringify(card));
+    ctx.check(`${label} card: Body text in the card body is 18 text units (${r2(18 * tOn)}px)`, card !== null && near(card.bodyPx, 18 * tOn, FONT_TOLERANCE), JSON.stringify(card));
+    ctx.check(`${label} card: Continue is Body, 18 text units`, card !== null && near(card.continuePx, 18 * tOn, FONT_TOLERANCE), JSON.stringify(card));
+    note(`${preset}.card`, card);
+    const viaCard = await clickSettingsSpot(page);
+    ctx.check(`${label} card: a click at the Settings button's place opens no sheet while the card is open`, viaCard === false, `sheet opened ${viaCard}`);
+
+    if (phone) {
+      await page.locator('dialog[data-shell][open]').getByRole('button', { name: QUESTION_UI.continue }).click();
+      mm.cont();
+      const handoffOpen = await page.waitForSelector('dialog[data-handoff][open]', { timeout: 5000 }).then(() => true, () => false);
+      ctx.check(`${label}: the handoff opens after Continue`, handoffOpen);
+      const viaHandoff = await clickSettingsSpot(page);
+      ctx.check(`${label} handoff: a click at the Settings button's place opens no sheet while the handoff is open`, viaHandoff === false, `sheet opened ${viaHandoff}`);
+      await dismissHandoff(page);
+    } else {
+      await continueCard(page);
+      mm.cont();
+    }
+    ctx.check(`${label}: no page error`, errors.length === 0, errors.join(' | '));
+  } finally {
+    await context.close();
+  }
+}
+
+// With big type on, the phone's reserved action row must still hold the tallest drawn card. Every color card label,
+// flavor and next line (single and double) is put in turn into the drawn card on screen, the card is measured at its
+// own height, and the page text is put back. The 844 by 390 compact panel has the narrowest card.
+async function actionRow(ctx, preset, { judge }) {
+  const code = plainFirst();
+  if (code === null) return;
+  const label = `${preset} action row`;
+  const { page, context, errors } = await ctx.openPage(ctx, preset, { seed: code });
+  try {
+    await startGame(page, { pilgrims: 2, large: true });
+    const deckRow = await page.evaluate(() => document.querySelector('[data-action-row]').getBoundingClientRect().height);
+    await draw(page);
+    await settle(page);
+    const variants = Object.keys(FLAVORS).flatMap((color) =>
+      ['color', 'double'].map((type) => {
+        const c = { type, color };
+        return [cardLabel(c), FLAVORS[color], CARD.nextColor(c)];
+      }),
+    );
+    const m = await page.evaluate((texts) => {
+      const row = document.querySelector('[data-action-row]');
+      const card = row.firstElementChild.firstElementChild;
+      const spans = [...card.children].filter((el) => el.tagName === 'SPAN');
+      const reserved = parseFloat(getComputedStyle(row).minHeight);
+      const rowH = row.getBoundingClientRect().height;
+      if (spans.length !== 3) return { reserved, rowH, error: `drawn card has ${spans.length} text spans` };
+      const saved = spans.map((s) => [...s.childNodes]);
+      const align = card.style.alignSelf;
+      card.style.alignSelf = 'flex-start';
+      const parent = card.parentElement;
+      const parentAlign = parent.style.alignItems;
+      parent.style.alignItems = 'flex-start';
+      const heights = texts.map((t) => {
+        spans.forEach((s, i) => {
+          s.textContent = t[i];
+        });
+        return { text: t[1], h: card.getBoundingClientRect().height, width: card.getBoundingClientRect().width };
+      });
+      spans.forEach((s, i) => s.replaceChildren(...saved[i]));
+      card.style.alignSelf = align;
+      parent.style.alignItems = parentAlign;
+      return { reserved, rowH, heights };
+    }, variants);
+    const tallest = m.heights ? m.heights.reduce((a, b) => (b.h > a.h ? b : a)) : null;
+    note(`${preset}.actionRow`, { deckRow: r2(deckRow), reserved: r2(m.reserved), rowAfterDraw: r2(m.rowH), tallest: tallest && { h: r2(tallest.h), width: r2(tallest.width), flavor: tallest.text } });
+    ctx.check(`${label}: the drawn card's text spans were found`, m.heights !== undefined, m.error);
+    if (!tallest) return;
+    // Judged on the phone, where a taller row would shrink the board viewport under a camera glide. In compact density
+    // the board sits beside the panel and is not resized; the compact panel with big type is plan 06-17's overflow
+    // backstop, so here its numbers are only recorded (LARGE_NOTES).
+    if (judge) {
+      ctx.check(`${label}: the row keeps one height from the deck to the drawn card`, near(m.rowH, deckRow, 0.5), `deck ${deckRow}px, drawn card ${m.rowH}px`);
+      ctx.check(`${label}: the tallest drawn card (${r2(tallest.h)}px) fits the reserved ${r2(m.reserved)}px`, tallest.h <= m.reserved + 0.5, `"${tallest.text}" in a card ${r2(tallest.width)}px wide`);
+    }
+    ctx.check(`${label}: no page error`, errors.length === 0, errors.join(' | '));
+  } finally {
+    await context.close();
+  }
+}
+
+// The compact handoff (844 by 390) with big type on: it stays inside the window and its content scrolls inside the
+// surface button when taller than the screen, with the heading and the hint reachable.
+async function compactHandoff(ctx) {
+  const label = 'phoneWide handoff';
+  const code = plainFirst();
+  if (code === null) return;
+  const { page, context, errors } = await ctx.openPage(ctx, 'phoneWide', { seed: code });
+  try {
+    // The tallest handoff is one with a recap: Start (its handoff has none), a plain landing, then Pass to.
+    const mm = mirror({ code, numP: 2 });
+    await startGame(page, { pilgrims: 2, large: true });
+    await draw(page);
+    mm.draw();
+    await page.getByRole('button', { name: PLAY.passTo(viewModel(mm.state).next.name), exact: true }).click();
+    const open = await page.waitForSelector('dialog[data-handoff][open] [data-recap]', { timeout: 5000 }).then(() => true, () => false);
+    ctx.check(`${label}: the handoff opens with Large text on`, open);
+    if (!open) return;
+    await settle(page);
+    const m = await page.evaluate(() => {
+      const d = document.querySelector('dialog[data-handoff][open]');
+      const b = d.querySelector(':scope > button');
+      const box = (el) => {
+        const r = el.getBoundingClientRect();
+        return { top: r.top, bottom: r.bottom, height: r.height };
+      };
+      const hint = d.querySelector('[id$="-hint"]');
+      const out = { win: window.innerHeight, dialog: box(d), button: box(b), scrollHeight: b.scrollHeight, clientHeight: b.clientHeight, overflowY: getComputedStyle(b).overflowY };
+      b.scrollTop = b.scrollHeight;
+      out.hintAtEnd = box(hint);
+      out.scrollTop = b.scrollTop;
+      b.scrollTop = 0;
+      return out;
+    });
+    note('phoneWide.handoff', m);
+    ctx.check(`${label}: the handoff fills the window and no more`, near(m.dialog.top, 0, 0.5) && near(m.dialog.bottom, m.win, 0.5), JSON.stringify(m.dialog));
+    ctx.check(
+      `${label}: content taller than the window scrolls inside the surface button`,
+      m.scrollHeight <= m.clientHeight + 1 || /auto|scroll/.test(m.overflowY),
+      `content ${m.scrollHeight}px in ${m.clientHeight}px, overflow-y ${m.overflowY}`,
+    );
+    ctx.check(`${label}: the hint can be scrolled into the window`, m.hintAtEnd.top >= -0.5 && m.hintAtEnd.bottom <= m.win + 0.5, `hint ${r2(m.hintAtEnd.top)}..${r2(m.hintAtEnd.bottom)} of ${m.win} after scrolling ${m.scrollTop}px`);
+    await dismissHandoff(page);
+    ctx.check(`${label}: no page error`, errors.length === 0, errors.join(' | '));
+  } finally {
+    await context.close();
+  }
+}
+
 export default async function largeText(ctx) {
   await fromSetup(ctx, 'phone');
   await fromSetup(ctx, 'projector');
   await compactSetup(ctx);
+  await midGame(ctx, 'phone');
+  await midGame(ctx, 'projector');
+  await actionRow(ctx, 'phone', { judge: true });
+  await actionRow(ctx, 'phoneWide', { judge: false });
+  await compactHandoff(ctx);
   if (process.env.LARGE_NOTES) console.log(`LARGE_NOTES ${JSON.stringify(NOTES)}`);
 }
