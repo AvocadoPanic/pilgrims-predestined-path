@@ -15,7 +15,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 
 - [x] **Phase 1: Live on GitHub Pages** - The existing game builds, tests and deploys on every push to `main` (completed 2026-09-30)
 - [x] **Phase 2: Installable, With Safe Updates** - Install the game on Android, desktop Chromium or iPhone; new versions are offered between games, never mid-game (completed 2026-10-04)
-- [ ] **Phase 3: Honest Copy on a Tested Engine** - Same race, pinned by tests and replayable from a seed, with rules and jokes that no longer teach fatalism
+- [x] **Phase 3: Honest Copy on a Tested Engine** - Same race, pinned by tests and replayable from a seed, with rules and jokes that no longer teach fatalism (completed 2026-12-05)
 - [x] **Phase 4: Hard Questions on the Special Spaces** - The 18 named, trap, shortcut and landmark spaces each ask and answer a verified question (completed 2026-10-19)
 - [x] **Phase 5: A Question Every Third Draw** - New question spaces deal from a verified pool, with an optional quiz and a small bonus (completed 2026-12-05)
 - [ ] **Phase 6: Phone and Projector Play** - Readable on one phone passed around a table and on a screen across a room
@@ -134,7 +134,7 @@ Plans:
   4. The setup-screen epigraph is a quotation a player can find at its cited place in a named edition, replacing the line misattributed to Institutes III.21.5.
   5. No screen calls any player elect, reprobate or passed over; the end screen no longer says the others "were never going to arrive".
 
-**Plans:** 9/9 plans executed
+**Plans:** 9/9 plans complete
 
 Plans:
 **Wave 1**
@@ -403,7 +403,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7
 |-------|----------------|--------|-----------|
 | 1. Live on GitHub Pages | 5/5 | Complete    | 2026-09-30 |
 | 2. Installable, With Safe Updates | 7/7 | Complete    | 2026-10-04 |
-| 3. Honest Copy on a Tested Engine | 9/9 | In Progress|  |
+| 3. Honest Copy on a Tested Engine | 9/9 | Complete    | 2026-12-05 |
 | 4. Hard Questions on the Special Spaces | 15/15 | Complete    | 2026-10-19 |
 | 5. A Question Every Third Draw | 28/28 | Complete    | 2026-12-05 |
 | 6. Phone and Projector Play | 0/TBD | Not started | - |
