@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 06
 current_phase_name: Phone and Projector Play
 status: executing
-stopped_at: Completed 06-12-PLAN.md
-last_updated: "2026-12-06T17:57:41.959Z"
+stopped_at: Completed 06-13-PLAN.md
+last_updated: "2026-12-06T18:31:46.595Z"
 last_activity: 2026-12-06
-last_activity_desc: "Plan 06-12 completed: full-screen Pass to handoff on phones and compact windows (400ms tap guard, Escape ignored, never draws, focus to the deck) and the Pass to prefix on wide screens after a question card, from reducer events only"
-state_head: 37724165bdc139192765404451fc0b088f3fc151
+last_activity_desc: "Plan 06-13 completed: Large text switch on setup and in an in-game Settings sheet (gear button over the board); --t becomes 1.3333 --u at once, board zoom included, with no change to the game"
+state_head: f7b8e782d93ddcdcb37afd9b7e7c1858ab4eba2c
 progress:
   total_phases: 7
   completed_phases: 5
   total_plans: 93
-  completed_plans: 76
+  completed_plans: 77
   percent: 71
 ---
 
@@ -28,9 +28,9 @@ See: .planning/PROJECT.md (updated 2026-12-05)
 ## Current Position
 
 Phase: 06 (Phone and Projector Play) — EXECUTING
-Plan: 13 of 29
+Plan: 14 of 29
 Status: Ready to execute
-Last activity: 2026-12-06 — Plan 06-12 completed: full-screen Pass to handoff on phones and compact windows (400ms tap guard, Escape ignored, never draws, focus to the deck) and the Pass to prefix on wide screens after a question card, from reducer events only
+Last activity: 2026-12-06 — Plan 06-13 completed: Large text switch on setup and in an in-game Settings sheet (gear button over the board); --t becomes 1.3333 --u at once, board zoom included, with no change to the game
 
 Progress: [████████████████████] 64/64 plans ([███████░░░] 71%)
 
@@ -139,6 +139,7 @@ Progress: [████████████████████] 64/64 p
 | Phase 06 P10 | 19 min | 3 tasks | 5 files |
 | Phase 06 P11 | 15 min | 2 tasks | 5 files |
 | Phase 06 P12 | 20 min | 3 tasks | 11 files |
+| Phase 06 P13 | 32 min | 2 tasks | 7 files |
 
 ## Accumulated Context
 
@@ -287,6 +288,8 @@ Recent decisions affecting current work:
 - [Phase 06]: 06-12: the handoff is view state keyed by turnKey (count of deal and turn events) with dismissedKey in App; no reducer action or event
 - [Phase 06]: 06-12: the handoff opens in a layout effect and its 400ms tap guard starts there; Escape is cancelled and the dialog reopens on close while mounted
 - [Phase 06]: 06-12: wide full density marks every turn dismissed through an effect on layout and key, which gives both rotation rules
+- [Phase 06]: 06-13: Large text is App view state beside quiz (outside the reducer); the Settings button sits in a top-right holder over the board so 06-26 can add Sound beside it
+- [Phase 06]: 06-13: compact (844x390) action row with Large text needs 207px against 176px reserved; recorded in WINDOWS entry 8 for 06-17's overflow backstop
 
 ### Pending Todos
 
@@ -316,6 +319,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-06T17:57:37.000Z
-Stopped at: Completed 06-12-PLAN.md
+Last session: 2026-12-06T18:31:41.458Z
+Stopped at: Completed 06-13-PLAN.md
 Resume file: None
