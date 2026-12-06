@@ -1,6 +1,7 @@
 import { Fragment, useState, useEffect, useRef } from 'react';
 import { QUESTIONS, POOL, CITES, citeLabel } from './content/questions.js';
 import { SPACE_TEXT, QUESTION_UI, QUIZ_UI, WAYSIDE } from './content/copy.js';
+import { u } from './ui/tokens.js';
 
 /* The question card (Phase 4, D-01 to D-04). Self-contained: it takes its render model by props, owns its colors
    and sizes, and imports nothing from the game engine, so a later phase can swap the outer shell (dialog, scrim,
@@ -35,6 +36,15 @@ const OPTION_BUTTON = { ...SECONDARY_BUTTON, width: '100%', minHeight: '56px', p
 const LETTER_CHIP = { flex: '0 0 auto', width: '32px', height: '32px', boxSizing: 'border-box', borderRadius: '50%', border: '1px solid ' + MUTED, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: SIZE_LABEL, lineHeight: 1, fontWeight: 700, color: TEXT };
 const PASS_BUTTON = { ...SECONDARY_BUTTON, width: '100%', minHeight: '48px' };
 const SCRIM = { width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px', boxSizing: 'border-box', background: SCRIM_BG };
+
+/* Two shells for the same card (D-05, D-09). On a phone the card is a bottom sheet: the scrim puts it on the bottom
+   edge with no padding, it spans the width, and its height stops short of the top so a strip of the dimmed board
+   stays in sight. Elsewhere it is the centered overlay. */
+const SHEET_SCRIM = { ...SCRIM, alignItems: 'flex-end', padding: 0 };
+const SHEET_MAX_HEIGHT = 'min(85dvh, calc(100dvh - env(safe-area-inset-top) - ' + u(108) + '))';
+const SHEET_FRAME = { width: '100%', maxHeight: SHEET_MAX_HEIGHT, borderTop: CARD_BORDER, borderLeft: CARD_BORDER, borderRight: CARD_BORDER, borderBottom: 'none', borderRadius: u(12) + ' ' + u(12) + ' 0 0' };
+const OVERLAY_FRAME = { width: CARD_WIDTH, maxHeight: CARD_MAX_HEIGHT, border: CARD_BORDER, borderRadius: '12px' };
+const SHEET_FOOTER_BOTTOM = 'max(' + u(16) + ', env(safe-area-inset-bottom))';
 
 /* ═══════════════════ HELPERS ═══════════════════ */
 
@@ -118,7 +128,8 @@ function paragraphs(list) {
 // kind is 'fixed' (default) or 'pool'; a pool card swaps the space icon and name for the shared name (D-06). The quiz
 // props (quiz, order, pick, result, trapped, bonus, onAnswer, resultRef) matter only when quizActive() holds for the
 // record. bonus is the reducer's preview of the right-answer move; the view only chooses a note for it and computes nothing.
-export function QuestionView({ at, card, again, shortcut, revealed, deeperOpen, onReveal, onToggleDeeper, onContinue, answerRef, kind = 'fixed', quiz = false, order = null, pick = null, result = null, trapped = false, bonus = null, onAnswer = () => {}, resultRef, firstRef }) {
+export function QuestionView({ at, card, again, shortcut, revealed, deeperOpen, onReveal, onToggleDeeper, onContinue, answerRef, kind = 'fixed', quiz = false, order = null, pick = null, result = null, trapped = false, bonus = null, onAnswer = () => {}, resultRef, firstRef, layout = 'overlay' }) {
+  const sheet = layout === 'sheet';
   const pool = kind === 'pool';
   const sp = pool ? null : spaceText(at);
   const name = pool ? WAYSIDE.name : ((sp && sp.name) || '#' + at).replace(/\n/g, ' ');
@@ -210,7 +221,7 @@ export function QuestionView({ at, card, again, shortcut, revealed, deeperOpen, 
   );
 
   return (
-    <div data-question-space={at} data-question-kind={pool ? 'pool' : 'fixed'} data-card-state={state} data-quiz-result={answered ? result : undefined} data-bonus={bonusHook} style={{ width: CARD_WIDTH, maxHeight: CARD_MAX_HEIGHT, display: 'flex', flexDirection: 'column', background: SURFACE, border: CARD_BORDER, borderRadius: '12px', boxShadow: '0 8px 32px rgba(0,0,0,0.6)', position: 'relative', overflow: 'hidden', fontFamily: FONT, color: TEXT, boxSizing: 'border-box' }}>
+    <div data-question-space={at} data-question-kind={pool ? 'pool' : 'fixed'} data-card-state={state} data-quiz-result={answered ? result : undefined} data-bonus={bonusHook} style={{ ...(sheet ? SHEET_FRAME : OVERLAY_FRAME), display: 'flex', flexDirection: 'column', background: SURFACE, boxShadow: '0 8px 32px rgba(0,0,0,0.6)', position: 'relative', overflow: 'hidden', fontFamily: FONT, color: TEXT, boxSizing: 'border-box' }}>
       <div aria-hidden="true" style={{ position: 'absolute', inset: 0, opacity: 0.04, background: HATCH, pointerEvents: 'none' }} />
       <div style={{ position: 'relative', flex: '1 1 auto', minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain', padding: '24px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -278,7 +289,7 @@ export function QuestionView({ at, card, again, shortcut, revealed, deeperOpen, 
           </>
         ) : null}
       </div>
-      <div style={{ position: 'relative', flex: '0 0 auto', padding: '16px 24px', borderTop: DIVIDER, background: FOOTER_BG }}>
+      <div style={{ position: 'relative', flex: '0 0 auto', padding: '16px 24px', ...(sheet ? { paddingBottom: SHEET_FOOTER_BOTTOM } : {}), borderTop: DIVIDER, background: FOOTER_BG }}>
         {picking ? (
           <button type="button" onClick={() => onAnswer('pass')} style={PASS_BUTTON}>
             {QUIZ_UI.pass}
@@ -314,7 +325,10 @@ function CheckIcon() {
 // Owns the reveal and deeper-panel state (never the reducer's) and the native modal dialog. The caller keys it by
 // turn and space, so a new card always opens in its first state. The quiz pick and result live in the reducer's question
 // record (ANSWER), never here: the view reads them from props, so a re-render shows the same card.
-export default function QuestionCard({ question, onContinue, onNext, onAnswer = () => {} }) {
+// layout is 'sheet' on a phone and 'overlay' everywhere else. extra is rendered last inside the dialog, after the
+// scrim, so a control the caller owns stays reachable while the card is open.
+export default function QuestionCard({ question, onContinue, onNext, onAnswer = () => {}, layout = 'overlay', extra = null }) {
+  const shell = layout === 'sheet' ? 'sheet' : 'overlay';
   const [revealed, setRevealed] = useState(false);
   const [deeperOpen, setDeeperOpen] = useState(false);
   const dialogRef = useRef(null);
@@ -362,8 +376,8 @@ export default function QuestionCard({ question, onContinue, onNext, onAnswer = 
   };
 
   return (
-    <dialog ref={dialogRef} aria-labelledby={'q-title-' + question.at} data-question-space={question.at} data-question-kind={pool ? 'pool' : 'fixed'} data-card-state={state} data-quiz-result={quizOn && result !== null ? result : undefined} data-bonus={dialogBonus} onCancel={onCancel} onClose={onClose} style={DIALOG_RESET}>
-      <div style={SCRIM}>
+    <dialog ref={dialogRef} aria-labelledby={'q-title-' + question.at} data-question-space={question.at} data-question-kind={pool ? 'pool' : 'fixed'} data-card-state={state} data-quiz-result={quizOn && result !== null ? result : undefined} data-bonus={dialogBonus} data-shell={shell} onCancel={onCancel} onClose={onClose} style={DIALOG_RESET}>
+      <div style={shell === 'sheet' ? SHEET_SCRIM : SCRIM}>
         <QuestionView
           at={question.at}
           card={card}
@@ -385,8 +399,10 @@ export default function QuestionCard({ question, onContinue, onNext, onAnswer = 
           onAnswer={onAnswer}
           resultRef={resultRef}
           firstRef={firstRef}
+          layout={shell}
         />
       </div>
+      {extra}
     </dialog>
   );
 }

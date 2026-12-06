@@ -1,0 +1,165 @@
+// Question card shells (D-05, D-09, LAY-01, LAY-02). On a phone a question opens as a bottom sheet: it sits on the
+// bottom edge at full width, stops short of the top so a strip of the dimmed board stays in sight, and keeps
+// Continue in its footer on screen. Escape and taps on the dimmed strip do nothing, the board behind it cannot be
+// dragged, and one Continue closes the card and passes the turn.
+// The reducer runs beside the page (the mirror driver in e2e/seeds.mjs), so every check knows which pilgrim must be
+// active after Continue.
+import { startGame, draw, passTurn, continueCard, dismissHandoff, unitPx } from '../lib/harness.mjs';
+import { findScenario, mirror } from '../seeds.mjs';
+import { PLAY, QUESTION_UI } from '../../src/content/copy.js';
+import { viewModel } from '../../src/layout/viewModel.js';
+
+const EDGE = 0.5;
+// The phone preset's emulated top safe-area inset (e2e/lib/harness.mjs).
+const PHONE_TOP_INSET = 47;
+// The sheet's top edge may rise no higher than this share of the window.
+const TOP_SHARE = 0.15;
+
+// Two frames, so what is read afterwards belongs to the screen that was just rendered.
+const settle = (page) => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+const say = (b) => (b === null ? 'missing' : `left ${b.left.toFixed(1)} top ${b.top.toFixed(1)} right ${b.right.toFixed(1)} bottom ${b.bottom.toFixed(1)}`);
+
+// Plays the scenario's taps on the page and in the mirror, up to and including the draw that opens its card.
+async function playTo(page, game, mm) {
+  for (const s of game.steps) {
+    if (s.a === 'draw') {
+      await draw(page);
+      mm.draw();
+    } else if (s.a === 'pass') {
+      await passTurn(page);
+      mm.pass();
+    } else if (s.a === 'answer') {
+      await page.locator('dialog[open] [role="group"] button').nth(s.i).click();
+      mm.answer(s.i);
+    } else if (s.a === 'cont') {
+      await continueCard(page);
+      mm.cont();
+      await page.locator('dialog[data-shell]').waitFor({ state: 'detached', timeout: 5000 });
+    }
+    if (mm.state.ts === 'question') await page.locator('dialog[data-shell][open]').waitFor({ state: 'attached', timeout: 5000 });
+    else await page.locator('#draw-card, [data-action-row] button, aside button').first().waitFor({ state: 'attached', timeout: 5000 });
+  }
+  await settle(page);
+}
+
+// The open card as the page shows it: the dialog, its frame, the scrolling body, the footer and its buttons.
+const readCard = (page) =>
+  page.evaluate((pilgrims) => {
+    const box = (el) => {
+      if (!el) return null;
+      const r = el.getBoundingClientRect();
+      return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height };
+    };
+    const d = document.querySelector('dialog[data-shell]');
+    const frame = d ? d.querySelector('[data-card-state]') : null;
+    const body = frame ? frame.children[1] : null;
+    const footer = frame ? frame.lastElementChild : null;
+    const buttons = frame ? [...frame.querySelectorAll('button')] : [];
+    const stage = document.querySelector('[data-camera-target]')?.firstElementChild || null;
+    const root = document.querySelector('[data-screen]');
+    const active = document.activeElement;
+    return {
+      open: d ? d.open : false,
+      shell: d ? d.getAttribute('data-shell') : null,
+      state: d ? d.getAttribute('data-card-state') : null,
+      frame: box(frame),
+      body: box(body),
+      bodyScroll: body ? { top: body.scrollTop, height: body.scrollHeight, client: body.clientHeight } : null,
+      footer: box(footer),
+      buttons: buttons.map((b) => ({ text: b.textContent, box: box(b) })),
+      stageTransform: stage ? getComputedStyle(stage).transform : null,
+      win: { width: window.innerWidth, height: window.innerHeight },
+      pageScroll: document.scrollingElement ? document.scrollingElement.scrollTop : 0,
+      rootScroll: root ? root.scrollTop : null,
+      active: active ? { tag: active.tagName, text: active.textContent } : null,
+      activeInDialog: d && active ? d.contains(active) : false,
+      chips: [...document.querySelectorAll(`ul[aria-label="${pilgrims}"] > li[aria-label]`)].map((li) => li.getAttribute('aria-current')),
+    };
+  }, PLAY.pilgrims);
+
+const inWindow = (b, c) => b !== null && b.left >= -EDGE && b.top >= -EDGE && b.right <= c.win.width + EDGE && b.bottom <= c.win.height + EDGE;
+const button = (c, text) => c.buttons.find((b) => b.text === text) || null;
+
+// The sheet's place on a phone: bottom edge on the window's bottom edge, full width, top edge low enough.
+function checkSheet(ctx, label, c, unit, topInset) {
+  ctx.check(`${label}: the card is an open dialog in the sheet shell`, c.open === true && c.shell === 'sheet', `open ${c.open}, data-shell ${c.shell}`);
+  const f = c.frame;
+  ctx.check(`${label}: the sheet's bottom edge is the window's bottom edge (${c.win.height}px)`, f !== null && Math.abs(f.bottom - c.win.height) <= EDGE, say(f));
+  ctx.check(`${label}: the sheet spans the window's width (${c.win.width}px)`, f !== null && Math.abs(f.left) <= EDGE && Math.abs(f.width - c.win.width) <= EDGE, say(f));
+  const least = Math.max(c.win.height * TOP_SHARE, topInset + 108 * unit);
+  ctx.check(
+    `${label}: the sheet's top edge is at or below 15% of the window and the top inset plus 108u (${least.toFixed(1)}px)`,
+    f !== null && f.top >= c.win.height * TOP_SHARE - EDGE && f.top >= topInset + 108 * unit - EDGE,
+    say(f),
+  );
+}
+
+// On a phone: the first question of the game opens as a bottom sheet and behaves as a card that only Continue closes.
+async function phoneSheet(ctx, game) {
+  const label = 'phone sheet';
+  const { page, context, cdp, errors } = await ctx.openPage(ctx, 'phone', { seed: game.code });
+  try {
+    const mm = mirror({ code: game.code, numP: game.numP, quiz: game.quiz });
+    await startGame(page, { pilgrims: game.numP, quiz: game.quiz });
+    await playTo(page, game, mm);
+    if (mm.state.ts !== 'question') throw new Error(`expected a question, the turn state is ${mm.state.ts}`);
+    const unit = await unitPx(page, 'u');
+    let c = await readCard(page);
+    checkSheet(ctx, label, c, unit, PHONE_TOP_INSET);
+    const reveal = button(c, QUESTION_UI.showAnswer);
+    const cont = button(c, QUESTION_UI.continue);
+    ctx.check(`${label}: the reveal button is inside the window`, reveal !== null && inWindow(reveal.box, c), reveal ? say(reveal.box) : 'missing');
+    ctx.check(`${label}: Continue is inside the window`, cont !== null && inWindow(cont.box, c), cont ? say(cont.box) : 'missing');
+    ctx.check(`${label}: Continue sits in the footer`, cont !== null && c.footer !== null && cont.box.top >= c.footer.top - EDGE && cont.box.bottom <= c.footer.bottom + EDGE, `footer ${say(c.footer)}`);
+
+    // Escape, twice (a second Escape can close a dialog whose cancel was refused), leaves the card open.
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape');
+    await settle(page);
+    c = await readCard(page);
+    ctx.check(`${label}: Escape leaves the card open`, c.open === true && c.shell === 'sheet', `open ${c.open}`);
+
+    // A tap on the dimmed strip above the sheet leaves it open.
+    const stripY = Math.round(c.frame.top / 2);
+    const midX = Math.round(c.win.width / 2);
+    await page.touchscreen.tap(midX, stripY);
+    await settle(page);
+    c = await readCard(page);
+    ctx.check(`${label}: a tap on the dimmed strip leaves the card open`, c.open === true, `tapped at ${midX},${stripY}; open ${c.open}`);
+
+    // A touch drag on the strip does not reach the board behind it.
+    const before = c.stageTransform;
+    const y0 = Math.max(8, Math.round(c.frame.top * 0.2));
+    const stepY = Math.max(2, Math.floor((c.frame.top * 0.8 - y0) / 10));
+    const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y, id: 1 }] });
+    await touch('touchStart', midX, y0);
+    for (let i = 1; i <= 10; i++) await touch('touchMove', midX, y0 + i * stepY);
+    await touch('touchEnd');
+    await page.waitForTimeout(150);
+    await settle(page);
+    c = await readCard(page);
+    ctx.check(`${label}: a touch drag on the dimmed strip does not move the board`, before !== null && c.stageTransform === before, `before ${before}; after ${c.stageTransform}`);
+    ctx.check(`${label}: the card is still open after the drag`, c.open === true, `open ${c.open}`);
+
+    // One Continue closes the card and passes the turn.
+    await page.locator('dialog[open]').getByRole('button', { name: QUESTION_UI.continue }).click();
+    mm.cont();
+    await dismissHandoff(page);
+    await page.locator('dialog[data-shell]').waitFor({ state: 'detached', timeout: 5000 }).catch(() => {});
+    await settle(page);
+    c = await readCard(page);
+    const vm = viewModel(mm.state);
+    const current = c.chips.map((v, i) => (v === 'true' ? i : -1)).filter((i) => i >= 0);
+    ctx.check(`${label}: one Continue closes the card`, c.shell === null, `data-shell ${c.shell}`);
+    ctx.check(`${label}: the turn passed to ${vm.players[vm.cur].name}`, current.length === 1 && current[0] === vm.cur, `aria-current on chip(s) ${JSON.stringify(current)}, want ${vm.cur}`);
+    ctx.check(`${label}: no page error`, errors.length === 0, errors.join(' | '));
+  } finally {
+    await context.close();
+  }
+}
+
+export default async function card(ctx) {
+  const first = findScenario('firstQuestion');
+  if (!first) throw new Error('no firstQuestion scenario');
+  await phoneSheet(ctx, first);
+}

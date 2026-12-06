@@ -289,6 +289,67 @@ describe('the default shell', () => {
   });
 });
 
+describe('the sheet and overlay shells (D-05, D-09)', () => {
+  const shell = (props) => decoded(renderToString(<QuestionCard question={{ at: 103, again: false, to: null }} onContinue={NOOP} onNext={NOOP} {...props} />));
+  // The style attribute of the tag that starts at index i.
+  const styleAt = (html, i) => (html.slice(i, html.indexOf('>', i)).match(/style="([^"]*)"/) || [])[1] || '';
+  // In the dialog: the first div is the scrim, the second the card frame; the footer is the div around the last button.
+  const scrimStyle = (html) => styleAt(html, html.indexOf('<div'));
+  const cardFrame = (html) => styleAt(html, html.indexOf('<div', html.indexOf('<div') + 1));
+  const footer = (html) => styleAt(html, html.lastIndexOf('<div', html.lastIndexOf('<button')));
+
+  it('the default shell is the overlay', () => {
+    const html = shell({});
+    expect(html).toMatch(/<dialog[^>]*data-shell="overlay"/);
+    expect(scrimStyle(html)).toContain('align-items:center');
+    expect(cardFrame(html)).not.toContain('min(85dvh');
+    expect(footer(html)).not.toContain('safe-area-inset-bottom');
+  });
+
+  it('any layout other than sheet is the overlay', () => {
+    expect(shell({ layout: 'wide-full' })).toMatch(/<dialog[^>]*data-shell="overlay"/);
+    expect(shell({ layout: undefined })).toMatch(/<dialog[^>]*data-shell="overlay"/);
+  });
+
+  it('layout sheet: the dialog says so, the scrim holds the card on the bottom edge, the frame spans the width under the height limit', () => {
+    const html = shell({ layout: 'sheet' });
+    expect(html).toMatch(/<dialog[^>]*data-shell="sheet"/);
+    const scrim = scrimStyle(html);
+    expect(scrim).toContain('align-items:flex-end');
+    expect(scrim).toContain('padding:0');
+    const f = cardFrame(html);
+    expect(f).toContain('width:100%');
+    expect(f).toContain('max-height:min(85dvh, calc(100dvh - env(safe-area-inset-top) - calc(108 * var(--u))))');
+    expect(f).toContain('border-bottom:none');
+    expect(f).toContain('border-radius:calc(12 * var(--u)) calc(12 * var(--u)) 0 0');
+    expect(footer(html)).toContain('padding-bottom:max(calc(16 * var(--u)), env(safe-area-inset-bottom))');
+  });
+
+  it('the view alone takes the same layout prop and defaults to the overlay', () => {
+    const sheet = decoded(view({ layout: 'sheet' }));
+    const overlay = decoded(view());
+    expect(sheet.slice(0, sheet.indexOf('>'))).toContain('width:100%');
+    expect(overlay.slice(0, overlay.indexOf('>'))).not.toContain('width:100%');
+    expect(overlay.slice(0, overlay.indexOf('>'))).not.toContain('85dvh');
+  });
+
+  it('renders the extra element last inside the dialog, after the scrim', () => {
+    const html = shell({ layout: 'sheet', extra: <button type="button" data-extra="yes">x</button> });
+    const end = html.indexOf('</dialog>');
+    const extra = html.indexOf('data-extra="yes"');
+    expect(extra).toBeGreaterThan(html.lastIndexOf('</div>', end));
+    expect(extra).toBeLessThan(end);
+    expect(shell({})).not.toContain('data-extra');
+  });
+
+  it('keeps the same states, copy and hooks in both shells', () => {
+    const strip = (html) => html.replace(/ style="[^"]*"/g, '').replace(/ data-shell="[^"]*"/g, '');
+    [{}, { revealed: true }, { revealed: true, deeperOpen: true }, { again: true }].forEach((over) => {
+      expect(strip(decoded(view({ ...over, layout: 'sheet' })))).toBe(strip(decoded(view(over))));
+    });
+  });
+});
+
 describe('Continue is one tap (QST-09)', () => {
   afterEach(() => {
     vi.useRealTimers();
