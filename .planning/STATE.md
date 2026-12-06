@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 06
 current_phase_name: Phone and Projector Play
 status: executing
-stopped_at: Completed 06-07-PLAN.md
-last_updated: "2026-12-06T16:02:46.251Z"
+stopped_at: Completed 06-08-PLAN.md
+last_updated: "2026-12-06T16:20:05.190Z"
 last_activity: 2026-12-06
-last_activity_desc: Plan 06-06 completed after the user's option A decision
-state_head: e7339a3ab62a1e034bbb1b51645326e4ddc4ae34
+last_activity_desc: Plan 06-08 completed: wide screen pinned by render tests, legibility measured at laptop and projector
+state_head: 2deae5560685dd97bef6cf4bfb05824283bfd5f9
 progress:
   total_phases: 7
   completed_phases: 5
   total_plans: 93
-  completed_plans: 71
+  completed_plans: 72
   percent: 71
 ---
 
@@ -28,9 +28,9 @@ See: .planning/PROJECT.md (updated 2026-12-05)
 ## Current Position
 
 Phase: 06 (Phone and Projector Play) — EXECUTING
-Plan: 8 of 29
+Plan: 9 of 29
 Status: Ready to execute
-Last activity: 2026-12-06 — Plan 06-06 completed after the user's option A decision
+Last activity: 2026-12-06 — Plan 06-08 completed: wide screen pinned by render tests, legibility measured at laptop and projector
 
 Progress: [████████████████████] 64/64 plans ([███████░░░] 71%)
 
@@ -134,6 +134,7 @@ Progress: [████████████████████] 64/64 p
 | Phase 06 P06 | 33 min (halted) | 2 tasks | 7 files |
 | Phase 06 P06 | 57 min (continuation: option A gate, Task 3) | 3 tasks | 7 files |
 | Phase 06 P07 | 22min | 2 tasks | 12 files |
+| Phase 06 P08 | 16 min | 1 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -267,6 +268,7 @@ Recent decisions affecting current work:
 - [Phase 06]: 06-07: the phone stack (until 06-09) gives the side panel a fixed 55% of the height, not up to 55%, because a growing panel resized the board viewport and cut the camera glide to 0ms
 - [Phase 06]: 06-07: the Phase 4 and 5 sign-off sheets keep the retired Next Pilgrim label as a local constant in scripts/signoff.mjs, so signoff --check stays byte-identical after PLAY.next was removed
 - [Phase 06]: 06-07: JOURNAL_COLOR_MAP maps the eight recorded journal colors one to one onto TEXT_MUTED, the four pilgrim tints, SETBACK, ACCENT and STUCK, checked by validateColorMap and a key-set test
+- [Phase 06]: 06-08: render pins exempt only the standings trap dot (U+25CF in a CHX color) from the TEXT_COLORS rule; the panel fold means inside the panel box with scrollTop 0
 
 ### Pending Todos
 
@@ -296,6 +298,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-06T16:02:41.438Z
-Stopped at: Completed 06-07-PLAN.md
+Last session: 2026-12-06T16:20:00.061Z
+Stopped at: Completed 06-08-PLAN.md
 Resume file: None
