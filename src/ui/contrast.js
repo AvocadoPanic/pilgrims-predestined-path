@@ -42,11 +42,13 @@ function opaque(c, what) {
   return v;
 }
 
-/* An alpha foreground over an opaque backdrop -> the opaque color a viewer sees. Channels are not rounded. */
+/* An alpha foreground over an opaque backdrop -> the opaque color a viewer sees: fg * a + bg * (1 - a) per channel,
+   rounded to the 8-bit pixel a screen paints. The UI-SPEC contrast table was computed from those pixels (gold at
+   0.2 over SURFACE_HIGH is #48311f, 5.41 against gold), so rounding here is what reproduces its figures. */
 export function flatten(fg, bg) {
   const f = toColor(fg);
   const k = opaque(bg, 'backdrop');
-  const mix = (x, y) => x * f.a + y * (1 - f.a);
+  const mix = (x, y) => Math.round(x * f.a + y * (1 - f.a));
   return { r: mix(f.r, k.r), g: mix(f.g, k.g), b: mix(f.b, k.b), a: 1 };
 }
 
