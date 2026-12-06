@@ -52,10 +52,11 @@ export default function App(){
   useEffect(()=>{const h=consumeStartHandoff();if(h){const a=handoffStart(h,replaySeed);setNumP(a.numP);if(h.seed)setReplaySeed(h.seed);if(a.quiz)setQuiz(true);if(a.large)setLarge(true);begin(a.numP,a.code,a.quiz);}},[]);
   const onStart=()=>startFlow.start({waiting:updateWaiting,getNumP:()=>numP,getSeed:()=>replaySeed,getQuiz:()=>quiz,getLarge:()=>large,begin});
 
-  /* A Draw tap also brings a dragged board view back to the active pilgrim (snapKey below). */
+  /* A Draw tap also brings a dragged board view back to the active pilgrim (snapKey below), and gives the wake lock
+     another try, for engines that want a tap before they grant it (not awaited, never throws). */
   const[snap,setSnap]=useState(0);
   const[dismissedKey,setDismissedKey]=useState(0);
-  const draw=useCallback(()=>{setSnap(v=>v+1);dispatch({type:"DRAW"});},[]);
+  const draw=useCallback(()=>{wake.ensure();setSnap(v=>v+1);dispatch({type:"DRAW"});},[]);
   const next=()=>dispatch({type:"NEXT"});
   const settle=()=>dispatch({type:"CONTINUE"});
   const answer=(pick)=>dispatch({type:"ANSWER",pick});
@@ -67,7 +68,7 @@ export default function App(){
      brings the camera back to the pilgrim whose turn it is. */
   const key=game.turnKey;
   const handoff=handoffFor({layout,phase,key,dismissedKey,player:game.players[cur],recap:game.recap});
-  const dismissHandoff=()=>{setDismissedKey(key);setSnap(v=>v+1);};
+  const dismissHandoff=()=>{wake.ensure();setDismissedKey(key);setSnap(v=>v+1);};
   /* Wide at full density has no handoff, so every turn there counts as dismissed: a handoff showing when the window
      becomes wide goes away with the deck ready, and a window that turns back mid-turn shows none until the next turn. */
   useEffect(()=>{if(layout==="wide-full")setDismissedKey(key);},[layout,key]);
