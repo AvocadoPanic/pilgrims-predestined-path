@@ -1,7 +1,7 @@
 import { Fragment } from "react";
 import { PLAY, END } from "../content/copy.js";
 import { encodeSeed } from "../game/seedCode.js";
-import { CHX, SIZE, t, u, SURFACE, SURFACE_HIGH, HATCH, EDGE_LIGHT, GLOW_GOLD, GOLD_FILL, CTA_INK, MESSAGE, TEXT, TEXT_MUTED, ACCENT, VISUALLY_HIDDEN, journalStyle } from "../ui/tokens.js";
+import { CHX, SIZE, t, u, RADIUS, SURFACE, SURFACE_LOW, SURFACE_HIGH, HATCH, DIVIDER, EDGE_LIGHT, ELEV_1, GLOW_GOLD, GOLD_FILL, CTA_INK, MESSAGE, TEXT, TEXT_MUTED, ACCENT, VISUALLY_HIDDEN, journalStyle } from "../ui/tokens.js";
 import { rootProps } from "./shell.js";
 import { VIEW_SPACES } from "./viewModel.js";
 import BoardViewport from "./BoardViewport.jsx";
@@ -31,34 +31,126 @@ function RecapLine({entry}){
    data-press marks it for the press motion. */
 const PRIMARY={width:"100%",boxSizing:"border-box",padding:`${u(8)} ${u(16)}`,borderRadius:u(8),background:GOLD_FILL,border:"none",boxShadow:`${GLOW_GOLD}, ${EDGE_LIGHT}`,cursor:"pointer",fontFamily:"inherit",fontSize:SIZE.body,fontWeight:700,lineHeight:1.2,color:CTA_INK,whiteSpace:"normal",overflowWrap:"break-word"};
 
+/* The one turn message (the harness finds it by its color). On the end screen it stays for screen readers only. */
+const messageStyle=(game,margin)=>({color:MESSAGE,fontSize:SIZE.body,fontStyle:"italic",lineHeight:1.5,minHeight:t(54),margin,...(game.phase==="end"?VISUALLY_HIDDEN:{})});
+
+/* The end block: it takes the place of the action area (and on a phone of the message row too). */
+function endBlock(game,actions){
+  return(
+    <div style={{textAlign:"center",display:"flex",flexDirection:"column",alignItems:"center",gap:u(8)}}>
+      <div aria-hidden="true" style={{fontSize:SIZE.display,fontWeight:400,lineHeight:1,color:ACCENT}}>✦</div>
+      <p style={{color:ACCENT,fontSize:SIZE.heading,fontWeight:700,lineHeight:1.2,margin:0}}>{END.title}</p>
+      <p style={{color:TEXT,fontSize:SIZE.body,lineHeight:1.5,margin:0}}>{END.winner(game.winner.name)}</p>
+      <p style={{color:TEXT_MUTED,fontSize:SIZE.body,lineHeight:1.5,margin:0}}>{END.lines.map((l,i)=><Fragment key={i}>{i>0&&<br/>}{l}</Fragment>)}</p>
+      <button data-press="" onClick={actions.onPlayAgain} style={{...PRIMARY,minHeight:u(48),marginTop:u(8)}}>{END.playAgain}</button>
+      <p style={{color:TEXT_MUTED,fontSize:SIZE.label,lineHeight:1.4,margin:0}}>{END.deck(encodeSeed(game.seed))}</p>
+    </div>
+  );
+}
+
+/* The board viewport: a zoomed view that follows the active pilgrim, full bleed. */
+function board(game,ui,style){
+  const active=game.players[game.cur];
+  return(
+    <BoardViewport target={BOARD_POINTS[active.position]} targetIndex={active.position} snapKey={ui.snapKey} label={PLAY.boardLabel} style={style}>
+      <SVGBoard spaces={VIEW_SPACES} players={game.players} cur={game.cur} pts={BOARD_POINTS}/>
+    </BoardViewport>
+  );
+}
+
+/* The question card, a bottom sheet on a phone and a centered overlay on a wide screen. */
+function question(game,actions,phone){
+  return game.question&&<QuestionCard key={"q"+game.question.qn} question={game.question} onContinue={actions.onContinue} onNext={actions.onNext} onAnswer={actions.onAnswer} layout={phone?"sheet":"overlay"}/>;
+}
+
+/* ═══════════════════ PHONE PARTS ═══════════════════ */
+/* The pilgrim chips (UI-SPEC "Layout: Phone"): one per pilgrim in turn order, each the keyed row shape of a
+   standings row (token disc, position, trap dot) without the name and the trapped line, which the chip's
+   accessible name carries instead. They wrap to a second row when they do not fit. */
+function chips(game){
+  return(
+    <ul aria-label={PLAY.pilgrims} style={{listStyle:"none",margin:0,padding:`${u(4)} 0`,display:"flex",flexWrap:"wrap",justifyContent:"center",alignItems:"center",gap:u(4)}}>
+      {game.players.map(p=>{
+        const on=p.id===game.cur;
+        return(
+          <li key={p.id} aria-label={PLAY.chipName(p.name,p.position,p.trap)} aria-current={on?"true":undefined} style={{boxSizing:"border-box",padding:u(4),borderRadius:RADIUS.full,border:`1px solid ${on?"transparent":DIVIDER}`,background:on?SURFACE_HIGH:"transparent",boxShadow:on?`0 0 0 2px ${ACCENT}, ${ELEV_1}`:"none"}}>
+            <div key={p.id} style={{display:"flex",alignItems:"center",gap:u(4)}}>
+              <TokenDisc n={p.id+1} fill={p.color} ink={p.ink}/>
+              <span style={{fontSize:SIZE.label,fontWeight:700,color:on?TEXT:TEXT_MUTED,lineHeight:1.4,paddingRight:u(4)}}>{`#${p.position}`}</span>
+              {p.trap&&<span style={{fontSize:SIZE.label,lineHeight:1.4,color:CHX[p.trap],paddingRight:u(4)}}>●</span>}
+            </div>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/* The phone action row is reserved at the height of its tallest state, a drawn color card whose flavor line wraps
+   to two lines: 4px of border, 68u of padding, swatch and gaps, and 78t of text at line height 1.3 (one Body line,
+   three Label lines). The deck, the drawn card and the turn button then share one height, so the bar keeps its
+   size through a turn and the board viewport never resizes under a camera glide (a resize cuts the glide short). */
+const ACTION_ROW_H=`max(${u(96)}, calc(${u(68)} + ${t(78)} + 4px))`;
+
+/* The action row: the deck while a draw is due; after a draw with no question the drawn card and the turn button
+   side by side, both stretched to the row height; the drawn card alone while a question is open. */
+function actionRow(game,actions){
+  const active=game.players[game.cur];
+  return(
+    <div data-action-row="" style={{display:"flex",gap:u(8),minHeight:ACTION_ROW_H,lineHeight:1.3}}>
+      <div style={{flex:"1 1 0",minWidth:0,display:"flex"}}>
+        <CardView card={game.card} drawn={!!game.card} onDraw={actions.onDraw} stuckColor={active.trap}/>
+      </div>
+      {game.ts==="next"&&<button data-press="" onClick={actions.onNext} style={{...PRIMARY,width:"auto",flex:"0 0 40%",minWidth:u(112),minHeight:u(48)}}>{PLAY.passTo(game.next.name)}</button>}
+    </div>
+  );
+}
+
+/* Phone (UI-SPEC "Layout: Phone", D-01): a slim strip of pilgrim chips at the top, the board viewport filling the
+   middle, and a fixed bottom bar holding everything a turn needs, so a whole turn takes no scrolling. The strip
+   adds the top safe area above its chips; the bar pads its bottom edge with the bottom safe area. */
+function phoneScreen({game,ui,actions}){
+  const root=rootProps(game.phase,ui);
+  return(
+    <div key="game" {...root} style={{...root.style,display:"flex",flexDirection:"column"}}>
+      <h1 style={VISUALLY_HIDDEN}>{PLAY.header}</h1>
+      <div data-strip="" style={{flex:"0 0 auto",boxSizing:"content-box",minHeight:u(48),paddingTop:"env(safe-area-inset-top)",paddingLeft:u(8),paddingRight:u(8),background:SURFACE_LOW,boxShadow:EDGE_LIGHT,borderBottom:`1px solid ${DIVIDER}`,display:"flex",alignItems:"center",justifyContent:"center"}}>
+        {chips(game)}
+      </div>
+      {board(game,ui,{flex:"1 1 auto",minHeight:0})}
+      <div data-bar="" style={{flex:"0 0 auto",position:"relative",boxSizing:"border-box",background:SURFACE_LOW,borderTop:"1px solid rgba(218,165,32,0.25)",boxShadow:`0 ${u(-4)} ${u(16)} rgba(0,0,0,0.5), ${EDGE_LIGHT}`,padding:u(8),paddingBottom:`max(${u(8)}, env(safe-area-inset-bottom))`,display:"flex",flexDirection:"column",gap:u(8),overflowWrap:"break-word"}}>
+        <p aria-live="polite" style={messageStyle(game,0)}>{game.msg}</p>
+        {game.phase==="play"&&actionRow(game,actions)}
+        {game.phase==="end"&&game.winner&&endBlock(game,actions)}
+      </div>
+      {question(game,actions,true)}
+    </div>
+  );
+}
+
 /* ═══════════════════ PLAY AND END SCREEN ═══════════════════ */
 /* A plain function that App calls and returns, like setupScreen: the hook harness and the recorded games read
    every element it builds straight from App's element tree, so the turn message, the standings rows, the journal
    and the turn button must be built here and never inside a child component's own render.
    game is viewModel(g). ui is { layout, large, snapKey }. actions is { onDraw, onNext, onContinue, onAnswer,
    onPlayAgain }; onDraw is a function only while a draw is due. refs is { journal }.
+   The harness has no matchMedia, so it always sees the wide layout at full density; the phone tree is built by
+   phoneScreen above and is checked by its render tests and the phone e2e group.
    Wide (UI-SPEC "Layout: Wide"): the board viewport on the left, the side panel on the right, and nothing but the
-   panel and the journal ever scrolls. A phone, until its own layout arrives, stacks the same two regions with the
-   panel at 55% of the height. Its height is fixed, not "up to", so a new journal line or the recap line never
-   resizes the board viewport, which would cut the camera's glide short. */
+   panel and the journal ever scrolls. */
 export function playScreen({game,ui,actions,refs}){
-  const phone=ui.layout==="phone";
+  if(ui.layout==="phone")return phoneScreen({game,ui,actions});
   const root=rootProps(game.phase,ui);
-  const active=game.players[game.cur];
   const panel={
     position:"relative",isolation:"isolate",boxSizing:"border-box",background:SURFACE,boxShadow:EDGE_LIGHT,padding:u(16),
     display:"flex",flexDirection:"column",overflowY:"auto",overflowWrap:"break-word",
-    ...(phone
-      ?{flex:"0 0 55%",width:"100%",height:"55%",borderTop:"1px solid rgba(218,165,32,0.25)"}
-      :{flex:"0 0 auto",width:`min(${u(340)}, 40vw)`,height:"100%",borderLeft:"1px solid rgba(218,165,32,0.25)"}),
+    flex:"0 0 auto",width:`min(${u(340)}, 40vw)`,height:"100%",borderLeft:"1px solid rgba(218,165,32,0.25)",
   };
+  const active=game.players[game.cur];
   return(
-    <div key="game" {...root} style={{...root.style,display:"flex",flexDirection:phone?"column":"row",...(phone?{}:{paddingLeft:"env(safe-area-inset-left)",paddingRight:"env(safe-area-inset-right)"})}}>
+    <div key="game" {...root} style={{...root.style,display:"flex",flexDirection:"row",paddingLeft:"env(safe-area-inset-left)",paddingRight:"env(safe-area-inset-right)"}}>
       <h1 style={VISUALLY_HIDDEN}>{PLAY.header}</h1>
-      {/* Board: a zoomed view that follows the active pilgrim, full bleed. */}
-      <BoardViewport target={BOARD_POINTS[active.position]} targetIndex={active.position} snapKey={ui.snapKey} label={PLAY.boardLabel} style={phone?{flex:"1 1 auto",minHeight:0}:{flex:"1 1 auto",minWidth:0,height:"100%"}}>
-        <SVGBoard spaces={VIEW_SPACES} players={game.players} cur={game.cur} pts={BOARD_POINTS}/>
-      </BoardViewport>
+      {board(game,ui,{flex:"1 1 auto",minWidth:0,height:"100%"})}
 
       <aside style={panel}>
         <div aria-hidden="true" style={{position:"absolute",inset:0,zIndex:-1,opacity:0.04,background:HATCH,pointerEvents:"none"}}/>
@@ -81,8 +173,7 @@ export function playScreen({game,ui,actions,refs}){
           })}
         </ul>
 
-        {/* The one turn message (the harness finds it by its color). On the end screen it stays for screen readers only. */}
-        <p aria-live="polite" style={{color:MESSAGE,fontSize:SIZE.body,fontStyle:"italic",lineHeight:1.5,minHeight:t(54),margin:`${u(16)} 0 ${u(8)}`,...(game.phase==="end"?VISUALLY_HIDDEN:{})}}>{game.msg}</p>
+        <p aria-live="polite" style={messageStyle(game,`${u(16)} 0 ${u(8)}`)}>{game.msg}</p>
 
         {game.phase==="play"&&(
           <div style={{minHeight:u(160),display:"flex",flexDirection:"column",gap:u(8)}}>
@@ -93,16 +184,7 @@ export function playScreen({game,ui,actions,refs}){
         {game.phase==="play"&&game.recap&&<RecapLine entry={game.recap}/>}
 
         {/* The end block takes the place of the action area and the recap line; standings and journal stay. */}
-        {game.phase==="end"&&game.winner&&(
-          <div style={{textAlign:"center",display:"flex",flexDirection:"column",alignItems:"center",gap:u(8)}}>
-            <div aria-hidden="true" style={{fontSize:SIZE.display,fontWeight:400,lineHeight:1,color:ACCENT}}>✦</div>
-            <p style={{color:ACCENT,fontSize:SIZE.heading,fontWeight:700,lineHeight:1.2,margin:0}}>{END.title}</p>
-            <p style={{color:TEXT,fontSize:SIZE.body,lineHeight:1.5,margin:0}}>{END.winner(game.winner.name)}</p>
-            <p style={{color:TEXT_MUTED,fontSize:SIZE.body,lineHeight:1.5,margin:0}}>{END.lines.map((l,i)=><Fragment key={i}>{i>0&&<br/>}{l}</Fragment>)}</p>
-            <button data-press="" onClick={actions.onPlayAgain} style={{...PRIMARY,minHeight:u(48),marginTop:u(8)}}>{END.playAgain}</button>
-            <p style={{color:TEXT_MUTED,fontSize:SIZE.label,lineHeight:1.4,margin:0}}>{END.deck(encodeSeed(game.seed))}</p>
-          </div>
-        )}
+        {game.phase==="end"&&game.winner&&endBlock(game,actions)}
 
         {/* The journal: the first and only element here with a ref (the harness finds it so), pinned to its newest line. */}
         <div ref={refs.journal} data-journal="" style={{flex:"1 1 auto",minHeight:u(96),overflowY:"auto",marginTop:u(16)}}>
@@ -113,7 +195,7 @@ export function playScreen({game,ui,actions,refs}){
         </div>
       </aside>
 
-      {game.question&&<QuestionCard key={"q"+game.question.qn} question={game.question} onContinue={actions.onContinue} onNext={actions.onNext} onAnswer={actions.onAnswer} layout={phone?"sheet":"overlay"}/>}
+      {question(game,actions,false)}
     </div>
   );
 }

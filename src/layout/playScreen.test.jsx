@@ -32,12 +32,12 @@ function find(numP, wanted, { seeds = 400, maxTaps = 2000 } = {}) {
 const NOOP = () => {};
 let rendered = 0;
 // The play or end screen for reducer state g, with the actions App passes (onDraw only while a draw is due).
-function render(g) {
+function render(g, layout = 'wide-full') {
   rendered += 1;
   const game = viewModel(g);
   const element = playScreen({
     game,
-    ui: { layout: 'wide-full', large: false, snapKey: `0:${g.cur}` },
+    ui: { layout, large: false, snapKey: `0:${g.cur}` },
     actions: { onDraw: g.ts === 'draw' ? NOOP : undefined, onNext: NOOP, onContinue: NOOP, onAnswer: NOOP, onPlayAgain: NOOP },
     refs: { journal: { current: null } },
   });
@@ -180,6 +180,84 @@ describe('the end screen', () => {
     expect(rows(text)).toHaveLength(2);
     expect(text).toContain(`>${PLAY.logTitle}<`);
     expect(text.indexOf(`>${END.title}<`)).toBeLessThan(text.indexOf(`>${PLAY.logTitle}<`));
+  });
+});
+
+// ─── The phone arrangement (LAY-01, D-01): chip strip, board viewport, bottom bar ───
+
+const withQuestion = find(2, (s) => s.ts === 'question');
+// The HTML without the question card's dialog, whose type moves onto the scale in its own plan.
+const withoutDialog = (html) => html.replace(/<dialog[\s\S]*?<\/dialog>/g, '');
+// The chip list items, in document order.
+const chipItems = (html) => [...decoded(html).matchAll(/<li aria-label="([^"]*)"[\s\S]*?<\/li>/g)].map((m) => ({ label: m[1], html: m[0] }));
+
+describe('the phone play screen', () => {
+  it('reads chip strip, board viewport, turn message, then the action row in the HTML', () => {
+    for (const g of [fresh2, afterDraw, fresh3, four, withQuestion]) {
+      const html = decoded(render(g, 'phone').html);
+      expect(html).toContain('data-layout="phone"');
+      const at = [html.indexOf('data-strip'), html.indexOf(`aria-label="${PLAY.pilgrims}"`), html.indexOf('data-camera-target'), html.indexOf(`color:${MESSAGE}`), html.indexOf('data-action-row')];
+      at.forEach((i) => expect(i).toBeGreaterThan(-1));
+      expect(at).toEqual([...at].sort((a, b) => a - b));
+      expect(count(html, `color:${MESSAGE}`)).toBe(1);
+      expect(html.indexOf('data-bar')).toBeGreaterThan(html.indexOf('data-camera-target'));
+    }
+  });
+
+  it('shows the deck alone while a draw is due', () => {
+    for (const g of [fresh2, four]) {
+      const text = decoded(render(g, 'phone').html);
+      expect(g.ts).toBe('draw');
+      expect(count(text, 'id="draw-card"')).toBe(1);
+      expect(text).not.toContain(PLAY.passTo(''));
+    }
+  });
+
+  it('after a plain landing shows the drawn card and the Pass-to label with the next pilgrim', () => {
+    const { html, game } = render(afterDraw, 'phone');
+    const text = decoded(html);
+    expect(afterDraw.ts).toBe('next');
+    expect(text).not.toContain('id="draw-card"');
+    expect(count(text, `>${PLAY.passTo(game.next.name)}</button>`)).toBe(1);
+    const row = text.slice(text.indexOf('data-action-row'));
+    expect(row.indexOf(`>${PLAY.passTo(game.next.name)}</button>`)).toBeGreaterThan(-1);
+  });
+
+  it('while a question card is open shows the drawn card alone, with no Pass-to label', () => {
+    const text = decoded(render(withQuestion, 'phone').html);
+    expect(withQuestion.ts).toBe('question');
+    expect(text).not.toContain('id="draw-card"');
+    expect(text).not.toContain(PLAY.passTo(''));
+    expect(text).toContain('data-question-space');
+  });
+
+  it('gives each chip the accessible name from PLAY.chipName, and only the active chip aria-current', () => {
+    for (const g of [fresh2, afterDraw, fresh3, four, trapped]) {
+      const { html, game } = render(g, 'phone');
+      const items = chipItems(html);
+      expect(items).toHaveLength(game.players.length);
+      items.forEach((c, i) => {
+        const p = game.players[i];
+        expect(c.label).toBe(PLAY.chipName(p.name, p.position, p.trap));
+        expect(c.html).toContain(`>#${p.position}<`);
+        expect(c.html.includes('aria-current="true"')).toBe(i === g.cur);
+        expect(c.html).not.toContain(`>${p.name}<`);
+      });
+    }
+    const trappedChip = chipItems(render(trapped, 'phone').html)[trapped.events.findLast((e) => e.type === 'trap').player];
+    expect(trappedChip.label).toContain('trapped, needs orange');
+    expect(trappedChip.html).toContain(`color:${CHX.orange};padding-right:calc(4 * var(--u))">${TRAP_DOT}<`);
+  });
+
+  it('uses only the four type sizes and only text colors from TEXT_COLORS outside the board and the card dialog', () => {
+    for (const g of [fresh2, afterDraw, fresh3, four, trapped, stuck, withQuestion]) expectTypeRules(withoutDialog(render(g, 'phone').html));
+  });
+
+  it('keeps the visually hidden heading and builds no standings names or journal outside a sheet', () => {
+    const text = decoded(render(four, 'phone').html);
+    expect(text).toContain(`>${PLAY.header}</h1>`);
+    PLAYER_NAMES.slice(0, 4).forEach((n) => expect(text).not.toContain(`>${n}<`));
+    expect(text).not.toContain('data-journal');
   });
 });
 
