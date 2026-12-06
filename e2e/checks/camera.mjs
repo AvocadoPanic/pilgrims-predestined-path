@@ -19,6 +19,9 @@ const CENTER_SHARE = 0.1;
 const EDGE_PX = 1;
 const TURNS = 6;
 // The smoothness spike (RESEARCH Pattern 3 quality gate). The limit is fixed; a slow glide fails, it is not raised.
+// Option A, the user's decision of 2026-12-06: the gate judges the glide's own frames, from the first frame in
+// which the stage is seen to move. The frame that carries the draw (React's click handler, which the build before
+// the camera has too) is recorded beside it, never judged here; it is its own item in .planning/WINDOWS.md.
 const THROTTLE = 4;
 const RECORD_MS = 1300;
 const GAP_LIMIT_MS = 100;
@@ -331,12 +334,16 @@ async function recordGlide(ctx, preset, jump) {
     const places = rec.places.slice(first);
     const gaps = [];
     for (let i = 1; i < stamps.length; i++) gaps.push(Math.round((stamps[i] - stamps[i - 1]) * 10) / 10);
+    // For the record only, never judged: the largest gap from the tap, which includes the frame that carries the
+    // draw itself.
     const largest = Math.max(0, ...gaps);
-    // For the record only, never judged: the largest gap once the stage has been seen to move. It separates the
-    // frames of the glide from the frame that carries the draw itself.
+    // Judged (option A): the largest gap from the first frame in which the stage is seen at a new place to the end
+    // of the record. gaps[i] ends at stamps[i + 1], so gaps.slice(moved) are the gaps after that frame.
     let moved = places.length;
     for (let i = places.length - 1; i >= 1; i--) if (places[i] !== places[i - 1]) moved = i;
     const whileMoving = Math.max(0, ...gaps.slice(moved));
+    // How long the judged part of the record runs, so a window too short to hold the glide cannot pass.
+    const movingSpanMs = moved < stamps.length ? Math.round(stamps[stamps.length - 1] - stamps[moved]) : 0;
     return {
       preset,
       seed: jump.code,
@@ -348,6 +355,8 @@ async function recordGlide(ctx, preset, jump) {
       largestGapMs: largest,
       largestGapAtMs: Math.round(stamps[gaps.indexOf(largest) + 1] - rec.t0),
       largestGapWhileMovingMs: whileMoving,
+      movingFromMs: moved < stamps.length ? Math.round(stamps[moved] - rec.t0) : null,
+      movingSpanMs,
       placesSeen: new Set(places).size,
       glideMs: after === null ? null : after.ms,
       gapsMs: gaps,
@@ -365,9 +374,16 @@ async function smooth(ctx, jump, results) {
   for (const preset of ['phone', 'projector']) {
     const r = await recordGlide(ctx, preset, jump);
     results.push(r);
-    const told = `largest frame gap ${r.largestGapMs}ms, ending ${r.largestGapAtMs}ms after the draw, over ${r.frames} frames in ${r.recordMs}ms (${r.largestGapWhileMovingMs}ms once the stage is moving), glide ${r.glideMs}ms from space ${r.from} to ${r.to}, the stage was seen in ${r.placesSeen} places`;
+    const told =
+      `largest frame gap while the stage moves ${r.largestGapWhileMovingMs}ms, over ${r.movingSpanMs}ms from its first move ${r.movingFromMs}ms after the draw; ` +
+      `not judged here: ${r.largestGapMs}ms from the tap, ending ${r.largestGapAtMs}ms after it (the draw frame); ` +
+      `${r.frames} frames in ${r.recordMs}ms, glide ${r.glideMs}ms from space ${r.from} to ${r.to}, the stage was seen in ${r.placesSeen} places`;
     ctx.check(`${preset} glide: the view glides for 450 to 1100ms and ends centered on space ${r.to}`, r.settled && r.glideMs >= 450 && r.glideMs <= 1100 && r.placesSeen >= 5 && centered(r.after), `${told}; ${say(r.after)}`);
-    ctx.check(`${preset} glide: the largest frame gap at ${THROTTLE}x CPU throttle is at most ${GAP_LIMIT_MS}ms`, r.largestGapMs <= GAP_LIMIT_MS, told);
+    ctx.check(
+      `${preset} glide: once the stage moves, the largest frame gap at ${THROTTLE}x CPU throttle is at most ${GAP_LIMIT_MS}ms`,
+      r.movingFromMs !== null && r.movingSpanMs >= r.glideMs && r.largestGapWhileMovingMs <= GAP_LIMIT_MS,
+      told,
+    );
     ctx.check(`${preset} glide: no page error`, r.errors.length === 0, r.errors.join(' | '));
   }
 }
