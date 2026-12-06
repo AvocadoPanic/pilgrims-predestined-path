@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 06
 current_phase_name: Phone and Projector Play
 status: executing
-stopped_at: Completed 06-01-PLAN.md
-last_updated: "2026-12-06T13:30:20.973Z"
+stopped_at: Completed 06-04-PLAN.md
+last_updated: "2026-12-06T13:50:11.610Z"
 last_activity: 2026-12-06
 last_activity_desc: Phase 06 execution started
-state_head: 3bbffbe13b41abcf7e5f298c77d26bb86098e460
+state_head: e9deaf84c2e2ad170e5563e95f4b9ab5e24dc4b8
 progress:
   total_phases: 7
   completed_phases: 5
   total_plans: 93
-  completed_plans: 67
+  completed_plans: 68
   percent: 71
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-12-05)
 ## Current Position
 
 Phase: 06 (Phone and Projector Play) — EXECUTING
-Plan: 4 of 29
+Plan: 5 of 29
 Status: Ready to execute
 Last activity: 2026-12-06 — Phase 06 execution started
 
@@ -129,6 +129,7 @@ Progress: [████████████████████] 64/64 p
 | Phase 06 P02 | 16 min | 2 tasks | 4 files |
 | Phase 06 P03 | 12 min | 2 tasks | 5 files |
 | Phase 06 P06-01 | 8min | 3 tasks | 9 files |
+| Phase 06 P04 | 13 min | 1 tasks | 6 files |
 
 ## Accumulated Context
 
@@ -244,6 +245,10 @@ Recent decisions affecting current work:
 - [Phase 06]: 06-03: with a colorMap in use the trace mismatch message reads "legacy X wants Y vs current Z"; with no map the message is unchanged
 - [Phase 06]: 06-03: an unordered screen is compared as a sorted run list after exemptions and name normalization (a multiset comparison); its messages say "sorted run N"
 - [Phase 06]: 06-01: e2e harness imports Start, Next Pilgrim and Continue labels from src/content/copy.js; shortcut scenario requires a real hop
+- [Phase 06]: 06-04: the setup root uses justifyContent safe center, because plain centering in the fixed scrolling root left the first 167px of the setup screen above the window on a 390x844 phone, out of reach
+- [Phase 06]: 06-04: each screen root has its own key (setup, game) so a screen mounts a fresh element and opens at its start; with one shared element the setup screen opened 85px down after Play Again on the phone
+- [Phase 06]: 06-04: the shell e2e group plays a short game to the end screen and checks setup, play and end on phone and projector, plus the start of each screen and scroll carry-over (43 checks)
+- [Phase 06]: 06-04: under the e2e reduced-motion setting the new 0.01ms transition rule makes a computed style read in the same tick as a change return the old value; wait a frame before reading
 
 ### Pending Todos
 
@@ -273,6 +278,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-06T13:30:16.330Z
-Stopped at: Completed 06-01-PLAN.md
+Last session: 2026-12-06T13:50:06.841Z
+Stopped at: Completed 06-04-PLAN.md
 Resume file: None
