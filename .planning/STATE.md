@@ -4,10 +4,10 @@ current_phase: 06
 current_phase_name: Phone and Projector Play
 status: executing
 stopped_at: Completed 06-18-PLAN.md
-last_updated: "2026-12-06T21:10:08.431Z"
+last_updated: "2026-12-06T21:12:51.769Z"
 last_activity: 2026-12-06
 last_activity_desc: "Plan 06-18 completed: lantern light, three-stroke road, gem highlights and filter-free shadows on the board; deck as a card back and drawn card as a card face; all thirteen e2e groups pass (look frame gap phone 17ms, projector 83.4ms)"
-state_head: f5538cb84749439e7e579e08f147b752d8ae3385
+state_head: 23c8d98ef3c2d65783abfa692368fe724b882b18
 progress:
   total_phases: 7
   completed_phases: 5
@@ -303,6 +303,7 @@ Recent decisions affecting current work:
 - [Phase 06]: 06-17: the 70-character message precondition is unreachable on phone and compact (reducer max 61); the overflow group measures the real state and the game's longest message, wide uses the prefix (81)
 - [Phase 06]: 06-17: 320x568 Large text tallest card (board 99px, row grows on draw) recorded as WINDOWS 9, needs a user decision
 - [Phase 06]: 06-18: drawn card uses 12u padding, an 8u mark gap, no line gap and stacked double swatches so the one-row face fits ACTION_ROW_H; the lantern centers on the active token, not the space point
+- [Phase 06]: WINDOWS 9 (320x568 Large text drawn card grows the action row; board drops to about 104px on that draw) accepted by the user as a known limit, reply 'A', 2026-12-06
 
 ### Pending Todos
 
