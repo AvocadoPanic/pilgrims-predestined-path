@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 06
 current_phase_name: Phone and Projector Play
 status: executing
-stopped_at: Halted 06-06-PLAN.md at the Task 2 frame-gap gate (Tasks 1 and 2 committed, Task 3 not started)
-last_updated: "2026-12-06T14:47:13.422Z"
+stopped_at: Completed 06-06-PLAN.md
+last_updated: "2026-12-06T15:31:29.360Z"
 last_activity: 2026-12-06
-last_activity_desc: Phase 06 execution started
-state_head: 837f2c2bc2643daddc2126f11c952d22d9042c5f
+last_activity_desc: Plan 06-06 completed after the user's option A decision
+state_head: f7249b4cdaeb0ccc8765d29c8bcbc83659549112
 progress:
   total_phases: 7
   completed_phases: 5
   total_plans: 93
-  completed_plans: 69
+  completed_plans: 70
   percent: 71
 ---
 
@@ -28,9 +28,9 @@ See: .planning/PROJECT.md (updated 2026-12-05)
 ## Current Position
 
 Phase: 06 (Phone and Projector Play) — EXECUTING
-Plan: 6 of 29
-Status: Plan 06-06 halted at its Task 2 frame-gap gate; waiting for the user's decision (see Blockers and 06-06-SUMMARY.md)
-Last activity: 2026-12-06 — Phase 06 execution started
+Plan: 7 of 29
+Status: executing
+Last activity: 2026-12-06 — Plan 06-06 completed after the user's option A decision
 
 Progress: [████████████████████] 64/64 plans ([███████░░░] 71%)
 
@@ -132,6 +132,7 @@ Progress: [████████████████████] 64/64 p
 | Phase 06 P04 | 13 min | 1 tasks | 6 files |
 | Phase 06 P05 | 15 min | 2 tasks | 9 files |
 | Phase 06 P06 | 33 min (halted) | 2 tasks | 7 files |
+| Phase 06 P06 | 57 min (continuation: option A gate, Task 3) | 3 tasks | 7 files |
 
 ## Accumulated Context
 
@@ -259,6 +260,9 @@ Recent decisions affecting current work:
 - [Phase 06]: 06-06: the camera is pure math (src/ui/camera.js) plus one CSS transform with a transition on a stage sized 1.75 text units per board unit; a new target is taken by setting state during render, a new size by one ResizeObserver with flushSync, so a resize re-centers in its own frame at 0ms
 - [Phase 06]: 06-06: the camera e2e group counts a board edge as centered only when the active token is in the view on that edge's side of the middle (a stuck camera fails 30 checks); stage offsets are whole CSS px and never pass the far board edge
 - [Phase 06]: 06-06: roadmap.update-plan-progress counts a halted summary as an executed plan and ticks its box, so its change to ROADMAP.md was not kept; ROADMAP still shows 06-06 unchecked and 5/29
+- [Phase 06]: 06-06: user chose option A on 2026-12-06 ("A Opus"): the frame-gap gate judges the glide from the first frame in which the stage moves, limit still 100ms; the slow draw frame is WINDOWS.md entry 7, owned by plan 06-22
+- [Phase 06]: 06-06: will-change: transform is on for the camera stage; under option A the first moving frames still reached 117 to 200ms on some runs without it (also before Task 3), and 17 to 100ms with it over 20 samples
+- [Phase 06]: 06-06: a new target or snapKey drops the board drag with a glide, a resize drops it at once, Home glides back; App bumps snap on Draw and passes snapKey={snap+":"+cur}; the wheel listener is non-passive on the viewport and prevents the default only when the board moved
 
 ### Pending Todos
 
@@ -277,7 +281,6 @@ Recent decisions affecting current work:
 - [Phase 3]: Code review findings WR-01 and IN-01 to IN-03 still open (03-REVIEW-DISPOSITION.md); `docs/PWA.md:153` still says the progress-aware wait was never pushed, which is now false.
 - [Phase 3]: The phone and installed-app part of "Start with an update waiting" was dropped from UAT (Claude cannot test it), not passed.
 - [Phase 7]: ESV ships on our reading of Crossway's "commentary" clause; revisit if Crossway objects.
-- [Phase 6]: Plan 06-06 is HALTED at its Task 2 frame-gap gate (06-06-SUMMARY.md, status halted). The draw that jumps from space 0 to 90 shows a largest frame gap of 117 to 150ms at 4x CPU throttle on phone and projector against a 100ms limit; will-change made no difference. The long frame carries the draw itself and is on the pre-camera build too (faf863c: 50 to 150ms); the glide's own frames are 33 to 83ms. The user must choose: judge the glide's own frames, cut the draw frame first, or change the limit. Task 3 (drag, wheel, keys, snap-back) is not started and plans 06-07 onward are blocked. node e2e/run.mjs camera exits 1 until then.
 
 ## Deferred Items
 
@@ -289,6 +292,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-06T14:47:08.676Z
-Stopped at: Halted 06-06-PLAN.md at the Task 2 frame-gap gate (Tasks 1 and 2 committed, Task 3 not started)
+Last session: 2026-12-06T15:30:06.626Z
+Stopped at: Completed 06-06-PLAN.md
 Resume file: None
