@@ -1,0 +1,374 @@
+// Contrast of what players really see (LAY-04, SC3, D-17). A walker runs inside the page and measures every element
+// that holds visible text against what is painted behind it, with the computed styles the browser used. Every word
+// and number must reach 4.5:1. The screens are the UI-SPEC sign-off list, on the 390 by 844 phone and at 1920 by
+// 1080, with Large text off and on: setup, play with the deck, the deck of a trapped pilgrim, a question card in its
+// first state, a drawn card with Pass to, the handoff (first and later turn, phone only), the Journal sheet (phone
+// only), the Settings sheet, the end screen, a quiz pick and a quiz reveal with Go deeper open.
+//
+// What the walker leaves out, and why (each is a line below, so widening one is a visible diff):
+// - SVG text: the board labels are checked by src/layout/SVGBoard.test.jsx and src/ui/colors.test.jsx.
+// - The two ornament glyphs (cross and star) when aria-hidden, and text made only of emoji: art, not words.
+// - Text that is not shown: no box, visibility hidden, or clipped to 1px by the visually hidden style.
+// - Text inside a disabled control (WCAG exempts it).
+// The backdrop is found by walking up the ancestors: a translucent background is composited over what is behind
+// it, every color stop of a gradient is a candidate backdrop, and the page color #0a0608 is used when nothing
+// opaque is found. The lowest ratio over the candidates is the element's ratio. Opacity on the element or an
+// ancestor fades the text toward its backdrop, so dimming text with opacity fails here too.
+//
+// CONTRAST_NOTES=1 prints the lowest ratio of every screen.
+import { dismissHandoff, unitPx } from '../lib/harness.mjs';
+import { findScenario, mirror } from '../seeds.mjs';
+import { SETUP, PLAY, QUESTION_UI } from '../../src/content/copy.js';
+import { ORNAMENTS, BG } from '../../src/ui/tokens.js';
+
+const MIN = 4.5;
+// The group fails when it measured fewer elements or walked fewer screens than this: an empty walk cannot pass.
+const LEAST_ELEMENTS = 300;
+const LEAST_SCREENS = 36;
+
+// Two frames, so what is read afterwards belongs to the screen that was just rendered.
+const settle = (page) => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+
+// Runs in the page. Returns { elements, skipped, lowest, failures, unreadable }.
+function walkPage({ ornaments, min, fallback }) {
+  const parse = (s) => {
+    const m = /^rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)(?:\s*[,/]\s*([\d.]+%?))?\s*\)$/.exec(String(s).trim());
+    if (!m) return null;
+    const a = m[4] === undefined ? 1 : m[4].endsWith('%') ? parseFloat(m[4]) / 100 : parseFloat(m[4]);
+    return { r: Number(m[1]), g: Number(m[2]), b: Number(m[3]), a };
+  };
+  const hexToRgb = (h) => ({ r: parseInt(h.slice(1, 3), 16), g: parseInt(h.slice(3, 5), 16), b: parseInt(h.slice(5, 7), 16), a: 1 });
+  // Same formulas as src/ui/contrast.js: flatten to the 8-bit pixel, WCAG luminance, lighter over darker.
+  const over = (f, b) => {
+    const mix = (x, y) => Math.round(x * f.a + y * (1 - f.a));
+    return { r: mix(f.r, b.r), g: mix(f.g, b.g), b: mix(f.b, b.b), a: 1 };
+  };
+  const lum = (c) => {
+    const lin = (v) => {
+      const s = v / 255;
+      return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+    };
+    return 0.2126 * lin(c.r) + 0.7152 * lin(c.g) + 0.0722 * lin(c.b);
+  };
+  const ratio = (a, b) => {
+    const x = lum(a);
+    const y = lum(b);
+    return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+  };
+  const hex = (c) => '#' + [c.r, c.g, c.b].map((v) => v.toString(16).padStart(2, '0')).join('');
+  const say = (c) => (c.a === 1 ? hex(c) : `${hex(c)}@${c.a}`);
+  const EMOJI = /^[\p{Extended_Pictographic}\u{1F3FB}-\u{1F3FF}\u{1F1E6}-\u{1F1FF}\uFE0F\u200D\u20E3\s]+$/u;
+
+  const ownText = (el) =>
+    [...el.childNodes]
+      .filter((n) => n.nodeType === 3)
+      .map((n) => n.textContent)
+      .join('')
+      .trim();
+
+  // Hidden from view: no box, not visible, or inside an element clipped to 1px or less with overflow hidden.
+  const unseen = (el) => {
+    const cs = getComputedStyle(el);
+    if (cs.visibility !== 'visible' || cs.display === 'none') return true;
+    const r = el.getBoundingClientRect();
+    if (r.width < 2 || r.height < 2) return true;
+    for (let a = el; a; a = a.parentElement) {
+      const s = getComputedStyle(a);
+      const b = a.getBoundingClientRect();
+      if (s.display === 'none') return true;
+      if (s.overflow === 'hidden' && (b.width <= 1 || b.height <= 1)) return true;
+      if (s.clip === 'rect(0px, 0px, 0px, 0px)') return true;
+    }
+    return false;
+  };
+
+  const out = { elements: 0, skipped: { svg: 0, ornament: 0, emoji: 0, hidden: 0, disabled: 0 }, lowest: null, failures: [], unreadable: [] };
+  for (const el of document.querySelectorAll('body *')) {
+    const text = ownText(el);
+    if (text === '') continue;
+    if (el instanceof SVGElement) {
+      out.skipped.svg += 1;
+      continue;
+    }
+    if (ornaments.includes(text) && el.closest('[aria-hidden="true"]')) {
+      out.skipped.ornament += 1;
+      continue;
+    }
+    if (EMOJI.test(text)) {
+      out.skipped.emoji += 1;
+      continue;
+    }
+    if (unseen(el)) {
+      out.skipped.hidden += 1;
+      continue;
+    }
+    if (el.closest('button:disabled, input:disabled, select:disabled, fieldset:disabled')) {
+      out.skipped.disabled += 1;
+      continue;
+    }
+    const short = text.length > 40 ? text.slice(0, 40) : text;
+    const cs = getComputedStyle(el);
+    const fg = parse(cs.color);
+    if (fg === null) {
+      out.unreadable.push({ text: short, what: `color ${cs.color}` });
+      continue;
+    }
+    // Opacity of the element and every ancestor fades the text.
+    let opacity = 1;
+    for (let a = el; a; a = a.parentElement) opacity *= parseFloat(getComputedStyle(a).opacity);
+    const ink = { ...fg, a: fg.a * opacity };
+
+    // The layers behind the text, nearest first, until one is opaque.
+    const layers = [];
+    let opaque = false;
+    let bad = null;
+    for (let a = el; a && !opaque; a = a.parentElement) {
+      const s = getComputedStyle(a);
+      const img = s.backgroundImage;
+      if (img && img !== 'none') {
+        const stops = (img.match(/rgba?\([^)]*\)/g) || []).map(parse);
+        if (stops.length === 0 || stops.some((c) => c === null)) {
+          bad = `background-image ${img.slice(0, 80)}`;
+          break;
+        }
+        layers.push(stops);
+        if (stops.every((c) => c.a === 1)) {
+          opaque = true;
+          break;
+        }
+      }
+      const bc = parse(s.backgroundColor);
+      if (bc === null) {
+        bad = `background-color ${s.backgroundColor}`;
+        break;
+      }
+      if (bc.a > 0) {
+        layers.push([bc]);
+        if (bc.a === 1) opaque = true;
+      }
+    }
+    if (bad !== null) {
+      out.unreadable.push({ text: short, what: bad });
+      continue;
+    }
+    let backs = opaque ? [] : [hexToRgb(fallback)];
+    for (let i = layers.length - 1; i >= 0; i--) {
+      const next = [];
+      for (const stop of layers[i]) {
+        if (stop.a === 1) next.push(stop);
+        else for (const b of backs) next.push(over(stop, b));
+      }
+      const seen = new Set();
+      backs = next.filter((c) => {
+        const k = hex(c);
+        if (seen.has(k)) return false;
+        seen.add(k);
+        return true;
+      });
+    }
+    let worst = null;
+    for (const b of backs) {
+      const r = ratio(over(ink, b), b);
+      if (worst === null || r < worst.ratio) worst = { ratio: r, backdrop: hex(b) };
+    }
+    out.elements += 1;
+    if (out.lowest === null || worst.ratio < out.lowest.ratio) out.lowest = { ratio: Math.round(worst.ratio * 100) / 100, text: short, color: say(ink), backdrop: worst.backdrop };
+    if (worst.ratio < min) out.failures.push({ text: short, color: say(ink), backdrop: worst.backdrop, ratio: Math.round(worst.ratio * 100) / 100 });
+  }
+  return out;
+}
+
+// Walks the page as it is now and records one screen.
+async function walk(ctx, page, label, tally) {
+  await settle(page);
+  const r = await page.evaluate(walkPage, { ornaments: ORNAMENTS, min: MIN, fallback: BG });
+  tally.screens += 1;
+  tally.elements += r.elements;
+  tally.failures.push(...r.failures.map((f) => ({ screen: label, ...f })));
+  tally.lows.push({ screen: label, elements: r.elements, lowest: r.lowest, skipped: r.skipped });
+  ctx.check(`${label}: the walker measured some text`, r.elements > 0, `${r.elements} element(s)`);
+  ctx.check(`${label}: every color and backdrop could be read`, r.unreadable.length === 0, JSON.stringify(r.unreadable));
+  ctx.check(`${label}: every word and number measures at least ${MIN}:1 (${r.elements} elements)`, r.failures.length === 0, JSON.stringify(r.failures));
+  return r;
+}
+
+// Taps that move the game on, each mirrored in the reducer beside the page. On a phone each turn change opens the
+// handoff: onHandoff (when given) runs while it is open, then the handoff is dismissed.
+async function passButton(page) {
+  const prefix = PLAY.passTo('');
+  const buttons = page.locator('button:visible');
+  const n = await buttons.count();
+  for (let i = 0; i < n; i++) {
+    const b = buttons.nth(i);
+    if ((await b.innerText()).trimStart().startsWith(prefix)) return b;
+  }
+  throw new Error('no pass button is visible');
+}
+
+async function tap(page, mm, { phone, onHandoff = null }) {
+  const s = mm.state;
+  let turnEnds = false;
+  if (s.ts === 'draw') {
+    await page.locator('#draw-card').click();
+    mm.draw();
+  } else if (s.ts === 'question') {
+    await page.locator('dialog[data-shell][open]').getByRole('button', { name: QUESTION_UI.continue }).click();
+    mm.cont();
+    turnEnds = true;
+  } else {
+    await (await passButton(page)).click();
+    mm.pass();
+    turnEnds = true;
+  }
+  const now = mm.state;
+  if (now.phase === 'end') {
+    await page.waitForSelector('[data-screen="end"]', { timeout: 5000 });
+  } else if (now.ts === 'question') {
+    await page.locator('dialog[data-shell][open]').waitFor({ state: 'attached', timeout: 5000 });
+  } else if (turnEnds && phone) {
+    await page.waitForSelector('dialog[data-handoff][open]', { timeout: 5000 });
+    if (onHandoff) await onHandoff();
+    await dismissHandoff(page);
+  }
+  if (now.phase !== 'end' && now.ts === 'draw') await page.waitForSelector('#draw-card', { state: 'attached', timeout: 5000 });
+  if (now.phase !== 'end' && now.ts === 'next') await page.waitForSelector('#draw-card', { state: 'detached', timeout: 5000 });
+  await settle(page);
+}
+
+// Opens the setup screen, sets the count, Quiz mode and Large text, walks setup when asked, and presses Start.
+async function begin(ctx, page, game, { label, large, tally, walkSetup, phone, onFirstHandoff = null }) {
+  await page.getByRole('button', { name: String(game.numP), exact: true }).click();
+  if (game.quiz) await page.getByRole('switch', { name: /quiz mode/i }).click();
+  if (large) await page.getByRole('switch', { name: /large text/i }).click();
+  await page.waitForSelector(`[data-screen="setup"][data-large-text="${large ? 'on' : 'off'}"]`, { timeout: 5000 });
+  if (walkSetup) await walk(ctx, page, `${label} setup`, tally);
+  await page.getByRole('button', { name: SETUP.start }).click();
+  await page.waitForSelector('#draw-card', { state: 'attached' });
+  if (phone) {
+    await page.waitForSelector('dialog[data-handoff][open]', { timeout: 5000 });
+    if (onFirstHandoff) await onFirstHandoff();
+    await dismissHandoff(page);
+  }
+  await settle(page);
+}
+
+// Opens a sheet with its button, walks it, and closes it again with its close button.
+async function sheet(ctx, page, name, opener, label, tally) {
+  await page.locator(opener).click();
+  await page.waitForSelector(`dialog[data-sheet="${name}"][open]`, { timeout: 5000 });
+  await walk(ctx, page, label, tally);
+  await page.locator(`dialog[data-sheet="${name}"]`).getByRole('button', { name: PLAY.closeSheet, exact: true }).click();
+  await page.waitForSelector(`dialog[data-sheet="${name}"]`, { state: 'detached', timeout: 5000 });
+}
+
+// The short game: setup, the first handoff, the deck, a question card in its first state, the later handoff, a drawn
+// card with Pass to, the Journal sheet, the Settings sheet, then on to the end screen.
+async function shortGame(ctx, game, preset, large, tally) {
+  const phone = preset === 'phone';
+  const label = `${preset} large ${large ? 'on' : 'off'}`;
+  const { page, context, errors } = await ctx.openPage(ctx, preset, { seed: game.code });
+  try {
+    const mm = mirror({ code: game.code, numP: game.numP, quiz: game.quiz });
+    await begin(ctx, page, game, { label, large, tally, walkSetup: true, phone, onFirstHandoff: () => walk(ctx, page, `${label} handoff first turn`, tally) });
+    const t = await unitPx(page, 't');
+    const u = await unitPx(page, 'u');
+    ctx.check(`${label}: the text unit is ${large ? '1.3333' : '1'} layout units`, Math.abs(t / u - (large ? 1.3333 : 1)) < 0.01, `t ${t}px, u ${u}px`);
+    await walk(ctx, page, `${label} deck`, tally);
+
+    let walkedQuestion = false;
+    let walkedLater = false;
+    let walkedDrawn = false;
+    for (let n = 0; mm.state.phase === 'play'; n++) {
+      if (n > 200) throw new Error('the short game did not end');
+      const s = mm.state;
+      if (!walkedQuestion && s.ts === 'question') {
+        await walk(ctx, page, `${label} question first state`, tally);
+        walkedQuestion = true;
+      }
+      if (!walkedDrawn && s.ts === 'next') {
+        await walk(ctx, page, `${label} drawn card with Pass to`, tally);
+        if (phone) await sheet(ctx, page, 'journal', '#journal-row', `${label} Journal sheet`, tally);
+        await sheet(ctx, page, 'settings', '#settings-button', `${label} Settings sheet`, tally);
+        walkedDrawn = true;
+      }
+      const onHandoff = phone && !walkedLater ? async () => {
+        await walk(ctx, page, `${label} handoff later turn`, tally);
+        walkedLater = true;
+      } : null;
+      await tap(page, mm, { phone, onHandoff });
+    }
+    ctx.check(`${label}: the short game passed a question card and a drawn card on the way`, walkedQuestion && walkedDrawn && (walkedLater || !phone));
+    await walk(ctx, page, `${label} end`, tally);
+    ctx.check(`${label}: no page error`, errors.length === 0, errors.join(' | '));
+  } finally {
+    await context.close();
+  }
+}
+
+// The trap game: play on until the trapped pilgrim's turn comes round, then walk the deck with its trapped line.
+async function trappedDeck(ctx, game, preset, large, tally) {
+  const phone = preset === 'phone';
+  const label = `${preset} large ${large ? 'on' : 'off'}`;
+  const { page, context, errors } = await ctx.openPage(ctx, preset, { seed: game.code });
+  try {
+    const mm = mirror({ code: game.code, numP: game.numP, quiz: game.quiz });
+    await begin(ctx, page, game, { label, large, tally, walkSetup: false, phone });
+    for (let n = 0; !(mm.state.ts === 'draw' && mm.state.stuck[mm.state.cur]); n++) {
+      if (n > 60 || mm.state.phase !== 'play') throw new Error('no trapped deck was reached');
+      await tap(page, mm, { phone });
+    }
+    const shown = await page.locator('#draw-card').innerText();
+    ctx.check(`${label}: the deck shows the trapped line`, shown.includes(String(mm.state.stuck[mm.state.cur])), JSON.stringify(shown));
+    await walk(ctx, page, `${label} deck of a trapped pilgrim`, tally);
+    ctx.check(`${label} trapped deck: no page error`, errors.length === 0, errors.join(' | '));
+  } finally {
+    await context.close();
+  }
+}
+
+// Quiz mode: the first quiz card in its pick state, then answered right with Go deeper open.
+async function quiz(ctx, game, preset, large, tally) {
+  const phone = preset === 'phone';
+  const label = `${preset} large ${large ? 'on' : 'off'}`;
+  const { page, context, errors } = await ctx.openPage(ctx, preset, { seed: game.code });
+  try {
+    const mm = mirror({ code: game.code, numP: game.numP, quiz: game.quiz });
+    await begin(ctx, page, game, { label, large, tally, walkSetup: false, phone });
+    for (const step of game.steps) {
+      if (step.a !== 'draw' && step.a !== 'pass' && step.a !== 'cont') throw new Error(`the contrast group cannot play step ${JSON.stringify(step)}`);
+      await tap(page, mm, { phone });
+    }
+    await page.waitForSelector('dialog[data-shell][data-card-state="pick"]', { timeout: 5000 });
+    await walk(ctx, page, `${label} quiz pick`, tally);
+    const right = mm.rightOption();
+    await page.locator('dialog[open] [role="group"] button').nth(right).click();
+    mm.answer(right);
+    await page.waitForSelector('dialog[data-shell][data-quiz-result="correct"]', { timeout: 5000 });
+    await page.locator('dialog[open]').getByRole('button', { name: QUESTION_UI.goDeeper }).click();
+    await page.waitForSelector('dialog[data-shell][data-card-state="deeper"]', { timeout: 5000 });
+    await walk(ctx, page, `${label} quiz reveal with Go deeper open`, tally);
+    ctx.check(`${label} quiz: no page error`, errors.length === 0, errors.join(' | '));
+  } finally {
+    await context.close();
+  }
+}
+
+export default async function contrast(ctx) {
+  const short = findScenario('shortGame');
+  const trap = findScenario('trap');
+  const bonus = findScenario('quizBonus');
+  if (!short || !trap || !bonus) throw new Error('a scenario was not found');
+  const tally = { screens: 0, elements: 0, failures: [], lows: [] };
+  for (const preset of ['phone', 'projector']) {
+    for (const large of [false, true]) {
+      await shortGame(ctx, short, preset, large, tally);
+      await trappedDeck(ctx, trap, preset, large, tally);
+      await quiz(ctx, bonus, preset, large, tally);
+    }
+  }
+  ctx.check(`the walk covered at least ${LEAST_SCREENS} screens`, tally.screens >= LEAST_SCREENS, `${tally.screens} screens`);
+  ctx.check(`the walk measured at least ${LEAST_ELEMENTS} text elements`, tally.elements >= LEAST_ELEMENTS, `${tally.elements} elements`);
+  const lowest = tally.lows.filter((l) => l.lowest !== null).sort((a, b) => a.lowest.ratio - b.lowest.ratio)[0] || null;
+  console.log(JSON.stringify({ contrast: { screens: tally.screens, elements: tally.elements, min: MIN, failed: tally.failures.length, lowest, failures: tally.failures } }));
+  if (process.env.CONTRAST_NOTES) console.log(JSON.stringify({ notes: tally.lows }));
+}
