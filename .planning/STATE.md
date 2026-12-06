@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 06
 current_phase_name: Phone and Projector Play
 status: executing
-stopped_at: Completed 06-17-PLAN.md
-last_updated: "2026-12-06T20:10:57.688Z"
+stopped_at: Completed 06-18-PLAN.md
+last_updated: "2026-12-06T21:10:08.431Z"
 last_activity: 2026-12-06
-last_activity_desc: "Plan 06-17 completed: overflow backstops at 320x568, 844x390, 667x375 and with Large text pass after a compact-density reorder; all twelve e2e groups pass on the production build (D-23 layout gate)"
-state_head: cd46b084c38245ab9107ad7dfba73bd423ce8339
+last_activity_desc: "Plan 06-18 completed: lantern light, three-stroke road, gem highlights and filter-free shadows on the board; deck as a card back and drawn card as a card face; all thirteen e2e groups pass (look frame gap phone 17ms, projector 83.4ms)"
+state_head: f5538cb84749439e7e579e08f147b752d8ae3385
 progress:
   total_phases: 7
   completed_phases: 5
   total_plans: 93
-  completed_plans: 81
+  completed_plans: 82
   percent: 71
 ---
 
@@ -28,9 +28,9 @@ See: .planning/PROJECT.md (updated 2026-12-05)
 ## Current Position
 
 Phase: 06 (Phone and Projector Play) — EXECUTING
-Plan: 18 of 29
+Plan: 19 of 29
 Status: Ready to execute
-Last activity: 2026-12-06 — Plan 06-17 completed: overflow backstops at 320x568, 844x390, 667x375 and with Large text pass after a compact-density reorder; all twelve e2e groups pass on the production build (D-23 layout gate)
+Last activity: 2026-12-06 — Plan 06-18 completed: lantern light, three-stroke road, gem highlights and filter-free shadows on the board; deck as a card back and drawn card as a card face; all thirteen e2e groups pass (look frame gap phone 17ms, projector 83.4ms)
 
 Progress: [████████████████████] 64/64 plans ([███████░░░] 71%)
 
@@ -144,6 +144,7 @@ Progress: [████████████████████] 64/64 p
 | Phase 06 P15 | 15 min | 2 tasks | 6 files |
 | Phase 06 P16 | 29 min | 2 tasks | 8 files |
 | Phase 06 P17 | 28 min | 1 tasks | 5 files |
+| Phase 06 P18 | 53 min | 2 tasks | 9 files |
 
 ## Accumulated Context
 
@@ -301,6 +302,7 @@ Recent decisions affecting current work:
 - [Phase 06]: 06-17: compact density puts the Journal row after the action row and uses 8u panel padding, so the deck and Pass to stay above the fold with Large text and four pilgrims (WINDOWS 8 fixed)
 - [Phase 06]: 06-17: the 70-character message precondition is unreachable on phone and compact (reducer max 61); the overflow group measures the real state and the game's longest message, wide uses the prefix (81)
 - [Phase 06]: 06-17: 320x568 Large text tallest card (board 99px, row grows on draw) recorded as WINDOWS 9, needs a user decision
+- [Phase 06]: 06-18: drawn card uses 12u padding, an 8u mark gap, no line gap and stacked double swatches so the one-row face fits ACTION_ROW_H; the lantern centers on the active token, not the space point
 
 ### Pending Todos
 
@@ -330,6 +332,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-06T20:10:52.482Z
-Stopped at: Completed 06-17-PLAN.md
+Last session: 2026-12-06T21:10:03.448Z
+Stopped at: Completed 06-18-PLAN.md
 Resume file: None
