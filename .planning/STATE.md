@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 06
 current_phase_name: Phone and Projector Play
 status: executing
-stopped_at: Completed 06-09-PLAN.md
-last_updated: "2026-12-06T16:50:11.198Z"
+stopped_at: Completed 06-10-PLAN.md
+last_updated: "2026-12-06T17:13:16.676Z"
 last_activity: 2026-12-06
-last_activity_desc: "Plan 06-09 completed: phone play layout with chip strip, bottom bar, Journal sheet, end block in the bar and compact density"
-state_head: 39cb7c281e4f9040d84b700de09fa8314b63eabc
+last_activity_desc: "Plan 06-10 completed: question card as a bottom sheet on phones and a wider centered overlay, every card size on the scale units, longest card checked at every size"
+state_head: 2fb2130ef9bc738978d4fa4f5872970e86eeacda
 progress:
   total_phases: 7
   completed_phases: 5
   total_plans: 93
-  completed_plans: 73
+  completed_plans: 74
   percent: 71
 ---
 
@@ -28,9 +28,9 @@ See: .planning/PROJECT.md (updated 2026-12-05)
 ## Current Position
 
 Phase: 06 (Phone and Projector Play) — EXECUTING
-Plan: 10 of 29
+Plan: 11 of 29
 Status: Ready to execute
-Last activity: 2026-12-06 — Plan 06-09 completed: phone play layout with chip strip, bottom bar, Journal sheet, end block in the bar and compact density
+Last activity: 2026-12-06 — Plan 06-10 completed: question card as a bottom sheet on phones and a wider centered overlay, every card size on the scale units, longest card checked at every size
 
 Progress: [████████████████████] 64/64 plans ([███████░░░] 71%)
 
@@ -136,6 +136,7 @@ Progress: [████████████████████] 64/64 p
 | Phase 06 P07 | 22min | 2 tasks | 12 files |
 | Phase 06 P08 | 16 min | 1 tasks | 3 files |
 | Phase 06 P09 | 22 min | 3 tasks | 7 files |
+| Phase 06 P10 | 19 min | 3 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -273,6 +274,10 @@ Recent decisions affecting current work:
 - [Phase 06]: 06-09: the phone action row reserves max(96u, 68u + 78t + 4px) (tallest drawn card at line height 1.3) and the Journal row reserves two Label lines, so the board viewport keeps one size through a turn and camera glides are not cut short
 - [Phase 06]: 06-09: compact density (wide under 540px high) uses the phone action row, card and Pass-to side by side, so a whole turn fits 844x390 with the panel unscrolled
 - [Phase 06]: 06-09: Sheet.jsx is the dismissable dialog surface (button, Escape, scrim tap; focus back to the opener by id); App sheet state is null | 'journal' | 'settings', and only a journal sheet is cleared when the layout becomes wide-full
+- [Phase 06]: 06-10: the question card reads FONT, colors, hatch, gold fill, CTA ink and ELEV_2 from src/ui/tokens.js; every size is in t (type) or u (spacing, controls, radii, letter-spacing); only 1px and 2px borders stay in pixels
+- [Phase 06]: 06-10: QuestionCard takes layout ('sheet' on a phone, else overlay) and extra (rendered after the scrim inside the dialog); the dialog carries data-shell; sheet max height min(85dvh, 100dvh - top inset - 108u), overlay min(640u, 100vw - 64u) by 100dvh - 32u
+- [Phase 06]: 06-10: longestCard scenario 2223W9 opens fixed.rome at space 118 (5445 characters), ranked by question, quip, answer, deeper and comparison bodies, quiz options and notes
+- [Phase 06]: 06-10: phone render tests hold the open card to the type and color rules; only the dialog reset's color:inherit is set aside
 
 ### Pending Todos
 
@@ -302,6 +307,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-06T16:50:06.123Z
-Stopped at: Completed 06-09-PLAN.md
+Last session: 2026-12-06T17:13:11.737Z
+Stopped at: Completed 06-10-PLAN.md
 Resume file: None
