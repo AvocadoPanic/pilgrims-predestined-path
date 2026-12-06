@@ -19,7 +19,9 @@ export const PRESETS = {
 
 // Opens a fresh browser context for one preset and loads the app.
 // Returns { page, context, cdp, errors }; errors collects page errors and console errors.
-export async function openPage(ctx, presetName, { seed, motion = false, query = '' } = {}) {
+// init: a function or script source run in the page before any of its own scripts (addInitScript), applied before
+// the first navigation.
+export async function openPage(ctx, presetName, { seed, motion = false, query = '', init } = {}) {
   const preset = PRESETS[presetName];
   if (!preset) throw new Error(`unknown preset: ${presetName}`);
   const context = await ctx.browser.newContext({
@@ -31,6 +33,7 @@ export async function openPage(ctx, presetName, { seed, motion = false, query = 
     serviceWorkers: 'block',
   });
   const page = await context.newPage();
+  if (init !== undefined) await page.addInitScript(init);
   const errors = [];
   page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
   page.on('console', (m) => {

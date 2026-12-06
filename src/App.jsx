@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useCallback, useMemo, useReducer, useSyncExternalStore } from "react";
 import { updates, installs } from "./pwa/store.js";
-import { layoutStore } from "./ui/store.js";
+import { layoutStore, wake } from "./ui/store.js";
 import { setupScreen } from "./layout/setupScreen.jsx";
 import { playScreen } from "./layout/playScreen.jsx";
 import { viewModel } from "./layout/viewModel.js";
@@ -33,6 +33,9 @@ export default function App(){
   const[sheet,setSheet]=useState(null);
   useEffect(()=>{if(layout==="wide-full")setSheet(s=>s==="journal"?null:s);},[layout]);
   useEffect(()=>{updates.setSafeToReload(phase==="setup");},[phase]);
+  /* The screen stays awake while a game is in progress (LAY-06, D-14): taken on play, given back on the end screen,
+     on Play Again and when the screen goes away. No control and no message; unsupported browsers do nothing. */
+  useEffect(()=>{if(phase!=="play")return;wake.acquire();return()=>{wake.release();};},[phase]);
   const[applying,setApplying]=useState(false);
   const[startFlow]=useState(()=>createStartWithUpdate({updates,save:saveStartHandoff,clear:clearStartHandoff,onApplyingChange:setApplying}));
   useEffect(()=>()=>startFlow.cancel(),[startFlow]);
