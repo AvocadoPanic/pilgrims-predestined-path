@@ -18,3 +18,12 @@ export function cameraOffset({ view, target, zoom, drag = { x: 0, y: 0 } }) {
     y: axis(view.h, BOARD_H * zoom, target.y, zoom, drag.y),
   };
 }
+
+/* Skeletons so the tests load and fail on what they assert; the next commit fills them in. */
+export function glideMs() {
+  return 0;
+}
+
+export function clampDrag({ drag }) {
+  return drag;
+}
