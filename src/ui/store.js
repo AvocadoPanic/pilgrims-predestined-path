@@ -1,4 +1,8 @@
-import { createLayoutStore } from './layoutStore.js';
+import { createLayoutStore, createMotionStore } from './layoutStore.js';
+import { createPresenter } from './presenter.js';
+import { MOTION } from './tokens.js';
+import { BOARD_POINTS } from '../layout/boardPoints.js';
+import { SPACES, FINAL_IDX } from '../game/board.js';
 import { createWakeLock } from './wakeLock.js';
 import { createSound } from './sound.js';
 import { createSettingsStore } from './settingsStore.js';
@@ -25,4 +29,28 @@ export const soundStore = createSound({
   AudioCtx,
   settings: createSettingsStore(),
   doc: typeof document !== 'undefined' ? document : undefined,
+});
+
+/* The app's one motion store (D-19, UI-SPEC "Motion" rule 5): 'full' or 'reduce' from prefers-reduced-motion. With no
+   window or no matchMedia (Node, the hook harness, renderToString) it answers 'reduce'. */
+export const motionStore =
+  typeof window !== 'undefined' && window.matchMedia
+    ? createMotionStore({ matchMedia: (q) => window.matchMedia(q) })
+    : createMotionStore();
+
+/* The app's one motion timeline (plan 06-21; plan 06-22 wires it into the screen). It reads the reducer's events and
+   never changes the game. Flights are timed by the straight distance between two space centers in board units, and
+   a quiz bonus steps over the plain spaces only, as bonusWalk counts them. Where motion is reduced every plan
+   resolves at once with no timer. */
+const boardDistance = (a, b) => {
+  const p = BOARD_POINTS[a];
+  const q = BOARD_POINTS[b];
+  return p && q ? Math.hypot(q[0] - p[0], q[1] - p[1]) : 0;
+};
+const isPlain = (i) => SPACES[i] !== undefined && SPACES[i].type === 'normal' && SPACES[i].question !== true;
+export const presenter = createPresenter({
+  schedule: (fn, ms) => setTimeout(fn, ms),
+  clear: (h) => clearTimeout(h),
+  timing: { ...MOTION, distance: boardDistance, isPlain, lastSpace: FINAL_IDX },
+  isReduced: () => motionStore.getSnapshot() === 'reduce',
 });

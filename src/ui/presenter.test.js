@@ -153,9 +153,10 @@ describe('beatsFor: one place on the timeline for every event type', () => {
 
   it('every event of real games has a place on the timeline; draw groups end by 1250ms; the same events give the same beats', () => {
     const seen = new Set();
-    for (const seed of [1, 7, 19, 123, 4567, 98765]) {
+    // Four pilgrims, so that seed 3 runs through the deck and reshuffles it.
+    for (const seed of [1, 3, 7, 19, 123, 4567]) {
       for (const quiz of [false, true]) {
-        let s = reducer(initialState(), { type: 'START', numP: 3, seed, quiz, pool: { size: POOL.length, core: Math.min(POOL_CORE, POOL.length) } });
+        let s = reducer(initialState(), { type: 'START', numP: 4, seed, quiz, pool: { size: POOL.length, core: Math.min(POOL_CORE, POOL.length) } });
         let shown = s.players.map(() => 0);
         let from = 0;
         for (let n = 0; n < 2000 && s.phase === 'play'; n++) {
@@ -299,7 +300,7 @@ describe('createPresenter', () => {
     p.present(START, pl(0, 130));
     const events = [...START, { type: 'move', player: 1, card: red, to: 133 }, { type: 'win', player: 1 }];
     p.present(events, pl(0, 133));
-    expect(p.getSnapshot().shown).toEqual([0, 0]);
+    expect(p.getSnapshot().shown).toEqual([0, 130]);
     vi.advanceTimersByTime(5000);
     expect(p.getSnapshot()).toMatchObject({ done: events.length, shown: null, focus: null });
   });

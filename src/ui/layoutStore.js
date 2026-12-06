@@ -48,3 +48,36 @@ export function createLayoutStore({ matchMedia } = {}) {
     getServerSnapshot: () => NO_MEDIA,
   };
 }
+
+/* ═══════════════════ MOTION PREFERENCE ═══════════════════ */
+/* The motion switch (D-19, UI-SPEC "Motion" rule 5): 'full' or 'reduce', from one media query. Wherever the viewport
+   cannot be asked (Node, the hook harness, renderToString) or the query fails, the answer is 'reduce', so every
+   surface renders in its final state and nothing waits for a timer (rule 6). */
+export const REDUCED_QUERY = '(prefers-reduced-motion: reduce)';
+const NO_MOTION = 'reduce';
+
+export function createMotionStore({ matchMedia } = {}) {
+  let list = null;
+  try {
+    if (matchMedia) list = matchMedia(REDUCED_QUERY);
+  } catch {
+    list = null;
+  }
+
+  if (!list) {
+    const only = () => NO_MOTION;
+    return { subscribe: () => () => {}, getSnapshot: only, getServerSnapshot: only };
+  }
+
+  const canListen = typeof list.addEventListener === 'function';
+
+  return {
+    subscribe(listener) {
+      if (!canListen) return () => {};
+      list.addEventListener('change', listener);
+      return () => list.removeEventListener('change', listener);
+    },
+    getSnapshot: () => (list.matches ? 'reduce' : 'full'),
+    getServerSnapshot: () => NO_MOTION,
+  };
+}
