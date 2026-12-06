@@ -4,7 +4,7 @@ import { layoutStore } from "./ui/store.js";
 import { setupScreen } from "./layout/setupScreen.jsx";
 import { playScreen } from "./layout/playScreen.jsx";
 import { viewModel } from "./layout/viewModel.js";
-import { turnKey, handoffFor } from "./ui/turnView.js";
+import { handoffFor } from "./ui/turnView.js";
 import { saveStartHandoff, consumeStartHandoff, clearStartHandoff, handoffStart } from "./pwa/startHandoff.js";
 import { createStartWithUpdate } from "./pwa/startWithUpdate.js";
 import { reducer, initialState } from "./game/engine.js";
@@ -59,7 +59,7 @@ export default function App(){
   /* The handoff (D-11 to D-13) is view state: the turn key counts the reducer's deal and turn events, and the key of
      the last dismissed handoff is kept here, so the reducer and the deck stream never hear of it. Dismissing it also
      brings the camera back to the pilgrim whose turn it is. */
-  const key=useMemo(()=>turnKey(g.events),[g.events]);
+  const key=game.turnKey;
   const handoff=handoffFor({layout,phase,key,dismissedKey,player:game.players[cur],recap:game.recap});
   const dismissHandoff=()=>{setDismissedKey(key);setSnap(v=>v+1);};
 
@@ -72,5 +72,5 @@ export default function App(){
   if(phase==="setup")return setupScreen({ui,setup:{numP,quiz,applying,updateWaiting,installMode,replaySeed},actions:{setNumP,toggleQuiz,onStart,promptInstall:installs.promptInstall}});
 
   /* ─── PLAY/END ─── */
-  return playScreen({game,ui:{...ui,snapKey:snap+":"+cur,sheet,turnKey:key,handoff},actions:{onDraw:ts==="draw"?draw:undefined,onNext:next,onContinue:settle,onAnswer:answer,onPlayAgain:playAgain,onOpenSheet:setSheet,onCloseSheet:()=>setSheet(null),onDismissHandoff:dismissHandoff},refs:{journal:lr}});
+  return playScreen({game,ui:{...ui,snapKey:snap+":"+cur,sheet,handoff},actions:{onDraw:ts==="draw"?draw:undefined,onNext:next,onContinue:settle,onAnswer:answer,onPlayAgain:playAgain,onOpenSheet:setSheet,onCloseSheet:()=>setSheet(null),onDismissHandoff:dismissHandoff},refs:{journal:lr}});
 }

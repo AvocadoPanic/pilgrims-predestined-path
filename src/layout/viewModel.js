@@ -1,6 +1,7 @@
 import { SPACES } from '../game/board.js';
 import { PLAYER_NAMES, SPACE_TEXT, narrate } from '../content/copy.js';
 import { PILGRIMS } from '../ui/tokens.js';
+import { turnKey, passPrefixPlayer } from '../ui/turnView.js';
 
 /* ═══════════════════ VIEW MODEL ═══════════════════ */
 /* Everything the play and end screens show, derived from the reducer state alone. Pure: no React, no browser
@@ -22,11 +23,13 @@ export const VIEW_SPACES = SPACES.map((s) => {
 const OWNED_EVENTS = ['stillTrapped', 'freed', 'jump', 'move', 'bonus'];
 
 /* g is the reducer state. Returns
-   { phase, cur, ts, seed, players, card, winner, msg, log, recap, next, question }:
+   { phase, cur, ts, seed, players, card, winner, msg, log, recap, next, question, turnKey, passPrefix }:
    players are [{ id, position, name, color, ink, field, tint, trap }] in id order, which is turn order, with
    color the token fill and trap the color that frees a trapped pilgrim (null when free); log entries are
    { text, type, player? }; recap is the newest log entry that is not a system line (null before the first draw);
-   next is the pilgrim who plays after cur; question is the open question card, or null. */
+   next is the pilgrim who plays after cur; question is the open question card, or null; turnKey counts the deal and
+   turn events (the handoff is keyed by it); passPrefix is the players entry the wide turn message names before the
+   reducer's message, from the start of a turn that follows a question card until that pilgrim draws, else null. */
 export function viewModel(g) {
   const players = g.players.map((p) => {
     const look = PILGRIMS[p.id];
@@ -67,6 +70,7 @@ export function viewModel(g) {
   const count = players.length;
   const next = count > 0 ? players[(g.cur + 1) % count] : null;
   const question = g.phase === 'play' && g.ts === 'question' && g.question ? g.question : null;
+  const cue = passPrefixPlayer(g.events, SPACES);
 
   return {
     phase: g.phase,
@@ -81,5 +85,7 @@ export function viewModel(g) {
     recap,
     next,
     question,
+    turnKey: turnKey(g.events),
+    passPrefix: cue === null ? null : players[cue] || null,
   };
 }

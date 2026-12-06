@@ -9,7 +9,7 @@ vi.mock('./pwa/store.js', async () => (await import('./test-utils/hookHarness.js
 
 import App from './App.jsx';
 import QuestionMarker from './QuestionMarker.jsx';
-import { WAYSIDE, QUIZ_UI, PLAYER_NAMES, PLAY, END } from './content/copy.js';
+import { WAYSIDE, QUIZ_UI, PLAYER_NAMES, PLAY, END, narrate } from './content/copy.js';
 import { MESSAGE } from './ui/tokens.js';
 import { QUESTION_IDX, SPACES } from './game/board.js';
 
@@ -517,6 +517,65 @@ describe('the Pass-to button names the pilgrim who plays next (LAY-05, D-11)', (
     }
     expect(passes).toBeGreaterThanOrEqual(2 * count);
     expect(wrapped, 'the turn came back round to the first pilgrim').toBe(true);
+  });
+});
+
+// The turn message text, and the reducer's own turn message for pilgrim cur (with or without a trap).
+const messageText = (tree) => textRuns(messages(tree)[0]).join('');
+const turnMessages = (cur) => [null, 'red', 'green', 'blue', 'yellow', 'orange', 'purple'].map((need) => narrate({ type: 'turn', player: cur, need }, PLAYER_NAMES).msg);
+
+describe('the wide turn message names the next pilgrim after a Continue passes the turn (LAY-05)', () => {
+  it('after Continue on a question card, the message is the prefix for the new current pilgrim, then the reducer message', () => {
+    freshDeckIs222227();
+    const { qc } = untilQuestion(startGame(open(), 2));
+    expect(qc, 'a card opened').toBeTruthy();
+    continueTurn(qc.props.onContinue, qc.props.onNext);
+    const tree = render(App);
+    const cur = board(tree).props.cur;
+    const prefix = PLAY.passPrefix(PLAYER_NAMES[cur]);
+    const text = messageText(tree);
+    expect(text.startsWith(prefix)).toBe(true);
+    expect(turnMessages(cur)).toContain(text.slice(prefix.length));
+    expect(messages(tree)).toHaveLength(1);
+  });
+
+  it('after that pilgrim draws, the message has no prefix', () => {
+    freshDeckIs222227();
+    const { qc } = untilQuestion(startGame(open(), 2));
+    continueTurn(qc.props.onContinue, qc.props.onNext);
+    let tree = render(App);
+    expect(messageText(tree).startsWith(PLAY.passTo(''))).toBe(true);
+    cardView(tree).props.onDraw();
+    tree = render(App);
+    expect(messageText(tree).startsWith(PLAY.passTo(''))).toBe(false);
+    expect(messageText(tree).length).toBeGreaterThan(0);
+  });
+
+  it('after a plain landing passed with the Pass-to button, the message has no prefix', () => {
+    freshDeckIs222227();
+    let tree = startGame(open(), 2);
+    for (let n = 0; n < MAX_ACTIONS; n++) {
+      const qc = questionCard(tree);
+      if (qc) {
+        continueTurn(qc.props.onContinue, qc.props.onNext);
+        tree = render(App);
+        continue;
+      }
+      const cv = cardView(tree);
+      if (cv && typeof cv.props.onDraw === 'function') {
+        cv.props.onDraw();
+        tree = render(App);
+        continue;
+      }
+      break;
+    }
+    const nb = passButton(tree);
+    expect(nb, 'a turn ended with the Pass-to button').toBeTruthy();
+    nb.props.onClick();
+    tree = render(App);
+    const cur = board(tree).props.cur;
+    expect(messageText(tree).startsWith(PLAY.passTo(''))).toBe(false);
+    expect(turnMessages(cur)).toContain(messageText(tree));
   });
 });
 

@@ -92,7 +92,7 @@ function question(game,actions,phone){
 /* The handoff (D-11 to D-13): on a phone and in compact density, at the start of every turn. ui.handoff is null or
    { player, recap }; keyed by the turn, so each turn opens a fresh dialog with a fresh tap guard. */
 function handoff(game,ui,actions){
-  return ui.handoff&&<Handoff key={"h"+ui.turnKey} player={ui.handoff.player} recap={ui.handoff.recap?ui.handoff.recap.text:null} onDismiss={actions.onDismissHandoff}/>;
+  return ui.handoff&&<Handoff key={"h"+game.turnKey} player={ui.handoff.player} recap={ui.handoff.recap?ui.handoff.recap.text:null} onDismiss={actions.onDismissHandoff}/>;
 }
 
 /* ═══════════════════ PHONE PARTS ═══════════════════ */
@@ -274,7 +274,9 @@ export function playScreen({game,ui,actions,refs}){
         {/* Standings, in pilgrim id order (turn order), never sorted by position. */}
         {standings(game)}
 
-        <p aria-live="polite" style={messageStyle(game,`${u(16)} 0 ${u(8)}`)}>{game.msg}</p>
+        {/* After a turn that ended on a question card the message first names the pilgrim whose turn it is now,
+            until that pilgrim draws (LAY-05); one paragraph either way. */}
+        <p aria-live="polite" style={messageStyle(game,`${u(16)} 0 ${u(8)}`)}>{game.passPrefix&&PLAY.passPrefix(game.passPrefix.name)}{game.msg}</p>
 
         {game.phase==="play"&&(
           <div style={{minHeight:u(160),display:"flex",flexDirection:"column",gap:u(8)}}>

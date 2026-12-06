@@ -11,6 +11,26 @@ export function turnKey(events) {
   return n;
 }
 
+/* Events that mean the turn's draw opened a question card (or closed one with a hop or a bonus). */
+const CARD_EVENTS = ['wayside', 'trap', 'shortcut', 'bonus'];
+
+/* The pilgrim the wide turn-message cue names, or null. Non-null only while the newest event is a 'turn' event and
+   the turn before it opened a card: among the events since the previous 'deal' or 'turn' there is a wayside, trap,
+   shortcut or bonus event, or a 'land' on a space whose type is not 'normal' (a named place, a landmark, a shortcut).
+   A reshuffle between that turn's events and the turn event changes nothing. The id is that turn event's player,
+   the reducer's new current pilgrim. spaces is the board (SPACES), passed in so this module imports nothing. */
+export function passPrefixPlayer(events, spaces) {
+  const last = events.length - 1;
+  if (last < 0 || events[last].type !== 'turn') return null;
+  for (let i = last - 1; i >= 0; i--) {
+    const e = events[i];
+    if (e.type === 'deal' || e.type === 'turn') break;
+    if (CARD_EVENTS.includes(e.type)) return events[last].player;
+    if (e.type === 'land' && spaces[e.at] && spaces[e.at].type !== 'normal') return events[last].player;
+  }
+  return null;
+}
+
 /* null, or { player, recap }: the handoff to show. Only in the phone layout and in wide compact density, only while
    a game is being played, and only until the turn with this key has been dismissed. */
 export function handoffFor({ layout, phase, key, dismissedKey, player, recap }) {
