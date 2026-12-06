@@ -130,10 +130,11 @@ function handoff(game,ui,actions){
 /* ═══════════════════ PHONE PARTS ═══════════════════ */
 /* The pilgrim chips (UI-SPEC "Layout: Phone"): one per pilgrim in turn order, each the keyed row shape of a
    standings row (token disc, position, trap dot) without the name and the trapped line, which the chip's
-   accessible name carries instead. They wrap to a second row when they do not fit. */
-function chips(game){
+   accessible name carries instead. They wrap to a second row when they do not fit. padY is the list's padding above
+   and below: 4u in the phone's strip, none in the compact panel, whose own padding already spaces it. */
+function chips(game,padY=u(4)){
   return(
-    <ul aria-label={PLAY.pilgrims} style={{listStyle:"none",margin:0,padding:`${u(4)} 0`,display:"flex",flexWrap:"wrap",justifyContent:"center",alignItems:"center",gap:u(4)}}>
+    <ul aria-label={PLAY.pilgrims} style={{listStyle:"none",margin:0,padding:`${padY} 0`,display:"flex",flexWrap:"wrap",justifyContent:"center",alignItems:"center",gap:u(4)}}>
       {game.players.map(p=>{
         const on=p.id===game.cur;
         return(
@@ -243,14 +244,16 @@ function phoneScreen({game,ui,actions}){
 }
 
 /* Compact density (UI-SPEC "Layout: Wide", a wide window under 540px high such as a phone on its side): the board
-   viewport on the left and the panel on the right, holding 8u apart the chip strip in one row, the Journal row, the
-   turn message and the action row (or the end block). There is no recap line: the Journal sheet, centered here,
-   holds the whole history. The action row is the phone's, card and turn button side by side, so a turn fits the
-   360px minimum height; the panel still scrolls as a last resort. */
+   viewport on the left and the panel on the right, holding 8u apart and 8u from its edges the chip strip, the turn
+   message, the action row (or the end block) and then the Journal row. There is no recap line: the Journal sheet,
+   centered here, holds the whole history. The action row is the phone's, card and turn button side by side, so a
+   turn fits the 360px minimum height. As in the wide panel, the deck and the turn button come before the journal:
+   with big type, four pilgrims and the tallest drawn card they end about 75px above the bottom of a 390px high
+   window (room for a second row of chips), and the panel scrolls, as a last resort, only to reach the Journal row. */
 function compactScreen({game,ui,actions}){
   const root=rootProps(game.phase,ui);
   const panel={
-    position:"relative",isolation:"isolate",boxSizing:"border-box",background:SURFACE,boxShadow:EDGE_LIGHT,padding:u(16),
+    position:"relative",isolation:"isolate",boxSizing:"border-box",background:SURFACE,boxShadow:EDGE_LIGHT,padding:u(8),
     display:"flex",flexDirection:"column",gap:u(8),overflowY:"auto",overflowWrap:"break-word",
     flex:"0 0 auto",width:`min(${u(340)}, 40vw)`,height:"100%",borderLeft:"1px solid rgba(218,165,32,0.25)",
   };
@@ -261,12 +264,12 @@ function compactScreen({game,ui,actions}){
       <aside style={panel}>
         <div aria-hidden="true" style={{position:"absolute",inset:0,zIndex:-1,opacity:0.04,background:HATCH,pointerEvents:"none"}}/>
         <div data-strip="" style={{flex:"0 0 auto",minHeight:u(44),display:"flex",alignItems:"center",justifyContent:"center"}}>
-          {chips(game)}
+          {chips(game,0)}
         </div>
-        {journalRow(game,actions)}
         <p aria-live="polite" style={messageStyle(game,0)}>{game.msg}</p>
         {game.phase==="play"&&actionRow(game,actions)}
         {game.phase==="end"&&game.winner&&endBlock(game,actions)}
+        {journalRow(game,actions)}
       </aside>
       {question(game,actions,false)}
       {journalSheet(game,ui,actions,"center")}

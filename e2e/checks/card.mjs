@@ -214,13 +214,15 @@ async function tabTo(page) {
 }
 
 // The longest card on one preset: open it, check the pick state (phone only), answer right, open Go deeper, measure.
-async function longest(ctx, game, preset) {
-  const label = `${preset} longest card`;
+// large switches Large text on at setup (the overflow group runs it so).
+export async function longest(ctx, game, preset, { large = false } = {}) {
+  const label = `${preset} longest card${large ? ' with Large text' : ''}`;
   const phone = preset === 'phone' || preset === 'phoneSmall';
   const { page, context, errors } = await ctx.openPage(ctx, preset, { seed: game.code });
   try {
     const mm = mirror({ code: game.code, numP: game.numP, quiz: game.quiz });
-    await startGame(page, { pilgrims: game.numP, quiz: game.quiz });
+    await startGame(page, { pilgrims: game.numP, quiz: game.quiz, large });
+    if (large) ctx.check(`${label}: Large text is on`, (await page.locator('[data-screen][data-large-text="on"]').count()) === 1);
     await playTo(page, game, mm);
     const q = mm.state.question;
     const key = q && (q.kind === 'pool' ? `pool:${q.pid}` : `fixed:${q.at}`);

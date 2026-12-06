@@ -306,14 +306,15 @@ describe('the Journal row', () => {
 });
 
 describe('compact density', () => {
-  it('holds chips, the Journal row, the message and the action row in the panel, with no recap and no standings names', () => {
+  it('holds chips, the message, the action row and then the Journal row in the panel, with no recap and no standings names', () => {
     for (const g of [fresh2, afterDraw, four]) {
       const { html, game } = render(g, 'wide-compact');
       const text = decoded(html);
       expect(text).toContain('data-layout="wide"');
       expect(text).toContain('data-density="compact"');
       const panel = text.slice(text.indexOf('<aside'));
-      const at = [panel.indexOf(`aria-label="${PLAY.pilgrims}"`), panel.indexOf('id="journal-row"'), panel.indexOf(`color:${MESSAGE}`), panel.indexOf('data-action-row')];
+      // The deck and the turn button come before the Journal row, so they stay above the fold (06-17 overflow group).
+      const at = [panel.indexOf(`aria-label="${PLAY.pilgrims}"`), panel.indexOf(`color:${MESSAGE}`), panel.indexOf('data-action-row'), panel.indexOf('id="journal-row"')];
       at.forEach((i) => expect(i).toBeGreaterThan(-1));
       expect(at).toEqual([...at].sort((a, b) => a - b));
       expect(chipItems(html)).toHaveLength(game.players.length);

@@ -15,11 +15,15 @@
 // opaque is found. The lowest ratio over the candidates is the element's ratio. Opacity on the element or an
 // ancestor fades the text toward its backdrop, so dimming text with opacity fails here too.
 //
+// One more assertion reads the board itself on the phone: every board label (svg text with a letter or digit, outside
+// the pilgrim tokens) carries the dark halo in its computed style, not only in the markup: stroke HALO, 2.5 wide,
+// painted first (paint-order: stroke).
+//
 // CONTRAST_NOTES=1 prints the lowest ratio of every screen.
-import { dismissHandoff, unitPx } from '../lib/harness.mjs';
+import { dismissHandoff, unitPx, startGame } from '../lib/harness.mjs';
 import { findScenario, mirror } from '../seeds.mjs';
 import { SETUP, PLAY, QUESTION_UI } from '../../src/content/copy.js';
-import { ORNAMENTS, BG } from '../../src/ui/tokens.js';
+import { ORNAMENTS, BG, HALO } from '../../src/ui/tokens.js';
 
 const MIN = 4.5;
 // The group fails when it measured fewer elements or walked fewer screens than this: an empty walk cannot pass.
@@ -353,7 +357,43 @@ async function quiz(ctx, game, preset, large, tally) {
   }
 }
 
+// The board labels SVGBoard draws are more than this many; fewer means the selector missed them.
+const LEAST_LABELS = 25;
+
+// '#0a0608' to 'rgb(10, 6, 8)', the form getComputedStyle reports.
+const rgb = (hex) => `rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(', ')})`;
+
+// On the phone, after Start: every board label's computed stroke, stroke width and paint order.
+async function boardHalo(ctx) {
+  const label = 'phone board';
+  const { page, context, errors } = await ctx.openPage(ctx, 'phone');
+  try {
+    await startGame(page, { pilgrims: 4 });
+    await settle(page);
+    const labels = await page.evaluate(() =>
+      [...document.querySelectorAll('[data-camera-target] svg text')]
+        .filter((t) => /[A-Za-z0-9]/.test(t.textContent) && !t.closest('g[data-token]'))
+        .map((t) => {
+          const cs = getComputedStyle(t);
+          return { text: t.textContent, stroke: cs.stroke, width: cs.strokeWidth, order: cs.paintOrder };
+        }),
+    );
+    const want = rgb(HALO);
+    const bad = labels.filter((l) => l.stroke !== want || l.width !== '2.5px' || l.order.split(' ')[0] !== 'stroke');
+    ctx.check(`${label}: more than ${LEAST_LABELS} board labels were read`, labels.length > LEAST_LABELS, `${labels.length} label(s)`);
+    ctx.check(
+      `${label}: every board label has the ${HALO} halo stroke, 2.5px wide, with paint-order stroke in its computed style (${labels.length} labels)`,
+      labels.length > 0 && bad.length === 0,
+      JSON.stringify(bad.slice(0, 5)),
+    );
+    ctx.check(`${label}: no page error`, errors.length === 0, errors.join(' | '));
+  } finally {
+    await context.close();
+  }
+}
+
 export default async function contrast(ctx) {
+  await boardHalo(ctx);
   const short = findScenario('shortGame');
   const trap = findScenario('trap');
   const bonus = findScenario('quizBonus');
