@@ -13,7 +13,8 @@ import {
   setRandom,
   nextRandom,
 } from './test-utils/hookHarness.js';
-import { extractStep, structureOf, digest, compareTrace, compareScreens } from './test-utils/trace.js';
+import { extractStep, structureOf, digest, compareTrace, compareScreens, validateColorMap } from './test-utils/trace.js';
+import { TEXT_MUTED, ACCENT, SETBACK, STUCK, PILGRIMS } from './ui/tokens.js';
 
 vi.mock('react', async (importOriginal) => (await import('./test-utils/hookHarness.js')).mockReact(await importOriginal()));
 vi.mock('./pwa/store.js', async () => (await import('./test-utils/hookHarness.js')).mockStore());
@@ -98,6 +99,20 @@ export const INTENTIONAL_COPY_CHANGES = [
   // QUIZ-01: the Quiz mode switch on setup adds its label, its state word and its helper line.
   { id: 'setup-quiz-switch', where: 'screen', legacy: null, current: new RegExp('^(' + [QUIZ_UI.switchLabel, QUIZ_UI.off, QUIZ_UI.helper].map(escapeRe).join('|') + ')$') },
 ];
+
+// LAY-04, D-17: the journal colors the legacy game recorded, each mapped to the AA color that replaces it. The current
+// side is read from the tokens. The map must stay one to one over the recorded colors (validateColorMap, tested below),
+// so no two kinds of line can end up looking alike and hide a difference.
+export const JOURNAL_COLOR_MAP = {
+  '#6a5a4a': TEXT_MUTED, // system lines (still italic)
+  '#c0392bcc': PILGRIMS[0].tint,
+  '#2874a6cc': PILGRIMS[1].tint,
+  '#1e8449cc': PILGRIMS[2].tint,
+  '#b7950bcc': PILGRIMS[3].tint,
+  '#c0392b': SETBACK, // a backward move
+  '#daa520': ACCENT, // victory and shortcut lines, unchanged
+  '#8a6a4a': STUCK, // a turn spent trapped
+};
 
 const FIXTURE_URL = new URL('./__fixtures__/legacy-trace.json', import.meta.url);
 const APP_URL = new URL('./App.jsx', import.meta.url);
@@ -452,7 +467,7 @@ describe('legacy App characterization', () => {
   describe.skipIf(RECORD)('against the recorded fixture', () => {
     const fixture = RECORD ? null : readFixture();
     let live = [];
-    const opts = { legacyNames: LEGACY_NAMES, currentNames: CURRENT_NAMES, changes: INTENTIONAL_COPY_CHANGES };
+    const opts = { legacyNames: LEGACY_NAMES, currentNames: CURRENT_NAMES, changes: INTENTIONAL_COPY_CHANGES, colorMap: JOURNAL_COLOR_MAP };
 
     beforeAll(() => {
       live = replay(fixture.games.map(({ seed, numP }) => ({ seed, numP })));
@@ -460,6 +475,12 @@ describe('legacy App characterization', () => {
 
     it('the fixture was recorded from the legacy App', () => {
       expect(fixture.appSha256).toBe(LEGACY_APP_SHA256);
+    });
+
+    it('the journal color map is one to one over every journal color the fixture recorded', () => {
+      const recorded = [...new Set(fixture.curated.flatMap((c) => c.trace.flatMap((step) => step.log.map((l) => l.color))))];
+      expect(recorded.sort()).toEqual(Object.keys(JOURNAL_COLOR_MAP).sort());
+      expect(validateColorMap(JOURNAL_COLOR_MAP, recorded)).toEqual([]);
     });
 
     it('replays every recorded game with the same structure', () => {
