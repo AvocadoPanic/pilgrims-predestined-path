@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { CHX, TEXT, TEXT_MUTED, ACCENT, SETBACK, HALO, PILGRIMS } from "../ui/tokens.js";
+import { CHX, TEXT, TEXT_MUTED, ACCENT, SETBACK, HALO, PILGRIMS, MOTION } from "../ui/tokens.js";
 import { BOARD, WAYSIDE } from "../content/copy.js";
 import QuestionMarker from "../QuestionMarker.jsx";
 
@@ -45,6 +45,18 @@ function getAngle(pts,i){
 /* The 134 space centers in board units, index 0 (start) to 133 (Glorification). Computed once. */
 export const BOARD_POINTS=interpPath(WAYPOINTS,134);
 
+/* ═══════════════════ THE LOOK (D-19) ═══════════════════ */
+/* Light and depth are paint over the same board: no space color, position or type changes, and the art adds no
+   text. Nothing here uses an SVG filter: a blur or drop shadow inside the camera layer is too slow on phones.
+   The lantern is a square of darkness with a clear center, drawn between the background art and the road and
+   moved by a CSS transform onto the active token, so it travels with the camera glide. It is 2900 units on a
+   side, so it covers the 920 by 1080 board from any space. Its glide is a fixed 700ms in the camera's easing
+   (plan 06-22 ties it to the token's move). */
+const LANTERN_HALF=1450;
+const LANTERN_MS=700;
+/* A token's center: the pi-th pilgrim on a space sits up and to the right of the one before. */
+const tokenAt=(p,pi)=>[p[0]-6+pi*12,p[1]-12-pi*4];
+
 /* ═══════════════════ SVG BOARD ═══════════════════ */
 /* The board art, drawn in a 920 by 1080 box. It fills whatever box it is placed in and never moves itself:
    BoardViewport sizes the box and moves it to follow the active pilgrim.
@@ -74,6 +86,10 @@ export default function SVGBoard({spaces,players,cur,pts}){
     return d;
   },[pts]);
 
+  /* The lantern's center: the active pilgrim's token, or the start when no pilgrim is active. */
+  const active=players.find(pl=>pl.id===cur);
+  const lamp=active?tokenAt(pts[active.position],players.filter(pl=>pl.position===active.position).indexOf(active)):pts[0];
+
   return(
     <svg viewBox="0 0 920 1080" style={{width:"100%",height:"100%",display:"block"}}>
       <defs>
@@ -84,20 +100,35 @@ export default function SVGBoard({spaces,players,cur,pts}){
           <stop offset="100%" stopColor="#0a1510"/>
         </linearGradient>
         <radialGradient id="glow" cx="480" cy="50" r="300" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#daa520" stopOpacity="0.35"/>
+          <stop offset="0%" stopColor="#daa520" stopOpacity="0.5"/>
           <stop offset="100%" stopColor="#daa520" stopOpacity="0"/>
         </radialGradient>
         <radialGradient id="startglow" cx="75" cy="1015" r="80" gradientUnits="userSpaceOnUse">
           <stop offset="0%" stopColor="#8b0000" stopOpacity="0.25"/>
           <stop offset="100%" stopColor="#8b0000" stopOpacity="0"/>
         </radialGradient>
-        <filter id="softshadow"><feDropShadow dx="0" dy="1" stdDeviation="2" floodOpacity="0.5"/></filter>
-        <filter id="bigglow"><feGaussianBlur stdDeviation="8"/></filter>
+        {/* The gem highlight shared by every space disc and token: white at the upper left fading out by 45%,
+            then darkening to the rim, so the middle of the disc keeps its own color. */}
+        <radialGradient id="gem" cx="0.5" cy="0.5" r="0.5" fx="0.32" fy="0.3">
+          <stop offset="0%" stopColor="#fff" stopOpacity="0.4"/>
+          <stop offset="45%" stopColor="#fff" stopOpacity="0"/>
+          <stop offset="45%" stopColor="#000" stopOpacity="0"/>
+          <stop offset="100%" stopColor="#000" stopOpacity="0.28"/>
+        </radialGradient>
+        {/* The lantern, in the lantern square's own units: clear at its center, the page color at 0.6 from 260
+            units out (the pad spread holds that value to the square's edge). */}
+        <radialGradient id="lantern" cx="0" cy="0" r="260" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#0a0608" stopOpacity="0"/>
+          <stop offset="15%" stopColor="#0a0608" stopOpacity="0"/>
+          <stop offset="100%" stopColor="#0a0608" stopOpacity="0.6"/>
+        </radialGradient>
       </defs>
 
       {/* Background */}
       <rect width="920" height="1080" fill="url(#sky)"/>
-      <rect x="0" y="0" width="920" height="300" fill="url(#glow)"/>
+      {/* The Glorification glow breathes between 0.7 and 1 of its gradient (0.35 to 0.5) through app.css; at rest,
+          and under reduced motion, it stays at 0.7. */}
+      <rect data-breathe="" x="0" y="0" width="920" height="300" fill="url(#glow)" opacity="0.7"/>
       <circle cx="75" cy="1015" r="80" fill="url(#startglow)"/>
 
       {/* Stars */}
@@ -139,11 +170,14 @@ export default function SVGBoard({spaces,players,cur,pts}){
         <line x1="-8" y1="-12" x2="8" y2="-12" stroke="#5a3a2a" strokeWidth="3"/>
       </g>
 
-      {/* Path shadow */}
-      <path d={pathD} fill="none" stroke="rgba(0,0,0,0.4)" strokeWidth="24" strokeLinecap="round" strokeLinejoin="round"/>
+      {/* Lantern light, between the background art and the road */}
+      <rect data-lantern="" aria-hidden="true" pointerEvents="none" x={-LANTERN_HALF} y={-LANTERN_HALF} width={LANTERN_HALF*2} height={LANTERN_HALF*2} fill="url(#lantern)"
+        style={{transform:`translate(${lamp[0]}px, ${lamp[1]}px)`,transition:`transform ${LANTERN_MS}ms ${MOTION.glide.ease}`}}/>
 
-      {/* Path outline */}
-      <path d={pathD} fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth="22" strokeLinecap="round" strokeLinejoin="round"/>
+      {/* Road: shadow, body, center highlight */}
+      <path d={pathD} fill="none" stroke="rgba(0,0,0,0.5)" strokeWidth="26" strokeLinecap="round" strokeLinejoin="round"/>
+      <path d={pathD} fill="none" stroke="#2b1f27" strokeWidth="22" strokeLinecap="round" strokeLinejoin="round"/>
+      <path d={pathD} fill="none" stroke="rgba(240,230,211,0.06)" strokeWidth="16" strokeLinecap="round" strokeLinejoin="round"/>
 
       {/* Individual spaces */}
       {pts.map((p,i)=>{
@@ -151,17 +185,20 @@ export default function SVGBoard({spaces,players,cur,pts}){
         const ang=getAngle(pts,i);
         const bg=sp.color==="pink"?CHX.pink:sp.type==="final"?"#daa520":CHX[sp.color]||"#555";
         const r=sp.type==="normal"?8:sp.type==="dot"?9:sp.type==="final"?11:9;
+        const sw=sp.type==="dot"?2.5:sp.type==="final"?2:sp.type==="shortcut"?1.5:0.8;
         const here=players.filter(pl=>pl.position===i);
 
         return <g key={i}>
           {/* Space circle */}
           {sp.question&&<QuestionMarker x={p[0]} y={p[1]} fill={bg} label={WAYSIDE.markerLabel(i,sp.color)}/>}
           {!sp.question&&<circle cx={p[0]} cy={p[1]} r={r+1} fill="rgba(0,0,0,0.3)"/>}
-          {!sp.question&&<circle cx={p[0]} cy={p[1]} r={r} fill={bg}
+          {!sp.question&&<circle data-space={i} cx={p[0]} cy={p[1]} r={r} fill={bg}
             stroke={sp.type==="dot"?"#fff":sp.type==="final"?"#f5d76e":sp.type==="shortcut"?"rgba(255,255,255,0.6)":"rgba(0,0,0,0.25)"}
-            strokeWidth={sp.type==="dot"?2.5:sp.type==="final"?2:sp.type==="shortcut"?1.5:0.8}
+            strokeWidth={sw}
             strokeDasharray={sp.type==="shortcut"?"3,2":"none"}
           />}
+          {/* Gem highlight over the disc, inside its stroke; the disc below keeps its color */}
+          {!sp.question&&<circle cx={p[0]} cy={p[1]} r={r-sw/2} fill="url(#gem)"/>}
 
           {/* Dot indicator */}
           {sp.type==="dot"&&<circle cx={p[0]} cy={p[1]} r={3} fill="#fff"/>}
@@ -208,15 +245,19 @@ export default function SVGBoard({spaces,players,cur,pts}){
               stroke="#daa520" strokeWidth="1.5" strokeDasharray="4,3" opacity="0.5"/>
           </g>}
 
-          {/* Player tokens */}
-          {here.map((pl,pi)=>(
-            <g key={pl.id} data-token={pl.id} data-active={cur===pl.id?"true":undefined}>
-              <circle cx={p[0]-6+pi*12} cy={p[1]-12-pi*4} r={8}
+          {/* Player tokens: a soft shadow below (no filter), the token, its gem highlight, its number */}
+          {here.map((pl,pi)=>{
+            const [tx,ty]=tokenAt(p,pi);
+            const tw=cur===pl.id?2.5:1.5;
+            return <g key={pl.id} data-token={pl.id} data-active={cur===pl.id?"true":undefined}>
+              <ellipse cx={tx} cy={ty+9} rx={8} ry={3} fill="rgba(0,0,0,0.45)"/>
+              <circle cx={tx} cy={ty} r={8}
                 fill={pl.color} stroke={cur===pl.id?"#fff":"rgba(0,0,0,0.4)"}
-                strokeWidth={cur===pl.id?2.5:1.5} filter="url(#softshadow)"/>
+                strokeWidth={tw}/>
+              <circle cx={tx} cy={ty} r={8-tw/2} fill="url(#gem)"/>
               <text x={p[0]-6+pi*12} y={p[1]-9-pi*4} textAnchor="middle" fontSize="9" fontWeight="bold" fill={PILGRIMS[pl.id].ink}>{pl.id+1}</text>
-            </g>
-          ))}
+            </g>;
+          })}
         </g>;
       })}
 

@@ -5,6 +5,7 @@
 // nothing glides; a touch drag, a wheel and the arrow keys pan the view and the next Draw or Home brings it back;
 // and the smoothness spike times a long glide under 4x CPU throttle on both presets.
 // With --out <dir> the spike's numbers are also written to <dir>/camera-glide.json.
+// The look group (plan 06-18) reuses the page helpers and the spike through the named exports.
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { startGame, draw, passTurn, continueCard, unitPx } from '../lib/harness.mjs';
@@ -24,9 +25,9 @@ const TURNS = 6;
 // Option A, the user's decision of 2026-12-06: the gate judges the glide's own frames, from the first frame in
 // which the stage is seen to move. The frame that carries the draw (React's click handler, which the build before
 // the camera has too) is recorded beside it, never judged here; it is its own item in .planning/WINDOWS.md.
-const THROTTLE = 4;
+export const THROTTLE = 4;
 const RECORD_MS = 1300;
-const GAP_LIMIT_MS = 100;
+export const GAP_LIMIT_MS = 100;
 const LONG_JUMP = 60;
 const SEEDS = 5000;
 // With reduced motion no animation may last longer than this.
@@ -35,7 +36,7 @@ const REDUCED_LIMIT_MS = 200;
 // Page-side helpers, installed once per page. window.__cam.read() says where the view, the stage (the whole zoomed
 // board) and the active token are. Positions are in CSS px from the top left corner of the view's inner box, so
 // x and y of the stage are the camera's translate as painted, mid-glide included.
-const install = (page) =>
+export const install = (page) =>
   page.evaluate((sel) => {
     // An inline duration in ms; NaN when the stage has none.
     const ms = (text) => (text.endsWith('ms') ? parseFloat(text) : text.endsWith('s') ? parseFloat(text) * 1000 : NaN);
@@ -81,12 +82,12 @@ const install = (page) =>
     window.__cam = { read, watch };
   }, VIEW);
 
-const readCamera = (page) => page.evaluate(() => window.__cam.read());
+export const readCamera = (page) => page.evaluate(() => window.__cam.read());
 const twoFrames = (page) => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
 
 // Waits until the view says it is on the wanted space and no glide is running, then two frames so the stage is
 // painted where it belongs.
-async function settle(page, index) {
+export async function settle(page, index) {
   const ok = await page
     .waitForFunction(
       (want) => {
@@ -121,7 +122,7 @@ const say = (c) =>
       (c.token ? `active token at ${c.token.x.toFixed(1)}, ${c.token.y.toFixed(1)}` : 'no active token') +
       `, ${c.activeTokens} active token(s), data-camera-target ${c.index}, transition ${c.ms}ms, ${c.running} running`;
 
-const activeSpace = (m) => m.state.players[m.state.cur].position;
+export const activeSpace = (m) => m.state.players[m.state.cur].position;
 
 async function checkCentered(ctx, page, label, m) {
   const want = activeSpace(m);
@@ -158,7 +159,7 @@ async function checkZoom(ctx, page, label, leastLabelPx) {
 }
 
 // One tap, on the page and in the mirror: draw, Continue on a question card, or pass the turn.
-async function tap(page, m) {
+export async function tap(page, m) {
   const ts = m.state.ts;
   if (ts === 'draw') {
     await draw(page);
@@ -483,7 +484,7 @@ async function wheelAndKeys(ctx, game) {
 }
 
 // The fewest taps that end in a draw moving the active pilgrim at least LONG_JUMP spaces (a character card).
-function findLongJump() {
+export function findLongJump() {
   let best = null;
   for (let seed = 1; seed <= SEEDS && (best === null || best.draws > 1); seed++) {
     const code = encodeSeed(seed);
@@ -518,7 +519,7 @@ function findLongJump() {
 
 // The spike: with motion on and the CPU throttled, record every animation frame for RECORD_MS from the draw
 // that makes the long jump. Returns the numbers; the caller judges them.
-async function recordGlide(ctx, preset, jump) {
+export async function recordGlide(ctx, preset, jump) {
   const { page, context, cdp, errors } = await ctx.openPage(ctx, preset, { seed: jump.code, motion: true });
   try {
     const m = mirror({ code: jump.code, numP: 2 });

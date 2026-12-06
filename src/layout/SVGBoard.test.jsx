@@ -3,7 +3,7 @@ import { renderToString } from 'react-dom/server';
 import SVGBoard, { BOARD_POINTS } from './SVGBoard.jsx';
 import { VIEW_SPACES } from './viewModel.js';
 import { BOARD } from '../content/copy.js';
-import { ACCENT, HALO, PILGRIMS, SETBACK, TEXT, TEXT_MUTED } from '../ui/tokens.js';
+import { ACCENT, CHX, HALO, PILGRIMS, SETBACK, TEXT, TEXT_MUTED } from '../ui/tokens.js';
 
 // The board labels (D-17, UI-SPEC "Look" board labels row): named and trap labels TEXT, landmark labels TEXT_MUTED,
 // shortcut labels and GLORIFICATION gold at full opacity, START in SETBACK, every label over a 2.5-unit dark halo
@@ -91,5 +91,114 @@ describe('token numbers', () => {
       ['4', '#1a0a0a'],
     ]);
     tokens.forEach((t) => expect(t.a.fill).toBe(PILGRIMS[t.token].ink));
+  });
+});
+
+// The look (D-19, UI-SPEC "Look: light, depth and texture"): paint over the same board. Every space keeps its color,
+// nothing inside the camera layer uses a filter, and the art adds no text.
+const clean = html.replace(/<!--[\s\S]*?-->/g, '');
+const tags = (name) => [...clean.matchAll(new RegExp(`<${name}(?=[\\s>])([^>]*)>`, 'g'))].map((m) => ({ at: m.index, a: attrs(m[1]) }));
+const QUESTION = VIEW_SPACES.filter((s) => s.question).length;
+const spaceFill = (sp) => (sp.type === 'final' ? '#daa520' : CHX[sp.color]);
+
+describe('the look keeps the board (D-19)', () => {
+  it('draws no filter element and no filter attribute', () => {
+    expect(clean).not.toMatch(/<filter\b/);
+    expect(clean).not.toMatch(/\sfilter="/);
+    expect(clean).not.toMatch(/filter:/);
+  });
+
+  it('fills every one of the 134 spaces with its exact board color', () => {
+    expect(VIEW_SPACES.length).toBe(134);
+    const discs = new Map(tags('circle').filter((c) => c.a['data-space'] !== undefined).map((c) => [Number(c.a['data-space']), c.a]));
+    // A question space is drawn by the Phase 5 marker: its second circle is the space disc, in space order.
+    const markers = [...clean.matchAll(/<g role="img" aria-label="[^"]*"><circle[^>]*><\/circle><circle([^>]*)>/g)].map((m) => attrs(m[1]));
+    expect(markers.length).toBe(QUESTION);
+    let q = 0;
+    VIEW_SPACES.forEach((sp, i) => {
+      const want = spaceFill(sp);
+      expect(want, `space ${i}`).toMatch(/^#[0-9a-f]{6}$/i);
+      const disc = sp.question ? markers[q++] : discs.get(i);
+      expect(disc, `space ${i}`).toBeDefined();
+      expect(disc.fill, `space ${i}`).toBe(want);
+      if (sp.question) expect(discs.has(i), `space ${i}`).toBe(false);
+    });
+    expect(discs.size).toBe(134 - QUESTION);
+  });
+
+  it('puts one gem overlay on each plain space disc and on each token, and none on a question marker', () => {
+    const gems = tags('circle').filter((c) => c.a.fill === 'url(#gem)');
+    expect(gems.every((g) => g.a['data-space'] === undefined)).toBe(true);
+    const inTokens = [...clean.matchAll(/<g data-token="\d"[^>]*>((?:(?!<\/g>)[\s\S])*)<\/g>/g)].map((m) => (m[1].match(/fill="url\(#gem\)"/g) || []).length);
+    expect(inTokens).toEqual([1, 1, 1, 1]);
+    expect(gems.length).toBe(134 - QUESTION + PLAYERS.length);
+    expect(clean).toMatch(/<radialGradient id="gem"/);
+  });
+
+  it('draws the road as three strokes: shadow 26, body 22, highlight 16', () => {
+    const paths = tags('path').map((p) => [p.a.stroke, p.a['stroke-width']]);
+    expect(paths).toEqual([
+      ['rgba(0,0,0,0.5)', '26'],
+      ['#2b1f27', '22'],
+      ['rgba(240,230,211,0.06)', '16'],
+    ]);
+  });
+
+  it('draws the lantern before the road, hidden from assistive technology and from the pointer', () => {
+    const lantern = tags('rect').find((r) => r.a['data-lantern'] !== undefined);
+    expect(lantern).toBeDefined();
+    expect(lantern.a['aria-hidden']).toBe('true');
+    expect(lantern.a['pointer-events']).toBe('none');
+    expect(lantern.a.fill).toBe('url(#lantern)');
+    expect(Number(lantern.a.width)).toBeGreaterThanOrEqual(2900);
+    expect(Number(lantern.a.height)).toBeGreaterThanOrEqual(2900);
+    expect(lantern.at).toBeLessThan(tags('path')[0].at);
+    expect(clean).toMatch(/<radialGradient id="lantern"/);
+  });
+
+  it('centers the lantern on the active token with a transform that glides', () => {
+    const lantern = tags('rect').find((r) => r.a['data-lantern'] !== undefined);
+    const p = BOARD_POINTS[PLAYERS[0].position];
+    expect(lantern.a.style).toContain(`transform:translate(${p[0] - 6}px, ${p[1] - 12}px)`);
+    expect(lantern.a.style).toMatch(/transition:transform 700ms cubic-bezier/);
+    const other = renderToString(<SVGBoard spaces={VIEW_SPACES} players={PLAYERS} cur={2} pts={BOARD_POINTS} />);
+    const q = BOARD_POINTS[PLAYERS[2].position];
+    expect(other).toContain(`transform:translate(${q[0] - 6}px, ${q[1] - 12}px)`);
+  });
+
+  it('puts one soft shadow ellipse under each token, before its circle', () => {
+    const groups = [...clean.matchAll(/<g data-token="\d"[^>]*>((?:(?!<\/g>)[\s\S])*)<\/g>/g)].map((m) => m[1]);
+    expect(groups.length).toBe(PLAYERS.length);
+    for (const g of groups) {
+      const ellipses = [...g.matchAll(/<ellipse\b([^>]*)>/g)].map((m) => attrs(m[1]));
+      expect(ellipses.length).toBe(1);
+      expect([ellipses[0].rx, ellipses[0].ry, ellipses[0].fill]).toEqual(['8', '3', 'rgba(0,0,0,0.45)']);
+      const circle = attrs(g.match(/<circle\b([^>]*)>/)[1]);
+      expect(Number(ellipses[0].cy) - Number(circle.cy)).toBe(9);
+      expect(ellipses[0].cx).toBe(circle.cx);
+      expect(g.indexOf('<ellipse')).toBeLessThan(g.indexOf('<circle'));
+    }
+  });
+
+  it('marks the Glorification glow to breathe', () => {
+    const glow = tags('rect').filter((r) => r.a['data-breathe'] !== undefined);
+    expect(glow.length).toBe(1);
+    expect(glow[0].a.fill).toBe('url(#glow)');
+  });
+
+  it('adds no text: every text node is a label, an icon, an ornament, a "?" or a token number from the board data', () => {
+    const want = ['\u2720', BOARD.glorification];
+    VIEW_SPACES.forEach((sp, i) => {
+      if (sp.question) want.push('?');
+      if (i === 0) want.push(BOARD.start);
+      if (sp.type === 'final') want.push('\u2720');
+      if (sp.type === 'named') want.push(sp.special.icon, ...(sp.special.name.split(' ').length <= 2 ? [sp.special.name] : sp.special.name.split(' ')));
+      if (sp.type === 'landmark') want.push(sp.special.icon, ...sp.special.name.split('\n'));
+      if (sp.type === 'dot') want.push(...sp.special.name.split('\n'));
+      if (sp.type === 'shortcut') want.push(sp.special.name);
+    });
+    PLAYERS.forEach((p) => want.push(String(p.id + 1)));
+    const got = [...clean.matchAll(/<text\b[^>]*>([^<]*)<\/text>/g)].map((m) => decode(m[1]).trim());
+    expect(got.sort()).toEqual(want.sort());
   });
 });
