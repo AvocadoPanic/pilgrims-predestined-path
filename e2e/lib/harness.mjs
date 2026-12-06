@@ -1,9 +1,20 @@
 // Device presets and page helpers for the e2e check groups. Every group imports from here through ctx.
 // The page under test is the real production build served by e2e/run.mjs.
-import { SETUP } from '../../src/content/copy.js';
+import { SETUP, PLAY, QUESTION_UI } from '../../src/content/copy.js';
 
+const PHONE_INSETS = { top: 47, bottom: 34, left: 0, right: 0 };
+const mobile = (width, height, deviceScaleFactor, insets) => ({ width, height, deviceScaleFactor, isMobile: true, hasTouch: true, ...(insets ? { insets } : {}) });
+const desktop = (width, height) => ({ width, height, deviceScaleFactor: 1, isMobile: false, hasTouch: false });
+
+// The seven viewports of the Phase 6 UI-SPEC "Verification Hooks". Only the 390 by 844 phone carries safe-area insets.
 export const PRESETS = {
-  phone: { width: 390, height: 844, deviceScaleFactor: 3, isMobile: true, hasTouch: true, insets: { top: 47, bottom: 34, left: 0, right: 0 } },
+  phone: mobile(390, 844, 3, PHONE_INSETS),
+  phoneSmall: mobile(320, 568, 2),
+  phoneWide: mobile(844, 390, 3),
+  shortWide: mobile(667, 375, 2),
+  tablet: mobile(768, 1024, 2),
+  laptop: desktop(1366, 650),
+  projector: desktop(1920, 1080),
 };
 
 // Opens a fresh browser context for one preset and loads the app.
@@ -38,6 +49,16 @@ export async function openPage(ctx, presetName, { seed, motion = false, query = 
   return { page, context, cdp, errors };
 }
 
+// When the pass-the-device screen is open: wait out its short guard time, tap it and wait until it is gone.
+// Otherwise does nothing (the screen only exists in builds that have it).
+export async function dismissHandoff(page) {
+  const handoff = page.locator('dialog[data-handoff][open]');
+  if ((await handoff.count()) === 0) return;
+  await page.waitForTimeout(450);
+  await handoff.first().click();
+  await handoff.first().waitFor({ state: 'detached', timeout: 5000 }).catch(() => {});
+}
+
 // Picks the pilgrim count, optionally switches Quiz mode or Large text on, presses Start and waits for the draw button.
 export async function startGame(page, { pilgrims = 2, quiz = false, large = false } = {}) {
   await page.getByRole('button', { name: String(pilgrims), exact: true }).click();
@@ -45,8 +66,46 @@ export async function startGame(page, { pilgrims = 2, quiz = false, large = fals
   if (large) await page.getByRole('switch', { name: /large text/i }).click();
   await page.getByRole('button', { name: SETUP.start }).click();
   await page.waitForSelector('#draw-card', { state: 'attached' });
+  await dismissHandoff(page);
 }
 
 export async function draw(page) {
   await page.locator('#draw-card').click();
+}
+
+// Clicks the first visible button that passes the turn ("Pass to ..." or "Next Pilgrim ...").
+export async function passTurn(page) {
+  const label = PLAY.next.replace(/\s*→\s*$/, '');
+  const starts = (t) => t.trimStart().startsWith('Pass to') || t.trimStart().startsWith(label);
+  const buttons = page.locator('button:visible');
+  const n = await buttons.count();
+  for (let i = 0; i < n; i++) {
+    const b = buttons.nth(i);
+    if (starts(await b.innerText())) {
+      await b.click();
+      await dismissHandoff(page);
+      return;
+    }
+  }
+  throw new Error('no pass button is visible');
+}
+
+// Clicks Continue inside the open question dialog, then dismisses the pass-the-device screen if one appears.
+export async function continueCard(page) {
+  await page.locator('dialog[open]').getByRole('button', { name: QUESTION_UI.continue }).click();
+  await dismissHandoff(page);
+}
+
+// Pixel value of one --u or --t unit, measured with a hidden probe child of [data-screen] (body when there is none).
+export async function unitPx(page, name) {
+  const v = name === 't' || name === '--t' ? '--t' : '--u';
+  return page.evaluate((cssVar) => {
+    const host = document.querySelector('[data-screen]') || document.body;
+    const probe = document.createElement('div');
+    probe.style.cssText = `position:absolute;visibility:hidden;height:0;width:calc(100 * var(${cssVar}))`;
+    host.appendChild(probe);
+    const px = probe.getBoundingClientRect().width / 100;
+    probe.remove();
+    return px;
+  }, v);
 }
