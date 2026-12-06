@@ -9,10 +9,33 @@ import { startGame, draw, passTurn, continueCard, dismissHandoff } from '../lib/
 import { findScenario, mirror } from '../seeds.mjs';
 import { encodeSeed } from '../../src/game/seedCode.js';
 import { PLAY, SETUP, QUESTION_UI } from '../../src/content/copy.js';
-import { PILGRIMS } from '../../src/ui/tokens.js';
+import { PILGRIMS, MOTION } from '../../src/ui/tokens.js';
 import { viewModel } from '../../src/layout/viewModel.js';
 
 const OPEN = 'dialog[data-handoff][open]';
+
+// HANDOFF_NOTES=1 prints, per preset, how long after the first handoff opened the tap at once reached it.
+const NOTES = [];
+
+// Run in the page before its own scripts: records the page time at which the first handoff dialog is shown (its tap
+// guard starts in the same layout effect, just before showModal) and the page time of the first click that reaches a
+// handoff dialog. Read back as window.__guardProbe.
+const GUARD_PROBE = () => {
+  const probe = { shownAt: null, tapAt: null };
+  window.__guardProbe = probe;
+  const showModal = HTMLDialogElement.prototype.showModal;
+  HTMLDialogElement.prototype.showModal = function showModalProbe(...args) {
+    if (probe.shownAt === null && this.hasAttribute('data-handoff')) probe.shownAt = performance.now();
+    return showModal.apply(this, args);
+  };
+  document.addEventListener(
+    'click',
+    (e) => {
+      if (probe.tapAt === null && e.target instanceof Element && e.target.closest('dialog[data-handoff]')) probe.tapAt = performance.now();
+    },
+    true,
+  );
+};
 
 // Two frames, so what is read afterwards belongs to the screen that was just rendered.
 const settle = (page) => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
@@ -127,10 +150,18 @@ const wideMessage = (mm) => {
   return (vm.passPrefix ? PLAY.passPrefix(vm.passPrefix.name) : '') + vm.msg;
 };
 
-// Presses Start on the setup screen without dismissing the handoff it opens.
-async function start(page, numP) {
+// Presses Start on the setup screen without dismissing the handoff it opens. With tapAtOnce, a raw touch lands in the
+// middle of the window as soon as the Start click returns (the handoff opens inside the Start tap and covers the
+// window). A locator tap would first poll for the element and wait for it to hold still over animation frames; in a
+// fresh browser profile the first frame of the play screen is shown about 300ms late (see warmUp), so a locator tap
+// reached the handoff 400 to 620ms after it opened and the guard rightly let it through.
+async function start(page, numP, { tapAtOnce = false } = {}) {
   await page.getByRole('button', { name: String(numP), exact: true }).click();
   await page.getByRole('button', { name: SETUP.start }).click();
+  if (tapAtOnce) {
+    const { width, height } = page.viewportSize();
+    await page.touchscreen.tap(width / 2, height / 2);
+  }
   await page.waitForSelector('#draw-card', { state: 'attached' });
 }
 
@@ -163,11 +194,24 @@ async function firstTurns(ctx, preset, { layout, density = null, extras = false 
   const code = plainFirst(2);
   ctx.check(`${preset}: a deck whose first draw is a plain landing was found`, code !== null);
   if (code === null) return;
-  const { page, context, errors } = await ctx.openPage(ctx, preset, { seed: code });
+  const { page, context, errors } = await ctx.openPage(ctx, preset, { seed: code, init: GUARD_PROBE });
   const label = `${preset} handoff`;
   try {
     const mm = mirror({ code, numP: 2 });
-    await start(page, 2);
+    // A tap at once is ignored: the page reports that the tap reached the handoff inside its guard, and 300ms later
+    // the handoff is still open. Then one tap after 450ms more closes it.
+    await start(page, 2, { tapAtOnce: true });
+    await page.waitForTimeout(300);
+    let h = await readHandoff(page);
+    const probe = await page.evaluate(() => window.__guardProbe);
+    const landed = probe.shownAt !== null && probe.tapAt !== null ? Math.round(probe.tapAt - probe.shownAt) : null;
+    NOTES.push({ preset, tapAfterOpenMs: landed });
+    ctx.check(
+      `${label}: the tap at once reached the handoff inside its ${MOTION.tapGuard}ms guard`,
+      landed !== null && landed >= 0 && landed < MOTION.tapGuard,
+      landed === null ? `handoff shown at ${probe.shownAt}, tap on it at ${probe.tapAt} (page ms)` : `the tap landed ${landed}ms after the handoff opened`,
+    );
+    ctx.check(`${label}: a tap at once leaves the handoff open 300ms later (tap guard)`, h.open && h.id === '0', `open ${h.open}, data-handoff ${h.id}`);
     const opened = await waitOpen(page, 0);
     ctx.check(`${label}: after Start a handoff for pilgrim 0 is open`, opened);
     const shell = await readPlay(page);
@@ -175,11 +219,6 @@ async function firstTurns(ctx, preset, { layout, density = null, extras = false 
     if (!opened) return;
     checkShown(ctx, `${label} after Start`, await readHandoff(page), mm, 0, { recap: null });
 
-    // A tap at once is ignored; one after 450ms closes the handoff.
-    await page.locator(`${OPEN} > button`).tap();
-    await page.waitForTimeout(300);
-    let h = await readHandoff(page);
-    ctx.check(`${label}: a tap at once leaves the handoff open 300ms later (tap guard)`, h.open && h.id === '0');
     await page.waitForTimeout(450);
     await page.locator(`${OPEN} > button`).tap();
     await page.locator('dialog[data-handoff]').first().waitFor({ state: 'detached', timeout: 5000 }).catch(() => {});
@@ -374,7 +413,23 @@ async function rotation(ctx) {
   }
 }
 
+// Shows the play screen once in a throwaway page before the first tap-guard check. Every e2e run starts Chrome with a
+// fresh profile, and there the first play-screen frame waits on the GPU process (long raster flushes and ANGLE worker
+// tasks in a trace) and is shown 260 to 350ms after the handoff opens. Even a raw touch sent at once reached the
+// handoff only then (294 to 329ms, measured), leaving under 100ms of the 400ms guard. A reused profile shows that frame
+// 110 to 145ms after the handoff opens, and after this warm-up the raw touch lands 67 to 211ms after it opens.
+async function warmUp(ctx) {
+  const { page, context } = await ctx.openPage(ctx, 'phone');
+  try {
+    await startGame(page, { pilgrims: 2 });
+    await settle(page);
+  } finally {
+    await context.close();
+  }
+}
+
 export default async function handoff(ctx) {
+  await warmUp(ctx);
   const question = findScenario('firstQuestion');
   ctx.check('the firstQuestion scenario was found', question !== null);
   await firstTurns(ctx, 'phone', { layout: 'phone', extras: true });
@@ -385,4 +440,5 @@ export default async function handoff(ctx) {
     for (const preset of ['laptop', 'projector']) await wideFull(ctx, preset, question);
   }
   await rotation(ctx);
+  if (process.env.HANDOFF_NOTES) console.log(JSON.stringify({ notes: NOTES }));
 }
