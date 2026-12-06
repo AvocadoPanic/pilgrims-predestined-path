@@ -75,7 +75,8 @@ export const INTENTIONAL_COPY_CHANGES = [
     id: 'setup-tulip-rows',
     where: 'screen',
     legacy: /^ \u2014 (Total Depravity|Unconditional Election|Limited Atonement|Irresistible Grace|Perseverance): /,
-    current: new RegExp('^(' + SETUP.tulip.map((r) => escapeRe(' ' + r.name + ': ' + r.gloss)).join('|') + ')$'),
+    // LAY-04: each row is three runs (letter, name, gloss), so the current side drops the name run and the gloss run.
+    current: new RegExp('^(' + SETUP.tulip.flatMap((r) => [escapeRe(' ' + r.name + ':'), escapeRe(' ' + r.gloss)]).join('|') + ')$'),
   },
   { id: 'setup-tulip-label', where: 'screen', legacy: null, current: exact(SETUP.tulipLabel) },
   { id: 'setup-overshoot', where: 'screen', legacy: null, current: exact(SETUP.overshoot) },

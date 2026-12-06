@@ -1,63 +1,136 @@
-import { Fragment } from "react";
 import { SETUP, UPDATE, INSTALL, WAYSIDE, QUIZ_UI } from "../content/copy.js";
+import { SIZE, FONT, u, RADIUS, SURFACE, SURFACE_LOW, DIVIDER, EDGE_LIGHT, GLOW_GOLD, GOLD_FILL, CTA_INK, TEXT, TEXT_MUTED, ACCENT, MESSAGE } from "../ui/tokens.js";
 import { rootProps } from "./shell.js";
+import { switchRow, countButtons } from "./controls.jsx";
 
 /* Renders a copy segment array: a string is text, {em} and {strong} become elements. Called as a function so the runs stay plain children. */
 function rich(segs){return segs.map((g,i)=>typeof g==="string"?g:g.em!==undefined?<em key={i}>{g.em}</em>:<strong key={i}>{g.strong}</strong>);}
+
+/* ═══════════════════ TYPE AND FRAMES ═══════════════════ */
+/* The four sizes, two weights and the palette of the UI-SPEC (LAY-04, D-17). Every line wraps; nothing is cut. */
+const BODY={fontSize:SIZE.body,fontWeight:400,lineHeight:1.5,overflowWrap:"break-word"};
+const LABEL={fontSize:SIZE.label,fontWeight:400,lineHeight:1.4,overflowWrap:"break-word"};
+const SECTION_LABEL={...LABEL,fontWeight:700,textTransform:"uppercase",letterSpacing:u(2),color:ACCENT,margin:`0 0 ${u(8)}`};
+/* A setup block: SURFACE with a 1px divider edge and the raised-surface light. */
+const BLOCK={boxSizing:"border-box",background:SURFACE,borderRadius:RADIUS.card,border:`1px solid ${DIVIDER}`,boxShadow:EDGE_LIGHT,padding:u(24),textAlign:"left"};
+/* The phone bottom bar wears the play bar's frame. */
+const BAR={flex:"0 0 auto",boxSizing:"border-box",background:SURFACE_LOW,borderTop:"1px solid rgba(218,165,32,0.25)",boxShadow:`0 ${u(-4)} ${u(16)} rgba(0,0,0,0.5), ${EDGE_LIGHT}`,padding:u(8),paddingBottom:`max(${u(8)}, env(safe-area-inset-bottom))`,display:"flex",flexDirection:"column",gap:u(8),textAlign:"center"};
 
 /* ═══════════════════ SETUP SCREEN ═══════════════════ */
 /* A plain function that App calls and returns; it is never rendered as a component, so the hook harness
    and the recorded screen baselines read every text run of it straight from App's element tree.
    ui is { layout, large }. setup is { numP, quiz, applying, updateWaiting, installMode, replaySeed }.
    actions is { setNumP, toggleQuiz, onStart, promptInstall }.
-   The root scrolls inside itself. Its key is its own, so the screen mounts a fresh element and opens at its
-   start, and "safe center" keeps the start of a screen taller than the viewport in reach. */
+   Six blocks: title, controls, epigraph, rules, TULIP, footer lines. In both arrangements the document order is
+   the visual order.
+   Phone: one scrolling column with the controls before the reading text, and a bottom bar that keeps Start (and the
+   update line, when an update waits) on screen. Wide: two columns; the reading column on the left scrolls on its own,
+   the controls column on the right holds Start at the bottom of the controls block and does not scroll. The wide
+   order (title, epigraph, rules, TULIP, controls, Start, footer) is the order the recorded baselines read.
+   The root keeps overflowY auto as a last resort and "safe center", so the start of the screen is never out of
+   reach. Its key is its own, so the screen mounts a fresh element and opens at its start. */
 export function setupScreen({ui,setup,actions}){
   const{numP,quiz,applying,updateWaiting,installMode,replaySeed}=setup;
   const{setNumP,toggleQuiz,onStart,promptInstall}=actions;
   const root=rootProps("setup",ui);
+  const wide=ui.layout!=="phone";
+
+  const title=(
+    <div key="title" data-setup-block="title" style={{textAlign:"center"}}>
+      <div aria-hidden="true" style={{fontSize:SIZE.display,fontWeight:400,lineHeight:1,color:ACCENT}}>✠</div>
+      <h1 style={{fontSize:SIZE.display,fontWeight:700,lineHeight:1.2,color:TEXT,margin:`${u(8)} 0`,overflowWrap:"break-word"}}>{SETUP.titleLines[0]}<br/>{SETUP.titleLines[1]}</h1>
+      <p style={{...LABEL,fontWeight:700,textTransform:"uppercase",letterSpacing:u(2),color:ACCENT,margin:0}}>{SETUP.tagline}</p>
+    </div>
+  );
+
+  const start=(
+    <button key="start" type="button" data-press="" data-setup-start="" onClick={onStart} disabled={applying}
+      style={{width:"100%",minHeight:u(48),boxSizing:"border-box",padding:`${u(8)} ${u(16)}`,borderRadius:RADIUS.button,background:GOLD_FILL,border:"none",boxShadow:`${GLOW_GOLD}, ${EDGE_LIGHT}`,cursor:applying?"wait":"pointer",opacity:applying?0.6:1,fontFamily:FONT,fontSize:SIZE.body,fontWeight:700,lineHeight:1.2,color:CTA_INK,letterSpacing:u(2),textTransform:"uppercase",whiteSpace:"normal",overflowWrap:"break-word"}}>{SETUP.start}</button>
+  );
+
+  const controls=(
+    <div key="controls" data-setup-block="controls" style={{...BLOCK,display:"flex",flexDirection:"column",gap:u(16)}}>
+      <div style={{display:"flex",alignItems:"center",flexWrap:"wrap",gap:u(8)}}>
+        <span style={{...BODY,color:TEXT,marginRight:u(8)}}>{SETUP.pilgrims}</span>
+        {countButtons({value:numP,disabled:applying,onPick:setNumP})}
+      </div>
+      <div>
+        {switchRow({label:QUIZ_UI.switchLabel,on:quiz,onWord:QUIZ_UI.on,offWord:QUIZ_UI.off,helper:QUIZ_UI.helper,helperId:"quiz-help",disabled:applying,onToggle:toggleQuiz})}
+      </div>
+      {wide&&start}
+    </div>
+  );
+
+  const epigraph=(
+    <div key="epigraph" data-setup-block="epigraph" style={BLOCK}>
+      <p style={{...BODY,fontStyle:"italic",color:MESSAGE,margin:0}}>{SETUP.epigraph.quote}</p>
+      <p style={{...LABEL,color:TEXT_MUTED,textAlign:"right",margin:`${u(8)} 0 0`}}>{SETUP.epigraph.attribution}</p>
+    </div>
+  );
+
+  const rule={...BODY,color:TEXT,margin:`0 0 ${u(8)}`};
+  const howToPlay=(
+    <div key="how" data-setup-block="how" style={BLOCK}>
+      <h2 style={SECTION_LABEL}>{SETUP.howToPlay}</h2>
+      <p style={rule}>{rich(SETUP.rules[0])}</p>
+      <p style={rule}>{rich(SETUP.rules[1])}</p>
+      <p style={rule}>{SETUP.overshoot}</p>
+      <p style={rule}>{WAYSIDE.rulesLine}</p>
+      <p style={{...BODY,fontStyle:"italic",color:TEXT_MUTED,margin:0}}>{SETUP.note}</p>
+    </div>
+  );
+
+  /* Each row is three runs: the letter (700, gold), " name:" (700, TEXT) and " gloss" (400, muted). */
+  const tulip=(
+    <div key="tulip" data-setup-block="tulip" style={BLOCK}>
+      <h2 style={SECTION_LABEL}>{SETUP.tulipLabel}</h2>
+      {SETUP.tulip.map((r,i)=>(
+        <p key={r.letter} style={{...BODY,color:TEXT,margin:i>0?`${u(8)} 0 0`:0}}>
+          <b style={{fontWeight:700,color:ACCENT}}>{r.letter}</b>
+          <b style={{fontWeight:700,color:TEXT}}>{` ${r.name}:`}</b>
+          <span style={{color:TEXT_MUTED}}>{` ${r.gloss}`}</span>
+        </p>
+      ))}
+    </div>
+  );
+
+  const footLine={...LABEL,color:TEXT_MUTED,margin:0};
+  const updateLine=updateWaiting&&<p key="update" data-setup-update="" style={{...footLine,fontStyle:"italic"}}>{applying?UPDATE.loading:UPDATE.waiting}</p>;
+  const footer=(
+    <div key="footer" data-setup-block="footer" style={{display:"flex",flexDirection:"column",alignItems:"center",gap:u(8),textAlign:"center"}}>
+      {wide&&updateLine}
+      {installMode==="prompt"&&<button type="button" onClick={promptInstall} style={{...LABEL,minHeight:u(44),boxSizing:"border-box",padding:`${u(8)} ${u(16)}`,borderRadius:RADIUS.button,background:"transparent",border:`1px solid ${TEXT_MUTED}`,color:TEXT,fontFamily:FONT,cursor:"pointer"}}>{INSTALL.button}</button>}
+      {installMode==="ios"&&<p style={footLine}>{INSTALL.ios}</p>}
+      {replaySeed&&<p style={footLine}>{SETUP.replaying(replaySeed)}</p>}
+      <p style={footLine}>{__BUILD_ID__}</p>
+    </div>
+  );
+
+  if(!wide){
+    return(
+      <div key="setup" {...root} style={{...root.style,overflowY:"auto",display:"flex",flexDirection:"column",justifyContent:"safe center"}}>
+        <div data-setup-scroll="" style={{flex:"1 1 auto",minHeight:0,overflowY:"auto",overscrollBehavior:"contain",boxSizing:"border-box",padding:u(16),paddingTop:`calc(${u(16)} + env(safe-area-inset-top))`}}>
+          <div style={{maxWidth:u(560),margin:"0 auto",display:"flex",flexDirection:"column",gap:u(16)}}>
+            {title}{controls}{epigraph}{howToPlay}{tulip}{footer}
+          </div>
+        </div>
+        <div data-setup-bar="" style={BAR}>
+          {updateLine}
+          {start}
+        </div>
+      </div>
+    );
+  }
+
   return(
-    <div key="setup" {...root} style={{...root.style,overflowY:"auto",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"safe center",padding:"24px 16px"}}>
-      <div style={{textAlign:"center",maxWidth:"500px",width:"100%"}}>
-        <div style={{fontSize:"42px",color:"#daa520",marginBottom:"4px"}}>✠</div>
-        <h1 style={{fontSize:"clamp(24px,5vw,36px)",color:"#f0e6d3",fontWeight:700,lineHeight:1.1,margin:"0 0 4px"}}>{SETUP.titleLines[0]}<br/>{SETUP.titleLines[1]}</h1>
-        <p style={{fontSize:"12px",color:"#daa520",letterSpacing:"3px",textTransform:"uppercase",margin:"0 0 18px"}}>{SETUP.tagline}</p>
-        <div style={{background:"rgba(255,255,255,0.03)",borderRadius:"10px",border:"1px solid rgba(218,165,32,0.15)",padding:"16px",marginBottom:"14px",textAlign:"left"}}>
-          <p style={{color:"#c4a85a",fontSize:"13px",fontStyle:"italic",lineHeight:1.6,margin:"0 0 6px"}}>{SETUP.epigraph.quote}</p>
-          <p style={{color:"#6a5a4a",fontSize:"10px",margin:0,textAlign:"right"}}>{SETUP.epigraph.attribution}</p>
+    <div key="setup" {...root} style={{...root.style,overflowY:"auto",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"safe center",padding:u(32),paddingLeft:`calc(${u(32)} + env(safe-area-inset-left))`,paddingRight:`calc(${u(32)} + env(safe-area-inset-right))`}}>
+      <div data-setup-columns="" style={{flex:"0 1 auto",minHeight:0,width:"100%",maxWidth:u(1120),display:"flex",flexDirection:"row",gap:u(48)}}>
+        <div data-setup-reading="" style={{flex:"1.3 1 0",minWidth:0,overflowY:"auto",overscrollBehavior:"contain",display:"flex",flexDirection:"column",gap:u(16)}}>
+          {title}{epigraph}{howToPlay}{tulip}
         </div>
-        <div style={{background:"rgba(255,255,255,0.03)",borderRadius:"10px",border:"1px solid rgba(255,255,255,0.06)",padding:"14px",marginBottom:"14px",textAlign:"left"}}>
-          <h3 style={{color:"#daa520",fontSize:"12px",letterSpacing:"2px",textTransform:"uppercase",margin:"0 0 8px"}}>{SETUP.howToPlay}</h3>
-          <p style={{color:"#9a8a7a",fontSize:"11px",lineHeight:1.6,margin:"0 0 6px"}}>{rich(SETUP.rules[0])}</p>
-          <p style={{color:"#9a8a7a",fontSize:"11px",lineHeight:1.6,margin:"0 0 6px"}}>{rich(SETUP.rules[1])}</p>
-          <p style={{color:"#9a8a7a",fontSize:"11px",lineHeight:1.6,margin:"0 0 6px"}}>{SETUP.overshoot}</p>
-          <p style={{color:"#9a8a7a",fontSize:"11px",lineHeight:1.6,margin:"0 0 6px"}}>{WAYSIDE.rulesLine}</p>
-          <p style={{color:"#7a6a5a",fontSize:"10px",lineHeight:1.6,margin:0,fontStyle:"italic"}}>{SETUP.note}</p>
+        <div data-setup-side="" style={{flex:"1 1 0",minWidth:0,display:"flex",flexDirection:"column",gap:u(16)}}>
+          {controls}{footer}
         </div>
-        <div style={{background:"rgba(255,255,255,0.03)",borderRadius:"10px",border:"1px solid rgba(255,255,255,0.06)",padding:"10px 14px",marginBottom:"14px",textAlign:"left"}}>
-          <h3 style={{color:"#daa520",fontSize:"12px",letterSpacing:"2px",textTransform:"uppercase",margin:"0 0 8px"}}>{SETUP.tulipLabel}</h3>
-          <p style={{color:"#7a6a5a",fontSize:"10px",lineHeight:1.8,margin:0}}>
-            {SETUP.tulip.map((t,i)=><Fragment key={t.letter}>{i>0&&<br/>}<b style={{color:"#9a8a7a"}}>{t.letter}</b>{` ${t.name}: ${t.gloss}`}</Fragment>)}
-          </p>
-        </div>
-        <div style={{display:"flex",alignItems:"center",justifyContent:"center",gap:"10px",marginBottom:0}}>
-          <span style={{color:"#9a8a7a",fontSize:"12px"}}>{SETUP.pilgrims}</span>
-          {[2,3,4].map(n=>(
-            <button key={n} disabled={applying} onClick={()=>setNumP(n)} style={{width:"38px",height:"38px",borderRadius:"50%",background:numP===n?"rgba(218,165,32,0.2)":"rgba(255,255,255,0.03)",border:numP===n?"2px solid #daa520":"1px solid rgba(255,255,255,0.1)",color:numP===n?"#daa520":"#6a5a4a",fontSize:"15px",fontFamily:"'EB Garamond',Georgia,serif",cursor:applying?"default":"pointer",fontWeight:600}}>{n}</button>
-          ))}
-        </div>
-        <button type="button" role="switch" aria-checked={quiz?"true":"false"} aria-describedby="quiz-help" disabled={applying} onClick={()=>toggleQuiz()} style={{display:"flex",alignItems:"center",justifyContent:"center",gap:"8px",minHeight:"48px",margin:"16px auto 0",padding:0,background:"transparent",border:"none",fontFamily:"'EB Garamond',Georgia,serif",cursor:applying?"default":"pointer"}}>
-          <span style={{position:"relative",display:"inline-block",flex:"0 0 auto",width:"44px",height:"24px",boxSizing:"border-box",borderRadius:"12px",background:quiz?"rgba(218,165,32,0.2)":"rgba(255,255,255,0.03)",border:quiz?"2px solid #daa520":"1px solid #9a8a7a"}}><span style={{position:"absolute",top:"50%",marginTop:"-8px",left:quiz?"22px":"3px",width:"16px",height:"16px",borderRadius:"50%",background:quiz?"#daa520":"#9a8a7a"}}/></span>
-          <span style={{fontSize:"14px",color:"#9a8a7a"}}>{QUIZ_UI.switchLabel}</span>
-          <span aria-hidden="true" style={{fontSize:"14px",color:quiz?"#daa520":"#9a8a7a"}}>{quiz?QUIZ_UI.on:QUIZ_UI.off}</span>
-        </button>
-        <p id="quiz-help" style={{color:"#9a8a7a",fontSize:"14px",lineHeight:1.4,textAlign:"center",margin:"8px 0 16px",overflowWrap:"break-word"}}>{QUIZ_UI.helper}</p>
-        <button onClick={onStart} disabled={applying} style={{padding:"11px 32px",borderRadius:"8px",background:"linear-gradient(135deg,#daa520,#c49520)",border:"none",cursor:applying?"wait":"pointer",opacity:applying?0.6:1,fontFamily:"'EB Garamond',Georgia,serif",fontSize:"14px",fontWeight:700,color:"#1a0a0a",letterSpacing:"2px",textTransform:"uppercase",boxShadow:"0 4px 12px rgba(218,165,32,0.3)"}}>{SETUP.start}</button>
-        {updateWaiting&&<p style={{color:"#9a8a7a",fontSize:"11px",fontStyle:"italic",margin:"10px 0 0"}}>{applying?UPDATE.loading:UPDATE.waiting}</p>}
-        {installMode==="prompt"&&<button onClick={promptInstall} style={{marginTop:"12px",padding:"7px 20px",borderRadius:"6px",background:"rgba(218,165,32,0.15)",border:"1px solid rgba(218,165,32,0.3)",cursor:"pointer",fontFamily:"'EB Garamond',Georgia,serif",fontSize:"12px",color:"#daa520",letterSpacing:"1px"}}>{INSTALL.button}</button>}
-        {installMode==="ios"&&<p style={{color:"#9a8a7a",fontSize:"11px",margin:"12px 0 0"}}>{INSTALL.ios}</p>}
-        {replaySeed&&<p style={{color:"#6a5a4a",fontSize:"10px",margin:"18px 0 0"}}>{SETUP.replaying(replaySeed)}</p>}
-        <p style={{color:"#6a5a4a",fontSize:"10px",margin:"18px 0 0"}}>{__BUILD_ID__}</p>
       </div>
     </div>
   );
