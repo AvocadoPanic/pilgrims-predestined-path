@@ -165,6 +165,30 @@ export const PLAY = {
   header: "✠ The Pilgrim's Predestined Path ✠",
   next: 'Next Pilgrim →',
   logTitle: "The Pilgrim's Journal",
+  // Phase 6 (D-11, D-12, D-15, D-21): the Pass-to button and handoff, the recap, the journal sheet, the standings and the board name.
+  passTo: (name) => `Pass to ${name}`,
+  // Ends with one space: the reducer's turn message follows it.
+  passPrefix: (name) => `Pass to ${name}. `,
+  handoffHint: 'Tap to see the board.',
+  lastTurn: 'Last turn',
+  journal: 'Journal',
+  pilgrims: 'Pilgrims',
+  trapped: (color) => `Trapped: needs ${color}`,
+  chipName: (name, at, trap) => (trap ? `${name}, space ${at}, trapped, needs ${trap}` : `${name}, space ${at}`),
+  closeSheet: 'Back to the board',
+  boardLabel: 'Game board. Drag or use the arrow keys to look around.',
+  floater: (n) => `+${n}`,
+};
+
+// Settings sheet and the setup switches (Phase 6, D-15, D-21). Strings only.
+export const SETTINGS = {
+  title: 'Settings',
+  on: 'On',
+  off: 'Off',
+  large: 'Large text',
+  largeHelper: 'Bigger words everywhere, on the board too.',
+  sound: 'Sound',
+  soundHelper: 'Soft sound effects. No music.',
 };
 
 // Labels on the question card (Phase 4). Strings only. The card text itself lives in questions.js.

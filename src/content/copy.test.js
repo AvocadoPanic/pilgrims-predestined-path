@@ -1,16 +1,31 @@
 import { describe, it, expect } from 'vitest';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { COLORS, NAMED_IDX, DOT_IDX, SHORTCUT_IDX, LANDMARK_IDX, QUESTION_IDX, SPACES } from '../game/board.js';
 import * as copy from './copy.js';
-import { PLAYER_NAMES, SPACE_TEXT, FLAVORS, CARD, BOARD, SETUP, UPDATE, INSTALL, PLAY, END, QUESTION_UI, QUIZ_UI, WAYSIDE, ANCHORS, narrate, cardLabel } from './copy.js';
+import { PLAYER_NAMES, SPACE_TEXT, FLAVORS, CARD, BOARD, SETUP, UPDATE, INSTALL, PLAY, SETTINGS, END, QUESTION_UI, QUIZ_UI, WAYSIDE, ANCHORS, narrate, cardLabel } from './copy.js';
 import { QUESTIONS } from './questions.js';
 import { BANNED_PHRASES, OLD_PLAYER_NAMES, STATUS_WORDS, normalize } from '../test-utils/bannedPhrases.js';
 
 const read = (rel) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');
 
+// Every view file: App.jsx plus each non-test .js or .jsx file under src/layout and src/ui, when those folders exist.
+// The ownership tests read all of them as one text, so a label typed into a layout file fails like one typed into App.jsx.
+function viewFilesIn(rel) {
+  const dir = fileURLToPath(new URL(rel, import.meta.url));
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir, { withFileTypes: true })
+    .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
+    .flatMap((e) => {
+      if (e.isDirectory()) return viewFilesIn(rel + e.name + '/');
+      return /\.jsx?$/.test(e.name) && !e.name.includes('.test.') ? [rel + e.name] : [];
+    });
+}
+const VIEW_FILES = ['../App.jsx', ...viewFilesIn('../layout/'), ...viewFilesIn('../ui/')];
+const VIEW_TEXT = VIEW_FILES.map(read).join('\n');
+
 describe('copy module owns the words', () => {
-  const app = read('../App.jsx');
+  const app = VIEW_TEXT;
   const OWNED = [
     'How to Play',
     'Submit to Providence',
@@ -40,13 +55,30 @@ describe('copy module owns the words', () => {
     'A Wayside Question',
     'A quiet stretch of road',
     'question space',
+    // Phase 6 (LAY-05, D-11, D-15, D-21).
+    'Pass to',
+    'Tap to see the board',
+    'Last turn',
+    'Back to the board',
+    'Large text',
+    'Bigger words',
+    'Soft sound effects',
+    'Game board.',
   ];
-  it.each(OWNED)('App.jsx holds no copy of %j', (text) => {
+
+  it('reads App.jsx and every non-test file under src/layout and src/ui', () => {
+    expect(VIEW_FILES[0]).toBe('../App.jsx');
+    expect(VIEW_FILES.some((f) => f.includes('.test.'))).toBe(false);
+    expect(VIEW_FILES).toContain('../ui/tokens.js');
+    expect(VIEW_TEXT.length).toBeGreaterThan(read('../App.jsx').length);
+  });
+
+  it.each(OWNED)('no view file holds a copy of %j', (text) => {
     expect(app.includes(text)).toBe(false);
   });
 
-  it('App.jsx renders from the copy module and keeps the build id', () => {
-    expect(app).toContain('from "./content/copy.js"');
+  it('the view renders from the copy module and keeps the build id', () => {
+    expect(/from\s+(['"])\.{1,2}\/(?:[^'"\n]*\/)?content\/copy\.js\1/.test(app)).toBe(true);
     expect(app).toContain('{__BUILD_ID__}');
   });
 
@@ -217,6 +249,12 @@ const FUNCTION_SAMPLES = {
   shortcutBonus: (f) => [f(60, 2, 64), f(97, 1, 99)],
   bonusMsg: (f) => PLAYER_NAMES.flatMap((n) => [f(n, 1), f(n, 2)]),
   bonusLog: (f) => PLAYER_NAMES.flatMap((n) => [f(n, 2, 64), f(n, 1, 132)]),
+  // Phase 6: every pilgrim name, the three trap colors, and a chip with and without a trap color.
+  passTo: (f) => PLAYER_NAMES.map((n) => f(n)),
+  passPrefix: (f) => PLAYER_NAMES.map((n) => f(n)),
+  trapped: (f) => Object.values(DOT_IDX).map((c) => f(c)),
+  chipName: (f) => PLAYER_NAMES.flatMap((n) => Object.entries(DOT_IDX).flatMap(([at, c]) => [f(n, Number(at)), f(n, Number(at), c)])),
+  floater: (f) => [f(1), f(2)],
 };
 
 // Every string reachable from a copy export. Functions are called with sample arguments; a function with
@@ -396,6 +434,15 @@ function quizUiStrings() {
   return out;
 }
 
+// Every string Phase 6 adds: the new PLAY keys (functions called with their samples) and all of SETTINGS.
+function phase6Strings() {
+  const { header, next, logTitle, ...added } = PLAY;
+  const out = [];
+  collect(added, out);
+  collect(SETTINGS, out);
+  return out;
+}
+
 describe('typography of new and rewritten lines', () => {
   const BAD = /[\u2014\u2013\u2018\u2019\u201C\u201D]/;
   const rewritten = () => {
@@ -424,6 +471,7 @@ describe('typography of new and rewritten lines', () => {
       ...SETUP.tulip.flatMap((r) => [r.name, r.gloss]),
       ...questionUiStrings(),
       ...quizUiStrings(),
+      ...phase6Strings(),
     ];
     Object.values(ANCHORS).forEach((a) => out.push(a.why, ...a.anchors));
     return out;
@@ -446,6 +494,82 @@ describe('typography of new and rewritten lines', () => {
     expect(r[0]).toBe('Land on a ');
     expect(r[1]).toEqual({ strong: '● dot space' });
     expect(r[2].startsWith(" and you're trapped until you draw its color. ")).toBe(true);
+  });
+});
+
+// ─── The Phase 6 labels: Pass to, the handoff, the recap, the standings and the settings (LAY-05) ───
+
+describe('Phase 6 strings hold the UI-SPEC wording (LAY-05)', () => {
+  it('writes the Pass-to label and the turn-message prefix', () => {
+    expect(PLAY.passTo('Faithful')).toBe('Pass to Faithful');
+    expect(PLAY.passPrefix('Faithful')).toBe('Pass to Faithful. ');
+    PLAYER_NAMES.forEach((n) => {
+      expect(PLAY.passPrefix(n)).toBe(PLAY.passTo(n) + '. ');
+      expect(/[^ ] $/.test(PLAY.passPrefix(n)), n).toBe(true);
+    });
+  });
+
+  it('names a chip with its space, and with the trap color when trapped', () => {
+    expect(PLAY.chipName('Hopeful', 35, 'orange')).toBe('Hopeful, space 35, trapped, needs orange');
+    expect(PLAY.chipName('Hopeful', 35)).toBe('Hopeful, space 35');
+    expect(PLAY.chipName('Hopeful', 35, null)).toBe('Hopeful, space 35');
+  });
+
+  it('writes the trapped line and the bonus floater', () => {
+    expect(PLAY.trapped('blue')).toBe('Trapped: needs blue');
+    expect(PLAY.floater(2)).toBe('+2');
+    expect(PLAY.floater(1)).toBe('+1');
+  });
+
+  it('holds exactly the Copywriting Contract strings on the play screen', () => {
+    const { header, next, logTitle, passTo, passPrefix, trapped, chipName, floater, ...plain } = PLAY;
+    expect([passTo, passPrefix, trapped, chipName, floater].map((f) => typeof f)).toEqual(['function', 'function', 'function', 'function', 'function']);
+    expect(plain).toEqual({
+      handoffHint: 'Tap to see the board.',
+      lastTurn: 'Last turn',
+      journal: 'Journal',
+      pilgrims: 'Pilgrims',
+      closeSheet: 'Back to the board',
+      boardLabel: 'Game board. Drag or use the arrow keys to look around.',
+    });
+  });
+
+  it('holds exactly the Copywriting Contract strings for the settings', () => {
+    expect(SETTINGS).toEqual({
+      title: 'Settings',
+      on: 'On',
+      off: 'Off',
+      large: 'Large text',
+      largeHelper: 'Bigger words everywhere, on the board too.',
+      sound: 'Sound',
+      soundHelper: 'Soft sound effects. No music.',
+    });
+  });
+
+  it('leaves the three existing play strings as they were', () => {
+    expect(PLAY.header).toBe("\u2720 The Pilgrim's Predestined Path \u2720");
+    expect(PLAY.next).toBe('Next Pilgrim \u2192');
+    expect(PLAY.logTitle).toBe("The Pilgrim's Journal");
+  });
+
+  it('collects every new string, with the functions called on their samples', () => {
+    const strings = phase6Strings();
+    // 6 plain play strings, 4 Pass-to labels, 4 prefixes, 3 trapped lines, 24 chip names, 2 floaters, 7 settings strings.
+    expect(strings).toHaveLength(6 + 4 + 4 + 3 + 24 + 2 + 7);
+    strings.forEach((s) => expect(typeof s).toBe('string'));
+    expect(flattenCopy()).toContain(PLAY.passTo('Faithful'));
+    expect(flattenCopy()).toContain(PLAY.passPrefix('Christiana'));
+    expect(flattenCopy()).toContain(SETTINGS.largeHelper);
+  });
+
+  it('passes the typography check: no em-dash, en-dash, curly quote or exclamation mark', () => {
+    expect(phase6Strings().filter((s) => /[\u2014\u2013\u2018\u2019\u201C\u201D!]/.test(s))).toEqual([]);
+  });
+
+  it('passes the retired-phrase scan and labels no player (ACC-06)', () => {
+    const strings = phase6Strings();
+    expect(offenders(strings)).toEqual([]);
+    expect(strings.filter((s) => STATUS_WORDS.test(s))).toEqual([]);
   });
 });
 
@@ -493,7 +617,7 @@ describe('QUESTION_UI holds the UI-SPEC wording', () => {
 });
 
 describe('the play screen and the card type none of the card labels', () => {
-  const app = read('../App.jsx');
+  const app = VIEW_TEXT;
   const card = read('../QuestionCard.jsx');
   const LABELS = ['Show the answer', 'Show answer again', 'What Reformed Christians say', 'Talk it over', 'Go deeper', 'Show less', QUESTION_UI.shortcutNote];
 
@@ -629,7 +753,7 @@ describe('the bonus wording (QUIZ-04, D-13 to D-16)', () => {
 });
 
 describe('the play screen and the card hold none of the quiz labels', () => {
-  const app = read('../App.jsx');
+  const app = VIEW_TEXT;
   const card = read('../QuestionCard.jsx');
   // The letters and the state words On and Off are too short to search for.
   const LABELS = quizUiStrings().filter((s) => s.length > 3 && !['On', 'Off'].includes(s));
