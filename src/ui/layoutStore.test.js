@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { createLayoutStore, WIDE_QUERY, SHORT_QUERY } from './layoutStore.js';
+import { createLayoutStore, createMotionStore, WIDE_QUERY, SHORT_QUERY, REDUCED_QUERY } from './layoutStore.js';
 
 // A fake matchMedia over a viewport object the test can change. It knows only the two queries the store may ask
 // for; any other query string is recorded in `unknown` (which every test checks) and then throws.
@@ -259,5 +259,86 @@ describe('the module stands alone', () => {
   it('has no import statement and never names the window object', () => {
     expect(/\bimport\b/.test(source)).toBe(false);
     expect(/\bwindow\b/.test(source)).toBe(false);
+  });
+});
+
+// The motion store (plan 06-21, UI-SPEC "Motion" rule 5): 'reduce' wherever motion is not known to be welcome.
+// A fake matchMedia for the one query it may ask, over a preference the test can change.
+function fakeMotion(pref) {
+  const asked = [];
+  const listeners = new Set();
+  const list = {
+    media: REDUCED_QUERY,
+    get matches() {
+      return pref.reduce;
+    },
+    addEventListener: (type, cb) => {
+      if (type === 'change') listeners.add(cb);
+    },
+    removeEventListener: (type, cb) => {
+      if (type === 'change') listeners.delete(cb);
+    },
+  };
+  const matchMedia = (query) => {
+    asked.push(query);
+    if (query !== REDUCED_QUERY) throw new Error('unknown media query: ' + query);
+    return list;
+  };
+  const fire = () => [...listeners].forEach((cb) => cb({ media: REDUCED_QUERY, matches: pref.reduce }));
+  return { matchMedia, asked, fire, listeners };
+}
+
+describe('createMotionStore', () => {
+  it('pins the query string', () => {
+    expect(REDUCED_QUERY).toBe('(prefers-reduced-motion: reduce)');
+  });
+
+  it('answers reduce with no matchMedia (Node, the hook harness, renderToString)', () => {
+    for (const store of [createMotionStore(), createMotionStore({}), createMotionStore({ matchMedia: undefined })]) {
+      expect(store.getSnapshot()).toBe('reduce');
+      expect(store.getServerSnapshot()).toBe('reduce');
+      const off = store.subscribe(() => {});
+      expect(typeof off).toBe('function');
+      expect(() => off()).not.toThrow();
+    }
+  });
+
+  it('answers reduce when matchMedia throws or returns nothing', () => {
+    expect(createMotionStore({ matchMedia: () => { throw new Error('no media'); } }).getSnapshot()).toBe('reduce');
+    expect(createMotionStore({ matchMedia: () => null }).getSnapshot()).toBe('reduce');
+  });
+
+  it('answers reduce when the query matches and full when it does not, asking only for the reduced-motion query', () => {
+    const pref = { reduce: true };
+    const media = fakeMotion(pref);
+    const store = createMotionStore({ matchMedia: media.matchMedia });
+    expect(store.getSnapshot()).toBe('reduce');
+    pref.reduce = false;
+    expect(store.getSnapshot()).toBe('full');
+    expect(store.getServerSnapshot()).toBe('reduce');
+    expect(new Set(media.asked)).toEqual(new Set([REDUCED_QUERY]));
+  });
+
+  it('tells subscribers when the preference changes, and lets them go', () => {
+    const pref = { reduce: false };
+    const media = fakeMotion(pref);
+    const { subscribe, getSnapshot } = createMotionStore({ matchMedia: media.matchMedia });
+    const heard = vi.fn();
+    const off = subscribe(heard);
+    pref.reduce = true;
+    media.fire();
+    expect(heard).toHaveBeenCalledTimes(1);
+    expect(getSnapshot()).toBe('reduce');
+    off();
+    expect(media.listeners.size).toBe(0);
+    media.fire();
+    expect(heard).toHaveBeenCalledTimes(1);
+  });
+
+  it('still answers, and does not throw on subscribe, when the list cannot take listeners', () => {
+    const store = createMotionStore({ matchMedia: () => ({ matches: false }) });
+    expect(store.getSnapshot()).toBe('full');
+    const off = store.subscribe(() => {});
+    expect(() => off()).not.toThrow();
   });
 });
