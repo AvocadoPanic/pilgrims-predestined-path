@@ -25,6 +25,10 @@ export default function App(){
   const installMode=useSyncExternalStore(installs.subscribe,installs.getSnapshot,installs.getServerSnapshot);
   const layout=useSyncExternalStore(layoutStore.subscribe,layoutStore.getSnapshot,layoutStore.getServerSnapshot);
   const ui={layout,large:false};
+  /* The open sheet on the play and end screens: null or "journal". The Journal sheet belongs to the phone and the
+     short wide layouts, so a window that becomes wide at full density closes it. */
+  const[sheet,setSheet]=useState(null);
+  useEffect(()=>{if(layout==="wide-full")setSheet(s=>s==="journal"?null:s);},[layout]);
   useEffect(()=>{updates.setSafeToReload(phase==="setup");},[phase]);
   const[applying,setApplying]=useState(false);
   const[startFlow]=useState(()=>createStartWithUpdate({updates,save:saveStartHandoff,clear:clearStartHandoff,onApplyingChange:setApplying}));
@@ -59,5 +63,5 @@ export default function App(){
   if(phase==="setup")return setupScreen({ui,setup:{numP,quiz,applying,updateWaiting,installMode,replaySeed},actions:{setNumP,toggleQuiz,onStart,promptInstall:installs.promptInstall}});
 
   /* ─── PLAY/END ─── */
-  return playScreen({game,ui:{...ui,snapKey:snap+":"+cur},actions:{onDraw:ts==="draw"?draw:undefined,onNext:next,onContinue:settle,onAnswer:answer,onPlayAgain:playAgain},refs:{journal:lr}});
+  return playScreen({game,ui:{...ui,snapKey:snap+":"+cur,sheet},actions:{onDraw:ts==="draw"?draw:undefined,onNext:next,onContinue:settle,onAnswer:answer,onPlayAgain:playAgain,onOpenSheet:setSheet,onCloseSheet:()=>setSheet(null)},refs:{journal:lr}});
 }

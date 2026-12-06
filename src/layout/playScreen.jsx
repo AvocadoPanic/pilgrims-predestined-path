@@ -1,4 +1,4 @@
-import { Fragment } from "react";
+import { Fragment, useEffect, useRef } from "react";
 import { PLAY, END } from "../content/copy.js";
 import { encodeSeed } from "../game/seedCode.js";
 import { CHX, SIZE, t, u, RADIUS, SURFACE, SURFACE_LOW, SURFACE_HIGH, HATCH, DIVIDER, EDGE_LIGHT, ELEV_1, GLOW_GOLD, GOLD_FILL, CTA_INK, MESSAGE, TEXT, TEXT_MUTED, ACCENT, VISUALLY_HIDDEN, journalStyle } from "../ui/tokens.js";
@@ -7,6 +7,7 @@ import { VIEW_SPACES } from "./viewModel.js";
 import BoardViewport from "./BoardViewport.jsx";
 import SVGBoard, { BOARD_POINTS } from "./SVGBoard.jsx";
 import CardView from "./CardView.jsx";
+import Sheet from "./Sheet.jsx";
 import QuestionCard from "../QuestionCard.jsx";
 
 /* ═══════════════════ SMALL PARTS ═══════════════════ */
@@ -48,6 +49,30 @@ function endBlock(game,actions){
   );
 }
 
+/* The standings list, in pilgrim id order (turn order), never sorted by position: one row per pilgrim with the
+   token disc, the name, the position, and for a trapped pilgrim the trap dot and the trapped line. The wide panel
+   and the Journal sheet build it with this same code. */
+function standings(game){
+  return(
+    <ul aria-label={PLAY.pilgrims} style={{listStyle:"none",margin:0,padding:0,display:"flex",flexDirection:"column",gap:u(4)}}>
+      {game.players.map(p=>{
+        const on=p.id===game.cur;
+        return(
+          <li key={p.id} aria-current={on?"true":undefined} style={{borderRadius:u(8),background:on?SURFACE_HIGH:"transparent",boxShadow:on?`0 0 0 2px ${ACCENT}`:"none"}}>
+            <div key={p.id} style={{display:"grid",gridTemplateColumns:`${u(24)} minmax(0,1fr) auto`,columnGap:u(8),rowGap:u(2),alignItems:"center",minHeight:u(32),padding:`${u(4)} ${u(8)}`,boxSizing:"border-box"}}>
+              <TokenDisc n={p.id+1} fill={p.color} ink={p.ink}/>
+              <span style={{fontSize:SIZE.body,fontWeight:on?700:400,color:TEXT,lineHeight:1.5,minWidth:0}}>{p.name}</span>
+              <span style={{fontSize:SIZE.label,fontWeight:700,color:on?TEXT:TEXT_MUTED,lineHeight:1.4,textAlign:"right"}}>{`#${p.position}`}</span>
+              {p.trap&&<span style={{gridColumn:"1",gridRow:"2",justifySelf:"center",fontSize:SIZE.label,lineHeight:1.4,color:CHX[p.trap]}}>●</span>}
+              {p.trap&&<span style={{gridColumn:"2 / 4",gridRow:"2",fontSize:SIZE.label,lineHeight:1.4,color:TEXT}}>{PLAY.trapped(p.trap)}</span>}
+            </div>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 /* The board viewport: a zoomed view that follows the active pilgrim, full bleed. */
 function board(game,ui,style){
   const active=game.players[game.cur];
@@ -86,6 +111,49 @@ function chips(game){
   );
 }
 
+/* The Journal row (D-02): one full-width secondary button holding the word Journal and the latest journal line in
+   its journal color. Two Label lines are reserved, so a longer line arriving with a draw does not change the
+   bar's height. A tap opens the Journal sheet. */
+const JOURNAL_ROW_H=`max(${u(44)}, calc(${u(8)} + 2px + ${t(39.2)}))`;
+function journalRow(game,actions){
+  const latest=game.log.length>0?game.log[game.log.length-1]:null;
+  return(
+    <button id="journal-row" type="button" onClick={()=>actions.onOpenSheet("journal")} style={{display:"block",width:"100%",boxSizing:"border-box",minHeight:JOURNAL_ROW_H,padding:`${u(4)} ${u(8)}`,borderRadius:RADIUS.button,background:"transparent",border:`1px solid ${TEXT_MUTED}`,textAlign:"left",fontFamily:"inherit",lineHeight:1.4,cursor:"pointer",whiteSpace:"normal",overflowWrap:"break-word"}}>
+      <span style={{fontSize:SIZE.label,fontWeight:700,color:ACCENT,letterSpacing:u(2),textTransform:"uppercase",marginRight:u(4)}}>{PLAY.journal}</span>
+      {latest&&" "}
+      {latest&&<span style={{fontSize:SIZE.label,...journalStyle(latest)}}>{latest.text}</span>}
+    </button>
+  );
+}
+
+/* The journal lines inside the Journal sheet: a region with its own scroll that opens on the newest line and
+   follows new lines. A component with its own ref, so App's journal ref stays on the wide panel's journal alone. */
+function JournalLines({log}){
+  const ref=useRef(null);
+  useEffect(()=>{if(ref.current)ref.current.scrollTop=ref.current.scrollHeight;},[log.length]);
+  return(
+    <div ref={ref} data-journal-lines="" style={{flex:"1 1 auto",minHeight:u(96),overflowY:"auto",overscrollBehavior:"contain"}}>
+      {log.map((e,i)=>(
+        <div key={i} style={{fontSize:SIZE.label,lineHeight:1.4,...journalStyle(e)}}>{e.text}</div>
+      ))}
+    </div>
+  );
+}
+
+/* The Journal sheet (UI-SPEC "Journal sheet"): the standings under the label Pilgrims, a divider, then the journal.
+   variant is 'bottom' on a phone and 'center' in a short wide window. */
+function journalSheet(game,ui,actions,variant){
+  if(ui.sheet!=="journal")return null;
+  return(
+    <Sheet name="journal" title={PLAY.logTitle} variant={variant} openerId="journal-row" onClose={actions.onCloseSheet} closeLabel={PLAY.closeSheet}>
+      <div style={{fontSize:SIZE.label,fontWeight:700,lineHeight:1.4,color:TEXT_MUTED,letterSpacing:u(2),textTransform:"uppercase",paddingBottom:u(8)}}>{PLAY.pilgrims}</div>
+      {standings(game)}
+      <div aria-hidden="true" style={{flex:"0 0 auto",height:"1px",background:DIVIDER,margin:`${u(16)} 0`}}/>
+      <JournalLines log={game.log}/>
+    </Sheet>
+  );
+}
+
 /* The phone action row is reserved at the height of its tallest state, a drawn color card whose flavor line wraps
    to two lines: 4px of border, 68u of padding, swatch and gaps, and 78t of text at line height 1.3 (one Body line,
    three Label lines). The deck, the drawn card and the turn button then share one height, so the bar keeps its
@@ -119,11 +187,13 @@ function phoneScreen({game,ui,actions}){
       </div>
       {board(game,ui,{flex:"1 1 auto",minHeight:0})}
       <div data-bar="" style={{flex:"0 0 auto",position:"relative",boxSizing:"border-box",background:SURFACE_LOW,borderTop:"1px solid rgba(218,165,32,0.25)",boxShadow:`0 ${u(-4)} ${u(16)} rgba(0,0,0,0.5), ${EDGE_LIGHT}`,padding:u(8),paddingBottom:`max(${u(8)}, env(safe-area-inset-bottom))`,display:"flex",flexDirection:"column",gap:u(8),overflowWrap:"break-word"}}>
+        {journalRow(game,actions)}
         <p aria-live="polite" style={messageStyle(game,0)}>{game.msg}</p>
         {game.phase==="play"&&actionRow(game,actions)}
         {game.phase==="end"&&game.winner&&endBlock(game,actions)}
       </div>
       {question(game,actions,true)}
+      {journalSheet(game,ui,actions,"bottom")}
     </div>
   );
 }
@@ -132,8 +202,9 @@ function phoneScreen({game,ui,actions}){
 /* A plain function that App calls and returns, like setupScreen: the hook harness and the recorded games read
    every element it builds straight from App's element tree, so the turn message, the standings rows, the journal
    and the turn button must be built here and never inside a child component's own render.
-   game is viewModel(g). ui is { layout, large, snapKey }. actions is { onDraw, onNext, onContinue, onAnswer,
-   onPlayAgain }; onDraw is a function only while a draw is due. refs is { journal }.
+   game is viewModel(g). ui is { layout, large, snapKey, sheet }; sheet is null or the name of the open sheet.
+   actions is { onDraw, onNext, onContinue, onAnswer, onPlayAgain, onOpenSheet, onCloseSheet }; onDraw is a
+   function only while a draw is due. refs is { journal }.
    The harness has no matchMedia, so it always sees the wide layout at full density; the phone tree is built by
    phoneScreen above and is checked by its render tests and the phone e2e group.
    Wide (UI-SPEC "Layout: Wide"): the board viewport on the left, the side panel on the right, and nothing but the
@@ -156,22 +227,7 @@ export function playScreen({game,ui,actions,refs}){
         <div aria-hidden="true" style={{position:"absolute",inset:0,zIndex:-1,opacity:0.04,background:HATCH,pointerEvents:"none"}}/>
 
         {/* Standings, in pilgrim id order (turn order), never sorted by position. */}
-        <ul aria-label={PLAY.pilgrims} style={{listStyle:"none",margin:0,padding:0,display:"flex",flexDirection:"column",gap:u(4)}}>
-          {game.players.map(p=>{
-            const on=p.id===game.cur;
-            return(
-              <li key={p.id} aria-current={on?"true":undefined} style={{borderRadius:u(8),background:on?SURFACE_HIGH:"transparent",boxShadow:on?`0 0 0 2px ${ACCENT}`:"none"}}>
-                <div key={p.id} style={{display:"grid",gridTemplateColumns:`${u(24)} minmax(0,1fr) auto`,columnGap:u(8),rowGap:u(2),alignItems:"center",minHeight:u(32),padding:`${u(4)} ${u(8)}`,boxSizing:"border-box"}}>
-                  <TokenDisc n={p.id+1} fill={p.color} ink={p.ink}/>
-                  <span style={{fontSize:SIZE.body,fontWeight:on?700:400,color:TEXT,lineHeight:1.5,minWidth:0}}>{p.name}</span>
-                  <span style={{fontSize:SIZE.label,fontWeight:700,color:on?TEXT:TEXT_MUTED,lineHeight:1.4,textAlign:"right"}}>{`#${p.position}`}</span>
-                  {p.trap&&<span style={{gridColumn:"1",gridRow:"2",justifySelf:"center",fontSize:SIZE.label,lineHeight:1.4,color:CHX[p.trap]}}>●</span>}
-                  {p.trap&&<span style={{gridColumn:"2 / 4",gridRow:"2",fontSize:SIZE.label,lineHeight:1.4,color:TEXT}}>{PLAY.trapped(p.trap)}</span>}
-                </div>
-              </li>
-            );
-          })}
-        </ul>
+        {standings(game)}
 
         <p aria-live="polite" style={messageStyle(game,`${u(16)} 0 ${u(8)}`)}>{game.msg}</p>
 

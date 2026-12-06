@@ -2,14 +2,19 @@
 // play screen is a strip of pilgrim chips, the board viewport and a fixed bottom bar; neither the page nor the root
 // scrolls; a whole turn (draw, read, pass) is played with controls that are on screen when tapped; the bar and the
 // board viewport keep their size through a turn, so a resize never cuts a camera glide short.
+// The Journal row in the bar shows the newest journal line and opens the Journal sheet: the standings and the whole
+// journal, scrolled to the newest line, closed by its button, Escape or a tap on the dimmed area, with focus back on
+// the Journal row each time.
 // The reducer runs beside the page (the mirror driver in e2e/seeds.mjs), so every check knows the turn message, the
-// active chip and the label of the turn button the page must show.
-import { startGame, dismissHandoff } from '../lib/harness.mjs';
+// active chip, the newest journal line and the label of the turn button the page must show.
+import { startGame, dismissHandoff, draw, passTurn, continueCard } from '../lib/harness.mjs';
 import { findScenario, mirror } from '../seeds.mjs';
 import { PLAY, QUESTION_UI } from '../../src/content/copy.js';
 import { viewModel } from '../../src/layout/viewModel.js';
 
 const TURNS = 8;
+// Journal lines before the sheet is opened: more than the sheet shows at once on a phone.
+const JOURNAL_LINES = 60;
 const EDGE = 0.5;
 
 // Two frames, so sizes read afterwards belong to the screen that was just rendered.
@@ -31,6 +36,7 @@ const read = (page) =>
       const message = bar ? bar.querySelector('p[aria-live="polite"]') : null;
       const pass = bar ? [...bar.querySelectorAll('button')].find((b) => b.textContent.startsWith(passPrefix)) || null : null;
       const items = chips ? [...chips.children] : [];
+      const row = document.querySelector('#journal-row');
       return {
         screen: root ? root.getAttribute('data-screen') : null,
         layout: root ? root.getAttribute('data-layout') : null,
@@ -46,6 +52,8 @@ const read = (page) =>
         deck: box(document.querySelector('#draw-card')),
         pass: box(pass),
         passText: pass ? pass.textContent : null,
+        journalRow: box(row),
+        journalRowText: row ? row.textContent : null,
       };
     },
     { pilgrims: PLAY.pilgrims, passPrefix: PLAY.passTo('') },
@@ -77,6 +85,9 @@ function checkMirror(ctx, label, m, mm) {
   const current = m.chips.map((c, i) => (c.current === 'true' ? i : -1)).filter((i) => i >= 0);
   ctx.check(`${label}: the active chip is ${vm.players[vm.cur].name}`, current.length === 1 && current[0] === vm.cur, `aria-current on chip(s) ${JSON.stringify(current)}`);
   ctx.check(`${label}: the turn message matches the reducer`, m.messageText === vm.msg, `page ${JSON.stringify(m.messageText)}, reducer ${JSON.stringify(vm.msg)}`);
+  const latest = vm.log[vm.log.length - 1];
+  const want = latest ? `${PLAY.journal} ${latest.text}` : PLAY.journal;
+  ctx.check(`${label}: the Journal row shows the newest journal line`, m.journalRowText === want, `page ${JSON.stringify(m.journalRowText)}, want ${JSON.stringify(want)}`);
 }
 
 // The board viewport, the strip and the bar fill the window from top to bottom with nothing between them.
@@ -149,6 +160,133 @@ async function playTurns(ctx, page, mm, label, turns, leastViewPx) {
   return out;
 }
 
+// The open Journal sheet as the page shows it.
+const readSheet = (page) =>
+  page.evaluate(() => {
+    const d = document.querySelector('dialog[data-sheet="journal"]');
+    if (!d) return null;
+    const frame = d.querySelector('[data-frame]');
+    const lines = d.querySelector('[data-journal-lines]');
+    const rows = [...d.querySelectorAll('ul > li')].map((li) => li.textContent);
+    const active = document.activeElement;
+    const f = frame ? frame.getBoundingClientRect() : null;
+    return {
+      open: d.open,
+      variant: d.getAttribute('data-variant'),
+      frame: f ? { left: f.left, right: f.right, top: f.top, bottom: f.bottom, width: f.width, height: f.height } : null,
+      rows,
+      lines: lines ? [...lines.children].map((l) => l.textContent) : [],
+      scroll: lines ? { top: lines.scrollTop, height: lines.scrollHeight, client: lines.clientHeight } : null,
+      focusText: active && d.contains(active) ? active.textContent : null,
+      innerHeight: window.innerHeight,
+      innerWidth: window.innerWidth,
+    };
+  });
+const sheetGone = (page) => page.waitForSelector('dialog[data-sheet="journal"]', { state: 'detached', timeout: 5000 }).then(() => true, () => false);
+const focusOnRow = (page) =>
+  page.waitForFunction(() => document.activeElement && document.activeElement.id === 'journal-row', null, { timeout: 2000 }).then(() => true, () => false);
+
+async function openSheet(page) {
+  await page.locator('#journal-row').click();
+  await page.waitForSelector('dialog[data-sheet="journal"][open]', { timeout: 5000 });
+  await settle(page);
+  return readSheet(page);
+}
+
+// Opens the Journal sheet from the Journal row and checks what it holds; then closes it each of the three ways.
+// variant is 'bottom' on a phone and 'center' in a short wide window.
+async function journalSheet(ctx, page, mm, label, variant, { mustScroll = false } = {}) {
+  const vm = viewModel(mm.state);
+  const s = await openSheet(page);
+  ctx.check(`${label}: a tap on the Journal row opens the Journal sheet`, s !== null && s.open === true, JSON.stringify(s && s.open));
+  if (s === null) return;
+  ctx.check(`${label}: the sheet is a ${variant} sheet`, s.variant === variant, `data-variant ${s.variant}`);
+  ctx.check(`${label}: focus is on the sheet's close button`, s.focusText === PLAY.closeSheet, `focus on ${JSON.stringify(s.focusText)}`);
+  const named = vm.players.every((p, i) => s.rows[i] !== undefined && s.rows[i].includes(p.name) && s.rows[i].includes(`#${p.position}`) && s.rows[i].includes(p.trap ? PLAY.trapped(p.trap) : p.name) && (p.trap || !s.rows[i].includes(PLAY.trapped(''))));
+  ctx.check(`${label}: the sheet lists every pilgrim with name, position and any trapped line`, s.rows.length === vm.players.length && named, JSON.stringify(s.rows));
+  const sc = s.scroll;
+  ctx.check(
+    `${label}: the sheet's journal holds the reducer's lines and is scrolled to the newest`,
+    sc !== null && s.lines.length === vm.log.length && s.lines[s.lines.length - 1] === vm.log[vm.log.length - 1].text && sc.top + sc.client >= sc.height - 1,
+    sc === null ? 'no journal region' : `${s.lines.length} line(s); scrollTop ${sc.top} + clientHeight ${sc.client} against scrollHeight ${sc.height}`,
+  );
+  if (mustScroll) ctx.check(`${label}: the journal is longer than its region, so it scrolls inside the sheet`, sc !== null && sc.height > sc.client && sc.top > 0, sc === null ? 'no journal region' : `scrollHeight ${sc.height}, clientHeight ${sc.client}, scrollTop ${sc.top}`);
+  if (variant === 'bottom') {
+    ctx.check(`${label}: the sheet's top edge is at or below 15% of the window height`, s.frame !== null && s.frame.top >= 0.15 * s.innerHeight - EDGE && Math.abs(s.frame.bottom - s.innerHeight) <= EDGE, `frame ${say(s.frame)}, window ${s.innerHeight}px high`);
+  } else {
+    const want = Math.min(480, s.innerWidth - 64);
+    ctx.check(`${label}: the centered sheet is ${want}px wide and in the middle of the window`, s.frame !== null && Math.abs(s.frame.width - want) <= 1 && Math.abs(s.frame.left + s.frame.right - s.innerWidth) <= 2, `frame ${say(s.frame)}`);
+  }
+  const ways = [
+    ['its close button', () => page.locator('dialog[data-sheet="journal"]').getByRole('button', { name: PLAY.closeSheet, exact: true }).click()],
+    ['Escape', () => page.keyboard.press('Escape')],
+    ['a tap on the dimmed area', () => page.mouse.click(Math.round(s.innerWidth / 2), 8)],
+  ];
+  for (const [how, act] of ways) {
+    const open = await readSheet(page);
+    if (open === null) await openSheet(page);
+    await act();
+    const gone = await sheetGone(page);
+    ctx.check(`${label}: ${how} closes the sheet`, gone, gone ? '' : 'the sheet is still in the page');
+    const back = await focusOnRow(page);
+    ctx.check(`${label}: after ${how} focus is back on the Journal row`, back, back ? '' : await page.evaluate(() => (document.activeElement ? document.activeElement.outerHTML.slice(0, 80) : 'none')));
+  }
+}
+
+// Plays taps on the page and in the mirror until the reducer's journal has at least want lines or the game ends.
+async function playUntilLines(page, mm, want) {
+  while (mm.state.phase === 'play' && viewModel(mm.state).log.length < want) {
+    if (mm.state.ts === 'draw') {
+      await draw(page);
+      mm.draw();
+    } else if (mm.state.ts === 'question') {
+      await continueCard(page);
+      mm.cont();
+    } else {
+      await passTurn(page);
+      mm.pass();
+    }
+  }
+  await settle(page);
+}
+
+// The trap scenario: after Continue, the Journal sheet shows the trapped pilgrim's trapped line.
+async function trappedSheet(ctx, game) {
+  const { page, context, errors } = await ctx.openPage(ctx, 'phone', { seed: game.code });
+  const label = 'phone trap';
+  try {
+    const mm = mirror({ code: game.code, numP: game.numP, quiz: game.quiz });
+    await startGame(page, { pilgrims: game.numP, quiz: game.quiz });
+    for (const step of game.steps) {
+      if (step.a === 'draw') {
+        await draw(page);
+        mm.draw();
+      } else if (step.a === 'pass') {
+        await passTurn(page);
+        mm.pass();
+      } else if (step.a === 'cont') {
+        await continueCard(page);
+        mm.cont();
+      } else throw new Error(`the phone group cannot play step ${JSON.stringify(step)}`);
+    }
+    const who = mm.state.cur;
+    const color = mm.state.stuck[who];
+    if (mm.state.ts === 'question') {
+      await continueCard(page);
+      mm.cont();
+    }
+    await settle(page);
+    ctx.check(`${label}: a pilgrim is trapped in the mirror`, typeof mm.state.stuck[who] === 'string', JSON.stringify(mm.state.stuck));
+    const m = await read(page);
+    const chip = m.chips[who];
+    ctx.check(`${label}: the trapped pilgrim's chip is named with the trap`, chip !== undefined && chip.label === PLAY.chipName(viewModel(mm.state).players[who].name, mm.state.players[who].position, color), JSON.stringify(chip));
+    await journalSheet(ctx, page, mm, label, 'bottom');
+    ctx.check(`${label}: no page error`, errors.length === 0, errors.join(' | '));
+  } finally {
+    await context.close();
+  }
+}
+
 // The 390 by 844 phone with the emulated safe areas: the layout after Start, the insets, then eight turns.
 async function phone(ctx, game) {
   const { page, context, errors } = await ctx.openPage(ctx, 'phone', { seed: game.code });
@@ -165,6 +303,9 @@ async function phone(ctx, game) {
     ctx.check(`${label}: the deck is fully inside the window`, inView(m.deck, m), say(m.deck));
     const r = await playTurns(ctx, page, mm, label, TURNS, 120);
     ctx.check(`${label}: ${TURNS} whole turns were played`, r.turns === TURNS, `${r.turns} turn(s), ${r.passes} pass(es), ${r.continues} Continue(s)`);
+    // Enough lines that the sheet's journal must scroll, then the Journal sheet.
+    await playUntilLines(page, mm, JOURNAL_LINES);
+    await journalSheet(ctx, page, mm, `${label} Journal sheet`, 'bottom', { mustScroll: true });
     ctx.check(`${label}: no page error`, errors.length === 0, errors.join(' | '));
     ctx.note(`${label}: board viewport ${r.heights[0]}px tall, bar ${r.barHeights[0]}px`);
   } finally {
@@ -178,5 +319,8 @@ export default async function phoneGroup(ctx) {
   const first = findScenario('firstQuestion');
   ctx.check('the first-question scenario was found', first !== null);
   if (first !== null) await phone(c, first);
+  const trap = findScenario('trap');
+  ctx.check('the trap scenario was found', trap !== null);
+  if (trap !== null) await trappedSheet(c, trap);
   if (process.env.PHONE_NOTES) console.log(JSON.stringify({ notes }));
 }
