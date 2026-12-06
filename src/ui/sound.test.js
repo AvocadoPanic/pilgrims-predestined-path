@@ -1,0 +1,476 @@
+import { describe, it, expect, vi } from 'vitest';
+import { createSound, CUES, MASTER_GAIN } from './sound.js';
+
+/* A recording fake of the Web Audio objects the engine uses. Every AudioParam call is kept with its arguments, every
+   node keeps what it was connected to, and the context's currentTime is a number the test moves forward. */
+function fakeAudio({ throwOnCreate = false, throwOnResume = false, rejectResume = false } = {}) {
+  const log = { contexts: [], oscillators: [], gains: [] };
+  const clock = { t: 0 };
+  const param = (value) => {
+    const p = { value, calls: [] };
+    for (const m of ['setValueAtTime', 'linearRampToValueAtTime', 'exponentialRampToValueAtTime', 'setTargetAtTime', 'cancelScheduledValues']) {
+      p[m] = (...a) => {
+        p.calls.push([m, ...a]);
+        return p;
+      };
+    }
+    return p;
+  };
+  const node = (extra) => ({
+    connected: [],
+    connect(n) {
+      this.connected.push(n);
+      return n;
+    },
+    ...extra,
+  });
+  class FakeContext {
+    constructor() {
+      if (throwOnCreate) throw new Error('no context for you');
+      this.state = 'suspended';
+      this.resumed = 0;
+      this.destination = { name: 'destination' };
+      log.contexts.push(this);
+    }
+    get currentTime() {
+      return clock.t;
+    }
+    resume() {
+      this.resumed += 1;
+      if (throwOnResume) throw new Error('not allowed');
+      if (rejectResume) return Promise.reject(new Error('not allowed'));
+      this.state = 'running';
+      return Promise.resolve();
+    }
+    createGain() {
+      const g = node({ gain: param(1) });
+      log.gains.push(g);
+      return g;
+    }
+    createOscillator() {
+      const o = node({ type: 'sine', frequency: param(440), starts: [], stops: [] });
+      o.start = (t) => o.starts.push(t);
+      o.stop = (t) => o.stops.push(t);
+      log.oscillators.push(o);
+      return o;
+    }
+  }
+  return { AudioCtx: FakeContext, log, clock };
+}
+
+const visible = { visibilityState: 'visible' };
+const settingsWith = (muted) => {
+  const writes = [];
+  return { readMuted: () => muted, writeMuted: (b) => writes.push(b), writes };
+};
+const masterOf = (log) => log.gains.filter((g) => g.connected.includes(log.contexts[0]?.destination));
+const voicesFor = (cue) => cue.notes.reduce((n, note) => n + 1 + (note.partials ? note.partials.length : 0), 0);
+
+/* A store that has had its first tap, with a running fake context. */
+function unlocked(opts = {}) {
+  const audio = fakeAudio();
+  const store = createSound({ AudioCtx: audio.AudioCtx, doc: visible, ...opts });
+  store.unlock();
+  return { ...audio, store };
+}
+
+// The UI-SPEC "Sound" cue table, in seconds and hertz.
+const TABLE = {
+  draw: { wave: 'triangle', gain: 0.08, notes: [{ at: 0, dur: 0.07, sweep: [900, 1800] }] },
+  step: { wave: 'triangle', gain: 0.06, notes: [{ at: 0, dur: 0.045, sweep: [392, 330] }] },
+  flight: { wave: 'sine', gain: 0.06, notes: [{ at: 0, dur: 0.3, sweep: [400, 800, 400] }] },
+  question: { wave: 'sine', gain: 0.09, notes: [{ at: 0, dur: 0.26, freq: 440 }, { at: 0.09, dur: 0.26, freq: 659 }] },
+  trap: { wave: 'triangle', gain: 0.09, notes: [{ at: 0, dur: 0.38, freq: 220 }, { at: 0.18, dur: 0.38, freq: 165 }] },
+  freed: {
+    wave: 'sine',
+    gain: 0.09,
+    notes: [
+      { at: 0, dur: 0.22, freq: 523 },
+      { at: 0.08, dur: 0.22, freq: 659 },
+      { at: 0.16, dur: 0.22, freq: 784 },
+    ],
+  },
+  shortcut: {
+    wave: 'sine',
+    gain: 0.09,
+    notes: [
+      { at: 0, dur: 0.18, freq: 523 },
+      { at: 0.06, dur: 0.18, freq: 587 },
+      { at: 0.12, dur: 0.18, freq: 659 },
+      { at: 0.18, dur: 0.18, freq: 784 },
+      { at: 0.24, dur: 0.18, freq: 880 },
+    ],
+  },
+  right: {
+    wave: 'sine',
+    gain: 0.11,
+    notes: [
+      { at: 0, dur: 0.42, freq: 659, partials: [{ ratio: 2, level: 0.3 }] },
+      { at: 0.11, dur: 0.42, freq: 880, partials: [{ ratio: 2, level: 0.3 }] },
+    ],
+  },
+  pass: { wave: 'sine', gain: 0.05, notes: [{ at: 0, dur: 0.2, freq: 392 }] },
+  glory: {
+    wave: 'sine',
+    gain: 0.12,
+    notes: [
+      ...[349, 440, 523].map((freq) => ({ at: 0, dur: 0.9, freq, partials: [{ ratio: 2, level: 0.4 }, { ratio: 3, level: 0.2 }] })),
+      ...[330, 392, 523].map((freq) => ({ at: 0.9, dur: 1.5, release: 0.6, freq, partials: [{ ratio: 2, level: 0.4 }, { ratio: 3, level: 0.2 }] })),
+    ],
+  },
+};
+const IDS = Object.keys(TABLE);
+
+describe('the cue table (UI-SPEC "Sound")', () => {
+  it('has exactly the ten cues', () => {
+    expect(Object.keys(CUES).sort()).toEqual([...IDS].sort());
+  });
+
+  it.each(IDS)('cue %s matches the UI-SPEC row: wave, peak gain, notes, offsets, durations, partials', (id) => {
+    expect(CUES[id]).toEqual(TABLE[id]);
+  });
+
+  it('the master gain is 0.5', () => {
+    expect(MASTER_GAIN).toBe(0.5);
+  });
+});
+
+describe('the first tap rule (D-20)', () => {
+  it('makes no context and plays nothing before unlock', () => {
+    const audio = fakeAudio();
+    const store = createSound({ AudioCtx: audio.AudioCtx, doc: visible });
+    for (const id of IDS) store.play(id);
+    expect(audio.log.contexts).toHaveLength(0);
+    expect(audio.log.oscillators).toHaveLength(0);
+  });
+
+  it('unlock makes one context, resumes it, and a second unlock makes no second one', () => {
+    const { log, store } = unlocked();
+    expect(log.contexts).toHaveLength(1);
+    expect(log.contexts[0].resumed).toBe(1);
+    store.unlock();
+    expect(log.contexts).toHaveLength(1);
+    expect(log.contexts[0].resumed).toBe(1);
+  });
+
+  it('a second unlock resumes a context the browser suspended again', () => {
+    const { log, store } = unlocked();
+    log.contexts[0].state = 'suspended';
+    store.unlock();
+    expect(log.contexts[0].resumed).toBe(2);
+  });
+
+  it('routes every cue through one master gain at 0.5 that feeds the destination', () => {
+    const { log, store, clock } = unlocked();
+    for (const id of IDS) {
+      store.play(id);
+      clock.t += 5;
+    }
+    const masters = masterOf(log);
+    expect(masters).toHaveLength(1);
+    expect(masters[0].gain.value).toBe(0.5);
+    for (const o of log.oscillators) {
+      expect(o.connected).toHaveLength(1);
+      expect(o.connected[0].connected).toEqual([masters[0]]);
+    }
+  });
+});
+
+describe('each cue as played', () => {
+  it.each(IDS)('cue %s makes the oscillators its table row asks for', (id) => {
+    const { log, store } = unlocked();
+    store.play(id);
+    const want = voicesFor(TABLE[id]);
+    expect(log.oscillators).toHaveLength(want);
+    expect(log.oscillators.every((o) => o.type === TABLE[id].wave)).toBe(true);
+    // The first oscillator of each note is the note itself, at the table's frequency and start.
+    let i = 0;
+    for (const note of TABLE[id].notes) {
+      const o = log.oscillators[i];
+      const f0 = note.sweep ? note.sweep[0] : note.freq;
+      expect(o.frequency.calls[0]).toEqual(['setValueAtTime', f0, note.at]);
+      expect(o.starts).toEqual([note.at]);
+      const peak = o.connected[0].gain.calls[1][1];
+      expect(peak).toBeCloseTo(TABLE[id].gain, 10);
+      for (const p of note.partials || []) {
+        i += 1;
+        const po = log.oscillators[i];
+        expect(po.frequency.calls[0][1]).toBeCloseTo(f0 * p.ratio, 10);
+        expect(po.connected[0].gain.calls[1][1]).toBeCloseTo(TABLE[id].gain * p.level, 10);
+      }
+      i += 1;
+    }
+  });
+
+  it('a sweep ends on its last frequency at the end of the note', () => {
+    const { log, store } = unlocked();
+    store.play('flight');
+    expect(log.oscillators[0].frequency.calls).toEqual([
+      ['setValueAtTime', 400, 0],
+      ['linearRampToValueAtTime', 800, 0.15],
+      ['linearRampToValueAtTime', 400, 0.3],
+    ]);
+  });
+
+  it('every gain envelope starts at 0.0001, peaks 5ms later and ends with an exponential ramp to 0.0001', () => {
+    const { log, store, clock } = unlocked();
+    for (const id of IDS) {
+      store.play(id);
+      clock.t += 5;
+    }
+    expect(log.oscillators.length).toBeGreaterThan(30);
+    for (const o of log.oscillators) {
+      const calls = o.connected[0].gain.calls;
+      const s = o.starts[0];
+      expect(calls[0]).toEqual(['setValueAtTime', 0.0001, s]);
+      expect(calls[1][0]).toBe('linearRampToValueAtTime');
+      expect(calls[1][2]).toBeCloseTo(s + 0.005, 10);
+      const last = calls[calls.length - 1];
+      expect(last[0]).toBe('exponentialRampToValueAtTime');
+      expect(last[1]).toBe(0.0001);
+      // The oscillator stops only after its envelope has decayed.
+      expect(o.stops[0]).toBeGreaterThan(last[2]);
+    }
+  });
+
+  it('no exponential ramp in any of the ten cues targets 0', () => {
+    const { log, store, clock } = unlocked();
+    for (const id of IDS) {
+      store.play(id);
+      clock.t += 5;
+    }
+    const ramps = log.gains.flatMap((g) => g.gain.calls).filter((c) => c[0] === 'exponentialRampToValueAtTime');
+    expect(ramps.length).toBe(log.oscillators.length);
+    expect(ramps.every((c) => c[1] > 0)).toBe(true);
+  });
+
+  it('the second glory chord holds its peak until its 600ms release', () => {
+    const { log, store } = unlocked();
+    store.play('glory');
+    const second = log.oscillators.find((o) => o.starts[0] === 0.9);
+    const calls = second.connected[0].gain.calls;
+    expect(calls[2]).toEqual(['setValueAtTime', 0.12, 1.8]);
+    expect(calls[3][2]).toBeCloseTo(2.4, 10);
+  });
+});
+
+describe('mute (D-21)', () => {
+  it('is on by default with no settings store', () => {
+    const audio = fakeAudio();
+    expect(createSound({ AudioCtx: audio.AudioCtx, doc: visible }).getSnapshot()).toBe('on');
+  });
+
+  it('reads the remembered choice once at creation', () => {
+    const audio = fakeAudio();
+    const settings = { readMuted: vi.fn(() => false), writeMuted: () => {} };
+    const store = createSound({ AudioCtx: audio.AudioCtx, settings, doc: visible });
+    store.unlock();
+    store.play('draw');
+    store.getSnapshot();
+    expect(settings.readMuted).toHaveBeenCalledTimes(1);
+  });
+
+  it("starts 'off' when the settings read muted, and plays nothing", () => {
+    const { log, store } = unlocked({ settings: settingsWith(true) });
+    expect(store.getSnapshot()).toBe('off');
+    store.play('draw');
+    expect(log.oscillators).toHaveLength(0);
+    expect(masterOf(log)[0].gain.value).toBe(0);
+  });
+
+  it('toggle writes the new choice to the settings store each time', () => {
+    const settings = settingsWith(false);
+    const { store } = unlocked({ settings });
+    store.toggle();
+    store.toggle();
+    expect(settings.writes).toEqual([true, false]);
+  });
+
+  it('muting moves the master gain toward 0 with a 0.01 time constant and stops live oscillators', () => {
+    const { log, store, clock } = unlocked({ settings: settingsWith(false) });
+    store.play('glory');
+    clock.t = 0.5;
+    store.toggle();
+    const master = masterOf(log)[0];
+    expect(master.gain.calls).toEqual([
+      ['cancelScheduledValues', 0.5],
+      ['setTargetAtTime', 0, 0.5, 0.01],
+    ]);
+    // Every oscillator of the chord, sounding or still scheduled, is told to stop now.
+    expect(log.oscillators.every((o) => o.stops.includes(0.5))).toBe(true);
+    expect(store.getSnapshot()).toBe('off');
+    store.play('draw');
+    expect(log.oscillators).toHaveLength(voicesFor(TABLE.glory));
+  });
+
+  it('unmuting moves the master gain back toward 0.5 and plays again', () => {
+    const { log, store, clock } = unlocked({ settings: settingsWith(true) });
+    clock.t = 1;
+    store.toggle();
+    expect(masterOf(log)[0].gain.calls).toEqual([
+      ['cancelScheduledValues', 1],
+      ['setTargetAtTime', 0.5, 1, 0.01],
+    ]);
+    store.play('draw');
+    expect(log.oscillators).toHaveLength(1);
+  });
+
+  it('a mute before the first tap is kept: the first context starts silent', () => {
+    const audio = fakeAudio();
+    const store = createSound({ AudioCtx: audio.AudioCtx, doc: visible, settings: settingsWith(false) });
+    store.toggle();
+    store.unlock();
+    expect(masterOf(audio.log)[0].gain.value).toBe(0);
+    store.play('draw');
+    expect(audio.log.oscillators).toHaveLength(0);
+  });
+
+  it('toggle works when passed around unbound', () => {
+    const { store } = unlocked();
+    const { toggle } = store;
+    toggle();
+    expect(store.getSnapshot()).toBe('off');
+  });
+
+  it('setMuted to the same value changes nothing and writes nothing', () => {
+    const settings = settingsWith(false);
+    const { store } = unlocked({ settings });
+    const l = vi.fn();
+    store.subscribe(l);
+    store.setMuted(false);
+    expect(l).not.toHaveBeenCalled();
+    expect(settings.writes).toEqual([]);
+  });
+});
+
+describe('when not to play', () => {
+  it('plays nothing while the tab is hidden', () => {
+    const audio = fakeAudio();
+    const doc = { visibilityState: 'hidden' };
+    const store = createSound({ AudioCtx: audio.AudioCtx, doc });
+    store.unlock();
+    for (const id of IDS) store.play(id);
+    expect(audio.log.oscillators).toHaveLength(0);
+    doc.visibilityState = 'visible';
+    store.play('draw');
+    expect(audio.log.oscillators).toHaveLength(1);
+  });
+
+  it('ignores a cue played again while its last instance is still sounding', () => {
+    const { log, store, clock } = unlocked();
+    store.play('question');
+    const one = log.oscillators.length;
+    clock.t = 0.2;
+    store.play('question');
+    expect(log.oscillators).toHaveLength(one);
+    clock.t = 0.36;
+    store.play('question');
+    expect(log.oscillators).toHaveLength(one * 2);
+  });
+
+  it('a different cue may sound at the same time', () => {
+    const { log, store } = unlocked();
+    store.play('trap');
+    store.play('draw');
+    expect(log.oscillators).toHaveLength(voicesFor(TABLE.trap) + 1);
+  });
+
+  it("'step' twice 50ms apart plays once", () => {
+    const { log, store, clock } = unlocked();
+    store.play('step');
+    clock.t = 0.05;
+    store.play('step');
+    expect(log.oscillators).toHaveLength(1);
+  });
+
+  it("'step' twice 70ms apart plays twice, and eight steps 70ms apart play eight times", () => {
+    const { log, store, clock } = unlocked();
+    store.play('step');
+    clock.t = 0.07;
+    store.play('step');
+    expect(log.oscillators).toHaveLength(2);
+    for (let i = 2; i < 8; i++) {
+      clock.t = Math.round(i * 70) / 1000;
+      store.play('step');
+    }
+    expect(log.oscillators).toHaveLength(8);
+  });
+
+  it('an unknown cue id plays nothing and does not throw', () => {
+    const { log, store } = unlocked();
+    expect(() => store.play('fanfare')).not.toThrow();
+    expect(log.oscillators).toHaveLength(0);
+  });
+});
+
+describe('browsers without Web Audio, or with a broken one', () => {
+  it("with no AudioCtx the snapshot is 'none' and nothing throws", () => {
+    const settings = settingsWith(false);
+    const store = createSound({ AudioCtx: undefined, settings, doc: visible });
+    const l = vi.fn();
+    store.subscribe(l);
+    expect(store.getSnapshot()).toBe('none');
+    expect(() => {
+      store.unlock();
+      store.play('draw');
+      store.toggle();
+      store.setMuted(true);
+    }).not.toThrow();
+    expect(store.getSnapshot()).toBe('none');
+    expect(l).not.toHaveBeenCalled();
+    expect(settings.writes).toEqual([]);
+  });
+
+  it("the server snapshot is 'none'", () => {
+    const audio = fakeAudio();
+    expect(createSound({ AudioCtx: audio.AudioCtx }).getServerSnapshot()).toBe('none');
+  });
+
+  it('a constructor that throws leaves the store silent and never throws', () => {
+    const audio = fakeAudio({ throwOnCreate: true });
+    const store = createSound({ AudioCtx: audio.AudioCtx, doc: visible });
+    expect(() => {
+      store.unlock();
+      store.play('draw');
+      store.toggle();
+      store.toggle();
+    }).not.toThrow();
+    expect(audio.log.oscillators).toHaveLength(0);
+    expect(store.getSnapshot()).toBe('on');
+  });
+
+  it('a resume() that throws leaves the store silent and never throws', () => {
+    const audio = fakeAudio({ throwOnResume: true });
+    const store = createSound({ AudioCtx: audio.AudioCtx, doc: visible });
+    expect(() => {
+      store.unlock();
+      store.play('draw');
+    }).not.toThrow();
+    expect(audio.log.oscillators).toHaveLength(0);
+  });
+
+  it('a resume() that rejects is caught and the store stays silent', async () => {
+    const audio = fakeAudio({ rejectResume: true });
+    const store = createSound({ AudioCtx: audio.AudioCtx, doc: visible });
+    store.unlock();
+    await Promise.resolve();
+    await Promise.resolve();
+    store.play('draw');
+    expect(audio.log.oscillators).toHaveLength(0);
+  });
+});
+
+describe('subscribers', () => {
+  it('are called once per toggle and not after unsubscribe', () => {
+    const { store } = unlocked();
+    const l = vi.fn();
+    const off = store.subscribe(l);
+    store.toggle();
+    expect(l).toHaveBeenCalledTimes(1);
+    store.toggle();
+    expect(l).toHaveBeenCalledTimes(2);
+    off();
+    store.toggle();
+    expect(l).toHaveBeenCalledTimes(2);
+  });
+});
