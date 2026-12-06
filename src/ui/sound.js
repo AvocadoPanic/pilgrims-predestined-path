@@ -9,14 +9,18 @@
      (an exponential ramp can never target 0), and its oscillator stops TAIL seconds after that, so nothing clicks.
    - Muting moves the master gain to 0 (time constant 0.01s, about 30ms to silence) and stops every live or
      scheduled oscillator.
-   - Nothing plays while muted, before unlock, while the tab is hidden, or while the same cue is still sounding.
+   - Nothing plays while muted, before unlock, while the tab is hidden, while a context the browser would not resume
+     sits suspended, or while the same cue is still sounding. The step cue also keeps STEP_GAP between ticks (the
+     limit of 8 ticks per move belongs to the code that plays the move).
+   - The mute is read once from the settings store at creation and written back on every change.
 
    Times in CUES are seconds from the cue's start: at is when the note begins and dur is how long it takes to decay.
    A note has freq (Hz) or sweep (Hz values reached at even steps across dur), optional partials (extra oscillators at
    ratio times the frequency, peak scaled by level) and an optional release: the note holds its peak until release
    seconds before its end, then decays.
 
-   Browser objects are injected (AudioCtx, doc), so the same code runs against a recording fake in Node. The module
+   Browser objects and the settings store are injected (AudioCtx, settings, doc, and now, a clock in seconds that
+   defaults to the context's own currentTime), so the same code runs against a recording fake in Node. The module
    imports nothing. */
 
 export const MASTER_GAIN = 0.5;
@@ -25,18 +29,106 @@ const FLOOR = 0.0001;
 const TAIL = 0.02;
 const MUTE_TIME_CONSTANT = 0.01;
 const EPSILON = 1e-6;
+const STEP_GAP = 0.07;
 
+// The organ-like voice of the closing chords: the note, its octave at 0.4 and its twelfth at 0.2.
+const ORGAN = [{ ratio: 2, level: 0.4 }, { ratio: 3, level: 0.2 }];
+const OCTAVE = [{ ratio: 2, level: 0.3 }];
+
+/* The ten cues of the UI-SPEC "Sound" table (S1 to S10). Peak gains are before the master gain. */
 export const CUES = {
+  // S1: Draw tapped. A short upward sweep.
   draw: { wave: 'triangle', gain: 0.08, notes: [{ at: 0, dur: 0.07, sweep: [900, 1800] }] },
+  // S2: each token step. A falling tick.
+  step: { wave: 'triangle', gain: 0.06, notes: [{ at: 0, dur: 0.045, sweep: [392, 330] }] },
+  // S3: a character card moves a pilgrim. Up an octave and back.
+  flight: { wave: 'sine', gain: 0.06, notes: [{ at: 0, dur: 0.3, sweep: [400, 800, 400] }] },
+  // S4: a question card opens. A4 then E5.
+  question: {
+    wave: 'sine',
+    gain: 0.09,
+    notes: [
+      { at: 0, dur: 0.26, freq: 440 },
+      { at: 0.09, dur: 0.26, freq: 659 },
+    ],
+  },
+  // S5: landing on a trap. A3 then E3, low and gentle.
+  trap: {
+    wave: 'triangle',
+    gain: 0.09,
+    notes: [
+      { at: 0, dur: 0.38, freq: 220 },
+      { at: 0.18, dur: 0.38, freq: 165 },
+    ],
+  },
+  // S6: drawing the escape color. C5, E5, G5 rising.
+  freed: {
+    wave: 'sine',
+    gain: 0.09,
+    notes: [
+      { at: 0, dur: 0.22, freq: 523 },
+      { at: 0.08, dur: 0.22, freq: 659 },
+      { at: 0.16, dur: 0.22, freq: 784 },
+    ],
+  },
+  // S7: a shortcut ride. C5, D5, E5, G5, A5.
+  shortcut: {
+    wave: 'sine',
+    gain: 0.09,
+    notes: [
+      { at: 0, dur: 0.18, freq: 523 },
+      { at: 0.06, dur: 0.18, freq: 587 },
+      { at: 0.12, dur: 0.18, freq: 659 },
+      { at: 0.18, dur: 0.18, freq: 784 },
+      { at: 0.24, dur: 0.18, freq: 880 },
+    ],
+  },
+  // S8: a right quiz answer. E5 then A5, each with its octave at 0.3.
+  right: {
+    wave: 'sine',
+    gain: 0.11,
+    notes: [
+      { at: 0, dur: 0.42, freq: 659, partials: OCTAVE },
+      { at: 0.11, dur: 0.42, freq: 880, partials: OCTAVE },
+    ],
+  },
+  // S9: the handoff appears. One soft G4.
+  pass: { wave: 'sine', gain: 0.05, notes: [{ at: 0, dur: 0.2, freq: 392 }] },
+  // S10: Glorification. F major (F4, A4, C5) for 900ms, then C major (E4, G4, C5) for 1500ms, held until its 600ms
+  // release: an Amen cadence.
+  glory: {
+    wave: 'sine',
+    gain: 0.12,
+    notes: [
+      { at: 0, dur: 0.9, freq: 349, partials: ORGAN },
+      { at: 0, dur: 0.9, freq: 440, partials: ORGAN },
+      { at: 0, dur: 0.9, freq: 523, partials: ORGAN },
+      { at: 0.9, dur: 1.5, release: 0.6, freq: 330, partials: ORGAN },
+      { at: 0.9, dur: 1.5, release: 0.6, freq: 392, partials: ORGAN },
+      { at: 0.9, dur: 1.5, release: 0.6, freq: 523, partials: ORGAN },
+    ],
+  },
 };
+
+/* The shortest time between two starts of the same cue, beyond its own length. */
+const MIN_GAP = { step: STEP_GAP };
 
 /* Seconds from a cue's start until its last note has decayed. */
 const cueLength = (cue) => cue.notes.reduce((m, n) => Math.max(m, n.at + n.dur), 0);
 
-export function createSound({ AudioCtx, doc, now } = {}) {
+export function createSound({ AudioCtx, settings, doc, now } = {}) {
   const supported = typeof AudioCtx === 'function';
   let muted = false;
+  if (supported && settings) {
+    try {
+      muted = settings.readMuted() === true;
+    } catch {
+      // a settings store that fails to read leaves sound on, the default
+    }
+  }
   let ctx = null;
+  // True when the browser refused to resume the context: it stays suspended, so nothing is scheduled into it.
+  let blocked = false;
   let master = null;
   const live = [];
   const nextFree = {};
@@ -61,7 +153,7 @@ export function createSound({ AudioCtx, doc, now } = {}) {
     const peak = cue.gain * level;
     env.gain.setValueAtTime(FLOOR, s);
     env.gain.linearRampToValueAtTime(peak, s + ATTACK);
-    if (note.release && note.release < note.dur - ATTACK) env.gain.setValueAtTime(peak, end - note.release);
+    if (note.release && note.release < note.dur - ATTACK) env.gain.setValueAtTime(peak, s + (note.dur - note.release));
     env.gain.exponentialRampToValueAtTime(FLOOR, end);
     osc.connect(env);
     env.connect(master);
@@ -86,6 +178,13 @@ export function createSound({ AudioCtx, doc, now } = {}) {
     const next = value === true;
     if (next === muted) return;
     muted = next;
+    if (settings) {
+      try {
+        settings.writeMuted(muted);
+      } catch {
+        // the settings store keeps its own copy for the visit; a failing one must not block the switch
+      }
+    }
     if (ctx && master) {
       try {
         const t = ctx.currentTime;
@@ -126,11 +225,18 @@ export function createSound({ AudioCtx, doc, now } = {}) {
       }
       try {
         if (ctx.state === 'suspended') {
+          blocked = false;
           const r = ctx.resume();
-          if (r && typeof r.catch === 'function') r.catch(() => {});
+          if (r && typeof r.catch === 'function') {
+            r.catch(() => {
+              // the browser refused to start the audio; stay silent until a later tap resumes it
+              blocked = true;
+            });
+          }
         }
       } catch {
-        // resume() can throw outside a gesture on some engines; the next tap calls unlock again
+        // resume() can throw outside a gesture on some engines; stay silent until the next tap calls unlock again
+        blocked = true;
       }
     },
 
@@ -138,6 +244,7 @@ export function createSound({ AudioCtx, doc, now } = {}) {
       const cue = CUES[id];
       if (!cue || !ctx || !master || muted) return;
       if (doc && doc.visibilityState === 'hidden') return;
+      if (blocked && ctx.state === 'suspended') return;
       try {
         const t = clock();
         if (nextFree[id] !== undefined && t < nextFree[id] - EPSILON) return;
@@ -147,7 +254,7 @@ export function createSound({ AudioCtx, doc, now } = {}) {
           voice(cue, note, start, 1, 1);
           for (const p of note.partials || []) voice(cue, note, start, p.ratio, p.level);
         }
-        nextFree[id] = t + cueLength(cue);
+        nextFree[id] = t + Math.max(cueLength(cue), MIN_GAP[id] || 0);
       } catch {
         // a closed or broken context throws on scheduling; a missing cue sound is better than a broken tap
       }
