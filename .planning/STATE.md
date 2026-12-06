@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 06
 current_phase_name: Phone and Projector Play
 status: executing
-stopped_at: Completed 06-11-PLAN.md
-last_updated: "2026-12-06T17:32:10.532Z"
+stopped_at: Completed 06-12-PLAN.md
+last_updated: "2026-12-06T17:57:41.959Z"
 last_activity: 2026-12-06
-last_activity_desc: "Plan 06-11 completed: setup screen on the type scale and AA palette, phone column with Start pinned in a bottom bar, two columns when wide, switchRow and countButtons shared"
-state_head: 71cb16f7e6b80555d886d641b7842a29e2844e57
+last_activity_desc: "Plan 06-12 completed: full-screen Pass to handoff on phones and compact windows (400ms tap guard, Escape ignored, never draws, focus to the deck) and the Pass to prefix on wide screens after a question card, from reducer events only"
+state_head: 37724165bdc139192765404451fc0b088f3fc151
 progress:
   total_phases: 7
   completed_phases: 5
   total_plans: 93
-  completed_plans: 75
+  completed_plans: 76
   percent: 71
 ---
 
@@ -28,9 +28,9 @@ See: .planning/PROJECT.md (updated 2026-12-05)
 ## Current Position
 
 Phase: 06 (Phone and Projector Play) — EXECUTING
-Plan: 12 of 29
+Plan: 13 of 29
 Status: Ready to execute
-Last activity: 2026-12-06 — Plan 06-11 completed: setup screen on the type scale and AA palette, phone column with Start pinned in a bottom bar, two columns when wide, switchRow and countButtons shared
+Last activity: 2026-12-06 — Plan 06-12 completed: full-screen Pass to handoff on phones and compact windows (400ms tap guard, Escape ignored, never draws, focus to the deck) and the Pass to prefix on wide screens after a question card, from reducer events only
 
 Progress: [████████████████████] 64/64 plans ([███████░░░] 71%)
 
@@ -138,6 +138,7 @@ Progress: [████████████████████] 64/64 p
 | Phase 06 P09 | 22 min | 3 tasks | 7 files |
 | Phase 06 P10 | 19 min | 3 tasks | 5 files |
 | Phase 06 P11 | 15 min | 2 tasks | 5 files |
+| Phase 06 P12 | 20 min | 3 tasks | 11 files |
 
 ## Accumulated Context
 
@@ -283,6 +284,9 @@ Recent decisions affecting current work:
 - [Phase 06]: 06-11: switchRow and countButtons in src/layout/controls.jsx are plain functions returning elements (switchRow returns [button, helper p]); 06-13 and 06-20 add their switch rows inside [data-setup-block=controls] after Quiz mode, which stays the first role=switch
 - [Phase 06]: 06-11: epigraph, rules and TULIP sit on SURFACE blocks like the controls block, because MESSAGE has contrast pairs on SURFACE, LOW and HIGH only; the setup root keeps overflowY auto and safe center as a last resort
 - [Phase 06]: 06-11: each TULIP row is three runs (letter, name, gloss); the setup-tulip-rows harness entry's current side drops the name and gloss runs
+- [Phase 06]: 06-12: the handoff is view state keyed by turnKey (count of deal and turn events) with dismissedKey in App; no reducer action or event
+- [Phase 06]: 06-12: the handoff opens in a layout effect and its 400ms tap guard starts there; Escape is cancelled and the dialog reopens on close while mounted
+- [Phase 06]: 06-12: wide full density marks every turn dismissed through an effect on layout and key, which gives both rotation rules
 
 ### Pending Todos
 
@@ -312,6 +316,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-06T17:32:04.281Z
-Stopped at: Completed 06-11-PLAN.md
+Last session: 2026-12-06T17:57:37.000Z
+Stopped at: Completed 06-12-PLAN.md
 Resume file: None
