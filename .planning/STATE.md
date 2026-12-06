@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 06
 current_phase_name: Phone and Projector Play
 status: executing
-stopped_at: Completed 06-14-PLAN.md
-last_updated: "2026-12-06T18:42:38.056Z"
+stopped_at: Completed 06-15-PLAN.md
+last_updated: "2026-12-06T19:02:42.732Z"
 last_activity: 2026-12-06
-last_activity_desc: "Plan 06-14 completed: Large text carried through Play Again and the update-on-Start handoff (saved only when on, read back only for an exact true)"
-state_head: 465f529c1c955b6e1939cfd77906eefc11e647dd
+last_activity_desc: "Plan 06-15 completed: silent Screen Wake Lock held while a game is in progress (taken on Start, back when visible, released at the end; 33 real-API e2e checks)"
+state_head: 0ac3e80ea0a202abada01f858bbfa3e6c1676df7
 progress:
   total_phases: 7
   completed_phases: 5
   total_plans: 93
-  completed_plans: 78
+  completed_plans: 79
   percent: 71
 ---
 
@@ -28,9 +28,9 @@ See: .planning/PROJECT.md (updated 2026-12-05)
 ## Current Position
 
 Phase: 06 (Phone and Projector Play) — EXECUTING
-Plan: 15 of 29
+Plan: 16 of 29
 Status: Ready to execute
-Last activity: 2026-12-06 — Plan 06-14 completed: Large text carried through Play Again and the update-on-Start handoff (saved only when on, read back only for an exact true)
+Last activity: 2026-12-06 — Plan 06-15 completed: silent Screen Wake Lock held while a game is in progress (taken on Start, back when visible, released at the end; 33 real-API e2e checks)
 
 Progress: [████████████████████] 64/64 plans ([███████░░░] 71%)
 
@@ -141,6 +141,7 @@ Progress: [████████████████████] 64/64 p
 | Phase 06 P12 | 20 min | 3 tasks | 11 files |
 | Phase 06 P13 | 32 min | 2 tasks | 7 files |
 | Phase 06 P14 | 6min | 1 tasks | 5 files |
+| Phase 06 P15 | 15 min | 2 tasks | 6 files |
 
 ## Accumulated Context
 
@@ -292,6 +293,7 @@ Recent decisions affecting current work:
 - [Phase 06]: 06-13: Large text is App view state beside quiz (outside the reducer); the Settings button sits in a top-right holder over the board so 06-26 can add Sound beside it
 - [Phase 06]: 06-13: compact (844x390) action row with Large text needs 207px against 176px reserved; recorded in WINDOWS entry 8 for 06-17's overflow backstop
 - [Phase 06]: 06-14: Large text rides the start handoff like Quiz mode: saved only when on, read back only for an exact true; not in the seed link, not kept between visits
+- [Phase 06]: 06-15: Screen Wake Lock follows RESEARCH Pattern 6 (one lock at a time, re-request when visible, release frees an in-flight lock); App effect keyed on phase acquires on play and releases on cleanup; wake.ensure() runs first and unawaited in Draw and the handoff tap; no UI and no console
 
 ### Pending Todos
 
@@ -321,6 +323,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-06T18:42:32.922Z
-Stopped at: Completed 06-14-PLAN.md
+Last session: 2026-12-06T19:02:37.617Z
+Stopped at: Completed 06-15-PLAN.md
 Resume file: None
