@@ -282,7 +282,7 @@ Plans:
   4. The reveal marks the right option with an icon and text (not color alone) and names the misconception behind each wrong option; a wrong answer or Pass costs nothing and the answer is still shown.
   5. A correct answer moves the pilgrim forward 2 plain spaces, skipping traps, shortcuts and question spaces; the bonus never passes space 132, never triggers another question, and is not given while trapped.
 
-**Plans:** 27/27 plans executed
+**Plans:** 27/28 plans executed
 
 Plans:
 **Wave 1**
@@ -335,6 +335,10 @@ Plans:
 **Wave 23** *(blocked on Wave 22 completion)*
 
 - [x] 05-27-PLAN.md - Release gates (pool size, quiz on every record), full Edge check, STOP go-ahead, one push, live two-deploy check
+
+**Gap closure, wave 1**
+
+- [ ] 05-28-PLAN.md - Tracer: a quiz card in the pick state focuses option A even when its body overflows (G-05-2); the Phase 4 card focuses its reveal button the same way; openCard helper, render tests, Chrome and Edge focus check; not pushed
 
 **UI hint**: yes
 
