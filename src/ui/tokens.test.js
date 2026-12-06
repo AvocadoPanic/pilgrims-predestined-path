@@ -130,7 +130,8 @@ describe('text color allowlists (D-17)', () => {
   });
 
   it('exempts exactly two ornaments, the cross and the star (T-06-04)', () => {
-    expect(ORNAMENTS).toEqual(['✠', '✦']);
+    expect(ORNAMENTS).toEqual(['\u2720', '\u2726']);
+    expect(ORNAMENTS.map((g) => g.codePointAt(0).toString(16))).toEqual(['2720', '2726']);
   });
 
   it('gates every allowed text color, and allows every gated one', () => {

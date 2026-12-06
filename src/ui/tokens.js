@@ -179,7 +179,7 @@ export const FORBIDDEN_PAIRS = [
 ];
 
 /* The only glyphs exempt from the contrast rule as pure ornament (D-17): the cross and the star. */
-export const ORNAMENTS = ['✠', '✦'];
+export const ORNAMENTS = ['\u2720', '\u2726'];
 
 /* Every color a text style may use. */
 export const TEXT_COLORS = [...new Set([TEXT, TEXT_MUTED, ACCENT, MESSAGE, SETBACK, STUCK, CTA_INK, ...PILGRIMS.map((p) => p.tint), ...PILGRIMS.map((p) => p.ink)])];
