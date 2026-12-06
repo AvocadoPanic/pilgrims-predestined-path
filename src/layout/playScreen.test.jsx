@@ -1,0 +1,191 @@
+import { describe, it, expect } from 'vitest';
+import { renderToString } from 'react-dom/server';
+import { reducer, initialState } from '../game/engine.js';
+import { POOL, POOL_CORE } from '../content/questions.js';
+import { PLAY, END, PLAYER_NAMES } from '../content/copy.js';
+import { encodeSeed } from '../game/seedCode.js';
+import { CHX, FONT_SIZES, MESSAGE, TEXT_COLORS } from '../ui/tokens.js';
+import { viewModel } from './viewModel.js';
+import { playScreen } from './playScreen.jsx';
+
+// Render pins on the wide play and end screens (LAY-02, LAY-05, D-08, D-10, D-12). Each state is built by the real
+// reducer from a fixed seed and rendered with renderToString in wide full density, as App would render it.
+
+const POOL_SIZES = { size: POOL.length, core: Math.min(POOL_CORE, POOL.length) };
+const begin = (numP, seed) => reducer(initialState(), { type: 'START', numP, seed, quiz: false, pool: POOL_SIZES });
+const tap = (s) => reducer(s, { type: s.ts === 'draw' ? 'DRAW' : s.ts === 'question' ? 'CONTINUE' : 'NEXT' });
+const added = (s, before) => s.events.slice(before.events.length);
+
+// The first state, over seeds from 1, for which wanted(state, before) holds. Games are played with the taps a player makes.
+function find(numP, wanted, { seeds = 400, maxTaps = 2000 } = {}) {
+  for (let seed = 1; seed <= seeds; seed++) {
+    let s = begin(numP, seed);
+    for (let n = 0; n < maxTaps && s.phase === 'play'; n++) {
+      const before = s;
+      s = tap(s);
+      if (wanted(s, before)) return s;
+    }
+  }
+  throw new Error('no seed gives the wanted state');
+}
+
+const NOOP = () => {};
+let rendered = 0;
+// The play or end screen for reducer state g, with the actions App passes (onDraw only while a draw is due).
+function render(g) {
+  rendered += 1;
+  const game = viewModel(g);
+  const element = playScreen({
+    game,
+    ui: { layout: 'wide-full', large: false, snapKey: `0:${g.cur}` },
+    actions: { onDraw: g.ts === 'draw' ? NOOP : undefined, onNext: NOOP, onContinue: NOOP, onAnswer: NOOP, onPlayAgain: NOOP },
+    refs: { journal: { current: null } },
+  });
+  return { game, html: renderToString(element) };
+}
+
+// The HTML with React's text markers removed and entities decoded, tags kept.
+const decoded = (html) =>
+  html
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .replace(/&#x27;|&#39;/g, "'")
+    .replace(/&quot;/g, '"')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&amp;/g, '&');
+const count = (hay, needle) => hay.split(needle).length - 1;
+// HTML with every svg element taken out: the board draws its own labels on the board's scale, not the type scale.
+const withoutSvg = (html) => html.replace(/<svg[\s\S]*?<\/svg>/g, '');
+// Every inline style of the HTML outside the board, each with the text that directly follows its element's open tag.
+const styles = (html) => [...withoutSvg(html).replace(/<!--[\s\S]*?-->/g, '').matchAll(/style="([^"]*)"[^>]*>([^<]*)/g)].map((m) => ({ style: m[1], text: m[2] }));
+const prop = (style, name) => {
+  const m = style.match(new RegExp(`(?:^|;)${name}:([^;]+)`));
+  return m ? m[1] : null;
+};
+const TRAP_DOT = '\u25CF';
+
+// The four-size rule and the text-color rule on one rendered screen. The trap dot is the one glyph colored with a board
+// color (the trace contract reads it by that color); every other text color is a TEXT_COLORS entry.
+function expectTypeRules(html) {
+  const all = styles(html);
+  const sizes = all.map((s) => prop(s.style, 'font-size')).filter((v) => v !== null);
+  expect(sizes.length).toBeGreaterThan(5);
+  expect([...new Set(sizes)].filter((v) => !FONT_SIZES.includes(v))).toEqual([]);
+  const colors = all.filter((s) => prop(s.style, 'color') !== null);
+  expect(colors.length).toBeGreaterThan(5);
+  const off = colors.filter((s) => !TEXT_COLORS.includes(prop(s.style, 'color')) && !(s.text === TRAP_DOT && Object.values(CHX).includes(prop(s.style, 'color'))));
+  expect(off.map((s) => `${prop(s.style, 'color')} on ${JSON.stringify(s.text)}`)).toEqual([]);
+}
+
+// The standings rows, in document order, as the HTML of each li.
+const rows = (html) => [...decoded(html).matchAll(/<li[\s\S]*?<\/li>/g)].map((m) => m[0]);
+
+const fresh2 = begin(2, 1);
+const afterDraw = find(2, (s, b) => b.cur === 0 && b.ts === 'draw' && s.ts === 'next' && added(s, b).some((e) => e.type === 'move'));
+const fresh3 = begin(3, 2);
+const four = find(4, (s, b) => b.ts !== 'draw' && s.ts === 'draw' && s.cur === 2 && s.events.length > 20);
+const trapped = (() => {
+  const s = find(2, (st, b) => added(st, b).some((e) => e.type === 'trap' && e.color === 'orange'));
+  return tap(s);
+})();
+const stuck = find(2, (s, b) => added(s, b).some((e) => e.type === 'stillTrapped'));
+const ended = find(2, (s) => s.phase === 'end');
+
+describe('the wide play screen', () => {
+  it('reads standings, turn message, deck, then the journal title in the HTML', () => {
+    for (const g of [fresh2, fresh3, four]) {
+      const html = decoded(render(g).html);
+      const at = [html.indexOf(`aria-label="${PLAY.pilgrims}"`), html.indexOf(`color:${MESSAGE}`), html.indexOf('id="draw-card"'), html.indexOf(`>${PLAY.logTitle}<`)];
+      at.forEach((i) => expect(i).toBeGreaterThan(-1));
+      expect(at).toEqual([...at].sort((a, b) => a - b));
+      expect(count(html, `color:${MESSAGE}`)).toBe(1);
+    }
+  });
+
+  it('uses only the four type sizes and only text colors from TEXT_COLORS outside the board', () => {
+    for (const g of [fresh2, afterDraw, fresh3, four, trapped, stuck, ended]) expectTypeRules(render(g).html);
+  });
+
+  it('has one standings row per pilgrim in id order, and the active row alone has aria-current', () => {
+    for (const g of [fresh2, afterDraw, fresh3, four]) {
+      const { html, game } = render(g);
+      expect(count(html, `<ul aria-label="${PLAY.pilgrims}"`)).toBe(1);
+      const r = rows(html);
+      expect(r).toHaveLength(game.players.length);
+      r.forEach((row, i) => {
+        expect(row).toContain(`>${PLAYER_NAMES[i]}<`);
+        expect(row).toContain(`>#${g.players[i].position}<`);
+        expect(row.includes('aria-current="true"')).toBe(i === g.cur);
+      });
+    }
+  });
+
+  it('shows the Pass-to label with the next pilgrim after a plain landing, and no deck', () => {
+    const { html, game } = render(afterDraw);
+    const text = decoded(html);
+    expect(text).toContain(`>${PLAY.passTo(game.next.name)}</button>`);
+    expect(game.next.id).toBe((afterDraw.cur + 1) % 2);
+    expect(text).not.toContain('id="draw-card"');
+  });
+});
+
+describe('the trapped line in the standings', () => {
+  it('a trapped pilgrim\'s row holds the trapped line and the trap dot in its escape color', () => {
+    const { html } = render(trapped);
+    const row = rows(html)[trapped.events.findLast((e) => e.type === 'trap').player];
+    expect(row).toContain(`>${PLAY.trapped('orange')}<`);
+    expect(row).toContain(`color:${CHX.orange}">${TRAP_DOT}<`);
+  });
+
+  it('with no pilgrim trapped no row holds a trapped line', () => {
+    for (const g of [fresh2, afterDraw, fresh3]) {
+      expect(Object.keys(g.stuck)).toEqual([]);
+      expect(decoded(render(g).html)).not.toContain(PLAY.trapped(''));
+    }
+  });
+});
+
+describe('the recap line (D-12)', () => {
+  it('is absent before the first draw', () => {
+    expect(decoded(render(fresh2).html)).not.toContain(PLAY.lastTurn);
+  });
+
+  it('appears once after one draw, with the newest line that is not a system line', () => {
+    const { html, game } = render(afterDraw);
+    const text = decoded(html);
+    expect(count(text, PLAY.lastTurn)).toBe(1);
+    expect(game.recap).not.toBeNull();
+    const after = text.slice(text.indexOf(PLAY.lastTurn));
+    expect(after).toContain(`>${game.recap.text}<`);
+  });
+});
+
+describe('the end screen', () => {
+  it('shows the end block with the title, the winner, Play Again and the deck code, and no deck or recap', () => {
+    const { html, game } = render(ended);
+    const text = decoded(html);
+    expect(text).toContain('data-screen="end"');
+    expect(text).toContain(`>${END.title}<`);
+    expect(text).toContain(`>${END.winner(PLAYER_NAMES[ended.winner])}<`);
+    expect(game.winner.id).toBe(ended.winner);
+    expect(text).toContain(`>${END.playAgain}</button>`);
+    expect(text).toContain(`>${END.deck(encodeSeed(ended.seed))}<`);
+    expect(text).not.toContain('id="draw-card"');
+    expect(text).not.toContain(PLAY.lastTurn);
+  });
+
+  it('keeps the standings and the journal', () => {
+    const text = decoded(render(ended).html);
+    expect(text).toContain(`aria-label="${PLAY.pilgrims}"`);
+    expect(rows(text)).toHaveLength(2);
+    expect(text).toContain(`>${PLAY.logTitle}<`);
+    expect(text.indexOf(`>${END.title}<`)).toBeLessThan(text.indexOf(`>${PLAY.logTitle}<`));
+  });
+});
+
+describe('coverage of these pins', () => {
+  it('rendered at least 5 reducer states', () => {
+    expect(rendered).toBeGreaterThanOrEqual(5);
+    expect(new Set([fresh2, afterDraw, fresh3, four, trapped, stuck, ended]).size).toBe(7);
+  });
+});
