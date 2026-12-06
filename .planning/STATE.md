@@ -3,17 +3,17 @@ gsd_state_version: "1.0"
 current_phase: 06
 current_phase_name: Phone and Projector Play
 status: executing
-stopped_at: Completed 06-02-PLAN.md
-last_updated: "2026-12-06T09:20:41.146Z"
+stopped_at: Completed 06-03-PLAN.md
+last_updated: "2026-12-06T09:37:52.957Z"
 last_activity: 2026-12-06
 last_activity_desc: Phase 06 execution started
-state_head: a1c967cc27dd643411df163c3dd77f14b116514f
+state_head: 383751d4f02da80a01ae37eb1d758f06b86c48e4
 progress:
   total_phases: 7
   completed_phases: 5
   total_plans: 93
-  completed_plans: 65
-  percent: 70
+  completed_plans: 66
+  percent: 71
 ---
 
 # Project State
@@ -28,11 +28,11 @@ See: .planning/PROJECT.md (updated 2026-12-05)
 ## Current Position
 
 Phase: 06 (Phone and Projector Play) — EXECUTING
-Plan: 2 of 29
+Plan: 3 of 29
 Status: Ready to execute
 Last activity: 2026-12-06 — Phase 06 execution started
 
-Progress: [████████████████████] 64/64 plans ([███████░░░] 70%)
+Progress: [████████████████████] 64/64 plans ([███████░░░] 71%)
 
 ## Performance Metrics
 
@@ -127,6 +127,7 @@ Progress: [████████████████████] 64/64 p
 | Phase 05 P27 | about 1h (continuation: Task 3) | 3 tasks | 1 files |
 | Phase 05 P28 | 30 min | 2 tasks | 2 files |
 | Phase 06 P02 | 16 min | 2 tasks | 4 files |
+| Phase 06 P03 | 12 min | 2 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -237,6 +238,10 @@ Recent decisions affecting current work:
 - [Phase 06]: 06-02: contrast.test.js pins every ratio the UI-SPEC contrast table prints by pair id (48 entries) and the id sets must match; only the three trap dot marks may have a minimum of 3
 - [Phase 06]: 06-02: TEXT_COLORS is tied to the gate both ways (every allowed text color is the foreground of a 4.5 pair and the reverse); pilgrim pairs are generated from PILGRIMS and named by index; setback-on-halo is one entry for both contract rows
 - [Phase 06]: 06-02: failingPairs throws on a pair with no id or no numeric minimum and luminance refuses a color with alpha, so nothing passes the gate unjudged
+- [Phase 06]: 06-03: the copy-ownership tests read raw text of App.jsx and every non-test file under src/layout and src/ui, comments included; a comment in those files must not spell an owned phrase (Pass to, Last turn, Large text and so on)
+- [Phase 06]: 06-03: validateColorMap treats a recorded color with no entry as wanting itself, so a map that sends one recorded color onto another unmapped recorded color is reported; an entry that keeps its color is fine
+- [Phase 06]: 06-03: with a colorMap in use the trace mismatch message reads "legacy X wants Y vs current Z"; with no map the message is unchanged
+- [Phase 06]: 06-03: an unordered screen is compared as a sorted run list after exemptions and name normalization (a multiset comparison); its messages say "sorted run N"
 
 ### Pending Todos
 
@@ -266,6 +271,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-06T09:20:38.028Z
-Stopped at: Completed 06-02-PLAN.md
+Last session: 2026-12-06T09:37:48.342Z
+Stopped at: Completed 06-03-PLAN.md
 Resume file: None
