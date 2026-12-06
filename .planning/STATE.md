@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 06
 current_phase_name: Phone and Projector Play
 status: executing
-stopped_at: Completed 06-16-PLAN.md
-last_updated: "2026-12-06T19:37:45.201Z"
+stopped_at: Completed 06-17-PLAN.md
+last_updated: "2026-12-06T20:10:57.688Z"
 last_activity: 2026-12-06
-last_activity_desc: "Plan 06-16 completed: contrast checked on screen (browser walker 42 screens and 962 elements at 4.5:1 or more, 54-state render matrix, .jsx source scan) and board labels in token fills over a dark halo"
-state_head: c1ce787d591231319f9f95e6a59d8b53cf70c370
+last_activity_desc: "Plan 06-17 completed: overflow backstops at 320x568, 844x390, 667x375 and with Large text pass after a compact-density reorder; all twelve e2e groups pass on the production build (D-23 layout gate)"
+state_head: cd46b084c38245ab9107ad7dfba73bd423ce8339
 progress:
   total_phases: 7
   completed_phases: 5
   total_plans: 93
-  completed_plans: 80
+  completed_plans: 81
   percent: 71
 ---
 
@@ -28,9 +28,9 @@ See: .planning/PROJECT.md (updated 2026-12-05)
 ## Current Position
 
 Phase: 06 (Phone and Projector Play) — EXECUTING
-Plan: 17 of 29
+Plan: 18 of 29
 Status: Ready to execute
-Last activity: 2026-12-06 — Plan 06-16 completed: contrast checked on screen (browser walker 42 screens and 962 elements at 4.5:1 or more, 54-state render matrix, .jsx source scan) and board labels in token fills over a dark halo
+Last activity: 2026-12-06 — Plan 06-17 completed: overflow backstops at 320x568, 844x390, 667x375 and with Large text pass after a compact-density reorder; all twelve e2e groups pass on the production build (D-23 layout gate)
 
 Progress: [████████████████████] 64/64 plans ([███████░░░] 71%)
 
@@ -143,6 +143,7 @@ Progress: [████████████████████] 64/64 p
 | Phase 06 P14 | 6min | 1 tasks | 5 files |
 | Phase 06 P15 | 15 min | 2 tasks | 6 files |
 | Phase 06 P16 | 29 min | 2 tasks | 8 files |
+| Phase 06 P17 | 28 min | 1 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -297,6 +298,9 @@ Recent decisions affecting current work:
 - [Phase 06]: 06-15: Screen Wake Lock follows RESEARCH Pattern 6 (one lock at a time, re-request when visible, release frees an in-flight lock); App effect keyed on phase acquires on play and releases on cleanup; wake.ensure() runs first and unawaited in Draw and the handoff tap; no UI and no console
 - [Phase 06]: 06-16: LAY-04 is enforced at four levels: CONTRAST_PAIRS math, src/ui/colors.test.jsx over renderMatrix() (54 states), src/ui/styleScan.test.js over the .jsx source, and node e2e/run.mjs contrast in the browser (42 screens, 962 elements, lowest 4.92). A new text color, backdrop, screen state or board text must pass all of them.
 - [Phase 06]: 06-16: board labels use token fills (START SETBACK, named and trap TEXT, landmark TEXT_MUTED, shortcut and GLORIFICATION ACCENT at full opacity) over a 2.5-unit HALO halo with paintOrder stroke; token numbers use PILGRIMS[id].ink. CONTRAST_PAIRS gained text-on-deck-back and dot-{orange,blue,green}-on-deck-back; colors.test.jsx allows a board color only on the U+25CF trap dot in the three trap colors.
+- [Phase 06]: 06-17: compact density puts the Journal row after the action row and uses 8u panel padding, so the deck and Pass to stay above the fold with Large text and four pilgrims (WINDOWS 8 fixed)
+- [Phase 06]: 06-17: the 70-character message precondition is unreachable on phone and compact (reducer max 61); the overflow group measures the real state and the game's longest message, wide uses the prefix (81)
+- [Phase 06]: 06-17: 320x568 Large text tallest card (board 99px, row grows on draw) recorded as WINDOWS 9, needs a user decision
 
 ### Pending Todos
 
@@ -326,6 +330,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-06T19:37:40.324Z
-Stopped at: Completed 06-16-PLAN.md
+Last session: 2026-12-06T20:10:52.482Z
+Stopped at: Completed 06-17-PLAN.md
 Resume file: None

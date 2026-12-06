@@ -2,9 +2,9 @@
 schema_version: 1
 open_count: 5
 waived_count: 0
-fixed_count: 3
-total_count: 8
-last_updated: 2026-12-06T18:29:50.506Z
+fixed_count: 4
+total_count: 9
+last_updated: 2026-12-06T20:08:45.548Z
 ---
 
 # Broken Windows Ledger
@@ -22,7 +22,8 @@ last_updated: 2026-12-06T18:29:50.506Z
 | 5 | 06 | unmet-truth | e2e/checks/camera.mjs |  | Plan 06-06 frame-gap gate fails: the draw that makes the longest jump (space 0 to 90) shows a largest frame gap of 117 to 150ms at 4x CPU throttle on phone and projector, limit 100ms. The long frame carries the draw itself and is also on the build before the camera; the glide's own frames are 33 to 83ms. will-change made no difference. The camera e2e group prints E2E FAIL until this is decided. | fixed |  | 2026-12-06T14:43:35.396Z | 2026-12-06T15:05:42.068Z |
 | 6 | 06 | unmet-truth | src/layout/BoardViewport.jsx |  | Plan 06-06 Task 3 not started (plan halted at the Task 2 gate): no drag, wheel, arrow-key or Home panning, no snapKey, no user-select none. The board viewport is already a focus stop whose accessible name tells players to drag or use the arrow keys, and neither does anything yet. | fixed |  | 2026-12-06T14:43:36.719Z | 2026-12-06T15:25:19.515Z |
 | 7 | 06 | todo | src/App.jsx |  | The draw tap's own frame is slow: React's click handler for Draw runs 88 to 119ms at 4x CPU throttle, 54 to 79ms of it style and layout forced inside the handler (likely the question card's showModal and focus in src/QuestionCard.jsx openCard, and the journal scrollTop line in src/App.jsx; not profiled). Largest gap from the tap on the space 0 to 90 draw (deck 22223E): 117 to 150ms at plan 06-06 halt, 66 to 150ms after option A (phone 83, 150, 117, 117; projector 100, 100, 117, 67); the build before the camera (faf863c) has the same frame (phone 100 to 150ms, projector 83 to 133ms). Not judged by the camera gate since option A (user, 2026-12-06). Owner: plan 06-22, whose question card waits for the token, which moves showModal out of the draw tap with motion on; plan 06-18 reuses the frame-gap measurement and should keep judging from the first moving frame. | open |  | 2026-12-06T15:05:40.748Z |  |
-| 8 | 06 | todo | src/layout/playScreen.jsx |  | Compact density (844x390) with Large text: the tallest drawn color card is 207px against the 176px ACTION_ROW_H reservation (card 175px wide), so the compact action row grows on a draw, and the panel content (about 410px with the deck) is taller than the 390px window. The board beside the panel is not resized. Measured by the large-text e2e group (LARGE_NOTES); plan 06-17's overflow backstop owns the fix. | open |  | 2026-12-06T18:29:50.506Z |  |
+| 8 | 06 | todo | src/layout/playScreen.jsx |  | Compact density (844x390) with Large text: the tallest drawn color card is 207px against the 176px ACTION_ROW_H reservation (card 175px wide), so the compact action row grows on a draw, and the panel content (about 410px with the deck) is taller than the 390px window. The board beside the panel is not resized. Measured by the large-text e2e group (LARGE_NOTES); plan 06-17's overflow backstop owns the fix. | fixed |  | 2026-12-06T18:29:50.506Z | 2026-12-06T20:08:44.253Z |
+| 9 | 06 | todo | src/layout/playScreen.jsx |  | Phone 320x568 with Large text: the phone action row reserves 176px (sized for the 216px wide card of a 390 phone), but at 320px the drawn card is 174px wide and needs up to 216px (Common grace flavor), so the row grows on a draw and the board viewport shrinks under the camera glide; with four pilgrims (chips in two rows) and that card the board is 99px, under the 120px floor. The real games measured stay at 137 to 139px (row 176 to 178px). Measured by the overflow e2e group (OVERFLOW_NOTES, recorded not judged). Fixing it trades the constant row height against the 120px board floor at 320px: needs a design decision. | open |  | 2026-12-06T20:08:45.548Z |  |
 
 ````json
 [
@@ -124,9 +125,22 @@ last_updated: 2026-12-06T18:29:50.506Z
     "file": "src/layout/playScreen.jsx",
     "line": null,
     "description": "Compact density (844x390) with Large text: the tallest drawn color card is 207px against the 176px ACTION_ROW_H reservation (card 175px wide), so the compact action row grows on a draw, and the panel content (about 410px with the deck) is taller than the 390px window. The board beside the panel is not resized. Measured by the large-text e2e group (LARGE_NOTES); plan 06-17's overflow backstop owns the fix.",
-    "status": "open",
+    "status": "fixed",
     "reason": "",
     "recorded_at": "2026-12-06T18:29:50.506Z",
+    "resolved_at": "2026-12-06T20:08:44.253Z",
+    "milestone": null
+  },
+  {
+    "id": 9,
+    "kind": "todo",
+    "phase": "06",
+    "file": "src/layout/playScreen.jsx",
+    "line": null,
+    "description": "Phone 320x568 with Large text: the phone action row reserves 176px (sized for the 216px wide card of a 390 phone), but at 320px the drawn card is 174px wide and needs up to 216px (Common grace flavor), so the row grows on a draw and the board viewport shrinks under the camera glide; with four pilgrims (chips in two rows) and that card the board is 99px, under the 120px floor. The real games measured stay at 137 to 139px (row 176 to 178px). Measured by the overflow e2e group (OVERFLOW_NOTES, recorded not judged). Fixing it trades the constant row height against the 120px board floor at 320px: needs a design decision.",
+    "status": "open",
+    "reason": "",
+    "recorded_at": "2026-12-06T20:08:45.548Z",
     "resolved_at": null,
     "milestone": null
   }
