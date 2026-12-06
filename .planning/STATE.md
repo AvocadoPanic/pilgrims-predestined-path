@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 05
 current_phase_name: A Question Every Third Draw
 status: verifying
-stopped_at: Completed 05-27-PLAN.md
-last_updated: "2026-10-22T17:44:12.812Z"
-last_activity: 2026-10-20
+stopped_at: Completed 05-28-PLAN.md
+last_updated: "2026-12-06T03:35:37.770Z"
+last_activity: 2026-12-05
 last_activity_desc: Phase 05 execution started
-state_head: 6619b0de8bb1f08017a10b26deb1238d53cc2397
+state_head: b3a53edb0a898d419a058b948b408b6ac4b928c3
 progress:
   total_phases: 7
   completed_phases: 3
-  total_plans: 63
-  completed_plans: 63
+  total_plans: 64
+  completed_plans: 64
   percent: 43
 ---
 
@@ -28,9 +28,9 @@ See: .planning/PROJECT.md (updated 2026-10-19)
 ## Current Position
 
 Phase: 05 (A Question Every Third Draw) — EXECUTING
-Plan: 27 of 27
+Plan: 28 of 28
 Status: Phase complete — ready for verification
-Last activity: 2026-10-20 — Phase 05 execution started
+Last activity: 2026-12-05 — Phase 05 execution started
 
 Progress: [████░░░░░░] 43%
 
@@ -123,6 +123,7 @@ Progress: [████░░░░░░] 43%
 | Phase 05 P25 | 35min | 3 tasks | 6 files |
 | Phase 05 P26 | 8min | 2 tasks | 1 files |
 | Phase 05 P27 | about 1h (continuation: Task 3) | 3 tasks | 1 files |
+| Phase 05 P28 | 30 min | 2 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -228,6 +229,7 @@ Recent decisions affecting current work:
 - [Phase 05]: 05-25: Row 37 makes no claim about dates or events; it says only that the Canons and the Remonstrance take up the same matters
 - [Phase 05]: Traditions sign-off: all nine traditions cards approved as drafted (reply 'Approve', 2026-10-22); Lutheran and Arminian rows kept, every Q5 call kept, no edits or exceptions
 - [Phase 05]: 05-27: Phase 5 released with one push (e66c7f1..6619b0d) after the user's reply Push; the stray closing quote in three BSB verse blocks ships as an open display item
+- [Phase 05]: 05-28: explicit focus() after showModal via openCard, not React autofocus (React 19 focuses during commit, before the dialog is shown); no preventScroll so the focused first control is scrolled into view
 
 ### Pending Todos
 
@@ -251,6 +253,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-10-22T17:44:07.104Z
-Stopped at: Completed 05-27-PLAN.md
+Last session: 2026-12-06T03:35:33.459Z
+Stopped at: Completed 05-28-PLAN.md
 Resume file: None
