@@ -14,7 +14,7 @@ import { SPACES } from '../../src/game/board.js';
 
 const VIEW = '[data-camera-target]';
 const BOARD_W = 920;
-// Sample every EVERY_MS for RECORD_MS after the draw.
+// Sample every EVERY_MS for RECORD_MS after the draw, in animation frames.
 const EVERY_MS = 50;
 const RECORD_MS = 600;
 const NEAR_PX = 2;
@@ -38,11 +38,16 @@ export function findColorMove() {
   return null;
 }
 
-// Installs a recorder: the token's place now, then, from the next click, one sample two frames later (so the
-// update is painted) and one every EVERY_MS until RECORD_MS after the click.
+// The first sample waits for this many animation frames after the click. The draw's update is styled in the first
+// frame, and Chrome starts a new transition, even the 0.01ms one of reduced motion, only once that frame is done;
+// a read before then still sees the old place (a sample 18ms after the click did, once).
+const SETTLE_FRAMES = 3;
+
+// Installs a recorder: the token's place now, then, from the next click, one sample in the first animation frame at
+// or after each EVERY_MS mark (never before frame SETTLE_FRAMES) until RECORD_MS after the click.
 const arm = (page) =>
   page.evaluate(
-    ({ sel, every, ms, boardW }) => {
+    ({ sel, every, ms, boardW, settleFrames }) => {
       const view = document.querySelector(sel);
       const read = () => {
         const stage = view.firstElementChild.getBoundingClientRect();
@@ -55,24 +60,24 @@ const arm = (page) =>
         'click',
         () => {
           rec.t0 = performance.now();
-          requestAnimationFrame(() =>
-            requestAnimationFrame(() => {
-              const take = () => rec.samples.push({ t: Math.round(performance.now() - rec.t0), ...read() });
-              take();
-              const id = setInterval(() => {
-                take();
-                if (performance.now() - rec.t0 >= ms) {
-                  clearInterval(id);
-                  rec.done = true;
-                }
-              }, every);
-            }),
-          );
+          let frames = 0;
+          let due = every;
+          const tick = (now) => {
+            frames += 1;
+            const t = now - rec.t0;
+            if (frames >= settleFrames && t >= due) {
+              rec.samples.push({ t: Math.round(t), frame: frames, ...read() });
+              while (due <= t) due += every;
+            }
+            if (t >= ms && rec.samples.length > 0) rec.done = true;
+            else requestAnimationFrame(tick);
+          };
+          requestAnimationFrame(tick);
         },
         { capture: true, once: true },
       );
     },
-    { sel: VIEW, every: EVERY_MS, ms: RECORD_MS, boardW: BOARD_W },
+    { sel: VIEW, every: EVERY_MS, ms: RECORD_MS, boardW: BOARD_W, settleFrames: SETTLE_FRAMES },
   );
 
 // Where a lone token on the given space is drawn, in stage px: its disc center plus the token offset.
