@@ -72,10 +72,12 @@ export function createStartWithUpdate({
       try {
         const seed = typeof args.getSeed === 'function' ? args.getSeed() : null;
         const quiz = typeof args.getQuiz === 'function' && args.getQuiz() === true;
-        // quiz is saved only when on, so a table that left the switch off saves exactly what Phase 2 saved.
+        const large = typeof args.getLarge === 'function' && args.getLarge() === true;
+        // quiz and large are saved only when on, so a table that left the switches off saves exactly what Phase 2 saved.
         const settings = { numP: getNumP() };
         if (seed) settings.seed = seed;
         if (quiz) settings.quiz = true;
+        if (large) settings.large = true;
         save(settings);
       } catch {
         // a failed save must not wedge Start: the update still applies and the new page opens on setup

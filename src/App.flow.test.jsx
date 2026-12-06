@@ -119,6 +119,21 @@ const clickSwitch = (tree) => {
   sw.props.onClick();
   return render(App);
 };
+// Quiz mode is the first switch on setup; Large text is the second.
+const largeSwitch = (tree) => findAll(tree, (e) => e.type === 'button' && e.props.role === 'switch')[1];
+const clickLarge = (tree) => {
+  const sw = largeSwitch(tree);
+  expect(sw, 'the Large text switch is on screen').toBeTruthy();
+  sw.props.onClick();
+  return render(App);
+};
+// The text unit on the screen root (rootProps sets --t there).
+const LARGE_T = 'calc(var(--u) * 1.3333)';
+const textUnit = (tree) => {
+  const roots = findAll(tree, (e) => e.props && e.props.style && '--t' in e.props.style);
+  expect(roots, 'one screen root carries --t').toHaveLength(1);
+  return roots[0].props.style['--t'];
+};
 // Draw (and pass the turn) until a question card opens.
 function untilQuestion(tree) {
   for (let n = 0; n < MAX_ACTIONS; n++) {
@@ -349,6 +364,102 @@ describe('Start with an update waiting carries the seed into the handoff', () =>
     expect(effect).toContain('handoffStart(h,replaySeed)');
     expect(effect).toContain('begin(a.numP,a.code,a.quiz)');
   });
+
+  it('the mount effect turns Large text on from the mapped handoff, and only from its flag (LAY-03, D-18)', () => {
+    const source = readFileSync(fileURLToPath(new URL('./App.jsx', import.meta.url)), 'utf8').replace(/\r/g, '');
+    const effect = source.split('\n').find((l) => l.includes('consumeStartHandoff()'));
+    expect(effect).toContain('if(a.large)setLarge(true)');
+    expect(effect).not.toContain('h.large');
+  });
+
+  it('with Large text on, saves exactly { numP: 2, large: true } (LAY-03, D-18)', () => {
+    vi.useFakeTimers();
+    const storage = memoryStorage();
+    stubGlobal('sessionStorage', storage);
+    stubLocation('');
+    stubHistory();
+    storeState.waiting = true;
+
+    let tree = click(open(), (t) => t === '2');
+    tree = clickLarge(tree);
+    expect(largeSwitch(tree).props['aria-checked']).toBe('true');
+    tree = click(tree, (t) => t === 'Submit to Providence');
+
+    expect(JSON.parse(storage.getItem(KEY)).settings).toEqual({ numP: 2, large: true });
+    expect(cardView(tree)).toBeNull();
+  });
+
+  it('with Large text left off, saves exactly { numP: 2 } with no large key', () => {
+    vi.useFakeTimers();
+    const storage = memoryStorage();
+    stubGlobal('sessionStorage', storage);
+    stubLocation('');
+    stubHistory();
+    storeState.waiting = true;
+
+    let tree = click(open(), (t) => t === '2');
+    expect(largeSwitch(tree).props['aria-checked']).toBe('false');
+    click(tree, (t) => t === 'Submit to Providence');
+
+    const settings = JSON.parse(storage.getItem(KEY)).settings;
+    expect(settings).toEqual({ numP: 2 });
+    expect('large' in settings).toBe(false);
+  });
+
+  it('with Quiz mode and Large text on and a seed link, saves all four', () => {
+    vi.useFakeTimers();
+    const storage = memoryStorage();
+    stubGlobal('sessionStorage', storage);
+    stubLocation('?seed=226K78');
+    stubHistory();
+    storeState.waiting = true;
+
+    let tree = click(open(), (t) => t === '2');
+    tree = clickSwitch(tree);
+    tree = clickLarge(tree);
+    click(tree, (t) => t === 'Submit to Providence');
+
+    expect(JSON.parse(storage.getItem(KEY)).settings).toEqual({ numP: 2, seed: '226K78', quiz: true, large: true });
+  });
+
+  it('a game begun by the fallback keeps Large text on: the play root carries the larger text unit', () => {
+    vi.useFakeTimers();
+    stubGlobal('sessionStorage', memoryStorage());
+    stubLocation('');
+    stubHistory();
+    storeState.waiting = true;
+
+    let tree = click(open(), (t) => t === '2');
+    tree = clickLarge(tree);
+    click(tree, (t) => t === 'Submit to Providence');
+    vi.advanceTimersByTime(4000);
+    tree = render(App);
+    expect(cardView(tree)).toBeTruthy();
+    expect(textUnit(tree)).toBe(LARGE_T);
+  });
+});
+
+describe('Large text is off when nothing carried it (LAY-03 empty edge)', () => {
+  it('a fresh setup screen has the switch off and --t equal to var(--u)', () => {
+    const tree = open();
+    expect(largeSwitch(tree).props['aria-checked']).toBe('false');
+    expect(textUnit(tree)).toBe('var(--u)');
+  });
+
+  it('a Start with an update waiting and no switch change begins a game with --t equal to var(--u)', () => {
+    vi.useFakeTimers();
+    stubGlobal('sessionStorage', memoryStorage());
+    stubLocation('');
+    stubHistory();
+    storeState.waiting = true;
+
+    const tree = click(open(), (t) => t === '2');
+    click(tree, (t) => t === 'Submit to Providence');
+    vi.advanceTimersByTime(4000);
+    const play = render(App);
+    expect(cardView(play)).toBeTruthy();
+    expect(textUnit(play)).toBe('var(--u)');
+  });
 });
 
 describe('Play Again keeps the Quiz mode switch where the table left it (QUIZ-01)', () => {
@@ -368,6 +479,42 @@ describe('Play Again keeps the Quiz mode switch where the table left it (QUIZ-01
     const played = playToEnd(startGame(open(), 2));
     const tree = click(played.tree, (t) => t.startsWith('Play Again'));
     expect(quizSwitch(tree).props['aria-checked']).toBe('false');
+  });
+});
+
+describe('Play Again keeps Large text where the table left it (LAY-03, D-18)', () => {
+  it('setup after a finished game with Large text on still shows it on, with Quiz mode off as it was', () => {
+    freshDeckIs222227();
+    let tree = click(open(), (t) => t === '2');
+    tree = clickLarge(tree);
+    tree = click(tree, (t) => t === 'Submit to Providence');
+    expect(textUnit(tree)).toBe(LARGE_T);
+    const played = playToEnd(tree);
+    expect(textUnit(played.tree)).toBe(LARGE_T);
+    tree = click(played.tree, (t) => t.startsWith('Play Again'));
+    expect(largeSwitch(tree).props['aria-checked']).toBe('true');
+    expect(quizSwitch(tree).props['aria-checked']).toBe('false');
+    expect(textUnit(tree)).toBe(LARGE_T);
+  });
+
+  it('setup after a finished game with both switches on still shows both on', () => {
+    freshDeckIs222227();
+    let tree = click(open(), (t) => t === '2');
+    tree = clickSwitch(tree);
+    tree = clickLarge(tree);
+    tree = click(tree, (t) => t === 'Submit to Providence');
+    const played = playToEnd(tree);
+    tree = click(played.tree, (t) => t.startsWith('Play Again'));
+    expect(largeSwitch(tree).props['aria-checked']).toBe('true');
+    expect(quizSwitch(tree).props['aria-checked']).toBe('true');
+  });
+
+  it('setup after a finished game with Large text off still shows it off', () => {
+    freshDeckIs222227();
+    const played = playToEnd(startGame(open(), 2));
+    const tree = click(played.tree, (t) => t.startsWith('Play Again'));
+    expect(largeSwitch(tree).props['aria-checked']).toBe('false');
+    expect(textUnit(tree)).toBe('var(--u)');
   });
 });
 

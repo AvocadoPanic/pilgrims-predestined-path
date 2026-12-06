@@ -514,3 +514,83 @@ describe('start with update carrying the Quiz mode flag (QUIZ-01)', () => {
     }
   });
 });
+
+describe('start with update carrying Large text (LAY-03, D-18)', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('saves { numP, large: true } when getLarge returns true', () => {
+    const { flow, save, begin } = setup();
+    flow.start({ waiting: true, getNumP: () => 3, getLarge: () => true, begin });
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(save).toHaveBeenCalledWith({ numP: 3, large: true });
+  });
+
+  it('saves the seed, Quiz mode and Large text together', () => {
+    const { flow, save, begin } = setup();
+    flow.start({ waiting: true, getNumP: () => 3, getSeed: () => '226K78', getQuiz: () => true, getLarge: () => true, begin });
+    expect(save).toHaveBeenCalledWith({ numP: 3, seed: '226K78', quiz: true, large: true });
+  });
+
+  it.each([[() => false], [() => undefined], [() => 'true'], [() => 1], [() => ({})], ['true'], [undefined]])(
+    'saves exactly { numP } when getLarge is %s',
+    (getLarge) => {
+      const { flow, save, begin } = setup();
+      flow.start({ waiting: true, getNumP: () => 3, getLarge, begin });
+      expect(save.mock.calls[0][0]).toEqual({ numP: 3 });
+      expect('large' in save.mock.calls[0][0]).toBe(false);
+    },
+  );
+
+  it('leaves the seed and Quiz mode as they were when getLarge returns false', () => {
+    const { flow, save, begin } = setup();
+    flow.start({ waiting: true, getNumP: () => 2, getSeed: () => '226K78', getQuiz: () => true, getLarge: () => false, begin });
+    expect(save.mock.calls[0][0]).toEqual({ numP: 2, seed: '226K78', quiz: true });
+  });
+
+  it('still begins after the fallback when getLarge throws', () => {
+    const { flow, begin } = setup();
+    expect(() =>
+      flow.start({
+        waiting: true,
+        getNumP: () => 3,
+        getLarge: () => {
+          throw new Error('boom');
+        },
+        begin,
+      }),
+    ).not.toThrow();
+    vi.advanceTimersByTime(UPDATE_FALLBACK_MS);
+    expect(begin).toHaveBeenCalledTimes(1);
+  });
+
+  it('calls begin with exactly one argument at once when no update is waiting, and never reads Large text', () => {
+    const getLarge = vi.fn(() => true);
+    const { flow, save, begin } = setup();
+    flow.start({ waiting: false, getNumP: () => 3, getLarge, begin });
+    expect(begin.mock.calls).toEqual([[3]]);
+    expect(getLarge).not.toHaveBeenCalled();
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it('never saves a key other than numP, seed, quiz and large', () => {
+    const allowed = new Set(['numP', 'seed', 'quiz', 'large']);
+    const combos = [
+      { getLarge: () => true },
+      { getSeed: () => '226K78', getQuiz: () => true, getLarge: () => true },
+      { getLarge: () => ({ size: 'huge' }) },
+    ];
+    for (const extra of combos) {
+      const { flow, save, begin } = setup();
+      flow.start({ waiting: true, getNumP: () => 4, begin, ...extra });
+      const s = save.mock.calls[0][0];
+      expect(Object.keys(s).filter((k) => !allowed.has(k))).toEqual([]);
+      if ('large' in s) expect(s.large).toBe(true);
+    }
+  });
+});
