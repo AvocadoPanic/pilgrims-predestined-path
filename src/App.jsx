@@ -1,10 +1,13 @@
 import { Fragment, useState, useEffect, useRef, useCallback, useMemo, useReducer, useSyncExternalStore } from "react";
 import { updates, installs } from "./pwa/store.js";
+import { layoutStore } from "./ui/store.js";
+import { rootProps } from "./layout/shell.js";
+import { setupScreen } from "./layout/setupScreen.jsx";
 import { saveStartHandoff, consumeStartHandoff, clearStartHandoff, handoffStart } from "./pwa/startHandoff.js";
 import { createStartWithUpdate } from "./pwa/startWithUpdate.js";
 import { SPACES } from "./game/board.js";
 import { reducer, initialState } from "./game/engine.js";
-import { PLAYER_NAMES, SPACE_TEXT, FLAVORS, cardLabel, narrate, CARD, BOARD, SETUP, UPDATE, INSTALL, PLAY, END, WAYSIDE, QUIZ_UI } from "./content/copy.js";
+import { PLAYER_NAMES, SPACE_TEXT, FLAVORS, cardLabel, narrate, CARD, BOARD, PLAY, END, WAYSIDE } from "./content/copy.js";
 import { POOL, POOL_CORE } from "./content/questions.js";
 import { freshSeed, encodeSeed, decodeSeed, readSeedParam, withoutSeedParam } from "./game/seedCode.js";
 import QuestionCard from "./QuestionCard.jsx";
@@ -278,8 +281,6 @@ function CardView({card,drawn,onDraw,stuckColor}){
 /* ═══════════════════ MAIN GAME ═══════════════════ */
 const PC=["#c0392b","#2874a6","#1e8449","#b7950b"];
 
-/* Renders a copy segment array: a string is text, {em} and {strong} become elements. Called as a function so the runs stay plain children. */
-function rich(segs){return segs.map((g,i)=>typeof g==="string"?g:g.em!==undefined?<em key={i}>{g.em}</em>:<strong key={i}>{g.strong}</strong>);}
 const COLORED=["stillTrapped","freed","jump","move","bonus"];
 
 export default function App(){
@@ -305,6 +306,8 @@ export default function App(){
   useEffect(()=>{if(lr.current)lr.current.scrollTop=lr.current.scrollHeight;},[log]);
   const updateWaiting=useSyncExternalStore(updates.subscribe,updates.getSnapshot,updates.getServerSnapshot);
   const installMode=useSyncExternalStore(installs.subscribe,installs.getSnapshot,installs.getServerSnapshot);
+  const layout=useSyncExternalStore(layoutStore.subscribe,layoutStore.getSnapshot,layoutStore.getServerSnapshot);
+  const ui={layout,large:false};
   useEffect(()=>{updates.setSafeToReload(phase==="setup");},[phase]);
   const[applying,setApplying]=useState(false);
   const[startFlow]=useState(()=>createStartWithUpdate({updates,save:saveStartHandoff,clear:clearStartHandoff,onApplyingChange:setApplying}));
@@ -326,61 +329,19 @@ export default function App(){
   const next=()=>dispatch({type:"NEXT"});
   const settle=()=>dispatch({type:"CONTINUE"});
   const answer=(pick)=>dispatch({type:"ANSWER",pick});
+  const toggleQuiz=()=>setQuiz(v=>!v);
 
-  /* Each screen root is fixed to the window and scrolls inside itself; the page never scrolls.
-     The two roots have different keys so a new screen mounts a fresh element and opens at its own start
-     (one shared element would keep the scroll position of the screen before it).
-     "safe center" on the setup root keeps the start of a screen taller than the window in reach. */
+  /* Each screen sits on one root, fixed to the window, that carries the layout attributes and the two scale units
+     (rootProps) and scrolls inside itself; the page never scrolls.
+     The setup root and the play and end root have different keys so a new screen mounts a fresh element and
+     opens at its own start (one shared element would keep the scroll position of the screen before it). */
   /* ─── SETUP ─── */
-  if(phase==="setup")return(
-    <div key="setup" data-screen="setup" style={{position:"fixed",inset:0,height:"100dvh",boxSizing:"border-box",overflowY:"auto",background:"linear-gradient(170deg,#0a0608,#1a0e16,#0a0a12)",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"safe center",padding:"24px 16px",fontFamily:"'EB Garamond',Georgia,serif"}}>
-      <div style={{textAlign:"center",maxWidth:"500px",width:"100%"}}>
-        <div style={{fontSize:"42px",color:"#daa520",marginBottom:"4px"}}>✠</div>
-        <h1 style={{fontSize:"clamp(24px,5vw,36px)",color:"#f0e6d3",fontWeight:700,lineHeight:1.1,margin:"0 0 4px"}}>{SETUP.titleLines[0]}<br/>{SETUP.titleLines[1]}</h1>
-        <p style={{fontSize:"12px",color:"#daa520",letterSpacing:"3px",textTransform:"uppercase",margin:"0 0 18px"}}>{SETUP.tagline}</p>
-        <div style={{background:"rgba(255,255,255,0.03)",borderRadius:"10px",border:"1px solid rgba(218,165,32,0.15)",padding:"16px",marginBottom:"14px",textAlign:"left"}}>
-          <p style={{color:"#c4a85a",fontSize:"13px",fontStyle:"italic",lineHeight:1.6,margin:"0 0 6px"}}>{SETUP.epigraph.quote}</p>
-          <p style={{color:"#6a5a4a",fontSize:"10px",margin:0,textAlign:"right"}}>{SETUP.epigraph.attribution}</p>
-        </div>
-        <div style={{background:"rgba(255,255,255,0.03)",borderRadius:"10px",border:"1px solid rgba(255,255,255,0.06)",padding:"14px",marginBottom:"14px",textAlign:"left"}}>
-          <h3 style={{color:"#daa520",fontSize:"12px",letterSpacing:"2px",textTransform:"uppercase",margin:"0 0 8px"}}>{SETUP.howToPlay}</h3>
-          <p style={{color:"#9a8a7a",fontSize:"11px",lineHeight:1.6,margin:"0 0 6px"}}>{rich(SETUP.rules[0])}</p>
-          <p style={{color:"#9a8a7a",fontSize:"11px",lineHeight:1.6,margin:"0 0 6px"}}>{rich(SETUP.rules[1])}</p>
-          <p style={{color:"#9a8a7a",fontSize:"11px",lineHeight:1.6,margin:"0 0 6px"}}>{SETUP.overshoot}</p>
-          <p style={{color:"#9a8a7a",fontSize:"11px",lineHeight:1.6,margin:"0 0 6px"}}>{WAYSIDE.rulesLine}</p>
-          <p style={{color:"#7a6a5a",fontSize:"10px",lineHeight:1.6,margin:0,fontStyle:"italic"}}>{SETUP.note}</p>
-        </div>
-        <div style={{background:"rgba(255,255,255,0.03)",borderRadius:"10px",border:"1px solid rgba(255,255,255,0.06)",padding:"10px 14px",marginBottom:"14px",textAlign:"left"}}>
-          <h3 style={{color:"#daa520",fontSize:"12px",letterSpacing:"2px",textTransform:"uppercase",margin:"0 0 8px"}}>{SETUP.tulipLabel}</h3>
-          <p style={{color:"#7a6a5a",fontSize:"10px",lineHeight:1.8,margin:0}}>
-            {SETUP.tulip.map((t,i)=><Fragment key={t.letter}>{i>0&&<br/>}<b style={{color:"#9a8a7a"}}>{t.letter}</b>{` ${t.name}: ${t.gloss}`}</Fragment>)}
-          </p>
-        </div>
-        <div style={{display:"flex",alignItems:"center",justifyContent:"center",gap:"10px",marginBottom:0}}>
-          <span style={{color:"#9a8a7a",fontSize:"12px"}}>{SETUP.pilgrims}</span>
-          {[2,3,4].map(n=>(
-            <button key={n} disabled={applying} onClick={()=>setNumP(n)} style={{width:"38px",height:"38px",borderRadius:"50%",background:numP===n?"rgba(218,165,32,0.2)":"rgba(255,255,255,0.03)",border:numP===n?"2px solid #daa520":"1px solid rgba(255,255,255,0.1)",color:numP===n?"#daa520":"#6a5a4a",fontSize:"15px",fontFamily:"'EB Garamond',Georgia,serif",cursor:applying?"default":"pointer",fontWeight:600}}>{n}</button>
-          ))}
-        </div>
-        <button type="button" role="switch" aria-checked={quiz?"true":"false"} aria-describedby="quiz-help" disabled={applying} onClick={()=>setQuiz(v=>!v)} style={{display:"flex",alignItems:"center",justifyContent:"center",gap:"8px",minHeight:"48px",margin:"16px auto 0",padding:0,background:"transparent",border:"none",fontFamily:"'EB Garamond',Georgia,serif",cursor:applying?"default":"pointer"}}>
-          <span style={{position:"relative",display:"inline-block",flex:"0 0 auto",width:"44px",height:"24px",boxSizing:"border-box",borderRadius:"12px",background:quiz?"rgba(218,165,32,0.2)":"rgba(255,255,255,0.03)",border:quiz?"2px solid #daa520":"1px solid #9a8a7a"}}><span style={{position:"absolute",top:"50%",marginTop:"-8px",left:quiz?"22px":"3px",width:"16px",height:"16px",borderRadius:"50%",background:quiz?"#daa520":"#9a8a7a"}}/></span>
-          <span style={{fontSize:"14px",color:"#9a8a7a"}}>{QUIZ_UI.switchLabel}</span>
-          <span aria-hidden="true" style={{fontSize:"14px",color:quiz?"#daa520":"#9a8a7a"}}>{quiz?QUIZ_UI.on:QUIZ_UI.off}</span>
-        </button>
-        <p id="quiz-help" style={{color:"#9a8a7a",fontSize:"14px",lineHeight:1.4,textAlign:"center",margin:"8px 0 16px",overflowWrap:"break-word"}}>{QUIZ_UI.helper}</p>
-        <button onClick={onStart} disabled={applying} style={{padding:"11px 32px",borderRadius:"8px",background:"linear-gradient(135deg,#daa520,#c49520)",border:"none",cursor:applying?"wait":"pointer",opacity:applying?0.6:1,fontFamily:"'EB Garamond',Georgia,serif",fontSize:"14px",fontWeight:700,color:"#1a0a0a",letterSpacing:"2px",textTransform:"uppercase",boxShadow:"0 4px 12px rgba(218,165,32,0.3)"}}>{SETUP.start}</button>
-        {updateWaiting&&<p style={{color:"#9a8a7a",fontSize:"11px",fontStyle:"italic",margin:"10px 0 0"}}>{applying?UPDATE.loading:UPDATE.waiting}</p>}
-        {installMode==="prompt"&&<button onClick={installs.promptInstall} style={{marginTop:"12px",padding:"7px 20px",borderRadius:"6px",background:"rgba(218,165,32,0.15)",border:"1px solid rgba(218,165,32,0.3)",cursor:"pointer",fontFamily:"'EB Garamond',Georgia,serif",fontSize:"12px",color:"#daa520",letterSpacing:"1px"}}>{INSTALL.button}</button>}
-        {installMode==="ios"&&<p style={{color:"#9a8a7a",fontSize:"11px",margin:"12px 0 0"}}>{INSTALL.ios}</p>}
-        {replaySeed&&<p style={{color:"#6a5a4a",fontSize:"10px",margin:"18px 0 0"}}>{SETUP.replaying(replaySeed)}</p>}
-        <p style={{color:"#6a5a4a",fontSize:"10px",margin:"18px 0 0"}}>{__BUILD_ID__}</p>
-      </div>
-    </div>
-  );
+  if(phase==="setup")return setupScreen({ui,setup:{numP,quiz,applying,updateWaiting,installMode,replaySeed},actions:{setNumP,toggleQuiz,onStart,promptInstall:installs.promptInstall}});
 
   /* ─── PLAY/END ─── */
+  const root=rootProps(phase,ui);
   return(
-    <div key="game" data-screen={phase} style={{position:"fixed",inset:0,height:"100dvh",boxSizing:"border-box",overflowY:"auto",background:"linear-gradient(170deg,#0a0608,#1a0e16,#0a0a12)",fontFamily:"'EB Garamond',Georgia,serif",padding:"8px",display:"flex",flexDirection:"column",gap:"6px"}}>
+    <div key="game" {...root} style={{...root.style,overflowY:"auto",padding:"8px",display:"flex",flexDirection:"column",gap:"6px"}}>
       <div style={{textAlign:"center"}}>
         <h1 style={{fontSize:"15px",color:"#f0e6d3",margin:0}}>{PLAY.header}</h1>
       </div>

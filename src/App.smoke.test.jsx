@@ -27,4 +27,24 @@ describe('App smoke', () => {
     SETUP.tulip.forEach((r) => expect(text).toContain(normalize(r.name + ': ' + r.gloss)));
     expect(BANNED_PHRASES.filter((p) => text.includes(p))).toEqual([]);
   });
+
+  it('puts the layout attributes and the two scale units on the setup root (D-06, D-08)', () => {
+    const html = renderToString(<App />);
+    expect(html).toContain('data-screen="setup"');
+    expect(html).toContain('data-layout="wide"');
+    expect(html).toContain('data-density="full"');
+    expect(html).toContain('data-large-text="off"');
+    expect(html).toContain('--u:max(1px, min(100vw / 960, 100dvh / 600))');
+
+    // All of it sits on one element, the first one, which is the fixed root that scrolls inside itself.
+    expect(html.match(/data-screen=/g)).toHaveLength(1);
+    const root = html.slice(0, html.indexOf('>') + 1);
+    expect(root.startsWith('<div ')).toBe(true);
+    ['data-screen="setup"', 'data-layout="wide"', 'data-density="full"', 'data-large-text="off"'].forEach((a) => expect(root).toContain(a));
+    expect(root).toContain('--u:max(1px, min(100vw / 960, 100dvh / 600));--t:var(--u)');
+    expect(root).toContain('position:fixed');
+    expect(root).toContain('height:100dvh');
+    expect(root).toContain('overflow-y:auto');
+    expect(root).toContain('justify-content:safe center');
+  });
 });
