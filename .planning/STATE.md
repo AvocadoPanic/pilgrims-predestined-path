@@ -20,10 +20,10 @@ progress:
 
 ## Project Reference
 
-See: .planning/PROJECT.md (updated 2026-10-19)
+See: .planning/PROJECT.md (updated 2026-12-05)
 
 **Core value:** Every hard question the game raises gets an answer that is both funny and correct, with Scripture and confession citations anyone can check.
-**Current focus:** Phase 05 — A Question Every Third Draw
+**Current focus:** Phase 3 (Honest Copy on a Tested Engine): all 9 plans done, verification stale and never marked complete; then Phase 6 (Phone and Projector Play)
 
 ## Current Position
 
@@ -32,7 +32,7 @@ Plan: 9
 Status: Phase complete — ready for verification
 Last activity: 2026-12-05 — Phase 05 complete, transitioned to Phase 3
 
-Progress: [██████░░░░] 57%
+Progress: [████████████████████] 64/64 plans (100%)
 
 ## Performance Metrics
 
@@ -242,6 +242,9 @@ Recent decisions affecting current work:
 - [Phase 1]: "A failing test stops the deploy" is verified by step order only, not by a live failing run; 4 of 6 UAT checks were waived by the user at phase close (01-UAT.md).
 - [Phase 1]: `.planning/codebase/` map predates Phase 1 (drift gate advisory); refresh with `/gsd-map-codebase` before planning leans on it.
 - [Phase 2]: App start-flow wiring (disabled buttons, "Loading the new version...", unmount cancel) has no automated test (02-REVIEW IN-01); covered by the manual two-deploy check in docs/PWA.md. Review info items IN-02 to IN-05 remain optional.
+- [Phase 5]: Local `main` is ahead of `origin/main` (6619b0d) with the 05-28 focus fix; the live site keeps the G-05-2 focus drift until the user approves a release push.
+- [Phase 5]: 12 code review findings open in 05-REVIEW-DISPOSITION.md, including WR-01 (no committed test that `firstRef` reaches QuestionView), the "plain spaces" bonus wording and the stray closing quote in three BSB verse blocks.
+- [Phase 5]: Real iPhone Safari, the installed Home Screen app, NVDA/Narrator speech and the real-device update offer were dropped from UAT (Claude cannot test them), not passed.
 - [Phase 7]: ESV ships on our reading of Crossway's "commentary" clause; revisit if Crossway objects.
 
 ## Deferred Items
@@ -254,6 +257,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-06T03:35:33.459Z
-Stopped at: Phase 05 complete, ready to verify Phase 3
+Last session: 2026-12-05
+Stopped at: Phase 05 complete (gap G-05-2 closed by 05-28, verification passed); Phase 3 needs re-verification before Phase 6
 Resume file: None
