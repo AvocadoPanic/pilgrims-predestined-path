@@ -72,6 +72,14 @@ export function continueTurn(onContinue, onNext, doc = globalThis.document) {
   if (doc) setTimeout(() => doc.getElementById('draw-card')?.focus(), 0);
 }
 
+// Show the card, then focus the first usable target; an overflowing card body would otherwise take first focus.
+export function openCard(dialog, ...targets) {
+  if (!dialog || dialog.open || typeof dialog.showModal !== 'function') return;
+  dialog.showModal();
+  const first = targets.find((t) => t && typeof t.focus === 'function');
+  if (first) first.focus();
+}
+
 // A Segment is a string, { cite } or { quote }. Called as a function so the runs stay plain children.
 // Citation text is built from the record, never typed on the card; nothing is inserted between segments.
 function segments(list) {
@@ -110,7 +118,7 @@ function paragraphs(list) {
 // kind is 'fixed' (default) or 'pool'; a pool card swaps the space icon and name for the shared name (D-06). The quiz
 // props (quiz, order, pick, result, trapped, bonus, onAnswer, resultRef) matter only when quizActive() holds for the
 // record. bonus is the reducer's preview of the right-answer move; the view only chooses a note for it and computes nothing.
-export function QuestionView({ at, card, again, shortcut, revealed, deeperOpen, onReveal, onToggleDeeper, onContinue, answerRef, kind = 'fixed', quiz = false, order = null, pick = null, result = null, trapped = false, bonus = null, onAnswer = () => {}, resultRef }) {
+export function QuestionView({ at, card, again, shortcut, revealed, deeperOpen, onReveal, onToggleDeeper, onContinue, answerRef, kind = 'fixed', quiz = false, order = null, pick = null, result = null, trapped = false, bonus = null, onAnswer = () => {}, resultRef, firstRef }) {
   const pool = kind === 'pool';
   const sp = pool ? null : spaceText(at);
   const name = pool ? WAYSIDE.name : ((sp && sp.name) || '#' + at).replace(/\n/g, ' ');
@@ -145,7 +153,7 @@ export function QuestionView({ at, card, again, shortcut, revealed, deeperOpen, 
       </p>
       <div role="group" aria-labelledby={promptId} style={{ marginTop: '16px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
         {order.map((src, i) => (
-          <button key={i} type="button" onClick={() => onAnswer(i)} style={OPTION_BUTTON}>
+          <button key={i} ref={i === 0 ? firstRef : undefined} type="button" onClick={() => onAnswer(i)} style={OPTION_BUTTON}>
             <span style={LETTER_CHIP}>{QUIZ_UI.letters[i]}</span>
             <span style={{ ...WRAP, minWidth: 0, flex: '1 1 auto' }}>{card.quiz.options[src].text}</span>
           </button>
@@ -312,6 +320,7 @@ export default function QuestionCard({ question, onContinue, onNext, onAnswer = 
   const dialogRef = useRef(null);
   const answerRef = useRef(null);
   const resultRef = useRef(null);
+  const firstRef = useRef(null);
   const mounted = useRef(false);
   const sent = useRef(false);
   const pool = question.kind === 'pool';
@@ -325,8 +334,7 @@ export default function QuestionCard({ question, onContinue, onNext, onAnswer = 
 
   useEffect(() => {
     mounted.current = true;
-    const d = dialogRef.current;
-    if (d && !d.open && typeof d.showModal === 'function') d.showModal();
+    openCard(dialogRef.current, firstRef.current, resultRef.current, answerRef.current);
     return () => {
       mounted.current = false;
     };
@@ -344,8 +352,7 @@ export default function QuestionCard({ question, onContinue, onNext, onAnswer = 
   // Escape and a forced close must not hide the card without Continue, or the game would wait for nothing.
   const onCancel = (e) => e.preventDefault();
   const onClose = () => {
-    const d = dialogRef.current;
-    if (mounted.current && d && !d.open && typeof d.showModal === 'function') d.showModal();
+    if (mounted.current) openCard(dialogRef.current, firstRef.current, resultRef.current, answerRef.current);
   };
   // The turn passes exactly once, however many taps arrive.
   const settle = () => {
@@ -377,6 +384,7 @@ export default function QuestionCard({ question, onContinue, onNext, onAnswer = 
           bonus={bonus}
           onAnswer={onAnswer}
           resultRef={resultRef}
+          firstRef={firstRef}
         />
       </div>
     </dialog>

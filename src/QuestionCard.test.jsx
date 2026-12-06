@@ -2,7 +2,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { renderToString } from 'react-dom/server';
-import QuestionCard, { QuestionView, cardState, continueTurn, quizReady } from './QuestionCard.jsx';
+import QuestionCard, { QuestionView, cardState, continueTurn, openCard, quizReady } from './QuestionCard.jsx';
 import { QUESTIONS, CITES, citeLabel } from './content/questions.js';
 import { QUESTION_UI, QUIZ_UI, WAYSIDE, SPACE_TEXT } from './content/copy.js';
 
@@ -904,5 +904,105 @@ describe('the card source holds no timer, clock, score or penalty (QUIZ-02, QUIZ
   it('never uses outline none on a button, in any rendered state', () => {
     [Q, { ...Q, pick: 1, result: 'correct' }, { ...Q, pick: 'pass', result: 'pass' }, {}].forEach((over) => expect(/<button[^>]*outline/.test(view(over))).toBe(false));
     expect(card.match(/outline:\s*'none'/g)).toHaveLength(3);
+  });
+});
+
+describe('first focus when the card opens (G-05-2, UI-SPEC)', () => {
+  // Fake dialog and focus targets that push into one calls array, as the continueTurn tests do (no jsdom).
+  const fakeDialog = (calls, open = false) => ({
+    open,
+    showModal() {
+      calls.push('showModal');
+      this.open = true;
+    },
+  });
+  const target = (calls, name) => ({ focus: () => calls.push(name) });
+
+  // Every element in a React element tree whose ref prop is the given ref object (React 19 keeps ref in props).
+  function withRef(node, ref, out = []) {
+    if (Array.isArray(node)) node.forEach((n) => withRef(n, ref, out));
+    else if (node && typeof node === 'object' && node.props) {
+      if (node.props.ref === ref) out.push(node);
+      withRef(node.props.children, ref, out);
+    }
+    return out;
+  }
+  const textOf = (node) => {
+    if (Array.isArray(node)) return node.map(textOf).join('');
+    if (node && typeof node === 'object' && node.props) return textOf(node.props.children);
+    return typeof node === 'string' || typeof node === 'number' ? String(node) : '';
+  };
+  const owners = (props) => {
+    const firstRef = { current: null };
+    return withRef(QuestionView({ ...BASE, ...props, firstRef }), firstRef);
+  };
+
+  it('openCard shows the dialog once, then focuses the first target and no other', () => {
+    const calls = [];
+    openCard(fakeDialog(calls), target(calls, 'a'), target(calls, 'b'), target(calls, 'c'));
+    expect(calls).toEqual(['showModal', 'a']);
+  });
+
+  it('openCard falls through to the first target that exists and can take focus', () => {
+    let calls = [];
+    openCard(fakeDialog(calls), null, target(calls, 'b'), target(calls, 'c'));
+    expect(calls).toEqual(['showModal', 'b']);
+    calls = [];
+    openCard(fakeDialog(calls), null, null, target(calls, 'c'));
+    expect(calls).toEqual(['showModal', 'c']);
+    calls = [];
+    openCard(fakeDialog(calls), {}, undefined, target(calls, 'c'));
+    expect(calls).toEqual(['showModal', 'c']);
+  });
+
+  it('openCard leaves an already open dialog alone (the second run of the mount effect under StrictMode)', () => {
+    const calls = [];
+    openCard(fakeDialog(calls, true), target(calls, 'a'), target(calls, 'b'));
+    expect(calls).toEqual([]);
+  });
+
+  it('openCard with no usable target still shows the dialog and does not throw', () => {
+    const calls = [];
+    expect(() => openCard(fakeDialog(calls))).not.toThrow();
+    expect(() => openCard(fakeDialog(calls), null, undefined, {})).not.toThrow();
+    expect(calls).toEqual(['showModal', 'showModal']);
+  });
+
+  it('openCard with no dialog, or a dialog that cannot show itself, does not throw and moves no focus', () => {
+    const calls = [];
+    expect(() => {
+      openCard(null, target(calls, 'a'));
+      openCard(undefined, target(calls, 'a'));
+      openCard({ open: false }, target(calls, 'a'));
+    }).not.toThrow();
+    expect(calls).toEqual([]);
+  });
+
+  it('the pick state puts firstRef on the first option button only, never on Pass', () => {
+    const found = owners({ ...Q });
+    expect(found).toHaveLength(1);
+    expect(found[0].type).toBe('button');
+    expect(textOf(found[0])).toBe(QUIZ_UI.letters[0] + OPT[ORDER[0]].text);
+  });
+
+  it('a trapped pick at space 35 puts firstRef on the first option button too', () => {
+    const found = owners({ ...Q, at: 35, trapped: true });
+    expect(found).toHaveLength(1);
+    expect(textOf(found[0])).toBe(QUIZ_UI.letters[0] + OPT[ORDER[0]].text);
+  });
+
+  it('no quiz reveal state carries firstRef', () => {
+    [
+      { ...Q, pick: 1, result: 'correct' },
+      { ...Q, pick: 'pass', result: 'pass' },
+      { ...Q, pick: 1, result: 'correct', deeperOpen: true },
+      { ...Q, pick: 'pass', result: 'pass', deeperOpen: true },
+    ].forEach((over) => expect(owners(over)).toHaveLength(0));
+  });
+
+  it('the card source shows the dialog in exactly one place, and both call sites pass the focus targets in spec order', () => {
+    const card = read('./QuestionCard.jsx');
+    expect(card.match(/\.showModal\(\)/g)).toHaveLength(1);
+    expect(card.split('openCard(dialogRef.current, firstRef.current, resultRef.current, answerRef.current)').length - 1).toBe(2);
   });
 });
