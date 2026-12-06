@@ -23,7 +23,7 @@ progress:
 See: .planning/PROJECT.md (updated 2026-12-05)
 
 **Core value:** Every hard question the game raises gets an answer that is both funny and correct, with Scripture and confession citations anyone can check.
-**Current focus:** Phase 3 (Honest Copy on a Tested Engine): all 9 plans done, verification stale and never marked complete; then Phase 6 (Phone and Projector Play)
+**Current focus:** Phase 6 (Phone and Projector Play)
 
 ## Current Position
 
@@ -246,6 +246,9 @@ Recent decisions affecting current work:
 - [Phase 5]: Local `main` is ahead of `origin/main` (6619b0d) with the 05-28 focus fix; the live site keeps the G-05-2 focus drift until the user approves a release push.
 - [Phase 5]: 12 code review findings open in 05-REVIEW-DISPOSITION.md, including WR-01 (no committed test that `firstRef` reaches QuestionView), the "plain spaces" bonus wording and the stray closing quote in three BSB verse blocks.
 - [Phase 5]: Real iPhone Safari, the installed Home Screen app, NVDA/Narrator speech and the real-device update offer were dropped from UAT (Claude cannot test them), not passed.
+- [Phase 3]: WCF anchor for "T" in the TULIP summary (`src/content/copy.js:239`) says WCF 9.1; the inability article is 9.3. Off screen, but it is an unchecked citation (03-VERIFICATION WR-05).
+- [Phase 3]: Code review findings WR-01 and IN-01 to IN-03 still open (03-REVIEW-DISPOSITION.md); `docs/PWA.md:153` still says the progress-aware wait was never pushed, which is now false.
+- [Phase 3]: The phone and installed-app part of "Start with an update waiting" was dropped from UAT (Claude cannot test it), not passed.
 - [Phase 7]: ESV ships on our reading of Crossway's "commentary" clause; revisit if Crossway objects.
 
 ## Deferred Items
