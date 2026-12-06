@@ -61,6 +61,7 @@ Filled from the 27 plans (2026-10-20). Content batch plans 05-10, 05-12, 05-13 a
 | 05-10..05-26 | content and sign-off plans | 6 to 22 | QST-03, QST-04, QUIZ-03 | T-05-17 to T-05-41 | quotes exact; approvals only by the user's reply | content gate + sheet | per-task commands named above | extend | ✅ green |
 | 05-27-T1 | 05-27 | 23 | QST-03, QST-04, QUIZ-03 | T-05-SC | size gate mutation caught | release gate + browser | `npx vitest run src/content/pool.test.js src/content/signoff.test.js src/game/density.test.js` and `node "$SCRATCHPAD/ppp-pwacheck/quiz-check.mjs" full` | extend | ✅ green |
 | 05-27-T3 | 05-27 | 23 | all eight | T-05-42 to T-05-45 | one push only after the user's push answer; no mid-game reload | build + live | `npm ci && npm test && npm run build` then the live script and `gh run` checks | exists | ✅ green |
+| 05-28-T1..T2 | 05-28 (gap G-05-2) | gap 1 | QUIZ-02 | none | first focus on option A, or the reveal button on a Phase 4 card; a forced reopen lands on the result line or answer | unit + browser | `npx vitest run src/QuestionCard.test.jsx` and `node "$SCRATCHPAD/ppp-pwacheck/focus-check.mjs" all` | extend | ✅ green |
 
 *Status: ⬜ pending · ✅ green · ❌ red · ⚠️ flaky*
 
