@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 06
 current_phase_name: Phone and Projector Play
 status: executing
-stopped_at: Completed 06-03-PLAN.md
-last_updated: "2026-12-06T09:37:52.957Z"
+stopped_at: Completed 06-01-PLAN.md
+last_updated: "2026-12-06T13:30:20.973Z"
 last_activity: 2026-12-06
 last_activity_desc: Phase 06 execution started
-state_head: 383751d4f02da80a01ae37eb1d758f06b86c48e4
+state_head: 3bbffbe13b41abcf7e5f298c77d26bb86098e460
 progress:
   total_phases: 7
   completed_phases: 5
   total_plans: 93
-  completed_plans: 66
+  completed_plans: 67
   percent: 71
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-12-05)
 ## Current Position
 
 Phase: 06 (Phone and Projector Play) — EXECUTING
-Plan: 3 of 29
+Plan: 4 of 29
 Status: Ready to execute
 Last activity: 2026-12-06 — Phase 06 execution started
 
@@ -128,6 +128,7 @@ Progress: [████████████████████] 64/64 p
 | Phase 05 P28 | 30 min | 2 tasks | 2 files |
 | Phase 06 P02 | 16 min | 2 tasks | 4 files |
 | Phase 06 P03 | 12 min | 2 tasks | 5 files |
+| Phase 06 P06-01 | 8min | 3 tasks | 9 files |
 
 ## Accumulated Context
 
@@ -242,6 +243,7 @@ Recent decisions affecting current work:
 - [Phase 06]: 06-03: validateColorMap treats a recorded color with no entry as wanting itself, so a map that sends one recorded color onto another unmapped recorded color is reported; an entry that keeps its color is fine
 - [Phase 06]: 06-03: with a colorMap in use the trace mismatch message reads "legacy X wants Y vs current Z"; with no map the message is unchanged
 - [Phase 06]: 06-03: an unordered screen is compared as a sorted run list after exemptions and name normalization (a multiset comparison); its messages say "sorted run N"
+- [Phase 06]: 06-01: e2e harness imports Start, Next Pilgrim and Continue labels from src/content/copy.js; shortcut scenario requires a real hop
 
 ### Pending Todos
 
@@ -271,6 +273,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-06T09:37:48.342Z
-Stopped at: Completed 06-03-PLAN.md
+Last session: 2026-12-06T13:30:16.330Z
+Stopped at: Completed 06-01-PLAN.md
 Resume file: None
