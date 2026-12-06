@@ -2,19 +2,30 @@
 // play screen is a strip of pilgrim chips, the board viewport and a fixed bottom bar; neither the page nor the root
 // scrolls; a whole turn (draw, read, pass) is played with controls that are on screen when tapped; the bar and the
 // board viewport keep their size through a turn, so a resize never cuts a camera glide short.
+// The same holds on a 320 by 568 phone with four pilgrims and on a 768 by 1024 tablet held upright (a big phone,
+// one unit 1.46px); a phone on its side (844 by 390) is the wide layout at compact density with the chips, the
+// Journal row and the turn in its panel; on the end screen the end block sits in the bar, which stays under 60% of
+// the window and scrolls inside; and when the window shrinks from 844 to 750 high (the stand-in for a moving
+// browser toolbar) the bar still touches the bottom edge and the board view re-centers.
 // The Journal row in the bar shows the newest journal line and opens the Journal sheet: the standings and the whole
 // journal, scrolled to the newest line, closed by its button, Escape or a tap on the dimmed area, with focus back on
 // the Journal row each time.
 // The reducer runs beside the page (the mirror driver in e2e/seeds.mjs), so every check knows the turn message, the
 // active chip, the newest journal line and the label of the turn button the page must show.
-import { startGame, dismissHandoff, draw, passTurn, continueCard } from '../lib/harness.mjs';
+import { startGame, dismissHandoff, draw, passTurn, continueCard, unitPx } from '../lib/harness.mjs';
+import { encodeSeed } from '../../src/game/seedCode.js';
 import { findScenario, mirror } from '../seeds.mjs';
-import { PLAY, QUESTION_UI } from '../../src/content/copy.js';
+import { PLAY, END, QUESTION_UI } from '../../src/content/copy.js';
 import { viewModel } from '../../src/layout/viewModel.js';
 
 const TURNS = 8;
 // Journal lines before the sheet is opened: more than the sheet shows at once on a phone.
 const JOURNAL_LINES = 60;
+// Four pilgrims, a plain landing on the first draw.
+const FOUR = { code: encodeSeed(7), numP: 4 };
+const TABLET_UNIT = 1.46;
+// How far from the middle of the board viewport the active token may sit, as a share of the view, on each axis.
+const CENTER_SHARE = 0.1;
 const EDGE = 0.5;
 
 // Two frames, so sizes read afterwards belong to the screen that was just rendered.
@@ -22,7 +33,7 @@ const settle = (page) => page.evaluate(() => new Promise((done) => requestAnimat
 
 const read = (page) =>
   page.evaluate(
-    ({ pilgrims, passPrefix }) => {
+    ({ pilgrims, passPrefix, playAgain }) => {
       const root = document.querySelector('[data-screen]');
       const box = (el) => {
         if (!el) return null;
@@ -31,20 +42,33 @@ const read = (page) =>
       };
       const strip = document.querySelector('[data-strip]');
       const bar = document.querySelector('[data-bar]');
+      const panel = root ? root.querySelector('aside') : null;
+      const holder = bar || panel;
       const view = document.querySelector('[data-camera-target]');
       const chips = document.querySelector(`ul[aria-label="${pilgrims}"]`);
-      const message = bar ? bar.querySelector('p[aria-live="polite"]') : null;
-      const pass = bar ? [...bar.querySelectorAll('button')].find((b) => b.textContent.startsWith(passPrefix)) || null : null;
+      const message = holder ? holder.querySelector('p[aria-live="polite"]') : null;
+      const buttons = holder ? [...holder.querySelectorAll('button')] : [];
+      const pass = buttons.find((b) => b.textContent.startsWith(passPrefix)) || null;
+      const again = buttons.find((b) => b.textContent === playAgain) || null;
+      const disc = view ? view.querySelector('[data-token][data-active="true"] circle') : null;
+      const stage = view ? view.firstElementChild : null;
       const items = chips ? [...chips.children] : [];
       const row = document.querySelector('#journal-row');
       return {
         screen: root ? root.getAttribute('data-screen') : null,
         layout: root ? root.getAttribute('data-layout') : null,
+        density: root ? root.getAttribute('data-density') : null,
         root: root ? { scrollTop: root.scrollTop, scrollHeight: root.scrollHeight, clientHeight: root.clientHeight, scrollWidth: root.scrollWidth, clientWidth: root.clientWidth } : null,
         page: { scrollY: window.scrollY, scrollHeight: document.documentElement.scrollHeight, innerHeight: window.innerHeight, scrollWidth: document.documentElement.scrollWidth, innerWidth: window.innerWidth },
         strip: box(strip),
         stripPadTop: strip ? parseFloat(getComputedStyle(strip).paddingTop) : null,
         bar: box(bar),
+        barScroll: bar ? { top: bar.scrollTop, height: bar.scrollHeight, client: bar.clientHeight } : null,
+        panel: box(panel),
+        panelScrollTop: panel ? panel.scrollTop : null,
+        again: box(again),
+        token: box(disc),
+        stage: box(stage),
         barPadBottom: bar ? parseFloat(getComputedStyle(bar).paddingBottom) : null,
         view: box(view),
         chips: items.map((li) => ({ label: li.getAttribute('aria-label'), current: li.getAttribute('aria-current'), top: li.getBoundingClientRect().top })),
@@ -56,7 +80,7 @@ const read = (page) =>
         journalRowText: row ? row.textContent : null,
       };
     },
-    { pilgrims: PLAY.pilgrims, passPrefix: PLAY.passTo('') },
+    { pilgrims: PLAY.pilgrims, passPrefix: PLAY.passTo(''), playAgain: END.playAgain },
   );
 
 // The box is fully inside the window.
@@ -313,6 +337,181 @@ async function phone(ctx, game) {
   }
 }
 
+// One axis: the token is near the middle of the view, or the stage is at a board edge on the token's side (the
+// view could follow it no further), or the stage is smaller than the view and centered.
+function axisOk(tokenAt, view, stageAt, stageSize) {
+  const off = tokenAt - view / 2;
+  if (Math.abs(off) <= CENTER_SHARE * view) return true;
+  if (stageSize <= view) return Math.abs(stageAt - (view - stageSize) / 2) <= 1;
+  if (Math.abs(stageAt) <= 1) return off < 0 && tokenAt >= 0;
+  if (Math.abs(stageAt - (view - stageSize)) <= 1) return off > 0 && tokenAt <= view;
+  return false;
+}
+const tokenCentered = (m) => {
+  if (m.view === null || m.token === null || m.stage === null) return false;
+  const tx = (m.token.left + m.token.right) / 2 - m.view.left;
+  const ty = (m.token.top + m.token.bottom) / 2 - m.view.top;
+  return axisOk(tx, m.view.width, m.stage.left - m.view.left, m.stage.width) && axisOk(ty, m.view.height, m.stage.top - m.view.top, m.stage.height);
+};
+const sayToken = (m) => (m.token === null || m.view === null ? 'no token or view' : `token at ${((m.token.left + m.token.right) / 2 - m.view.left).toFixed(1)}, ${((m.token.top + m.token.bottom) / 2 - m.view.top).toFixed(1)} in a view ${m.view.width.toFixed(1)} by ${m.view.height.toFixed(1)}`);
+
+// The 390 by 844 phone resized to 390 by 750 mid-game, the stand-in for a phone toolbar moving.
+async function resize(ctx, game) {
+  const { page, context, errors } = await ctx.openPage(ctx, 'phone', { seed: game.code });
+  const label = 'phone resize';
+  try {
+    const mm = mirror({ code: game.code, numP: game.numP });
+    await startGame(page, { pilgrims: game.numP });
+    await draw(page);
+    mm.draw();
+    if (mm.state.ts === 'question') {
+      await continueCard(page);
+      mm.cont();
+    } else {
+      await passTurn(page);
+      mm.pass();
+    }
+    await settle(page);
+    const before = await read(page);
+    ctx.check(`${label}: before the resize the token is centered`, tokenCentered(before), sayToken(before));
+    await page.setViewportSize({ width: 390, height: 750 });
+    await page.waitForFunction(() => window.innerHeight === 750, null, { timeout: 4000 });
+    await settle(page);
+    await settle(page);
+    const m = await read(page);
+    ctx.check(`${label}: the window is 750px high`, m.page.innerHeight === 750, `innerHeight ${m.page.innerHeight}`);
+    checkFill(ctx, `${label} at 390x750`, m, 120);
+    ctx.check(`${label}: the board viewport shrank by the 94px the window lost`, before.view !== null && m.view !== null && Math.abs(before.view.height - m.view.height - 94) <= 1, `before ${before.view && before.view.height}, after ${m.view && m.view.height}`);
+    ctx.check(`${label}: the active token is centered again`, tokenCentered(m), sayToken(m));
+    ctx.check(`${label}: no page error`, errors.length === 0, errors.join(' | '));
+  } finally {
+    await context.close();
+  }
+}
+
+// A smaller or larger phone-layout window with four pilgrims: the chips fit in one or two rows, the board viewport
+// takes what the strip and the bar leave, and whole turns are played with every control on screen.
+async function otherPhone(ctx, preset, { unit = null } = {}) {
+  const { page, context, errors } = await ctx.openPage(ctx, preset, { seed: FOUR.code });
+  const label = preset;
+  try {
+    const mm = mirror({ code: FOUR.code, numP: FOUR.numP });
+    await startGame(page, { pilgrims: FOUR.numP });
+    await settle(page);
+    const m = await read(page);
+    checkFill(ctx, `${label} after Start`, m, 120);
+    checkMirror(ctx, `${label} after Start`, m, mm);
+    const rows = new Set(m.chips.map((c) => Math.round(c.top))).size;
+    ctx.check(`${label}: the four chips fit in one or two rows`, m.chips.length === 4 && rows >= 1 && rows <= 2, `${m.chips.length} chip(s) in ${rows} row(s)`);
+    const sum = m.strip && m.view && m.bar ? m.strip.height + m.view.height + m.bar.height : null;
+    ctx.check(`${label}: strip, board viewport and bar add up to the window height, so the board takes what the strip leaves`, sum !== null && Math.abs(sum - m.page.innerHeight) <= 1, `strip ${m.strip && m.strip.height}, view ${m.view && m.view.height}, bar ${m.bar && m.bar.height}, window ${m.page.innerHeight}`);
+    if (unit !== null) {
+      const px = await unitPx(page, 'u');
+      ctx.check(`${label}: one unit is ${unit}px`, Math.abs(px - unit) <= 0.01, `--u is ${px}px`);
+    }
+    const r = await playTurns(ctx, page, mm, label, 3, 120);
+    ctx.check(`${label}: three whole turns were played`, r.turns === 3, `${r.turns} turn(s), ${r.passes} pass(es), ${r.continues} Continue(s)`);
+    ctx.check(`${label}: no page error`, errors.length === 0, errors.join(' | '));
+    ctx.note(`${label}: board viewport ${r.heights[0]}px tall, bar ${r.barHeights[0]}px, strip ${m.strip && m.strip.height}px`);
+  } finally {
+    await context.close();
+  }
+}
+
+// A phone on its side (844 by 390): the wide layout at compact density. The deck and the Pass-to button are on
+// screen in the panel, and the Journal row opens a centered Journal sheet.
+async function phoneWide(ctx) {
+  const { page, context, errors } = await ctx.openPage(ctx, 'phoneWide', { seed: FOUR.code });
+  const label = 'phoneWide';
+  try {
+    const mm = mirror({ code: FOUR.code, numP: FOUR.numP });
+    await startGame(page, { pilgrims: FOUR.numP });
+    await settle(page);
+    let m = await read(page);
+    ctx.check(`${label}: the play root is wide at compact density`, m.screen === 'play' && m.layout === 'wide' && m.density === 'compact', `data-layout ${m.layout}, data-density ${m.density}`);
+    checkNoScroll(ctx, `${label} after Start`, m);
+    checkMirror(ctx, `${label} after Start`, m, mm);
+    ctx.check(`${label}: the panel is to the right of the board viewport`, m.panel !== null && m.view !== null && m.panel.left >= m.view.right - 1, `view ${say(m.view)}, panel ${say(m.panel)}`);
+    ctx.check(`${label}: the deck is inside the window with the panel unscrolled`, inView(m.deck, m) && m.panelScrollTop === 0, `${say(m.deck)}, panel scrollTop ${m.panelScrollTop}`);
+    await draw(page);
+    mm.draw();
+    while (mm.state.phase === 'play' && mm.state.ts === 'question') {
+      await continueCard(page);
+      mm.cont();
+      await draw(page);
+      mm.draw();
+    }
+    await settle(page);
+    m = await read(page);
+    checkMirror(ctx, `${label} after Draw`, m, mm);
+    if (mm.state.ts === 'next') {
+      ctx.check(`${label}: the Pass-to button is inside the window with the panel unscrolled`, inView(m.pass, m) && m.panelScrollTop === 0, `${say(m.pass)}, panel scrollTop ${m.panelScrollTop}`);
+      ctx.check(`${label}: the Pass-to button is at least 112px wide and 44px high`, m.pass !== null && m.pass.width >= 112 - EDGE && m.pass.height >= 44 - EDGE, m.pass === null ? 'missing' : `${m.pass.width.toFixed(1)} by ${m.pass.height.toFixed(1)}`);
+    } else ctx.check(`${label}: the draw ended on a plain landing`, false, `turn state ${mm.state.ts}`);
+    checkNoScroll(ctx, `${label} with the Pass-to button showing`, m);
+    await journalSheet(ctx, page, mm, `${label} Journal sheet`, 'center');
+    ctx.check(`${label}: no page error`, errors.length === 0, errors.join(' | '));
+    ctx.note(`${label}: board viewport ${m.view && m.view.width.toFixed(1)} by ${m.view && m.view.height.toFixed(1)}px, panel bottom of the Pass-to button ${m.pass && m.pass.bottom.toFixed(1)}px`);
+  } finally {
+    await context.close();
+  }
+}
+
+// The short seeded game on a phone: the end block is in the bar under the Journal row; the bar is at most 60% of
+// the window and Play Again is reached by scrolling inside the bar only; Play Again goes back to setup.
+async function ended(ctx, preset, game) {
+  const { page, context, errors } = await ctx.openPage(ctx, preset, { seed: game.code });
+  const label = `${preset} end`;
+  try {
+    const mm = mirror({ code: game.code, numP: game.numP, quiz: game.quiz });
+    await startGame(page, { pilgrims: game.numP, quiz: game.quiz });
+    for (const step of game.steps) {
+      if (step.a === 'draw') {
+        await draw(page);
+        mm.draw();
+      } else if (step.a === 'pass') {
+        await passTurn(page);
+        mm.pass();
+      } else if (step.a === 'cont') {
+        await continueCard(page);
+        mm.cont();
+      } else throw new Error(`the phone group cannot play step ${JSON.stringify(step)}`);
+    }
+    await page.waitForSelector('[data-screen="end"]', { timeout: 5000 });
+    await settle(page);
+    let m = await read(page);
+    ctx.check(`${label}: the game ended in the mirror too`, mm.state.phase === 'end', `phase ${mm.state.phase}`);
+    ctx.check(`${label}: the end screen keeps the phone layout`, m.layout === 'phone', `data-layout ${m.layout}`);
+    const inBar = m.again !== null && m.bar !== null && m.again.left >= m.bar.left - EDGE && m.again.right <= m.bar.right + EDGE;
+    ctx.check(`${label}: Play Again is in the bar`, inBar, `button ${say(m.again)}, bar ${say(m.bar)}`);
+    ctx.check(`${label}: the Journal row is in the bar above the end block`, m.journalRow !== null && m.again !== null && m.journalRow.bottom <= m.again.top, `row ${say(m.journalRow)}`);
+    ctx.check(`${label}: no deck and no Pass-to button`, m.deck === null && m.pass === null, `deck ${say(m.deck)}, pass ${say(m.pass)}`);
+    ctx.check(`${label}: the bar is at most 60% of the window height`, m.bar !== null && m.bar.height <= 0.6 * m.page.innerHeight + EDGE, `bar ${m.bar && m.bar.height.toFixed(1)}px of ${m.page.innerHeight}px`);
+    ctx.check(`${label}: the bar's bottom edge is the window's bottom edge`, m.bar !== null && Math.abs(m.bar.bottom - m.page.innerHeight) <= EDGE, `bar ${say(m.bar)}`);
+    checkNoScroll(ctx, label, m);
+    // Bring Play Again into view by scrolling the bar alone.
+    const scrolled = await page.evaluate((label2) => {
+      const bar = document.querySelector('[data-bar]');
+      const again = [...bar.querySelectorAll('button')].find((b) => b.textContent === label2);
+      const over = again.getBoundingClientRect().bottom - bar.getBoundingClientRect().bottom + 8;
+      if (over > 0) bar.scrollTop += over;
+      return bar.scrollTop;
+    }, END.playAgain);
+    await settle(page);
+    m = await read(page);
+    const needed = m.barScroll !== null && m.barScroll.height > m.barScroll.client;
+    ctx.check(`${label}: after scrolling the bar, Play Again is inside the window and inside the bar`, inView(m.again, m) && m.again.bottom <= m.bar.bottom + EDGE && m.again.top >= m.bar.top - EDGE, `button ${say(m.again)}, bar ${say(m.bar)}, bar scrollTop ${scrolled}, the bar scrolls: ${needed}`);
+    checkNoScroll(ctx, `${label} after scrolling the bar`, m);
+    await page.getByRole('button', { name: END.playAgain, exact: true }).click();
+    const setup = await page.waitForSelector('[data-screen="setup"]', { timeout: 5000 }).then(() => true, () => false);
+    ctx.check(`${label}: Play Again goes back to setup`, setup);
+    ctx.check(`${label}: no page error`, errors.length === 0, errors.join(' | '));
+    ctx.note(`${label}: bar ${m.bar && m.bar.height.toFixed(1)}px of ${m.page.innerHeight}px, the bar scrolls: ${needed}`);
+  } finally {
+    await context.close();
+  }
+}
+
 export default async function phoneGroup(ctx) {
   const notes = [];
   const c = { ...ctx, note: (s) => notes.push(s) };
@@ -322,5 +521,15 @@ export default async function phoneGroup(ctx) {
   const trap = findScenario('trap');
   ctx.check('the trap scenario was found', trap !== null);
   if (trap !== null) await trappedSheet(c, trap);
+  if (first !== null) await resize(c, first);
+  await otherPhone(c, 'phoneSmall');
+  await otherPhone(c, 'tablet', { unit: TABLET_UNIT });
+  await phoneWide(c);
+  const short = findScenario('shortGame');
+  ctx.check('the short-game scenario was found', short !== null);
+  if (short !== null) {
+    await ended(c, 'phone', short);
+    await ended(c, 'phoneSmall', short);
+  }
   if (process.env.PHONE_NOTES) console.log(JSON.stringify({ notes }));
 }

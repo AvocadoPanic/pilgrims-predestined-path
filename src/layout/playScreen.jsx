@@ -176,9 +176,12 @@ function actionRow(game,actions){
 
 /* Phone (UI-SPEC "Layout: Phone", D-01): a slim strip of pilgrim chips at the top, the board viewport filling the
    middle, and a fixed bottom bar holding everything a turn needs, so a whole turn takes no scrolling. The strip
-   adds the top safe area above its chips; the bar pads its bottom edge with the bottom safe area. */
+   adds the top safe area above its chips; the bar pads its bottom edge with the bottom safe area.
+   On the end screen the end block takes the place of the message and action rows under the Journal row, and the
+   bar may grow to 60% of the screen height, scrolling inside past that. */
 function phoneScreen({game,ui,actions}){
   const root=rootProps(game.phase,ui);
+  const ended=game.phase==="end";
   return(
     <div key="game" {...root} style={{...root.style,display:"flex",flexDirection:"column"}}>
       <h1 style={VISUALLY_HIDDEN}>{PLAY.header}</h1>
@@ -186,14 +189,46 @@ function phoneScreen({game,ui,actions}){
         {chips(game)}
       </div>
       {board(game,ui,{flex:"1 1 auto",minHeight:0})}
-      <div data-bar="" style={{flex:"0 0 auto",position:"relative",boxSizing:"border-box",background:SURFACE_LOW,borderTop:"1px solid rgba(218,165,32,0.25)",boxShadow:`0 ${u(-4)} ${u(16)} rgba(0,0,0,0.5), ${EDGE_LIGHT}`,padding:u(8),paddingBottom:`max(${u(8)}, env(safe-area-inset-bottom))`,display:"flex",flexDirection:"column",gap:u(8),overflowWrap:"break-word"}}>
+      <div data-bar="" style={{flex:"0 0 auto",position:"relative",boxSizing:"border-box",background:SURFACE_LOW,borderTop:"1px solid rgba(218,165,32,0.25)",boxShadow:`0 ${u(-4)} ${u(16)} rgba(0,0,0,0.5), ${EDGE_LIGHT}`,padding:u(8),paddingBottom:`max(${u(8)}, env(safe-area-inset-bottom))`,display:"flex",flexDirection:"column",gap:u(8),overflowWrap:"break-word",...(ended?{maxHeight:"60dvh",overflowY:"auto",overscrollBehavior:"contain"}:{})}}>
+        {journalRow(game,actions)}
+        <p aria-live="polite" style={messageStyle(game,0)}>{game.msg}</p>
+        {game.phase==="play"&&actionRow(game,actions)}
+        {ended&&game.winner&&endBlock(game,actions)}
+      </div>
+      {question(game,actions,true)}
+      {journalSheet(game,ui,actions,"bottom")}
+    </div>
+  );
+}
+
+/* Compact density (UI-SPEC "Layout: Wide", a wide window under 540px high such as a phone on its side): the board
+   viewport on the left and the panel on the right, holding 8u apart the chip strip in one row, the Journal row, the
+   turn message and the action row (or the end block). There is no recap line: the Journal sheet, centered here,
+   holds the whole history. The action row is the phone's, card and turn button side by side, so a turn fits the
+   360px minimum height; the panel still scrolls as a last resort. */
+function compactScreen({game,ui,actions}){
+  const root=rootProps(game.phase,ui);
+  const panel={
+    position:"relative",isolation:"isolate",boxSizing:"border-box",background:SURFACE,boxShadow:EDGE_LIGHT,padding:u(16),
+    display:"flex",flexDirection:"column",gap:u(8),overflowY:"auto",overflowWrap:"break-word",
+    flex:"0 0 auto",width:`min(${u(340)}, 40vw)`,height:"100%",borderLeft:"1px solid rgba(218,165,32,0.25)",
+  };
+  return(
+    <div key="game" {...root} style={{...root.style,display:"flex",flexDirection:"row",paddingLeft:"env(safe-area-inset-left)",paddingRight:"env(safe-area-inset-right)"}}>
+      <h1 style={VISUALLY_HIDDEN}>{PLAY.header}</h1>
+      {board(game,ui,{flex:"1 1 auto",minWidth:0,height:"100%"})}
+      <aside style={panel}>
+        <div aria-hidden="true" style={{position:"absolute",inset:0,zIndex:-1,opacity:0.04,background:HATCH,pointerEvents:"none"}}/>
+        <div data-strip="" style={{flex:"0 0 auto",minHeight:u(44),display:"flex",alignItems:"center",justifyContent:"center"}}>
+          {chips(game)}
+        </div>
         {journalRow(game,actions)}
         <p aria-live="polite" style={messageStyle(game,0)}>{game.msg}</p>
         {game.phase==="play"&&actionRow(game,actions)}
         {game.phase==="end"&&game.winner&&endBlock(game,actions)}
-      </div>
-      {question(game,actions,true)}
-      {journalSheet(game,ui,actions,"bottom")}
+      </aside>
+      {question(game,actions,false)}
+      {journalSheet(game,ui,actions,"center")}
     </div>
   );
 }
@@ -205,12 +240,13 @@ function phoneScreen({game,ui,actions}){
    game is viewModel(g). ui is { layout, large, snapKey, sheet }; sheet is null or the name of the open sheet.
    actions is { onDraw, onNext, onContinue, onAnswer, onPlayAgain, onOpenSheet, onCloseSheet }; onDraw is a
    function only while a draw is due. refs is { journal }.
-   The harness has no matchMedia, so it always sees the wide layout at full density; the phone tree is built by
-   phoneScreen above and is checked by its render tests and the phone e2e group.
+   The harness has no matchMedia, so it always sees the wide layout at full density; the phone and compact trees
+   are built by phoneScreen and compactScreen above and are checked by their render tests and the phone e2e group.
    Wide (UI-SPEC "Layout: Wide"): the board viewport on the left, the side panel on the right, and nothing but the
    panel and the journal ever scrolls. */
 export function playScreen({game,ui,actions,refs}){
   if(ui.layout==="phone")return phoneScreen({game,ui,actions});
+  if(ui.layout==="wide-compact")return compactScreen({game,ui,actions});
   const root=rootProps(game.phase,ui);
   const panel={
     position:"relative",isolation:"isolate",boxSizing:"border-box",background:SURFACE,boxShadow:EDGE_LIGHT,padding:u(16),

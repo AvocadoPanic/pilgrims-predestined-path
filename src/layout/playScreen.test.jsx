@@ -4,7 +4,7 @@ import { reducer, initialState } from '../game/engine.js';
 import { POOL, POOL_CORE } from '../content/questions.js';
 import { PLAY, END, PLAYER_NAMES } from '../content/copy.js';
 import { encodeSeed } from '../game/seedCode.js';
-import { CHX, FONT_SIZES, MESSAGE, TEXT_COLORS } from '../ui/tokens.js';
+import { CHX, FONT_SIZES, MESSAGE, TEXT_COLORS, journalStyle } from '../ui/tokens.js';
 import { viewModel } from './viewModel.js';
 import { playScreen } from './playScreen.jsx';
 
@@ -258,6 +258,75 @@ describe('the phone play screen', () => {
     expect(text).toContain(`>${PLAY.header}</h1>`);
     PLAYER_NAMES.slice(0, 4).forEach((n) => expect(text).not.toContain(`>${n}<`));
     expect(text).not.toContain('data-journal');
+  });
+});
+
+describe('the phone end screen', () => {
+  it('puts the end block in the bar under the Journal row, with no deck, and lets the bar scroll inside at 60dvh', () => {
+    const { html, game } = render(ended, 'phone');
+    const text = decoded(html);
+    expect(text).toContain('data-screen="end"');
+    expect(text).toContain(`>${END.title}<`);
+    expect(text).toContain(`>${END.winner(game.winner.name)}<`);
+    expect(text).toContain(`>${END.playAgain}</button>`);
+    expect(text).not.toContain('id="draw-card"');
+    expect(text).not.toContain('data-action-row');
+    const bar = text.slice(text.indexOf('data-bar'));
+    expect(bar.indexOf('id="journal-row"')).toBeGreaterThan(-1);
+    expect(bar.indexOf('id="journal-row"')).toBeLessThan(bar.indexOf(`>${END.title}<`));
+    expect(text).toMatch(/data-bar=""[^>]*max-height:60dvh;overflow-y:auto/);
+    expect(count(text, `color:${MESSAGE}`)).toBe(1);
+    expectTypeRules(html);
+  });
+
+  it('keeps the bar at its own height during play', () => {
+    expect(decoded(render(afterDraw, 'phone').html)).not.toMatch(/data-bar=""[^>]*max-height/);
+  });
+});
+
+describe('the Journal row', () => {
+  it('shows the word Journal and the newest journal line in its journal color, in every layout but wide full density', () => {
+    for (const layout of ['phone', 'wide-compact']) {
+      const { html, game } = render(afterDraw, layout);
+      const text = decoded(html);
+      const row = text.slice(text.indexOf('id="journal-row"'), text.indexOf('</button>', text.indexOf('id="journal-row"')));
+      const latest = game.log[game.log.length - 1];
+      expect(row).toContain(`>${PLAY.journal}<`);
+      expect(row).toContain(`>${latest.text}<`);
+      expect(row).toContain(`color:${journalStyle(latest).color}`);
+    }
+    expect(decoded(render(afterDraw).html)).not.toContain('journal-row');
+  });
+
+  it('renders no sheet until the sheet is open', () => {
+    expect(decoded(render(afterDraw, 'phone').html)).not.toContain('data-sheet');
+  });
+});
+
+describe('compact density', () => {
+  it('holds chips, the Journal row, the message and the action row in the panel, with no recap and no standings names', () => {
+    for (const g of [fresh2, afterDraw, four]) {
+      const { html, game } = render(g, 'wide-compact');
+      const text = decoded(html);
+      expect(text).toContain('data-layout="wide"');
+      expect(text).toContain('data-density="compact"');
+      const panel = text.slice(text.indexOf('<aside'));
+      const at = [panel.indexOf(`aria-label="${PLAY.pilgrims}"`), panel.indexOf('id="journal-row"'), panel.indexOf(`color:${MESSAGE}`), panel.indexOf('data-action-row')];
+      at.forEach((i) => expect(i).toBeGreaterThan(-1));
+      expect(at).toEqual([...at].sort((a, b) => a - b));
+      expect(chipItems(html)).toHaveLength(game.players.length);
+      expect(text).not.toContain(PLAY.lastTurn);
+      expect(text).not.toContain('data-journal=""');
+      game.players.forEach((p) => expect(text).not.toContain(`>${p.name}<`));
+      expectTypeRules(html);
+    }
+  });
+
+  it('shows the end block in the panel on the end screen', () => {
+    const text = decoded(render(ended, 'wide-compact').html);
+    expect(text).toContain(`>${END.playAgain}</button>`);
+    expect(text).toContain('id="journal-row"');
+    expect(text).not.toContain('id="draw-card"');
   });
 });
 
