@@ -11,7 +11,7 @@ shipped to players.
 ## Run
 
     node e2e/run.mjs smoke
-    node e2e/run.mjs shell --expect-fail
+    node e2e/run.mjs shell smoke
 
 Flags: `--expect-fail` (exit 0 only if a check failed, proof the tool can fail), `--browser chrome|msedge`,
 `--out <dir>` (folder for screenshots). Each group prints one JSON line, then `E2E OK` or `E2E FAIL`.
