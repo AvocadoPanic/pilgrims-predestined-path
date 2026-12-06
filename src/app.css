@@ -1,0 +1,17 @@
+/* Page shell: only what an inline style cannot say. Layout, color and size stay in inline styles. */
+
+/* The app root is a fixed, full-window element, so the page itself has no margin and never scrolls. */
+html, body { margin: 0; background: #0a0608; }
+body { overscroll-behavior: none; -webkit-text-size-adjust: 100%; touch-action: manipulation; }
+
+/* Players who ask for less motion get every animation and transition cut to one instant step. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* One focus ring for keyboard users, on every control and dialog. */
+:focus-visible { outline: 2px solid #f0e6d3; outline-offset: 2px; }

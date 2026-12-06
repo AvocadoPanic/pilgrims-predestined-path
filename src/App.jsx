@@ -327,9 +327,13 @@ export default function App(){
   const settle=()=>dispatch({type:"CONTINUE"});
   const answer=(pick)=>dispatch({type:"ANSWER",pick});
 
+  /* Each screen root is fixed to the window and scrolls inside itself; the page never scrolls.
+     The two roots have different keys so a new screen mounts a fresh element and opens at its own start
+     (one shared element would keep the scroll position of the screen before it).
+     "safe center" on the setup root keeps the start of a screen taller than the window in reach. */
   /* ─── SETUP ─── */
   if(phase==="setup")return(
-    <div style={{minHeight:"100vh",background:"linear-gradient(170deg,#0a0608,#1a0e16,#0a0a12)",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",padding:"24px 16px",fontFamily:"'EB Garamond',Georgia,serif"}}>
+    <div key="setup" data-screen="setup" style={{position:"fixed",inset:0,height:"100dvh",boxSizing:"border-box",overflowY:"auto",background:"linear-gradient(170deg,#0a0608,#1a0e16,#0a0a12)",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"safe center",padding:"24px 16px",fontFamily:"'EB Garamond',Georgia,serif"}}>
       <div style={{textAlign:"center",maxWidth:"500px",width:"100%"}}>
         <div style={{fontSize:"42px",color:"#daa520",marginBottom:"4px"}}>✠</div>
         <h1 style={{fontSize:"clamp(24px,5vw,36px)",color:"#f0e6d3",fontWeight:700,lineHeight:1.1,margin:"0 0 4px"}}>{SETUP.titleLines[0]}<br/>{SETUP.titleLines[1]}</h1>
@@ -376,7 +380,7 @@ export default function App(){
 
   /* ─── PLAY/END ─── */
   return(
-    <div style={{minHeight:"100vh",background:"linear-gradient(170deg,#0a0608,#1a0e16,#0a0a12)",fontFamily:"'EB Garamond',Georgia,serif",padding:"8px",display:"flex",flexDirection:"column",gap:"6px"}}>
+    <div key="game" data-screen={phase} style={{position:"fixed",inset:0,height:"100dvh",boxSizing:"border-box",overflowY:"auto",background:"linear-gradient(170deg,#0a0608,#1a0e16,#0a0a12)",fontFamily:"'EB Garamond',Georgia,serif",padding:"8px",display:"flex",flexDirection:"column",gap:"6px"}}>
       <div style={{textAlign:"center"}}>
         <h1 style={{fontSize:"15px",color:"#f0e6d3",margin:0}}>{PLAY.header}</h1>
       </div>
