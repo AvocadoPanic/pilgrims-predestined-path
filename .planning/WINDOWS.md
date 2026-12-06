@@ -1,10 +1,10 @@
 ---
 schema_version: 1
-open_count: 5
+open_count: 4
 waived_count: 1
-fixed_count: 4
+fixed_count: 5
 total_count: 10
-last_updated: 2026-12-06T21:58:53.973Z
+last_updated: 2026-12-06T22:49:53.641Z
 ---
 
 # Broken Windows Ledger
@@ -24,7 +24,7 @@ last_updated: 2026-12-06T21:58:53.973Z
 | 7 | 06 | todo | src/App.jsx |  | The draw tap's own frame is slow: React's click handler for Draw runs 88 to 119ms at 4x CPU throttle, 54 to 79ms of it style and layout forced inside the handler (likely the question card's showModal and focus in src/QuestionCard.jsx openCard, and the journal scrollTop line in src/App.jsx; not profiled). Largest gap from the tap on the space 0 to 90 draw (deck 22223E): 117 to 150ms at plan 06-06 halt, 66 to 150ms after option A (phone 83, 150, 117, 117; projector 100, 100, 117, 67); the build before the camera (faf863c) has the same frame (phone 100 to 150ms, projector 83 to 133ms). Not judged by the camera gate since option A (user, 2026-12-06). Owner: plan 06-22, whose question card waits for the token, which moves showModal out of the draw tap with motion on; plan 06-18 reuses the frame-gap measurement and should keep judging from the first moving frame. | open |  | 2026-12-06T15:05:40.748Z |  |
 | 8 | 06 | todo | src/layout/playScreen.jsx |  | Compact density (844x390) with Large text: the tallest drawn color card is 207px against the 176px ACTION_ROW_H reservation (card 175px wide), so the compact action row grows on a draw, and the panel content (about 410px with the deck) is taller than the 390px window. The board beside the panel is not resized. Measured by the large-text e2e group (LARGE_NOTES); plan 06-17's overflow backstop owns the fix. | fixed |  | 2026-12-06T18:29:50.506Z | 2026-12-06T20:08:44.253Z |
 | 9 | 06 | todo | src/layout/playScreen.jsx |  | Phone 320x568 with Large text: the phone action row reserves 176px (sized for the 216px wide card of a 390 phone), but at 320px the drawn card is 174px wide and needs up to 216px (Common grace flavor), so the row grows on a draw and the board viewport shrinks under the camera glide; with four pilgrims (chips in two rows) and that card the board is 99px, under the 120px floor. The real games measured stay at 137 to 139px (row 176 to 178px). Measured by the overflow e2e group (OVERFLOW_NOTES, recorded not judged). Fixing it trades the constant row height against the 120px board floor at 320px: needs a design decision. | waived | accepted by the user (reply "A", 2026-12-06): known limit, no change. The board shrinks only while that card shows, only at 320x568 with Large text, and recovers next turn; ACTION_ROW_H and CardView text sizing stay as they are. | 2026-12-06T20:08:45.548Z | 2026-12-06T21:12:29.971Z |
-| 10 | 06 | unmet-truth | e2e/checks/handoff.mjs | 182 | e2e handoff group: phone tap-guard check fails every run (3 of 3 on 2026-12-06), also on pre-06-20 source; see 06 deferred-items.md | open |  | 2026-12-06T21:58:53.973Z |  |
+| 10 | 06 | unmet-truth | e2e/checks/handoff.mjs | 182 | e2e handoff group: phone tap-guard check fails every run (3 of 3 on 2026-12-06), also on pre-06-20 source; see 06 deferred-items.md | fixed |  | 2026-12-06T21:58:53.973Z | 2026-12-06T22:49:53.641Z |
 
 ````json
 [
@@ -152,10 +152,10 @@ last_updated: 2026-12-06T21:58:53.973Z
     "file": "e2e/checks/handoff.mjs",
     "line": 182,
     "description": "e2e handoff group: phone tap-guard check fails every run (3 of 3 on 2026-12-06), also on pre-06-20 source; see 06 deferred-items.md",
-    "status": "open",
+    "status": "fixed",
     "reason": "",
     "recorded_at": "2026-12-06T21:58:53.973Z",
-    "resolved_at": null,
+    "resolved_at": "2026-12-06T22:49:53.641Z",
     "milestone": null
   }
 ]
