@@ -1,21 +1,19 @@
 import { Fragment, useState, useEffect, useRef, useCallback, useMemo, useReducer, useSyncExternalStore } from "react";
 import { updates, installs } from "./pwa/store.js";
 import { layoutStore } from "./ui/store.js";
+import { CHX } from "./ui/tokens.js";
 import { rootProps } from "./layout/shell.js";
 import { setupScreen } from "./layout/setupScreen.jsx";
+import BoardViewport from "./layout/BoardViewport.jsx";
+import SVGBoard, { BOARD_POINTS } from "./layout/SVGBoard.jsx";
 import { saveStartHandoff, consumeStartHandoff, clearStartHandoff, handoffStart } from "./pwa/startHandoff.js";
 import { createStartWithUpdate } from "./pwa/startWithUpdate.js";
 import { SPACES } from "./game/board.js";
 import { reducer, initialState } from "./game/engine.js";
-import { PLAYER_NAMES, SPACE_TEXT, FLAVORS, cardLabel, narrate, CARD, BOARD, PLAY, END, WAYSIDE } from "./content/copy.js";
+import { PLAYER_NAMES, SPACE_TEXT, FLAVORS, cardLabel, narrate, CARD, PLAY, END } from "./content/copy.js";
 import { POOL, POOL_CORE } from "./content/questions.js";
 import { freshSeed, encodeSeed, decodeSeed, readSeedParam, withoutSeedParam } from "./game/seedCode.js";
 import QuestionCard from "./QuestionCard.jsx";
-import QuestionMarker from "./QuestionMarker.jsx";
-
-/* ═══════════════════ CONSTANTS ═══════════════════ */
-const CHX = {red:"#D94F4F",green:"#3EA55E",blue:"#4A90D9",yellow:"#E8C840",orange:"#E07830",purple:"#9055C8",pink:"#D98AAA"};
-const CDK = {red:"#A03030",green:"#2A7A3A",blue:"#2A5A9A",yellow:"#AA8A10",orange:"#A05010",purple:"#6030A0"};
 
 /* Board structure plus text, in the shape SVGBoard reads. */
 const VIEW_SPACES=SPACES.map(s=>{
@@ -27,232 +25,6 @@ const VIEW_SPACES=SPACES.map(s=>{
   else if(s.type==="final")special=SPACE_TEXT.final;
   return {i:s.i,color:s.color,type:s.type,special,question:s.question===true};
 });
-
-/* ═══════════════════ PATH GEOMETRY ═══════════════════ */
-const WAYPOINTS=[
-  [75,1015],[160,1015],[280,1020],[400,1015],[520,1020],[640,1012],[760,1018],[840,1000],
-  [860,940],[855,880],[830,830],[790,800],
-  [700,790],[580,800],[460,810],[340,800],[240,785],[160,760],[110,710],[100,650],[120,595],
-  [170,560],[250,540],[370,530],[480,540],[580,555],[670,540],[730,505],[750,450],[730,395],
-  [680,360],[600,340],[490,330],[380,345],[280,360],[200,340],[150,295],[140,240],[170,190],
-  [230,160],[320,145],[420,130],[480,105],[480,60],
-];
-
-function interpPath(wps,n){
-  const segs=[];let total=0;
-  for(let i=1;i<wps.length;i++){
-    const dx=wps[i][0]-wps[i-1][0],dy=wps[i][1]-wps[i-1][1],l=Math.sqrt(dx*dx+dy*dy);
-    segs.push(l);total+=l;
-  }
-  const sp=total/(n-1),pts=[[...wps[0]]];
-  let si=0,dis=0,need=sp;
-  while(pts.length<n&&si<segs.length){
-    const rem=segs[si]-dis;
-    if(rem>=need){
-      dis+=need;const t=dis/segs[si];
-      pts.push([wps[si][0]+t*(wps[si+1][0]-wps[si][0]),wps[si][1]+t*(wps[si+1][1]-wps[si][1])]);
-      need=sp;
-    }else{need-=rem;si++;dis=0;}
-  }
-  while(pts.length<n)pts.push([...wps[wps.length-1]]);
-  return pts;
-}
-
-function getAngle(pts,i){
-  const a=i>0?i-1:0,b=i<pts.length-1?i+1:i;
-  return Math.atan2(pts[b][1]-pts[a][1],pts[b][0]-pts[a][0]);
-}
-
-/* ═══════════════════ SVG BOARD ═══════════════════ */
-function SVGBoard({spaces,players,cur,pts}){
-  const svgRef=useRef(null);
-  const cp=players[cur];
-
-  useEffect(()=>{
-    if(!svgRef.current||!cp)return;
-    const cont=svgRef.current.parentElement;
-    const py=pts[cp.position][1];
-    const svgH=1080,contH=cont.clientHeight;
-    const scale=cont.clientWidth/920;
-    const scrollTo=Math.max(0,py*scale-contH/2);
-    cont.scrollTo({top:scrollTo,behavior:"smooth"});
-  },[cp,pts]);
-
-  /* background trees */
-  const trees=useMemo(()=>{
-    const t=[];
-    const seed=[30,120,180,290,380,500,620,710,800,870,50,150,250,350,450,550,650,750,850,400,200,600,100,300,700,160,440,560,680,820];
-    seed.forEach((x,i)=>{
-      const y=200+i*28+Math.sin(i*3)*40;
-      if(y>180&&y<1040)t.push({x,y:y+10,h:18+i%12,c:i%3===0?"#1a3a1a":i%3===1?"#1a2a15":"#0f2a1a"});
-    });
-    return t;
-  },[]);
-
-  /* mountains */
-  const mtns=useMemo(()=>[
-    {x:700,y:520,w:120,h:80,c:"#2a2035"},{x:760,y:540,w:90,h:60,c:"#352540"},
-    {x:140,y:680,w:100,h:70,c:"#1a2520"},{x:80,y:700,w:80,h:50,c:"#1a3025"},
-    {x:400,y:300,w:140,h:100,c:"#2a1a30"},{x:480,y:320,w:100,h:70,c:"#352040"},
-  ],[]);
-
-  const pathD=useMemo(()=>{
-    let d=`M ${pts[0][0]} ${pts[0][1]}`;
-    for(let i=1;i<pts.length;i++)d+=` L ${pts[i][0]} ${pts[i][1]}`;
-    return d;
-  },[pts]);
-
-  return(
-    <svg ref={svgRef} viewBox="0 0 920 1080" style={{width:"100%",height:"auto"}}>
-      <defs>
-        <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#1a0a2a"/>
-          <stop offset="30%" stopColor="#1a1530"/>
-          <stop offset="60%" stopColor="#15201a"/>
-          <stop offset="100%" stopColor="#0a1510"/>
-        </linearGradient>
-        <radialGradient id="glow" cx="480" cy="50" r="300" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#daa520" stopOpacity="0.35"/>
-          <stop offset="100%" stopColor="#daa520" stopOpacity="0"/>
-        </radialGradient>
-        <radialGradient id="startglow" cx="75" cy="1015" r="80" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#8b0000" stopOpacity="0.25"/>
-          <stop offset="100%" stopColor="#8b0000" stopOpacity="0"/>
-        </radialGradient>
-        <filter id="softshadow"><feDropShadow dx="0" dy="1" stdDeviation="2" floodOpacity="0.5"/></filter>
-        <filter id="bigglow"><feGaussianBlur stdDeviation="8"/></filter>
-      </defs>
-
-      {/* Background */}
-      <rect width="920" height="1080" fill="url(#sky)"/>
-      <rect x="0" y="0" width="920" height="300" fill="url(#glow)"/>
-      <circle cx="75" cy="1015" r="80" fill="url(#startglow)"/>
-
-      {/* Stars */}
-      {[...Array(40)].map((_,i)=><circle key={i} cx={20+i*23} cy={10+Math.sin(i*7)*60+Math.cos(i*3)*30} r={0.5+i%3*0.5} fill="#f0e6d3" opacity={0.15+i%4*0.1}/>)}
-
-      {/* Mountains */}
-      {mtns.map((m,i)=><polygon key={i} points={`${m.x},${m.y+m.h} ${m.x+m.w/2},${m.y} ${m.x+m.w},${m.y+m.h}`} fill={m.c} opacity="0.5"/>)}
-
-      {/* Trees */}
-      {trees.map((t,i)=><g key={i} opacity="0.3">
-        <rect x={t.x-1.5} y={t.y} width="3" height={t.h*0.4} fill="#2a1a0a"/>
-        <polygon points={`${t.x},${t.y-t.h} ${t.x-t.h*0.45},${t.y} ${t.x+t.h*0.45},${t.y}`} fill={t.c}/>
-      </g>)}
-
-      {/* Castle at top */}
-      <g transform="translate(440,15)" opacity="0.9">
-        <rect x="-25" y="10" width="50" height="40" fill="#8a7520" rx="2"/>
-        <rect x="-30" y="42" width="60" height="8" fill="#6a5510"/>
-        <rect x="-20" y="0" width="12" height="15" fill="#8a7520"/>
-        <rect x="8" y="0" width="12" height="15" fill="#8a7520"/>
-        <polygon points="-14,0 -8,-10 -2,0" fill="#daa520"/>
-        <polygon points="14,0 20,-10 26,0" fill="#daa520"/>
-        <rect x="-5" y="28" width="10" height="14" fill="#3a2a00" rx="5" ry="5"/>
-        <text x="0" y="-14" textAnchor="middle" fontSize="14" fill="#daa520">✠</text>
-      </g>
-
-      {/* Church at Geneva area */}
-      <g transform="translate(50,560)" opacity="0.4">
-        <rect x="0" y="10" width="30" height="25" fill="#3a3020"/>
-        <polygon points="0,10 15,-5 30,10" fill="#4a3a20"/>
-        <rect x="12" y="20" width="6" height="15" fill="#1a1510"/>
-        <line x1="15" y1="-3" x2="15" y2="-12" stroke="#daa520" strokeWidth="1.5"/>
-        <line x1="11" y1="-7" x2="19" y2="-7" stroke="#daa520" strokeWidth="1.5"/>
-      </g>
-
-      {/* Cross near start */}
-      <g transform="translate(40,980)" opacity="0.3">
-        <line x1="0" y1="-20" x2="0" y2="5" stroke="#5a3a2a" strokeWidth="3"/>
-        <line x1="-8" y1="-12" x2="8" y2="-12" stroke="#5a3a2a" strokeWidth="3"/>
-      </g>
-
-      {/* Path shadow */}
-      <path d={pathD} fill="none" stroke="rgba(0,0,0,0.4)" strokeWidth="24" strokeLinecap="round" strokeLinejoin="round"/>
-
-      {/* Path outline */}
-      <path d={pathD} fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth="22" strokeLinecap="round" strokeLinejoin="round"/>
-
-      {/* Individual spaces */}
-      {pts.map((p,i)=>{
-        const sp=spaces[i];
-        const ang=getAngle(pts,i);
-        const bg=sp.color==="pink"?CHX.pink:sp.type==="final"?"#daa520":CHX[sp.color]||"#555";
-        const r=sp.type==="normal"?8:sp.type==="dot"?9:sp.type==="final"?11:9;
-        const here=players.filter(pl=>pl.position===i);
-
-        return <g key={i}>
-          {/* Space circle */}
-          {sp.question&&<QuestionMarker x={p[0]} y={p[1]} fill={bg} label={WAYSIDE.markerLabel(i,sp.color)}/>}
-          {!sp.question&&<circle cx={p[0]} cy={p[1]} r={r+1} fill="rgba(0,0,0,0.3)"/>}
-          {!sp.question&&<circle cx={p[0]} cy={p[1]} r={r} fill={bg}
-            stroke={sp.type==="dot"?"#fff":sp.type==="final"?"#f5d76e":sp.type==="shortcut"?"rgba(255,255,255,0.6)":"rgba(0,0,0,0.25)"}
-            strokeWidth={sp.type==="dot"?2.5:sp.type==="final"?2:sp.type==="shortcut"?1.5:0.8}
-            strokeDasharray={sp.type==="shortcut"?"3,2":"none"}
-          />}
-
-          {/* Dot indicator */}
-          {sp.type==="dot"&&<circle cx={p[0]} cy={p[1]} r={3} fill="#fff"/>}
-
-          {/* Start label */}
-          {i===0&&<text x={p[0]} y={p[1]-16} textAnchor="middle" fontSize="10" fontWeight="700" fill="#c0392b" fontFamily="'EB Garamond',Georgia,serif">{BOARD.start}</text>}
-
-          {/* Final */}
-          {sp.type==="final"&&<text x={p[0]} y={p[1]+4} textAnchor="middle" fontSize="12" fill="#3a2a00">✠</text>}
-
-          {/* Named location labels */}
-          {sp.type==="named"&&<g>
-            <circle cx={p[0]} cy={p[1]} r={14} fill="rgba(217,138,170,0.2)" stroke="#D98AAA" strokeWidth="1" strokeDasharray="2,2"/>
-            <text x={p[0]} y={p[1]-20} textAnchor="middle" fontSize="16">{sp.special.icon}</text>
-            {sp.special.name.split(" ").length <= 2 ? (
-              <text x={p[0]} y={p[1]+26} textAnchor="middle" fontSize="8.5" fontWeight="600" fill="#f0e6d3" fontFamily="'EB Garamond',Georgia,serif">{sp.special.name}</text>
-            ) : (
-              sp.special.name.split(" ").map((w,wi)=>(
-                <text key={wi} x={p[0]} y={p[1]+24+wi*10} textAnchor="middle" fontSize="8" fontWeight="600" fill="#f0e6d3" fontFamily="'EB Garamond',Georgia,serif">{w}</text>
-              ))
-            )}
-          </g>}
-
-          {/* Landmark labels */}
-          {sp.type==="landmark"&&<g>
-            <text x={p[0]} y={p[1]-14} textAnchor="middle" fontSize="12">{sp.special.icon}</text>
-            {sp.special.name.split("\n").map((line,li)=>(
-              <text key={li} x={p[0]} y={p[1]+20+li*9} textAnchor="middle" fontSize="7" fill="#9a8a7a" fontFamily="'EB Garamond',Georgia,serif">{line}</text>
-            ))}
-          </g>}
-
-          {/* Dot space labels */}
-          {sp.type==="dot"&&<g>
-            {sp.special.name.split("\n").map((line,li)=>(
-              <text key={li} x={p[0]} y={p[1]+18+li*9} textAnchor="middle" fontSize="7" fontWeight="600" fill="#f0e6d3" fontFamily="'EB Garamond',Georgia,serif">{line}</text>
-            ))}
-          </g>}
-
-          {/* Shortcut indicators */}
-          {sp.type==="shortcut"&&<g>
-            <text x={p[0]} y={p[1]+18} textAnchor="middle" fontSize="7" fill="#daa520" fontFamily="'EB Garamond',Georgia,serif">{sp.special.name}</text>
-            {/* Draw line to destination */}
-            <line x1={p[0]} y1={p[1]} x2={pts[sp.special.to][0]} y2={pts[sp.special.to][1]}
-              stroke="#daa520" strokeWidth="1.5" strokeDasharray="4,3" opacity="0.5"/>
-          </g>}
-
-          {/* Player tokens */}
-          {here.map((pl,pi)=>(
-            <g key={pl.id}>
-              <circle cx={p[0]-6+pi*12} cy={p[1]-12-pi*4} r={8}
-                fill={pl.color} stroke={cur===pl.id?"#fff":"rgba(0,0,0,0.4)"}
-                strokeWidth={cur===pl.id?2.5:1.5} filter="url(#softshadow)"/>
-              <text x={p[0]-6+pi*12} y={p[1]-9-pi*4} textAnchor="middle" fontSize="9" fontWeight="bold" fill="#fff">{pl.id+1}</text>
-            </g>
-          ))}
-        </g>;
-      })}
-
-      {/* Title at top */}
-      <text x="460" y="78" textAnchor="middle" fontSize="10" letterSpacing="3" fill="#daa520" fontFamily="'EB Garamond',Georgia,serif" opacity="0.7">{BOARD.glorification}</text>
-    </svg>
-  );
-}
 
 /* ═══════════════════ CARD COMPONENT ═══════════════════ */
 function CardView({card,drawn,onDraw,stuckColor}){
@@ -284,7 +56,6 @@ const PC=["#c0392b","#2874a6","#1e8449","#b7950b"];
 const COLORED=["stillTrapped","freed","jump","move","bonus"];
 
 export default function App(){
-  const pts=useMemo(()=>interpPath(WAYPOINTS,134),[]);
   const[g,dispatch]=useReducer(reducer,undefined,initialState);
   const phase=g.phase,cur=g.cur,ts=g.ts,stuck=g.stuck;
   const[numP,setNumP]=useState(2);
@@ -357,10 +128,10 @@ export default function App(){
       </div>
 
       <div style={{display:"flex",gap:"10px",flex:1,flexWrap:"wrap",justifyContent:"center",alignItems:"flex-start"}}>
-        {/* Board */}
-        <div style={{flex:"1 1 400px",maxWidth:"560px",minWidth:"300px",maxHeight:"calc(100vh - 140px)",overflowY:"auto",overflowX:"hidden",borderRadius:"12px",border:"1px solid rgba(218,165,32,0.12)",background:"rgba(0,0,0,0.2)"}}>
-          <SVGBoard spaces={VIEW_SPACES} players={players} cur={cur} pts={pts}/>
-        </div>
+        {/* Board: a zoomed view that follows the active pilgrim. The height is a stand-in until the phone and wide layouts give the board its box. */}
+        <BoardViewport target={BOARD_POINTS[players[cur].position]} targetIndex={players[cur].position} label={PLAY.boardLabel} style={{flex:"1 1 400px",minWidth:"300px",height:"min(60dvh, calc(100dvh - 140px))",borderRadius:"12px",border:"1px solid rgba(218,165,32,0.12)"}}>
+          <SVGBoard spaces={VIEW_SPACES} players={players} cur={cur} pts={BOARD_POINTS}/>
+        </BoardViewport>
 
         {/* Controls */}
         <div style={{flex:"0 1 210px",display:"flex",flexDirection:"column",gap:"8px",alignItems:"center",minWidth:"190px"}}>
