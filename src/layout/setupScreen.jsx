@@ -1,4 +1,4 @@
-import { SETUP, UPDATE, INSTALL, WAYSIDE, QUIZ_UI } from "../content/copy.js";
+import { SETUP, UPDATE, INSTALL, WAYSIDE, QUIZ_UI, SETTINGS } from "../content/copy.js";
 import { SIZE, FONT, u, RADIUS, SURFACE, SURFACE_LOW, DIVIDER, EDGE_LIGHT, GLOW_GOLD, GOLD_FILL, CTA_INK, TEXT, TEXT_MUTED, ACCENT, MESSAGE } from "../ui/tokens.js";
 import { rootProps } from "./shell.js";
 import { switchRow, countButtons } from "./controls.jsx";
@@ -19,8 +19,8 @@ const BAR={flex:"0 0 auto",boxSizing:"border-box",background:SURFACE_LOW,borderT
 /* ═══════════════════ SETUP SCREEN ═══════════════════ */
 /* A plain function that App calls and returns; it is never rendered as a component, so the hook harness
    and the recorded screen baselines read every text run of it straight from App's element tree.
-   ui is { layout, large }. setup is { numP, quiz, applying, updateWaiting, installMode, replaySeed }.
-   actions is { setNumP, toggleQuiz, onStart, promptInstall }.
+   ui is { layout, large }. setup is { numP, quiz, large, applying, updateWaiting, installMode, replaySeed }.
+   actions is { setNumP, toggleQuiz, toggleLarge, onStart, promptInstall }.
    Six blocks: title, controls, epigraph, rules, TULIP, footer lines. In both arrangements the document order is
    the visual order.
    Phone: one scrolling column with the controls before the reading text, and a bottom bar that keeps Start (and the
@@ -30,8 +30,8 @@ const BAR={flex:"0 0 auto",boxSizing:"border-box",background:SURFACE_LOW,borderT
    The root keeps overflowY auto as a last resort and "safe center", so the start of the screen is never out of
    reach. Its key is its own, so the screen mounts a fresh element and opens at its start. */
 export function setupScreen({ui,setup,actions}){
-  const{numP,quiz,applying,updateWaiting,installMode,replaySeed}=setup;
-  const{setNumP,toggleQuiz,onStart,promptInstall}=actions;
+  const{numP,quiz,large=false,applying,updateWaiting,installMode,replaySeed}=setup;
+  const{setNumP,toggleQuiz,toggleLarge,onStart,promptInstall}=actions;
   const root=rootProps("setup",ui);
   const wide=ui.layout!=="phone";
 
@@ -56,6 +56,9 @@ export function setupScreen({ui,setup,actions}){
       </div>
       <div>
         {switchRow({label:QUIZ_UI.switchLabel,on:quiz,onWord:QUIZ_UI.on,offWord:QUIZ_UI.off,helper:QUIZ_UI.helper,helperId:"quiz-help",disabled:applying,onToggle:toggleQuiz})}
+      </div>
+      <div>
+        {switchRow({label:SETTINGS.large,on:large,onWord:SETTINGS.on,offWord:SETTINGS.off,helper:SETTINGS.largeHelper,helperId:"large-help",disabled:applying,onToggle:toggleLarge})}
       </div>
       {wide&&start}
     </div>

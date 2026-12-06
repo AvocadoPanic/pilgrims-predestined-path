@@ -17,6 +17,8 @@ export default function App(){
   const phase=g.phase,cur=g.cur,ts=g.ts;
   const[numP,setNumP]=useState(2);
   const[quiz,setQuiz]=useState(false);
+  /* Big type (LAY-03, D-15, D-16): view state outside the reducer, so switching it never touches the game. */
+  const[large,setLarge]=useState(false);
   const[replaySeed,setReplaySeed]=useState(()=>readSeedParam(globalThis.location?.search));
   /* Everything the play and end screens show, derived from the reducer state alone. */
   const game=useMemo(()=>viewModel(g),[g]);
@@ -25,7 +27,7 @@ export default function App(){
   const updateWaiting=useSyncExternalStore(updates.subscribe,updates.getSnapshot,updates.getServerSnapshot);
   const installMode=useSyncExternalStore(installs.subscribe,installs.getSnapshot,installs.getServerSnapshot);
   const layout=useSyncExternalStore(layoutStore.subscribe,layoutStore.getSnapshot,layoutStore.getServerSnapshot);
-  const ui={layout,large:false};
+  const ui={layout,large};
   /* The open sheet on the play and end screens: null or "journal". The Journal sheet belongs to the phone and the
      short wide layouts, so a window that becomes wide at full density closes it. */
   const[sheet,setSheet]=useState(null);
@@ -44,8 +46,8 @@ export default function App(){
     }catch{/* a blocked history API leaves the address bar as it was */}
     dispatch({type:"RESET"});
   };
-  useEffect(()=>{const h=consumeStartHandoff();if(h){const a=handoffStart(h,replaySeed);setNumP(a.numP);if(h.seed)setReplaySeed(h.seed);if(a.quiz)setQuiz(true);begin(a.numP,a.code,a.quiz);}},[]);
-  const onStart=()=>startFlow.start({waiting:updateWaiting,getNumP:()=>numP,getSeed:()=>replaySeed,getQuiz:()=>quiz,begin});
+  useEffect(()=>{const h=consumeStartHandoff();if(h){const a=handoffStart(h,replaySeed);setNumP(a.numP);if(h.seed)setReplaySeed(h.seed);if(a.quiz)setQuiz(true);if(a.large)setLarge(true);begin(a.numP,a.code,a.quiz);}},[]);
+  const onStart=()=>startFlow.start({waiting:updateWaiting,getNumP:()=>numP,getSeed:()=>replaySeed,getQuiz:()=>quiz,getLarge:()=>large,begin});
 
   /* A Draw tap also brings a dragged board view back to the active pilgrim (snapKey below). */
   const[snap,setSnap]=useState(0);
@@ -55,6 +57,7 @@ export default function App(){
   const settle=()=>dispatch({type:"CONTINUE"});
   const answer=(pick)=>dispatch({type:"ANSWER",pick});
   const toggleQuiz=()=>setQuiz(v=>!v);
+  const toggleLarge=()=>setLarge(v=>!v);
 
   /* The handoff (D-11 to D-13) is view state: the turn key counts the reducer's deal and turn events, and the key of
      the last dismissed handoff is kept here, so the reducer and the deck stream never hear of it. Dismissing it also
@@ -72,8 +75,8 @@ export default function App(){
      The setup root and the play and end root have different keys so a new screen mounts a fresh element and
      opens at its own start (one shared element would keep the scroll position of the screen before it). */
   /* ─── SETUP ─── */
-  if(phase==="setup")return setupScreen({ui,setup:{numP,quiz,applying,updateWaiting,installMode,replaySeed},actions:{setNumP,toggleQuiz,onStart,promptInstall:installs.promptInstall}});
+  if(phase==="setup")return setupScreen({ui,setup:{numP,quiz,large,applying,updateWaiting,installMode,replaySeed},actions:{setNumP,toggleQuiz,toggleLarge,onStart,promptInstall:installs.promptInstall}});
 
   /* ─── PLAY/END ─── */
-  return playScreen({game,ui:{...ui,snapKey:snap+":"+cur,sheet,handoff},actions:{onDraw:ts==="draw"?draw:undefined,onNext:next,onContinue:settle,onAnswer:answer,onPlayAgain:playAgain,onOpenSheet:setSheet,onCloseSheet:()=>setSheet(null),onDismissHandoff:dismissHandoff},refs:{journal:lr}});
+  return playScreen({game,ui:{...ui,snapKey:snap+":"+cur,sheet,handoff},actions:{onDraw:ts==="draw"?draw:undefined,onNext:next,onContinue:settle,onAnswer:answer,onPlayAgain:playAgain,onOpenSheet:setSheet,onCloseSheet:()=>setSheet(null),onDismissHandoff:dismissHandoff,onToggleLarge:toggleLarge},refs:{journal:lr}});
 }

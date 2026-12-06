@@ -27,7 +27,7 @@ vi.mock('./game/rng.js', async (importOriginal) => {
 });
 
 import App from './App.jsx';
-import { PLAYER_NAMES, END, PLAY, SETUP, SPACE_TEXT, WAYSIDE, QUIZ_UI, narrate } from './content/copy.js';
+import { PLAYER_NAMES, END, PLAY, SETUP, SPACE_TEXT, WAYSIDE, QUIZ_UI, SETTINGS, narrate } from './content/copy.js';
 
 // Characterization of the legacy App (commit 04ee760). The recorder only runs while src/App.jsx
 // is the untouched legacy file, so the fixture can never be re-recorded from refactored code.
@@ -99,6 +99,13 @@ export const INTENTIONAL_COPY_CHANGES = [
   { id: 'setup-wayside-rule', where: 'screen', legacy: null, current: exact(WAYSIDE.rulesLine) },
   // QUIZ-01: the Quiz mode switch on setup adds its label, its state word and its helper line.
   { id: 'setup-quiz-switch', where: 'screen', legacy: null, current: new RegExp('^(' + [QUIZ_UI.switchLabel, QUIZ_UI.off, QUIZ_UI.helper].map(escapeRe).join('|') + ')$') },
+  // LAY-03, D-15: the Large text switch on setup adds its label, its state word and its helper line.
+  {
+    id: 'setup-large-text-switch',
+    where: 'screen',
+    legacy: null,
+    current: new RegExp('^(' + [SETTINGS.large, SETTINGS.largeHelper, SETTINGS.on, SETTINGS.off].map(escapeRe).join('|') + ')$'),
+  },
   // LAY-05, D-11: the turn button names the pilgrim who plays next. LAY-02, D-10: a trapped pilgrim's standings row
   // adds the line that says which color frees them.
   { id: 'pass-to-button', where: 'screen', legacy: /^Next Pilgrim \u2192$/, current: fromCopy(PLAY.passTo) },
