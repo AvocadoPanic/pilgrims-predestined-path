@@ -6,7 +6,15 @@ findings:
   - id: WR-01
     severity: warning
     disposition: open
-    title: "The right answer is the longest option on 81% of quiz cards, so Quiz mode can be won by length"
+    title: "The shell wiring of `firstRef` is not covered by any committed test"
+  - id: IN-01
+    severity: info
+    disposition: open
+    title: "Source-text tests are format-sensitive"
+  - id: IN-02
+    severity: info
+    disposition: open
+    title: "Focusing option A with default scroll may hide the question on very short viewports (unverified)"
   - id: WR-02
     severity: warning
     disposition: open
@@ -27,14 +35,6 @@ findings:
     severity: warning
     disposition: open
     title: "A source-text assertion stands in for a test of the mount effect, and two assertions are vacuous"
-  - id: IN-01
-    severity: info
-    disposition: open
-    title: "`scripts/simulate.mjs` runs its CLI on import, exports are unused, and its play loop duplicates the test's"
-  - id: IN-02
-    severity: info
-    disposition: open
-    title: "`QUIZ_UI.bonusMsg` is never visible to a player"
   - id: IN-03
     severity: info
     disposition: open
@@ -53,7 +53,7 @@ findings:
     title: "`onAnswer` defaults to a silent no-op while the pick view hides Continue"
 open: 12
 total: 12
-recorded: 2026-10-22T18:23:27.690Z
+recorded: 2026-12-06T03:48:50.471Z
 ---
 
 # Phase 05: Code Review Disposition
@@ -61,17 +61,17 @@ recorded: 2026-10-22T18:23:27.690Z
 | Finding | Severity | Disposition | Source |
 |---------|----------|-------------|--------|
 | WR-01 | warning | open | - |
-| WR-02 | warning | open | - |
-| WR-03 | warning | open | - |
-| WR-04 | warning | open | - |
-| WR-05 | warning | open | - |
-| WR-06 | warning | open | - |
 | IN-01 | info | open | - |
 | IN-02 | info | open | - |
-| IN-03 | info | open | - |
-| IN-04 | info | open | - |
-| IN-05 | info | open | - |
-| IN-06 | info | open | - |
+| WR-02 | warning | open | - (not in the current review) |
+| WR-03 | warning | open | - (not in the current review) |
+| WR-04 | warning | open | - (not in the current review) |
+| WR-05 | warning | open | - (not in the current review) |
+| WR-06 | warning | open | - (not in the current review) |
+| IN-03 | info | open | - (not in the current review) |
+| IN-04 | info | open | - (not in the current review) |
+| IN-05 | info | open | - (not in the current review) |
+| IN-06 | info | open | - (not in the current review) |
 
 Dispositions: `open` (recorded, not yet triaged), `fixed`, `skipped`, `deferred`.
 Set `deferred` by hand and put the reason in the Source cell; both are preserved. A `|` in the reason is kept as prose and escaped on the next run.
