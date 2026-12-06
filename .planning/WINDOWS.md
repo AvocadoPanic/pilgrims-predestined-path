@@ -2,9 +2,9 @@
 schema_version: 1
 open_count: 5
 waived_count: 0
-fixed_count: 2
-total_count: 7
-last_updated: 2026-12-06T15:25:19.515Z
+fixed_count: 3
+total_count: 8
+last_updated: 2026-12-06T18:29:50.506Z
 ---
 
 # Broken Windows Ledger
@@ -18,10 +18,11 @@ last_updated: 2026-12-06T15:25:19.515Z
 | 1 | 04 | stub | src/content/questions.js |  | Only space 103 has a question record; the other 17 special spaces show the missing-record fallback (name and Continue) until plans 04-06 to 04-13 land (D-15, D-18: nothing ships before all 18 are signed off) | open |  | 2026-10-18T17:17:58.934Z |  |
 | 2 | 4 | unrun-verify | .planning/phases/04-hard-questions-on-the-special-spaces/04-15-PLAN.md |  | Live two-deploy leg not run: page 2 finishing on A, Play Again hint, Start loads B (scratch script defect; covered by real-device UAT item 3) | open |  | 2026-10-19T01:26:07.162Z |  |
 | 3 | 5 | todo | src/QuestionCard.jsx | 262 | Stray closing double quote shows after the BSB verse text for 2 Samuel 12:23, Luke 22:22 and Matthew 22:14; fix is a display-only trim here plus a renderToString test. User chose to ship Phase 5 without it. | open |  | 2026-10-22T17:42:43.232Z |  |
-| 4 | 06 | stub | src/App.jsx | 310 | ui.large is hardcoded false, so data-large-text is always off and --t equals --u, until plan 06-13 adds the large-text state and switch (plan 06-05 step 2 asks for the constant) | open |  | 2026-12-06T14:07:47.760Z |  |
+| 4 | 06 | stub | src/App.jsx | 310 | ui.large is hardcoded false, so data-large-text is always off and --t equals --u, until plan 06-13 adds the large-text state and switch (plan 06-05 step 2 asks for the constant) | fixed |  | 2026-12-06T14:07:47.760Z | 2026-12-06T18:29:49.174Z |
 | 5 | 06 | unmet-truth | e2e/checks/camera.mjs |  | Plan 06-06 frame-gap gate fails: the draw that makes the longest jump (space 0 to 90) shows a largest frame gap of 117 to 150ms at 4x CPU throttle on phone and projector, limit 100ms. The long frame carries the draw itself and is also on the build before the camera; the glide's own frames are 33 to 83ms. will-change made no difference. The camera e2e group prints E2E FAIL until this is decided. | fixed |  | 2026-12-06T14:43:35.396Z | 2026-12-06T15:05:42.068Z |
 | 6 | 06 | unmet-truth | src/layout/BoardViewport.jsx |  | Plan 06-06 Task 3 not started (plan halted at the Task 2 gate): no drag, wheel, arrow-key or Home panning, no snapKey, no user-select none. The board viewport is already a focus stop whose accessible name tells players to drag or use the arrow keys, and neither does anything yet. | fixed |  | 2026-12-06T14:43:36.719Z | 2026-12-06T15:25:19.515Z |
 | 7 | 06 | todo | src/App.jsx |  | The draw tap's own frame is slow: React's click handler for Draw runs 88 to 119ms at 4x CPU throttle, 54 to 79ms of it style and layout forced inside the handler (likely the question card's showModal and focus in src/QuestionCard.jsx openCard, and the journal scrollTop line in src/App.jsx; not profiled). Largest gap from the tap on the space 0 to 90 draw (deck 22223E): 117 to 150ms at plan 06-06 halt, 66 to 150ms after option A (phone 83, 150, 117, 117; projector 100, 100, 117, 67); the build before the camera (faf863c) has the same frame (phone 100 to 150ms, projector 83 to 133ms). Not judged by the camera gate since option A (user, 2026-12-06). Owner: plan 06-22, whose question card waits for the token, which moves showModal out of the draw tap with motion on; plan 06-18 reuses the frame-gap measurement and should keep judging from the first moving frame. | open |  | 2026-12-06T15:05:40.748Z |  |
+| 8 | 06 | todo | src/layout/playScreen.jsx |  | Compact density (844x390) with Large text: the tallest drawn color card is 207px against the 176px ACTION_ROW_H reservation (card 175px wide), so the compact action row grows on a draw, and the panel content (about 410px with the deck) is taller than the 390px window. The board beside the panel is not resized. Measured by the large-text e2e group (LARGE_NOTES); plan 06-17's overflow backstop owns the fix. | open |  | 2026-12-06T18:29:50.506Z |  |
 
 ````json
 [
@@ -71,10 +72,10 @@ last_updated: 2026-12-06T15:25:19.515Z
     "file": "src/App.jsx",
     "line": 310,
     "description": "ui.large is hardcoded false, so data-large-text is always off and --t equals --u, until plan 06-13 adds the large-text state and switch (plan 06-05 step 2 asks for the constant)",
-    "status": "open",
+    "status": "fixed",
     "reason": "",
     "recorded_at": "2026-12-06T14:07:47.760Z",
-    "resolved_at": null,
+    "resolved_at": "2026-12-06T18:29:49.174Z",
     "milestone": null
   },
   {
@@ -113,6 +114,19 @@ last_updated: 2026-12-06T15:25:19.515Z
     "status": "open",
     "reason": "",
     "recorded_at": "2026-12-06T15:05:40.748Z",
+    "resolved_at": null,
+    "milestone": null
+  },
+  {
+    "id": 8,
+    "kind": "todo",
+    "phase": "06",
+    "file": "src/layout/playScreen.jsx",
+    "line": null,
+    "description": "Compact density (844x390) with Large text: the tallest drawn color card is 207px against the 176px ACTION_ROW_H reservation (card 175px wide), so the compact action row grows on a draw, and the panel content (about 410px with the deck) is taller than the 390px window. The board beside the panel is not resized. Measured by the large-text e2e group (LARGE_NOTES); plan 06-17's overflow backstop owns the fix.",
+    "status": "open",
+    "reason": "",
+    "recorded_at": "2026-12-06T18:29:50.506Z",
     "resolved_at": null,
     "milestone": null
   }
