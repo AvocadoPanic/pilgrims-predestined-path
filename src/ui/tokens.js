@@ -19,7 +19,7 @@ export const SCALE = {
 };
 
 /* layout is 'phone' or a wide layout name; any string other than 'phone' takes the wide formula.
-   Large text multiplies the text unit only (D-16). */
+   The large-text setting multiplies the text unit only (D-16). */
 export const rootScaleStyle = (layout, large) => ({
   '--u': layout === 'phone' ? SCALE.phone : SCALE.wide,
   '--t': large ? 'calc(var(--u) * 1.3333)' : 'var(--u)',
@@ -35,7 +35,7 @@ export const FONT_WEIGHTS = [400, 700];
 export const SPACE = { xs: u(4), sm: u(8), md: u(16), lg: u(24), xl: u(32), xxl: u(48), xxxl: u(64) };
 export const RADIUS = { tag: u(4), button: u(8), card: u(12), full: '9999px' };
 
-/* Text units per board unit: the camera zoom, so board labels grow with the room and with Large text. */
+/* Text units per board unit: the camera zoom, so board labels grow with the room and with the large-text setting. */
 export const CAMERA_ZOOM = 1.75;
 
 /* Text kept in the DOM for assistive technology but not shown. */
