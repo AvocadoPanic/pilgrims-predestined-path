@@ -1,19 +1,19 @@
 ---
 gsd_state_version: "1.0"
-current_phase: 6
+current_phase: 06
 current_phase_name: Phone and Projector Play
-status: planning
-stopped_at: Phase 6 UI-SPEC approved
-last_updated: "2026-12-06T05:22:34.612Z"
-last_activity: 2026-12-05
-last_activity_desc: Phase 03 complete, transitioned to Phase 6
-state_head: 07ddd84796e2394812a7dbc9642ed49af8ebc774
+status: executing
+stopped_at: Completed 06-02-PLAN.md
+last_updated: "2026-12-06T09:20:41.146Z"
+last_activity: 2026-12-06
+last_activity_desc: Phase 06 execution started
+state_head: a1c967cc27dd643411df163c3dd77f14b116514f
 progress:
   total_phases: 7
   completed_phases: 5
-  total_plans: 64
-  completed_plans: 64
-  percent: 71
+  total_plans: 93
+  completed_plans: 65
+  percent: 70
 ---
 
 # Project State
@@ -23,16 +23,16 @@ progress:
 See: .planning/PROJECT.md (updated 2026-12-05)
 
 **Core value:** Every hard question the game raises gets an answer that is both funny and correct, with Scripture and confession citations anyone can check.
-**Current focus:** Phase 6 (Phone and Projector Play)
+**Current focus:** Phase 06 — Phone and Projector Play
 
 ## Current Position
 
-Phase: 6 — Phone and Projector Play
-Plan: Not started
-Status: Ready to plan
-Last activity: 2026-12-05 — Phase 03 complete, transitioned to Phase 6
+Phase: 06 (Phone and Projector Play) — EXECUTING
+Plan: 2 of 29
+Status: Ready to execute
+Last activity: 2026-12-06 — Phase 06 execution started
 
-Progress: [████████████████████] 64/64 plans ([███████░░░] 71%)
+Progress: [████████████████████] 64/64 plans ([███████░░░] 70%)
 
 ## Performance Metrics
 
@@ -126,6 +126,7 @@ Progress: [████████████████████] 64/64 p
 | Phase 05 P26 | 8min | 2 tasks | 1 files |
 | Phase 05 P27 | about 1h (continuation: Task 3) | 3 tasks | 1 files |
 | Phase 05 P28 | 30 min | 2 tasks | 2 files |
+| Phase 06 P02 | 16 min | 2 tasks | 4 files |
 
 ## Accumulated Context
 
@@ -232,6 +233,10 @@ Recent decisions affecting current work:
 - [Phase 05]: Traditions sign-off: all nine traditions cards approved as drafted (reply 'Approve', 2026-10-22); Lutheran and Arminian rows kept, every Q5 call kept, no edits or exceptions
 - [Phase 05]: 05-27: Phase 5 released with one push (e66c7f1..6619b0d) after the user's reply Push; the stray closing quote in three BSB verse blocks ships as an open display item
 - [Phase 05]: 05-28: explicit focus() after showModal via openCard, not React autofocus (React 19 focuses during commit, before the dialog is shown); no preventScroll so the focused first control is scrolled into view
+- [Phase 06]: 06-02: flatten rounds each mixed channel to the 8-bit pixel a screen paints, which is what reproduces the UI-SPEC ratios for tinted fills (5.41 and 5.90; unrounded math gives 5.40 and 5.88)
+- [Phase 06]: 06-02: contrast.test.js pins every ratio the UI-SPEC contrast table prints by pair id (48 entries) and the id sets must match; only the three trap dot marks may have a minimum of 3
+- [Phase 06]: 06-02: TEXT_COLORS is tied to the gate both ways (every allowed text color is the foreground of a 4.5 pair and the reverse); pilgrim pairs are generated from PILGRIMS and named by index; setback-on-halo is one entry for both contract rows
+- [Phase 06]: 06-02: failingPairs throws on a pair with no id or no numeric minimum and luminance refuses a color with alpha, so nothing passes the gate unjudged
 
 ### Pending Todos
 
@@ -261,6 +266,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-06T05:22:30.011Z
-Stopped at: Phase 6 UI-SPEC approved
-Resume file: .planning/phases/06-phone-and-projector-play/06-UI-SPEC.md
+Last session: 2026-12-06T09:20:38.028Z
+Stopped at: Completed 06-02-PLAN.md
+Resume file: None

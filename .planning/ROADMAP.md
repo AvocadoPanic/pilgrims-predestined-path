@@ -362,7 +362,60 @@ Plans:
   3. A player can switch on Large text, and all text meets WCAG AA contrast (4.5:1 for normal text) against its background, checked by a test.
   4. After each turn the screen shows "Pass to [next pilgrim]", and on browsers that support Screen Wake Lock the screen stays awake for the whole game.
 
-**Plans:** TBD
+**Plans:** 1/29 plans executed
+
+Plans:
+- [ ] 06-01-PLAN.md - Tracer: browser checks on the installed Chrome (nested e2e package behind a blocking package approval), device presets, seed helper, a page-shell check that fails today
+- [x] 06-02-PLAN.md - Tracer: design tokens, scale units and the contrast pairs under a test proven able to fail
+- [ ] 06-03-PLAN.md - Tracer: Phase 6 copy strings under the copy guards; comparator options for journal colors and an unordered screen
+
+**Waves 2 to 6** *(each blocked on the one before)*
+
+- [ ] 06-04-PLAN.md - Tracer: fixed page shell with no page scroll or margin
+- [ ] 06-05-PLAN.md - Follow-on to 06-04: layout store, scale units and root attributes; setup as a plain screen function
+- [ ] 06-06-PLAN.md - Tracer: zoomed board camera centered on the active pilgrim, glide and smoothness spike, drag, wheel and keys
+- [ ] 06-07-PLAN.md - Tracer: wide play screen from a pure view model (side panel on the room scale, Pass to label, recap line, AA journal colors) through the recorded-race harness
+- [ ] 06-08-PLAN.md - Follow-on to 06-07: view model and wide screen pinned by tests; legibility measured at laptop and projector sizes
+
+**Wave 7** *(blocked on Wave 6 completion)*
+
+- [ ] 06-09-PLAN.md - Tracer: phone play layout (chip strip, bottom bar, Journal row and sheet, end block, compact density)
+- [ ] 06-10-PLAN.md - Tracer: question card as a bottom sheet on phones and a wider overlay on wide screens, sized in scale units
+- [ ] 06-11-PLAN.md - Tracer: setup screen on the scale and palette, Start pinned on phones, two columns when wide
+
+**Waves 8 to 13** *(each blocked on the one before)*
+
+- [ ] 06-12-PLAN.md - Tracer: full-screen Pass to handoff on phones and compact windows; the Pass to prefix on wide screens
+- [ ] 06-13-PLAN.md - Tracer: Large text on setup and in an in-game Settings sheet
+- [ ] 06-14-PLAN.md - Follow-on to 06-13: Large text carried through Play Again and the start handoff
+- [ ] 06-15-PLAN.md - Tracer: screen wake lock for the length of a game
+- [ ] 06-16-PLAN.md - Tracer: contrast enforced on rendered output (browser walker, render matrix, source scan), AA board labels
+- [ ] 06-17-PLAN.md - Follow-on to 06-16: extreme-size overflow backstops and the full layout run (the D-23 gate)
+
+**Wave 14** *(game feel; blocked on Wave 13 completion)*
+
+- [ ] 06-18-PLAN.md - Tracer: board light and depth, deck and drawn card as cards
+- [ ] 06-19-PLAN.md - Tracer: synthesized sound engine, remembered mute and the Sound button on the play screen
+
+**Waves 15 to 22** *(each blocked on the one before)*
+
+- [ ] 06-20-PLAN.md - Follow-on to 06-19: Sound controls on setup and in Settings; the remembered mute proven in the browser
+- [ ] 06-21-PLAN.md - Tracer: token layer that glides and the presenter timeline as tested data
+- [ ] 06-22-PLAN.md - Follow-on to 06-21: presenter wired in (steps, flight, shortcut ride, camera follow, card waits for the token)
+- [ ] 06-23-PLAN.md - Tracer: card flip, turn-end beat, taps finish motion
+- [ ] 06-24-PLAN.md - Follow-on to 06-23: small CSS motions, the waiting pulse, reduced-motion proof
+- [ ] 06-25-PLAN.md - Tracer: celebrations for shortcuts, right answers, bonus steps, escapes and Glorification
+- [ ] 06-26-PLAN.md - Tracer: every sound cue at its moment; Sound button inside every dialog
+- [ ] 06-27-PLAN.md - Follow-on to 06-26: the cue map and the silence rules proven in the browser; sound preference documented
+
+**Wave 23** *(blocked on Wave 22 completion)*
+
+- [ ] 06-28-PLAN.md - Sign-off sheet with 40 emulated screenshots and the blocking D-24 look approval
+
+**Wave 24** *(blocked on Wave 23 completion)*
+
+- [ ] 06-29-PLAN.md - Scripted two-deploy check, STOP go-ahead, one push, live update check
+
 **UI hint**: yes
 
 **Notes:**
@@ -406,5 +459,5 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7
 | 3. Honest Copy on a Tested Engine | 9/9 | Complete    | 2026-12-05 |
 | 4. Hard Questions on the Special Spaces | 15/15 | Complete    | 2026-10-19 |
 | 5. A Question Every Third Draw | 28/28 | Complete    | 2026-12-05 |
-| 6. Phone and Projector Play | 0/TBD | Not started | - |
+| 6. Phone and Projector Play | 1/29 | In Progress | - |
 | 7. Your Translation, Even Offline | 0/TBD | Not started | - |
