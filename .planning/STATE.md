@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 06
 current_phase_name: Phone and Projector Play
 status: executing
-stopped_at: Completed 06-08-PLAN.md
-last_updated: "2026-12-06T16:20:05.190Z"
+stopped_at: Completed 06-09-PLAN.md
+last_updated: "2026-12-06T16:50:11.198Z"
 last_activity: 2026-12-06
-last_activity_desc: Plan 06-08 completed: wide screen pinned by render tests, legibility measured at laptop and projector
-state_head: 2deae5560685dd97bef6cf4bfb05824283bfd5f9
+last_activity_desc: "Plan 06-09 completed: phone play layout with chip strip, bottom bar, Journal sheet, end block in the bar and compact density"
+state_head: 39cb7c281e4f9040d84b700de09fa8314b63eabc
 progress:
   total_phases: 7
   completed_phases: 5
   total_plans: 93
-  completed_plans: 72
+  completed_plans: 73
   percent: 71
 ---
 
@@ -28,9 +28,9 @@ See: .planning/PROJECT.md (updated 2026-12-05)
 ## Current Position
 
 Phase: 06 (Phone and Projector Play) — EXECUTING
-Plan: 9 of 29
+Plan: 10 of 29
 Status: Ready to execute
-Last activity: 2026-12-06 — Plan 06-08 completed: wide screen pinned by render tests, legibility measured at laptop and projector
+Last activity: 2026-12-06 — Plan 06-09 completed: phone play layout with chip strip, bottom bar, Journal sheet, end block in the bar and compact density
 
 Progress: [████████████████████] 64/64 plans ([███████░░░] 71%)
 
@@ -135,6 +135,7 @@ Progress: [████████████████████] 64/64 p
 | Phase 06 P06 | 57 min (continuation: option A gate, Task 3) | 3 tasks | 7 files |
 | Phase 06 P07 | 22min | 2 tasks | 12 files |
 | Phase 06 P08 | 16 min | 1 tasks | 3 files |
+| Phase 06 P09 | 22 min | 3 tasks | 7 files |
 
 ## Accumulated Context
 
@@ -269,6 +270,9 @@ Recent decisions affecting current work:
 - [Phase 06]: 06-07: the Phase 4 and 5 sign-off sheets keep the retired Next Pilgrim label as a local constant in scripts/signoff.mjs, so signoff --check stays byte-identical after PLAY.next was removed
 - [Phase 06]: 06-07: JOURNAL_COLOR_MAP maps the eight recorded journal colors one to one onto TEXT_MUTED, the four pilgrim tints, SETBACK, ACCENT and STUCK, checked by validateColorMap and a key-set test
 - [Phase 06]: 06-08: render pins exempt only the standings trap dot (U+25CF in a CHX color) from the TEXT_COLORS rule; the panel fold means inside the panel box with scrollTop 0
+- [Phase 06]: 06-09: the phone action row reserves max(96u, 68u + 78t + 4px) (tallest drawn card at line height 1.3) and the Journal row reserves two Label lines, so the board viewport keeps one size through a turn and camera glides are not cut short
+- [Phase 06]: 06-09: compact density (wide under 540px high) uses the phone action row, card and Pass-to side by side, so a whole turn fits 844x390 with the panel unscrolled
+- [Phase 06]: 06-09: Sheet.jsx is the dismissable dialog surface (button, Escape, scrim tap; focus back to the opener by id); App sheet state is null | 'journal' | 'settings', and only a journal sheet is cleared when the layout becomes wide-full
 
 ### Pending Todos
 
@@ -298,6 +302,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-06T16:20:00.061Z
-Stopped at: Completed 06-08-PLAN.md
+Last session: 2026-12-06T16:50:06.123Z
+Stopped at: Completed 06-09-PLAN.md
 Resume file: None
