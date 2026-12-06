@@ -2,11 +2,14 @@
 // bottom edge at full width, stops short of the top so a strip of the dimmed board stays in sight, and keeps
 // Continue in its footer on screen. Escape and taps on the dimmed strip do nothing, the board behind it cannot be
 // dragged, and one Continue closes the card and passes the turn.
+// The longest card in the game (the longestCard scenario), answered right with Go deeper open, scrolls only inside its
+// body on a 320 by 568 and a 390 by 844 phone with its footer on screen, and stays inside the window on a laptop and a
+// projector. In its pick state focus starts on option A and Tab walks B, C and Pass inside the dialog.
 // The reducer runs beside the page (the mirror driver in e2e/seeds.mjs), so every check knows which pilgrim must be
 // active after Continue.
 import { startGame, draw, passTurn, continueCard, dismissHandoff, unitPx } from '../lib/harness.mjs';
 import { findScenario, mirror } from '../seeds.mjs';
-import { PLAY, QUESTION_UI } from '../../src/content/copy.js';
+import { PLAY, QUESTION_UI, QUIZ_UI } from '../../src/content/copy.js';
 import { viewModel } from '../../src/layout/viewModel.js';
 
 const EDGE = 0.5;
@@ -75,7 +78,7 @@ const readCard = (page) =>
       win: { width: window.innerWidth, height: window.innerHeight },
       pageScroll: document.scrollingElement ? document.scrollingElement.scrollTop : 0,
       rootScroll: root ? root.scrollTop : null,
-      active: active ? { tag: active.tagName, text: active.textContent } : null,
+      active: active ? { tag: active.tagName, text: active.textContent, inBody: body ? body.contains(active) : false } : null,
       activeInDialog: d && active ? d.contains(active) : false,
       chips: [...document.querySelectorAll(`ul[aria-label="${pilgrims}"] > li[aria-label]`)].map((li) => li.getAttribute('aria-current')),
       headingPx: frame && frame.querySelector('h3') ? parseFloat(getComputedStyle(frame.querySelector('h3')).fontSize) : null,
@@ -200,10 +203,92 @@ async function overlay(ctx, game, preset) {
   }
 }
 
+// Tab from the focused control; returns the focused element's text and whether it is inside the card dialog.
+async function tabTo(page) {
+  await page.keyboard.press('Tab');
+  return page.evaluate(() => {
+    const a = document.activeElement;
+    const d = document.querySelector('dialog[data-shell]');
+    return { text: a ? a.textContent : null, inDialog: d && a ? d.contains(a) : false };
+  });
+}
+
+// The longest card on one preset: open it, check the pick state (phone only), answer right, open Go deeper, measure.
+async function longest(ctx, game, preset) {
+  const label = `${preset} longest card`;
+  const phone = preset === 'phone' || preset === 'phoneSmall';
+  const { page, context, errors } = await ctx.openPage(ctx, preset, { seed: game.code });
+  try {
+    const mm = mirror({ code: game.code, numP: game.numP, quiz: game.quiz });
+    await startGame(page, { pilgrims: game.numP, quiz: game.quiz });
+    await playTo(page, game, mm);
+    const q = mm.state.question;
+    const key = q && (q.kind === 'pool' ? `pool:${q.pid}` : `fixed:${q.at}`);
+    if (mm.state.ts !== 'question' || key !== game.card.key) throw new Error(`expected card ${game.card.key}, the page is at ${key}`);
+    let c = await readCard(page);
+    ctx.check(`${label}: the card opens in the pick state`, c.state === 'pick', `data-card-state ${c.state}`);
+
+    if (preset === 'phone') {
+      const card = await page.evaluate(() => [...document.querySelectorAll('dialog[data-shell] [role="group"] button')].map((b) => b.textContent));
+      ctx.check(`${label} pick: focus starts on option A`, c.active !== null && c.active.tag === 'BUTTON' && c.active.text === card[0], `focused ${JSON.stringify(c.active)}`);
+      const want = [card[1], card[2], QUIZ_UI.pass];
+      const seen = [];
+      for (let i = 0; i < want.length; i++) seen.push(await tabTo(page));
+      ctx.check(
+        `${label} pick: Tab visits B, C and Pass in order inside the dialog`,
+        seen.length === 3 && seen.every((s, i) => s.inDialog && s.text === want[i]),
+        JSON.stringify(seen),
+      );
+    }
+
+    const right = mm.rightOption();
+    await page.locator('dialog[open] [role="group"] button').nth(right).click();
+    mm.answer(right);
+    await page.locator('dialog[data-shell][data-quiz-result="correct"]').waitFor({ state: 'attached', timeout: 5000 });
+    await settle(page);
+    c = await readCard(page);
+    ctx.check(`${label}: after the pick focus is on the result line`, c.active !== null && c.active.tag === 'P' && c.active.text === QUIZ_UI.result.correct && c.active.inBody, `focused ${JSON.stringify(c.active)}`);
+    await page.locator('dialog[open]').getByRole('button', { name: QUESTION_UI.goDeeper }).click();
+    await page.locator('dialog[data-shell][data-card-state="deeper"]').waitFor({ state: 'attached', timeout: 5000 });
+    await settle(page);
+    c = await readCard(page);
+    ctx.check(`${label}: the quiz reveal is open with Go deeper expanded`, c.state === 'deeper', `data-card-state ${c.state}`);
+    const cont = button(c, QUESTION_UI.continue);
+    ctx.check(`${label}: Continue is inside the window`, cont !== null && inWindow(cont.box, c), cont ? say(cont.box) : 'missing');
+    ctx.check(`${label}: the footer is inside the window`, inWindow(c.footer, c), say(c.footer));
+    ctx.check(`${label}: the card lies inside the window`, inWindow(c.frame, c), say(c.frame));
+    note({ preset, longest: game.card.id, frame: c.frame && { top: +c.frame.top.toFixed(1), height: +c.frame.height.toFixed(1) }, body: c.bodyScroll });
+
+    if (phone) {
+      checkSheet(ctx, label, c, await unitPx(page, 'u'), preset === 'phone' ? PHONE_TOP_INSET : 0);
+      const b = c.bodyScroll;
+      ctx.check(`${label}: the card body is taller than its box, so it scrolls`, b !== null && b.height > b.client, b ? `scrollHeight ${b.height}, clientHeight ${b.client}` : 'missing');
+      await page.mouse.move(Math.round((c.body.left + c.body.right) / 2), Math.round((c.body.top + c.body.bottom) / 2));
+      await page.mouse.wheel(0, 300);
+      await page.waitForFunction((top) => {
+        const f = document.querySelector('dialog[data-shell] [data-card-state]');
+        return f && f.children[1].scrollTop !== top;
+      }, b ? b.top : 0, { timeout: 3000 }).catch(() => {});
+      await settle(page);
+      const after = await readCard(page);
+      ctx.check(`${label}: a wheel over the body scrolls the body`, after.bodyScroll !== null && b !== null && after.bodyScroll.top !== b.top, `scrollTop ${b && b.top} then ${after.bodyScroll && after.bodyScroll.top}`);
+      ctx.check(`${label}: the page and the root do not scroll`, after.pageScroll === 0 && (after.rootScroll === null || after.rootScroll === 0), `page ${after.pageScroll}, root ${after.rootScroll}`);
+      const cont2 = button(after, QUESTION_UI.continue);
+      ctx.check(`${label}: after the scroll Continue is still inside the window`, cont2 !== null && inWindow(cont2.box, after), cont2 ? say(cont2.box) : 'missing');
+    }
+    ctx.check(`${label}: no page error`, errors.length === 0, errors.join(' | '));
+  } finally {
+    await context.close();
+  }
+}
+
 export default async function card(ctx) {
   const first = findScenario('firstQuestion');
   if (!first) throw new Error('no firstQuestion scenario');
   await phoneSheet(ctx, first);
   for (const preset of ['laptop', 'projector', 'phoneWide']) await overlay(ctx, first, preset);
+  const long = findScenario('longestCard');
+  if (!long || !long.card) throw new Error('no longestCard scenario');
+  for (const preset of ['phoneSmall', 'phone', 'laptop', 'projector']) await longest(ctx, long, preset);
   if (process.env.CARD_NOTES) console.log(JSON.stringify({ notes: NOTES }));
 }

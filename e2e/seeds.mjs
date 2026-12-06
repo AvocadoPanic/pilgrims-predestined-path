@@ -8,9 +8,9 @@
 import { pathToFileURL } from 'node:url';
 import { reducer, initialState } from '../src/game/engine.js';
 import { encodeSeed, decodeSeed } from '../src/game/seedCode.js';
-import { POOL, POOL_CORE } from '../src/content/questions.js';
+import { QUESTIONS, POOL, POOL_CORE, CITES, citeLabel } from '../src/content/questions.js';
 
-export const SCENARIOS = ['firstQuestion', 'quizBonus', 'shortcut', 'trap', 'shortGame'];
+export const SCENARIOS = ['firstQuestion', 'quizBonus', 'shortcut', 'trap', 'shortGame', 'longestCard'];
 
 const SEARCH_FROM = 1;
 const SEARCH_TO = 5000;
@@ -87,6 +87,42 @@ function play(seed, { quiz, answerRight, onDraw }) {
   return { code, steps, ended: true };
 }
 
+// The characters a reader sees in a list of segments: plain text, a quotation with its citation, a citation label.
+function segmentChars(list) {
+  if (!Array.isArray(list)) return 0;
+  return list.reduce((n, seg) => {
+    if (typeof seg === 'string') return n + seg.length;
+    const id = seg.quote !== undefined ? seg.quote : seg.cite;
+    const rec = CITES[id];
+    if (!rec) return n;
+    const label = citeLabel(id) || '';
+    return n + (seg.quote !== undefined && rec.quote ? rec.quote.length + 2 : 0) + (label ? label.length + 2 : 0);
+  }, 0);
+}
+const paragraphChars = (paras) => (Array.isArray(paras) ? paras.reduce((n, p) => n + segmentChars(p), 0) : 0);
+
+// A card's length: its question, quip, answer, deeper body, comparison body, quiz option texts and notes.
+export function cardChars(card) {
+  const options = card.quiz && Array.isArray(card.quiz.options) ? card.quiz.options : [];
+  return (
+    card.question.length +
+    card.quip.length +
+    card.answer.length +
+    paragraphChars(card.deeper && card.deeper.body) +
+    paragraphChars(card.compare && card.compare.body) +
+    options.reduce((n, o) => n + o.text.length + segmentChars(o.note), 0)
+  );
+}
+
+// Every fixed and pool card ranked by length, longest first. key is how a question record names it.
+export function longestCards() {
+  const fixed = Object.entries(QUESTIONS).map(([at, c]) => ({ key: `fixed:${at}`, id: c.id, at: Number(at), chars: cardChars(c) }));
+  const pool = POOL.map((c, pid) => ({ key: `pool:${pid}`, id: c.id, pid, chars: cardChars(c) }));
+  return [...fixed, ...pool].sort((a, b) => b.chars - a.chars);
+}
+const LONGEST = longestCards().slice(0, 3);
+const recordKey = (q) => (q.kind === 'pool' ? `pool:${q.pid}` : `fixed:${q.at}`);
+
 const addedEvents = (m, before) => m.state.events.slice(before.events.length);
 const drawCount = (steps) => steps.filter((s) => s.a === 'draw').length;
 
@@ -112,6 +148,17 @@ const RULES = {
     cost: (r) => drawCount(r.steps),
   },
   shortGame: { quiz: false, answerRight: false, stop: null, cost: (r) => r.steps.length },
+  // A first landing, in Quiz mode, on one of the three longest cards in the game.
+  longestCard: {
+    quiz: true,
+    answerRight: true,
+    stop: (m) => {
+      const q = m.state.question;
+      return m.state.ts === 'question' && q.quiz === true && q.again === false && Array.isArray(q.order) && LONGEST.some((c) => c.key === recordKey(q));
+    },
+    cost: (r) => drawCount(r.steps),
+    card: (m) => LONGEST.find((c) => c.key === recordKey(m.state.question)),
+  },
 };
 
 export function findScenario(name) {
@@ -120,12 +167,18 @@ export function findScenario(name) {
   let best = null;
   let bestCost = Infinity;
   for (let seed = SEARCH_FROM; seed <= SEARCH_TO; seed++) {
-    const r = play(seed, { quiz: rule.quiz, answerRight: rule.answerRight, onDraw: rule.stop });
+    let card = null;
+    const onDraw = rule.stop === null ? null : (m, before) => {
+      const hit = rule.stop(m, before);
+      if (hit === true && rule.card) card = rule.card(m);
+      return hit;
+    };
+    const r = play(seed, { quiz: rule.quiz, answerRight: rule.answerRight, onDraw });
     if (r === null) continue;
     if (rule.stop === null ? r.ended !== true : r.ended === true) continue;
     const cost = rule.cost(r);
     if (cost < bestCost) {
-      best = { code: r.code, numP: NUM_P, quiz: rule.quiz, steps: r.steps };
+      best = { code: r.code, numP: NUM_P, quiz: rule.quiz, steps: r.steps, ...(card ? { card } : {}) };
       bestCost = cost;
     }
   }
