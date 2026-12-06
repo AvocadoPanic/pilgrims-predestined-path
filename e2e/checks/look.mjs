@@ -5,8 +5,12 @@
 // token once a turn has passed and the glide has settled; the Glorification glow breathes with motion on and nothing
 // animates past 200ms under reduced motion; and the camera group's frame-gap spike, run again here with the new
 // layers, stays within its limit.
-// Prints one extra JSON line, {"look": ...}, with the measured frame gaps.
-import { startGame } from '../lib/harness.mjs';
+// Cards, on the same two presets: the deck and the drawn card are each at least 96 layout units high, the action
+// row (phone) or action area (wide) keeps its height from the deck to a drawn card with Pass to, the waiting deck
+// glows gold, and once a card is drawn the Pass to button is the only gold-filled control.
+// Prints one extra JSON line, {"look": ...}, with the measured frame gaps; LOOK_NOTES=1 also prints the card sizes.
+import { startGame, unitPx } from '../lib/harness.mjs';
+import { PLAY } from '../../src/content/copy.js';
 import { findScenario, mirror } from '../seeds.mjs';
 import { install, settle, tap, activeSpace, findLongJump, recordGlide, THROTTLE, GAP_LIMIT_MS } from './camera.mjs';
 
@@ -131,6 +135,80 @@ async function board(ctx, preset, game) {
   }
 }
 
+// The deck, or the drawn card, and the action row or area that holds it (tagged data-look-area on the first read).
+const readCards = (page) =>
+  page.evaluate(() => {
+    const face = document.querySelector('#draw-card') || document.querySelector('[data-drawn]');
+    if (!face) return null;
+    let area = document.querySelector('[data-look-area]');
+    if (!area) {
+      area = face.closest('[data-action-row]') || face.parentElement;
+      area.setAttribute('data-look-area', '');
+    }
+    const visible = (el) => {
+      const r = el.getBoundingClientRect();
+      return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden' && !el.closest('dialog:not([open])');
+    };
+    const GOLD = 'rgb(218, 165, 32)';
+    const gold = [...document.querySelectorAll('button, a[href], [role="button"], [role="switch"]')]
+      .filter((el) => visible(el))
+      .filter((el) => {
+        const cs = getComputedStyle(el);
+        return cs.backgroundImage.includes(GOLD) || cs.backgroundColor === GOLD;
+      })
+      .map((el) => el.innerText.trim());
+    return {
+      deck: face.id === 'draw-card',
+      faceH: face.getBoundingClientRect().height,
+      areaH: area.getBoundingClientRect().height,
+      areaIsRow: area.hasAttribute('data-action-row'),
+      shadow: getComputedStyle(face).boxShadow,
+      gold,
+    };
+  });
+
+async function cards(ctx, preset, game) {
+  const { page, context, errors } = await ctx.openPage(ctx, preset, { seed: game.code });
+  try {
+    const m = mirror({ code: game.code, numP: game.numP, quiz: game.quiz });
+    await startGame(page, { pilgrims: game.numP, quiz: game.quiz });
+    await install(page);
+    await settle(page, activeSpace(m));
+    const unit = await unitPx(page, 'u');
+    const least = 96 * unit - 0.5;
+
+    const deck = await readCards(page);
+    ctx.check(`${preset}: the deck is at least 96 layout units high`, deck !== null && deck.deck && deck.faceH >= least, deck === null ? 'no deck' : `deck ${deck.faceH.toFixed(1)}px, 96u is ${(96 * unit).toFixed(1)}px`);
+    ctx.check(`${preset}: the waiting deck glows gold`, deck !== null && deck.shadow.includes('rgba(218, 165, 32, 0.35)'), deck === null ? 'no deck' : deck.shadow);
+
+    // Draw, and Continue past a question card, until a drawn card waits beside Pass to.
+    for (let n = 0; n < 4 && m.state.phase === 'play' && m.state.ts !== 'next'; n++) await tap(page, m);
+    await page.waitForSelector('[data-drawn]', { timeout: 5000 }).catch(() => {});
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+    const face = await readCards(page);
+    const ok = face !== null && !face.deck;
+    ctx.check(`${preset}: the drawn card is at least 96 layout units high`, ok && face.faceH >= least, ok ? `card ${face.faceH.toFixed(1)}px, 96u is ${(96 * unit).toFixed(1)}px` : 'no drawn card');
+    // The face's text can run past the 96u minimum (a long flavor line in a narrow card); only then may a wide action
+    // area grow. The phone row is reserved at its tallest state and never changes.
+    const wrapped = ok && !face.areaIsRow && face.faceH > 96 * unit + 2;
+    ctx.check(
+      `${preset}: the action ${deck !== null && deck.areaIsRow ? 'row' : 'area'} keeps its height from the deck to a drawn card with Pass to (within 2px, unless the card's text wrapped)`,
+      ok && deck !== null && (Math.abs(face.areaH - deck.areaH) <= 2 || wrapped),
+      ok && deck !== null ? `deck ${deck.areaH.toFixed(1)}px, drawn card ${face.areaH.toFixed(1)}px, card ${face.faceH.toFixed(1)}px${wrapped ? ' (text wrapped past 96u)' : ''}` : 'not measured',
+    );
+    if (process.env.LOOK_NOTES) console.log(JSON.stringify({ look: 'cards', preset, unitPx: unit, deck, face }));
+    const passPrefix = PLAY.passTo('').trim();
+    ctx.check(
+      `${preset}: once a card is drawn, Pass to is the only gold-filled control`,
+      ok && face.gold.length === 1 && face.gold[0].startsWith(passPrefix),
+      ok ? JSON.stringify(face.gold) : 'no drawn card',
+    );
+    ctx.check(`${preset} cards: no page error`, errors.length === 0, errors.join(' | '));
+  } finally {
+    await context.close();
+  }
+}
+
 // The camera group's smoothness spike with the new layers: the largest frame gap once the stage moves, at 4x CPU
 // throttle, judged from the first moving frame (option A).
 async function frameGaps(ctx, jump) {
@@ -153,6 +231,7 @@ export default async function look(ctx) {
   ctx.check('a game that reaches a question was found', game !== null);
   if (game === null) return;
   for (const preset of PRESETS) await board(ctx, preset, game);
+  for (const preset of PRESETS) await cards(ctx, preset, game);
 
   const jump = findLongJump();
   ctx.check('a draw that moves a pilgrim far was found', jump !== null);

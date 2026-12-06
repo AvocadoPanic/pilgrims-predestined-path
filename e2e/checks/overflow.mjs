@@ -256,7 +256,28 @@ function measurePage({ pilgrims, passStart, stretch, cards }) {
     stretched = snapshot();
     const row = holder.querySelector('[data-action-row]');
     const card = document.getElementById('draw-card') ? null : row ? row.firstElementChild && row.firstElementChild.firstElementChild : null;
-    const spans = card ? [...card.children].filter((el) => el.tagName === 'SPAN') : [];
+    // The drawn card's three text spans; since plan 06-18 they sit in one text column beside the mark (the swatches,
+    // or a character card's emoji). A character card has two: it is measured as a color card by putting a 32u swatch
+    // in place of its emoji and a third span in its column, both undone below.
+    const outer = card ? [...card.children].filter((el) => el.tagName === 'SPAN') : [];
+    const column = outer.length > 0 ? outer[outer.length - 1] : null;
+    let spans = column ? [...column.children].filter((el) => el.tagName === 'SPAN') : [];
+    const undo = [];
+    if (spans.length === 2 && outer.length === 2) {
+      const emoji = outer[0];
+      const swatch = document.createElement('div');
+      swatch.style.cssText = 'width:calc(32 * var(--u));height:calc(32 * var(--u));flex:0 0 auto';
+      emoji.style.display = 'none';
+      card.insertBefore(swatch, emoji);
+      const third = spans[1].cloneNode(true);
+      column.appendChild(third);
+      spans = [...spans, third];
+      undo.push(() => {
+        third.remove();
+        swatch.remove();
+        emoji.style.display = '';
+      });
+    }
     if (spans.length === 3) {
       const kept = spans.map((s) => [...s.childNodes]);
       let best = null;
@@ -273,6 +294,7 @@ function measurePage({ pilgrims, passStart, stretch, cards }) {
       tallest = { ...snapshot(), card: { flavor: best.t[1], height: best.h, width: card.getBoundingClientRect().width } };
       spans.forEach((s, i) => s.replaceChildren(...kept[i]));
     }
+    undo.forEach((f) => f());
     message.replaceChildren(...saved);
   }
   return { real, stretched, tallest };

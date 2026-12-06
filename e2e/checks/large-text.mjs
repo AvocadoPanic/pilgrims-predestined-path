@@ -430,7 +430,9 @@ async function actionRow(ctx, preset, { judge }) {
     const m = await page.evaluate((texts) => {
       const row = document.querySelector('[data-action-row]');
       const card = row.firstElementChild.firstElementChild;
-      const spans = [...card.children].filter((el) => el.tagName === 'SPAN');
+      // The three text spans; since plan 06-18 they sit in one text column beside the swatches.
+      const outer = [...card.children].filter((el) => el.tagName === 'SPAN');
+      const spans = outer.length === 1 ? [...outer[0].children].filter((el) => el.tagName === 'SPAN') : outer;
       const reserved = parseFloat(getComputedStyle(row).minHeight);
       const rowH = row.getBoundingClientRect().height;
       if (spans.length !== 3) return { reserved, rowH, error: `drawn card has ${spans.length} text spans` };
