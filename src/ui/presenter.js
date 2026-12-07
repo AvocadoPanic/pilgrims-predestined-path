@@ -11,6 +11,8 @@ const range = (a, b) => (b < a ? [] : Array.from({ length: b - a + 1 }, (_, i) =
 const DRAW_HEADS = ['move', 'jump', 'freed', 'stillTrapped'];
 /* Events that end a DRAW group: never the start of one. */
 const DRAW_TAILS = ['land', 'trap', 'wayside', 'rest', 'win'];
+/* The events a CONTINUE appends start with one of these (a shortcut ride, or a quiz bonus with no shortcut). */
+const CONTINUE_HEADS = ['shortcut', 'bonus'];
 /* Events that always open a new group: a deal (START), a draw, a shortcut hop (CONTINUE), a reshuffle (NEXT). */
 const OPENERS = ['deal', ...DRAW_HEADS, 'shortcut', 'reshuffle'];
 
@@ -34,7 +36,9 @@ const LAST_SPACE = 133;
    Returns [{ kind, event, player, path, ms, at, group }]: kind is flip, steps, flight, ride, hold or none; event is
    the index in events; path the spaces the token visits; at the ms offset from the start of its group. Every event
    has at least one beat. Groups are the events of one DRAW, of one CONTINUE and of one turn change (and the deal);
-   they play one after another, and a DRAW group ends by timing.cardWait at the latest (rule 1). */
+   they play one after another, and a DRAW group ends by timing.cardWait at the latest (rule 1). A CONTINUE group ends
+   by timing.turnEndCap (rule 2): when its ride and bonus steps run longer back to back, the later beats start earlier
+   and overlap the ride, and a beat still running at the cap is cut there. */
 export function beatsFor(events, positions, timing) {
   const pos = [...positions];
   const out = [];
@@ -49,6 +53,7 @@ export function beatsFor(events, positions, timing) {
   let moved = false;
   let movedBefore = false;
   const drawGroups = new Set();
+  const continueGroups = new Set();
 
   const beat = (kind, event, player, path, ms, at) => out.push({ kind, event, player, path, ms, at, group });
   const token = (kind, event, player, path, ms) => {
@@ -69,6 +74,7 @@ export function beatsFor(events, positions, timing) {
       movedBefore = moved;
       moved = false;
       if (DRAW_HEADS.includes(e.type)) drawGroups.add(group);
+      if (CONTINUE_HEADS.includes(e.type)) continueGroups.add(group);
     }
     const p = typeof e.player === 'number' ? e.player : null;
     switch (e.type) {
@@ -119,6 +125,21 @@ export function beatsFor(events, positions, timing) {
     for (const b of own) {
       b.at = Math.floor(b.at * k);
       b.ms = Math.floor(b.ms * k);
+    }
+  }
+  // Rule 2: the move after a Continue plays in at most turnEndCap. Beats after the first move up by the overrun, each
+  // keeping its length; anything still running at the cap is cut there.
+  const cap = timing.turnEndCap;
+  if (typeof cap === 'number') {
+    for (const g of continueGroups) {
+      const own = out.filter((b) => b.group === g);
+      const end = Math.max(...own.map((b) => b.at + b.ms));
+      if (end <= cap) continue;
+      const over = end - cap;
+      for (const b of own) {
+        if (b.at > 0) b.at = Math.max(0, b.at - over);
+        b.ms = Math.min(b.ms, cap - b.at);
+      }
     }
   }
   return out;
@@ -266,6 +287,8 @@ export function createPresenter({ schedule, clear, timing, isReduced = () => tru
         snap = rest(0);
       }
       if (events.length === planned) return;
+      // A tap raced the timeline: the group still playing is finished first, so the new events start from where it ends.
+      if (timers.length > 0) settle();
       const now = [];
       players.forEach((pl) => {
         now[pl.id] = pl.position;

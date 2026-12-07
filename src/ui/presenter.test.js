@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { beatsFor, createPresenter } from './presenter.js';
+import { finishAnimations } from './motion.js';
 import { MOTION } from './tokens.js';
 import { reducer, initialState } from '../game/engine.js';
 import { SPACES, FINAL_IDX, bonusWalk } from '../game/board.js';
@@ -151,7 +152,7 @@ describe('beatsFor: one place on the timeline for every event type', () => {
     expect(beats[1].path).toEqual(range(1, 10));
   });
 
-  it('every event of real games has a place on the timeline; draw groups end by 1250ms; the same events give the same beats', () => {
+  it('every event of real games has a place on the timeline; draw groups end by 1250ms and continue groups by 1400ms; the same events give the same beats', () => {
     const seen = new Set();
     // Four pilgrims, so that seed 3 runs through the deck and reshuffles it.
     for (const seed of [1, 3, 7, 19, 123, 4567]) {
@@ -177,6 +178,7 @@ describe('beatsFor: one place on the timeline for every event type', () => {
           for (const g of new Set(beats.map((b) => b.group))) {
             const first = events[beats.find((b) => b.group === g).event].type;
             if (['move', 'jump', 'freed', 'stillTrapped'].includes(first)) expect(end(beats, g)).toBeLessThanOrEqual(MOTION.cardWait);
+            if (['shortcut', 'bonus'].includes(first)) expect(end(beats, g)).toBeLessThanOrEqual(MOTION.turnEndCap);
           }
           // Each token beat ends where the reducer put that pilgrim.
           const lastOf = new Map();
@@ -531,9 +533,6 @@ describe('createPresenter: the turn-end beat and the skip rule', () => {
 });
 
 // finishAnimations (src/ui/motion.js): the second half of the skip rule, against a fake document (RESEARCH Pitfall 3).
-// Loaded by path at run time so that each case stands on its own.
-const MOTION_MODULE = './motion.js';
-const loadMotion = () => import(/* @vite-ignore */ MOTION_MODULE);
 const fakeAnimation = (endTime, { throws = false } = {}) => ({
   effect: { getComputedTiming: () => ({ endTime }) },
   finish: vi.fn(() => {
@@ -542,8 +541,7 @@ const fakeAnimation = (endTime, { throws = false } = {}) => ({
 });
 
 describe('finishAnimations', () => {
-  it('finishes every animation with a finite end time and never a looping one', async () => {
-    const { finishAnimations } = await loadMotion();
+  it('finishes every animation with a finite end time and never a looping one', () => {
     const glide = fakeAnimation(512);
     const pulse = fakeAnimation(Infinity);
     const flip = fakeAnimation(175);
@@ -553,8 +551,7 @@ describe('finishAnimations', () => {
     expect(pulse.finish).not.toHaveBeenCalled();
   });
 
-  it('an animation whose finish() throws does not stop the others', async () => {
-    const { finishAnimations } = await loadMotion();
+  it('an animation whose finish() throws does not stop the others', () => {
     const bad = fakeAnimation(300, { throws: true });
     const good = fakeAnimation(300);
     expect(() => finishAnimations({ getAnimations: () => [bad, good] })).not.toThrow();
@@ -562,8 +559,7 @@ describe('finishAnimations', () => {
     expect(good.finish).toHaveBeenCalledTimes(1);
   });
 
-  it('an animation with no effect, or whose timing cannot be read, is left alone', async () => {
-    const { finishAnimations } = await loadMotion();
+  it('an animation with no effect, or whose timing cannot be read, is left alone', () => {
     const bare = { effect: null, finish: vi.fn() };
     const odd = { effect: { getComputedTiming: () => { throw new Error('gone'); } }, finish: vi.fn() };
     const good = fakeAnimation(80);
@@ -573,8 +569,7 @@ describe('finishAnimations', () => {
     expect(good.finish).toHaveBeenCalledTimes(1);
   });
 
-  it('a document without getAnimations, one whose getAnimations throws, or no document does nothing', async () => {
-    const { finishAnimations } = await loadMotion();
+  it('a document without getAnimations, one whose getAnimations throws, or no document does nothing', () => {
     expect(() => finishAnimations({})).not.toThrow();
     expect(() => finishAnimations({ getAnimations: () => { throw new Error('no'); } })).not.toThrow();
     expect(() => finishAnimations(undefined)).not.toThrow();

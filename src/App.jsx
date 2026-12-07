@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useCallback, useMemo, useReducer, useSyncExternalStore } from "react";
 import { updates, installs } from "./pwa/store.js";
 import { layoutStore, wake, soundStore, motionStore, presenter } from "./ui/store.js";
+import { finishAnimations } from "./ui/motion.js";
 import { setupScreen } from "./layout/setupScreen.jsx";
 import { playScreen } from "./layout/playScreen.jsx";
 import { viewModel } from "./layout/viewModel.js";
@@ -10,6 +11,11 @@ import { createStartWithUpdate } from "./pwa/startWithUpdate.js";
 import { reducer, initialState } from "./game/engine.js";
 import { POOL, POOL_CORE } from "./content/questions.js";
 import { freshSeed, decodeSeed, readSeedParam, withoutSeedParam } from "./game/seedCode.js";
+
+/* Motion never blocks play (D-19, UI-SPEC "Motion" rule 4): every action handler first ends the presenter's timeline
+   and finishes every finite CSS animation and transition, then acts at once. With no document (Node, the hook
+   harness) only the presenter is settled. */
+const settleMotion=()=>{presenter.skipAll();finishAnimations(typeof document!=="undefined"?document:undefined);};
 
 /* ═══════════════════ MAIN GAME ═══════════════════ */
 export default function App(){
@@ -63,6 +69,7 @@ export default function App(){
 
   const begin=(n,code=replaySeed,q=quiz)=>{const s=decodeSeed(code);setDismissedKey(0);presenter.reset();seen.current=null;dispatch({type:"START",numP:n,seed:s===null?freshSeed():s,quiz:q===true,pool:{size:POOL.length,core:Math.min(POOL_CORE,POOL.length)}});};
   const playAgain=()=>{
+    settleMotion();
     setReplaySeed(null);
     try{
       const loc=globalThis.location,hist=globalThis.history;
@@ -78,20 +85,29 @@ export default function App(){
      Draw and the handoff are where the sound store may make or resume its audio context; Draw then plays its cue. */
   const[snap,setSnap]=useState(0);
   const[dismissedKey,setDismissedKey]=useState(0);
-  const draw=useCallback(()=>{wake.ensure();soundStore.unlock();soundStore.play("draw");setSnap(v=>v+1);dispatch({type:"DRAW"});},[]);
-  const next=()=>dispatch({type:"NEXT"});
-  const settle=()=>dispatch({type:"CONTINUE"});
-  const answer=(pick)=>dispatch({type:"ANSWER",pick});
-  const toggleQuiz=()=>setQuiz(v=>!v);
-  const toggleLarge=()=>setLarge(v=>!v);
+  const draw=useCallback(()=>{settleMotion();wake.ensure();soundStore.unlock();soundStore.play("draw");setSnap(v=>v+1);dispatch({type:"DRAW"});},[]);
+  const next=()=>{settleMotion();dispatch({type:"NEXT"});};
+  const settle=()=>{settleMotion();dispatch({type:"CONTINUE"});};
+  const answer=(pick)=>{settleMotion();dispatch({type:"ANSWER",pick});};
+  const toggleQuiz=()=>{settleMotion();setQuiz(v=>!v);};
+  const toggleLarge=()=>{settleMotion();setLarge(v=>!v);};
+  const toggleSound=()=>{settleMotion();soundStore.toggle();};
+  const openSheet=(name)=>{settleMotion();setSheet(name);};
+  const closeSheet=()=>{settleMotion();setSheet(null);};
 
   /* The handoff (D-11 to D-13) is view state: the turn key counts the reducer's deal and turn events, and the key of
      the last dismissed handoff is kept here, so the reducer and the deck stream never hear of it. Dismissing it also
      brings the camera back to the pilgrim whose turn it is. */
   const key=game.turnKey;
   /* The handoff waits while the board is still showing the move that ended the turn (rule 2). */
-  const handoff=holding?null:handoffFor({layout,phase,key,dismissedKey,player:game.players[cur],recap:game.recap});
-  const dismissHandoff=()=>{wake.ensure();soundStore.unlock();setDismissedKey(key);setSnap(v=>v+1);};
+  const handoffDue=handoffFor({layout,phase,key,dismissedKey,player:game.players[cur],recap:game.recap});
+  const handoff=holding?null:handoffDue;
+  const dismissHandoff=()=>{settleMotion();wake.ensure();soundStore.unlock();setDismissedKey(key);setSnap(v=>v+1);};
+  /* The handoff is how the right person takes the turn, so on a phone and in compact density the next pilgrim never
+     draws past it. A tap on the deck while the view holds the move that ended the previous turn finishes that motion at
+     once, and the handoff it was waiting for appears (the tap lands before it opens, so its tap guard still applies).
+     Wide at full density has no handoff: there the tap draws at once. */
+  const onDraw=ts!=="draw"?undefined:holding&&handoffDue?settleMotion:draw;
   /* Wide at full density has no handoff, so every turn there counts as dismissed: a handoff showing when the window
      becomes wide goes away with the deck ready, and a window that turns back mid-turn shows none until the next turn. */
   useEffect(()=>{if(layout==="wide-full")setDismissedKey(key);},[layout,key]);
@@ -102,8 +118,8 @@ export default function App(){
      The setup root and the play and end root have different keys so a new screen mounts a fresh element and
      opens at its own start (one shared element would keep the scroll position of the screen before it). */
   /* ─── SETUP ─── */
-  if(phase==="setup")return setupScreen({ui,setup:{numP,quiz,large,applying,updateWaiting,installMode,replaySeed},actions:{setNumP,toggleQuiz,toggleLarge,toggleSound:soundStore.toggle,onStart,promptInstall:installs.promptInstall}});
+  if(phase==="setup")return setupScreen({ui,setup:{numP,quiz,large,applying,updateWaiting,installMode,replaySeed},actions:{setNumP,toggleQuiz,toggleLarge,toggleSound,onStart,promptInstall:installs.promptInstall}});
 
   /* ─── PLAY/END ─── */
-  return playScreen({game,ui:{...ui,snapKey:snap+":"+cur,sheet,handoff},actions:{onDraw:ts==="draw"?draw:undefined,onNext:next,onContinue:settle,onAnswer:answer,onPlayAgain:playAgain,onOpenSheet:setSheet,onCloseSheet:()=>setSheet(null),onDismissHandoff:dismissHandoff,onToggleLarge:toggleLarge,onToggleSound:soundStore.toggle},refs:{journal:lr}});
+  return playScreen({game,ui:{...ui,snapKey:snap+":"+cur,sheet,handoff},actions:{onDraw,onNext:next,onContinue:settle,onAnswer:answer,onPlayAgain:playAgain,onOpenSheet:openSheet,onCloseSheet:closeSheet,onDismissHandoff:dismissHandoff,onToggleLarge:toggleLarge,onToggleSound:toggleSound},refs:{journal:lr}});
 }

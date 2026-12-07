@@ -17,13 +17,22 @@
 // marked data-flip="out" at once, the drawn face marked data-flip="in" follows within 400ms, nothing is marked by
 // 600ms and the face shows the card, and the token sets out no earlier than 120ms after the tap (at the flip's
 // midpoint). With reduced motion no frame ever shows data-flip.
-import { startGame, draw, passTurn, continueCard } from '../lib/harness.mjs';
-import { mirror } from '../seeds.mjs';
+//
+// And the turn-end beat and the skip rule (sequencing rules 2 to 4), with motion on: (h) on a phone, after the right
+// answer to a quiz card and Continue, the card closes at once, the token walks its bonus, and only after the view has
+// held does the handoff open (400 to 2400ms after the tap) with the bonus as its recap; (i) on a projector the camera
+// stays on the bonus destination for 400ms after the token arrives, then turns to the next pilgrim; (j) on a phone a
+// Continue with no move opens the handoff within 500ms; (k) on a projector a Pass-to tap 100ms into a draw's flip
+// passes the turn at once with the flip gone and the token on its space; (l) a Draw during the camera glide that
+// follows draws at once; (m) on a phone a deck tap while the view holds the bonus brings the handoff up at once and
+// does not draw, so the next pilgrim always meets the handoff first.
+import { startGame, draw, passTurn, continueCard, dismissHandoff } from '../lib/harness.mjs';
+import { mirror, findScenario } from '../seeds.mjs';
 import { encodeSeed } from '../../src/game/seedCode.js';
 import { SPACES } from '../../src/game/board.js';
 import { MOTION } from '../../src/ui/tokens.js';
 import { BOARD_POINTS } from '../../src/layout/boardPoints.js';
-import { QUESTION_UI, cardLabel } from '../../src/content/copy.js';
+import { QUESTION_UI, PLAY, cardLabel } from '../../src/content/copy.js';
 import { viewModel } from '../../src/layout/viewModel.js';
 
 const VIEW = '[data-camera-target]';
@@ -54,6 +63,17 @@ const FLIP_OUT_MS = 100;
 const FLIP_IN_MS = 400;
 const FLIP_DONE_MS = 600;
 const TOKEN_START_MS = 120;
+// (h) to (m): the record runs TURN_END_RECORD_MS after a Continue. The handoff opens HANDOFF_EARLIEST_MS to
+// HANDOFF_LATEST_MS after the tap that moved the pilgrim, and within NO_MOVE_HANDOFF_MS when nothing moved. HOLD_SLACK_MS
+// allows for the sampling grain when judging the 400ms hold against the measured arrival of the token.
+const TURN_END_RECORD_MS = 2800;
+const HANDOFF_CLOSED_MS = 300;
+const HANDOFF_EARLIEST_MS = 400;
+const HANDOFF_LATEST_MS = 2400;
+const NO_MOVE_HANDOFF_MS = 500;
+const HOLD_SLACK_MS = 100;
+const CARD_CLOSE_MS = 100;
+const HANDOFF = 'dialog[data-handoff][open]';
 
 const stepsMs = (n) => Math.min(MOTION.step.max, Math.max(MOTION.step.min, MOTION.step.perSpace * n));
 
@@ -134,7 +154,7 @@ const SETTLE_FRAMES = 3;
 // line `line`. Every frame notes whether a question card is open, so its opening time is known to the frame.
 const arm = (page, who, ms, line = null) =>
   page.evaluate(
-    ({ sel, card, every, ms, boardW, settleFrames, who, line, doneMs }) => {
+    ({ sel, card, every, ms, boardW, settleFrames, who, line, doneMs, handoffSel }) => {
       const view = document.querySelector(sel);
       const read = () => {
         const stage = view.firstElementChild.getBoundingClientRect();
@@ -152,7 +172,9 @@ const arm = (page, who, ms, line = null) =>
       };
       // flipOutAt, flipInAt: the first frame (ms after the tap) that shows each flip mark; flipSeen: any frame did;
       // flipAtDone and faceAtDone: the flip mark and the drawn face's text in the first frame at or after doneMs.
-      const rec = { before: read(), t0: null, samples: [], openAt: null, openEarly: false, done: false, flipOutAt: null, flipInAt: null, flipSeen: false, flipAtDone: undefined, faceAtDone: null };
+      // handoffAt: the first frame with the handoff open, and its recap then; closedAt: the first frame with no question
+      // card open.
+      const rec = { before: read(), t0: null, samples: [], openAt: null, openEarly: false, done: false, flipOutAt: null, flipInAt: null, flipSeen: false, flipAtDone: undefined, faceAtDone: null, handoffAt: null, recap: null, closedAt: null };
       window.__motion = rec;
       document.addEventListener(
         'click',
@@ -167,6 +189,13 @@ const arm = (page, who, ms, line = null) =>
             const mark = document.querySelector('[data-flip]');
             const flip = mark === null ? null : mark.getAttribute('data-flip');
             const at = Math.max(0, Math.round(t));
+            if (!open && rec.closedAt === null) rec.closedAt = at;
+            const h = document.querySelector(handoffSel);
+            if (h !== null && rec.handoffAt === null) {
+              rec.handoffAt = at;
+              const r = h.querySelector('[data-recap]');
+              rec.recap = r && r.lastElementChild ? r.lastElementChild.textContent : null;
+            }
             if (flip !== null) rec.flipSeen = true;
             if (flip === 'out' && rec.flipOutAt === null) rec.flipOutAt = at;
             if (flip === 'in' && rec.flipInAt === null) rec.flipInAt = at;
@@ -189,7 +218,7 @@ const arm = (page, who, ms, line = null) =>
         { capture: true, once: true },
       );
     },
-    { sel: VIEW, card: CARD, every: EVERY_MS, ms, boardW: BOARD_W, settleFrames: SETTLE_FRAMES, who, line, doneMs: FLIP_DONE_MS },
+    { sel: VIEW, card: CARD, every: EVERY_MS, ms, boardW: BOARD_W, settleFrames: SETTLE_FRAMES, who, line, doneMs: FLIP_DONE_MS, handoffSel: HANDOFF },
   );
 
 // Where a lone token on the given space is drawn, in stage px: the space's center in board units plus the token
@@ -281,6 +310,224 @@ async function recordRide(ctx, preset, game) {
     await page.waitForFunction(() => window.__motion.done === true, null, { timeout: 15000 });
     const rec = await page.evaluate(() => window.__motion);
     return { start, end, rec, errors, moved: m.state.players[0].position === game.to };
+  } finally {
+    await context.close();
+  }
+}
+
+// Replays a scenario's steps with reduced motion up to its last draw (a quiz card open), mirrored in mm.
+async function playSteps(page, game, mm) {
+  for (const s of game.steps) {
+    if (s.a === 'draw') {
+      await draw(page);
+      mm.draw();
+    } else if (s.a === 'pass') {
+      await passTurn(page);
+      mm.pass();
+    } else if (s.a === 'answer') {
+      await page.locator('dialog[open] [role="group"] button').nth(s.i).click();
+      mm.answer(s.i);
+    } else {
+      await continueCard(page);
+      mm.cont();
+    }
+    if (mm.state.ts === 'question') await page.locator(CARD).waitFor({ state: 'attached', timeout: 5000 });
+    else await page.locator(CARD).waitFor({ state: 'detached', timeout: 5000 });
+  }
+}
+
+// Turns motion on and waits two frames, so the motion store has heard the change before the next tap.
+async function motionOn(page) {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+}
+
+// The quizBonus scenario on a preset: played to its quiz card with reduced motion, the right answer picked, motion
+// turned on and the Continue recorded. Then, when deckTapMs is a number, the deck is tapped that long after the
+// Continue (inside the page, so the time holds) and the state right after the tap is read.
+async function recordBonus(ctx, preset, game, { deckTapMs = null } = {}) {
+  const { page, context, errors } = await ctx.openPage(ctx, preset, { seed: game.code, motion: false });
+  try {
+    const mm = mirror({ code: game.code, numP: game.numP, quiz: true });
+    await startGame(page, { pilgrims: game.numP, quiz: true });
+    await playSteps(page, game, mm);
+    const mover = mm.state.cur;
+    const i = mm.rightOption();
+    await page.locator('dialog[open] [role="group"] button').nth(i).click();
+    mm.answer(i);
+    await page.locator(CARD).getByRole('button', { name: QUESTION_UI.continue }).waitFor({ state: 'visible', timeout: 5000 });
+    await motionOn(page);
+    const before = mm.state.events.length;
+    const from = mm.state.players[mover].position;
+    const preview = mirror({ code: game.code, numP: game.numP, quiz: true });
+    for (const s of game.steps) (s.a === 'answer' ? preview.answer(s.i) : preview[s.a]());
+    preview.answer(i);
+    preview.cont();
+    const to = preview.state.players[mover].position;
+    const start = await tokenPointOf(page, from);
+    const end = await tokenPointOf(page, to);
+    await arm(page, mover, TURN_END_RECORD_MS);
+    let tap = null;
+    if (deckTapMs === null) {
+      await page.locator(CARD).getByRole('button', { name: QUESTION_UI.continue }).click();
+    } else {
+      // Continue, then the deck tap deckTapMs later, both from inside the page.
+      tap = await page.evaluate(
+        async ({ card, cont, wait, handoffSel }) => {
+          const raf = () => new Promise((r) => requestAnimationFrame(r));
+          const button = [...document.querySelectorAll(`${card} button`)].find((b) => b.textContent.trim() === cont);
+          const t0 = performance.now();
+          button.click();
+          while (performance.now() - t0 < wait) await raf();
+          const deck = document.querySelector('#draw-card');
+          const handoffBefore = document.querySelector(handoffSel) !== null;
+          const tapAt = Math.round(performance.now() - t0);
+          if (deck !== null) deck.click();
+          await raf();
+          await raf();
+          return { tapAt, deckThere: deck !== null, handoffBefore, handoffAfter: document.querySelector(handoffSel) !== null, drawnAfter: document.querySelector('[data-drawn], [data-flip]') !== null, deckAfter: document.querySelector('#draw-card') !== null, at: Math.round(performance.now() - t0) };
+        },
+        { card: CARD, cont: QUESTION_UI.continue, wait: deckTapMs, handoffSel: HANDOFF },
+      );
+      // 300ms later the handoff is still up: the tap that brought it up came before it opened, and the guard holds.
+      await page.waitForTimeout(HANDOFF_CLOSED_MS);
+      tap.handoffLater = (await page.locator(HANDOFF).count()) > 0;
+    }
+    mm.cont();
+    await page.waitForFunction(() => window.__motion.done === true, null, { timeout: 15000 });
+    const rec = await page.evaluate(() => window.__motion);
+    const added = mm.state.events.slice(before).map((e) => e.type);
+    const bonus = mm.state.events.slice(before).find((e) => e.type === 'bonus') || null;
+    const vm = viewModel(mm.state);
+    const nextAt = mm.state.players[mm.state.cur].position;
+    return { start, end, rec, errors, tap, added, bonus, recap: vm.recap ? vm.recap.text : null, from, to, mover, nextAt, moved: mm.state.players[mover].position === to };
+  } finally {
+    await context.close();
+  }
+}
+
+// (j): a first draw onto a question card that is not a shortcut, played with motion on; records the Continue.
+async function recordPlainContinue(ctx, preset, game) {
+  const { page, context, errors } = await ctx.openPage(ctx, preset, { seed: game.code, motion: true });
+  try {
+    const mm = mirror({ code: game.code, numP: 2 });
+    await startGame(page, { pilgrims: 2 });
+    await draw(page);
+    mm.draw();
+    await page.locator(CARD).waitFor({ state: 'attached', timeout: 5000 });
+    await page.locator(CARD).getByRole('button', { name: QUESTION_UI.continue }).waitFor({ state: 'visible', timeout: 5000 });
+    const before = mm.state.events.length;
+    await arm(page, mm.state.cur, NO_MOVE_HANDOFF_MS + 300);
+    await page.locator(CARD).getByRole('button', { name: QUESTION_UI.continue }).click();
+    mm.cont();
+    await page.waitForFunction(() => window.__motion.done === true, null, { timeout: 15000 });
+    const rec = await page.evaluate(() => window.__motion);
+    return { rec, errors, added: mm.state.events.slice(before).map((e) => e.type) };
+  } finally {
+    await context.close();
+  }
+}
+
+// (k) on a projector: Draw, then Pass to about 100ms later (while the flip runs and before the token sets out). Both
+// taps are made inside the page so their timing holds; the Pass-to tap is followed by reads in the next frames.
+async function recordSkips(ctx, preset, game) {
+  const { page, context, errors } = await ctx.openPage(ctx, preset, { seed: game.code, motion: true });
+  try {
+    const mm = mirror({ code: game.code, numP: 2 });
+    await startGame(page, { pilgrims: 2 });
+    await page.waitForSelector(`${VIEW} [data-token="0"] circle`);
+    const end = await tokenPointOf(page, game.to);
+    const r = await page.evaluate(
+      async ({ sel, boardW, prefix, wait }) => {
+        const raf = () => new Promise((res) => requestAnimationFrame(res));
+        const view = document.querySelector(sel);
+        const token = () => {
+          const stage = view.firstElementChild.getBoundingClientRect();
+          const disc = view.querySelector('[data-token="0"] circle').getBoundingClientRect();
+          return { x: disc.left + disc.width / 2 - stage.left, y: disc.top + disc.height / 2 - stage.top, zoom: stage.width / boardW };
+        };
+        const flip = () => {
+          const m = document.querySelector('[data-flip]');
+          return m === null ? null : m.getAttribute('data-flip');
+        };
+        const row = () => {
+          const li = document.querySelector('ul[aria-label] li[aria-current="true"]');
+          return li ? li.textContent : '';
+        };
+        const out = {};
+        const t0 = performance.now();
+        document.querySelector('#draw-card').click();
+        while (performance.now() - t0 < wait) await raf();
+        let pass = null;
+        while (pass === null && performance.now() - t0 < 3000) {
+          pass = [...document.querySelectorAll('button')].find((b) => b.textContent.trim().startsWith(prefix)) || null;
+          if (pass === null) await raf();
+        }
+        out.passAt = Math.round(performance.now() - t0);
+        out.flipAtPass = flip();
+        out.tokenAtPass = token();
+        if (pass === null) return out;
+        pass.click();
+        out.afterPass = [];
+        for (let i = 0; i < 3; i++) {
+          await raf();
+          out.afterPass.push({ t: Math.round(performance.now() - t0), flip: flip(), token: token(), row: row() });
+        }
+        return out;
+      },
+      { sel: VIEW, boardW: BOARD_W, prefix: PLAY.passTo(''), wait: 100 },
+    );
+    mm.draw();
+    mm.pass();
+    const nextName = viewModel(mm.state).players[mm.state.cur].name;
+    return { r, end, errors, nextName };
+  } finally {
+    await context.close();
+  }
+}
+
+// (l) on a projector: pilgrim 0 flies far up the board (a character card), the move is let finish, then the tap that
+// ends the turn (Pass to, or Continue on a question card) sends the camera gliding back to pilgrim 1 at the start, and
+// Draw is tapped about 100ms into that glide.
+async function recordGlideDraw(ctx, preset, game) {
+  const { page, context, errors } = await ctx.openPage(ctx, preset, { seed: game.code, motion: true });
+  try {
+    const mm = mirror({ code: game.code, numP: 2 });
+    await startGame(page, { pilgrims: 2 });
+    await draw(page);
+    mm.draw();
+    await page.waitForTimeout(MOTION.cardWait + 400);
+    // The turn ends with Pass to, or with Continue when the card it flew to opened a question card.
+    if (mm.state.ts === 'question') {
+      await page.locator(CARD).getByRole('button', { name: QUESTION_UI.continue }).click();
+      mm.cont();
+    } else {
+      await passTurn(page);
+      mm.pass();
+    }
+    const r = await page.evaluate(
+      async ({ sel, wait }) => {
+        const raf = () => new Promise((res) => requestAnimationFrame(res));
+        const view = document.querySelector(sel);
+        const message = () => {
+          const p = document.querySelector('p[aria-live]');
+          return p ? p.textContent : '';
+        };
+        const gliding = () => view.firstElementChild.getAnimations().some((a) => a.playState === 'running');
+        const t0 = performance.now();
+        while (performance.now() - t0 < wait) await raf();
+        const out = { glidingAtDraw: gliding(), messageBeforeDraw: message(), cam: view.getAttribute('data-camera-target') };
+        const deck = document.querySelector('#draw-card');
+        out.deckThere = deck !== null;
+        if (deck !== null) deck.click();
+        await raf();
+        out.afterDraw = { deck: document.querySelector('#draw-card') !== null, drawn: document.querySelector('[data-drawn], [data-flip]') !== null, message: message() };
+        return out;
+      },
+      { sel: VIEW, wait: 100 },
+    );
+    mm.draw();
+    return { r, errors, drawnMsg: viewModel(mm.state).msg };
   } finally {
     await context.close();
   }
@@ -406,5 +653,85 @@ export default async function motion(ctx) {
       ctx.check(`${preset} reduced card: no page error`, q.errors.length === 0, q.errors.join(' | '));
     }
   }
+
+  // ─── (h) to (m): the turn-end beat and the skip rule ───
+  const bonusGame = findScenario('quizBonus');
+  const plainCard = card;
+  ctx.check('the quizBonus scenario was found', bonusGame !== null);
+  if (bonusGame !== null) {
+    notes.decks.bonus = bonusGame.code;
+    // (h) phone: the handoff waits for the bonus and the hold.
+    {
+      const r = await recordBonus(ctx, 'phone', bonusGame);
+      const { rec, end } = r;
+      const arrived = arrivedAt(rec.samples, end);
+      const n = notes.phone;
+      n.turnEnd = { from: r.from, to: r.to, added: r.added, cardClosedMs: rec.closedAt, tokenArrivedMs: arrived, handoffMs: rec.handoffAt, recap: rec.recap, samples: told(rec.samples) };
+      ctx.check('phone bonus: the Continue gave the pilgrim a bonus', r.bonus !== null && r.moved, `events ${r.added.join()}`);
+      part('phone', 'h', rec.closedAt !== null && rec.closedAt <= CARD_CLOSE_MS, `turn end: the question card closes at once (by ${CARD_CLOSE_MS}ms)`, `closed ${rec.closedAt}ms`);
+      part('phone', 'h', rec.handoffAt === null || rec.handoffAt > HANDOFF_CLOSED_MS, `turn end: the handoff is not open ${HANDOFF_CLOSED_MS}ms after the tap`, `handoff ${rec.handoffAt}ms`);
+      part('phone', 'h', arrived !== null, `turn end: the token reaches its bonus space ${r.to}`, n.turnEnd.samples);
+      part('phone', 'h', rec.handoffAt !== null && rec.handoffAt >= HANDOFF_EARLIEST_MS && rec.handoffAt <= HANDOFF_LATEST_MS, `turn end: the handoff opens ${HANDOFF_EARLIEST_MS} to ${HANDOFF_LATEST_MS}ms after the tap`, `handoff ${rec.handoffAt}ms`);
+      part('phone', 'h', arrived !== null && rec.handoffAt !== null && rec.handoffAt >= arrived + MOTION.turnEndHold - HOLD_SLACK_MS, `turn end: the view holds about ${MOTION.turnEndHold}ms after the token arrives before the handoff opens`, `token ${arrived}ms, handoff ${rec.handoffAt}ms`);
+      part('phone', 'h', r.bonus !== null && rec.recap === r.recap && typeof rec.recap === 'string' && rec.recap.includes(`+${r.bonus.steps} to #${r.bonus.to}`), 'turn end: the handoff recap names the bonus', `recap ${JSON.stringify(rec.recap)}, want ${JSON.stringify(r.recap)}`);
+      ctx.check('phone bonus: no page error', r.errors.length === 0, r.errors.join(' | '));
+    }
+    // (i) projector: the camera holds on the destination, then turns to the next pilgrim.
+    {
+      const r = await recordBonus(ctx, 'projector', bonusGame);
+      const { rec, end } = r;
+      const arrived = arrivedAt(rec.samples, end);
+      const turned = rec.samples.find((s) => arrived !== null && s.t >= arrived && s.cam !== r.to);
+      const n = notes.projector;
+      n.turnEnd = { from: r.from, to: r.to, next: r.nextAt, tokenArrivedMs: arrived, cameraTurnedMs: turned ? turned.t : null, samples: told(rec.samples) };
+      ctx.check('projector bonus: the Continue gave the pilgrim a bonus', r.bonus !== null && r.moved, `events ${r.added.join()}`);
+      const early = rec.samples.filter((s) => turned === undefined || s.t < turned.t);
+      part('projector', 'i', early.length > 0 && early.every((s) => s.cam === r.to), `camera hold: the camera targets the bonus space ${r.to} until it turns`, n.turnEnd.samples);
+      part('projector', 'i', arrived !== null && turned !== undefined && turned.t >= arrived + MOTION.turnEndHold - HOLD_SLACK_MS, `camera hold: the camera turns no earlier than about ${MOTION.turnEndHold}ms after the token arrives`, `token ${arrived}ms, camera turned ${turned ? turned.t : null}ms`);
+      part('projector', 'i', turned !== undefined && turned.cam === r.nextAt && rec.samples[rec.samples.length - 1].cam === r.nextAt, `camera hold: then it targets the next pilgrim on space ${r.nextAt}`, n.turnEnd.samples);
+      ctx.check('projector bonus: no page error', r.errors.length === 0, r.errors.join(' | '));
+    }
+    // (m) phone: a deck tap during the hold brings the handoff up and does not draw.
+    {
+      const r = await recordBonus(ctx, 'phone', bonusGame, { deckTapMs: 150 });
+      const t = r.tap;
+      notes.phone.deckDuringHold = t;
+      part('phone', 'm', t.deckThere && !t.handoffBefore, 'deck during the hold: the next pilgrim\'s deck is there and the handoff is not yet open when it is tapped', JSON.stringify(t));
+      part('phone', 'm', t.handoffAfter && !t.drawnAfter && t.deckAfter, 'deck during the hold: the tap brings the handoff up at once and draws no card', JSON.stringify(t));
+      part('phone', 'm', t.handoffLater === true, `deck during the hold: the handoff is still open ${HANDOFF_CLOSED_MS}ms later`, JSON.stringify(t));
+      ctx.check('phone deck during the hold: no page error', r.errors.length === 0, r.errors.join(' | '));
+    }
+  }
+  // (j) phone: a Continue with no move opens the handoff at once.
+  {
+    const r = await recordPlainContinue(ctx, 'phone', plainCard);
+    notes.phone.noMove = { added: r.added, handoffMs: r.rec.handoffAt };
+    ctx.check('phone no-move Continue: the Continue moved nobody', r.added.join() === 'turn', `events ${r.added.join()}`);
+    part('phone', 'j', r.rec.handoffAt !== null && r.rec.handoffAt <= NO_MOVE_HANDOFF_MS, `no move: the handoff opens within ${NO_MOVE_HANDOFF_MS}ms of the Continue`, `handoff ${r.rec.handoffAt}ms`);
+    ctx.check('phone no-move Continue: no page error', r.errors.length === 0, r.errors.join(' | '));
+  }
+  // (k) projector: Pass to during the flip.
+  {
+    const s = await recordSkips(ctx, 'projector', color);
+    const { r, end } = s;
+    const first = r.afterPass ? r.afterPass[0] : undefined;
+    const settled = r.afterPass ? r.afterPass[r.afterPass.length - 1] : undefined;
+    notes.projector.skip = { passMs: r.passAt, flipAtPass: r.flipAtPass, tokenAtPass: r.tokenAtPass ? fmt(r.tokenAtPass) : null, afterPass: r.afterPass ? r.afterPass.map((a) => `${a.t}ms flip ${a.flip} ${fmt(a.token)}`).join('; ') : null };
+    part('projector', 'k', r.flipAtPass === 'out' && r.tokenAtPass && dist(r.tokenAtPass, end) > NEAR_PX, 'skip: Pass to is tapped while the flip runs and before the token arrives', `pass ${r.passAt}ms, flip ${r.flipAtPass}`);
+    part('projector', 'k', first !== undefined && first.row.includes(s.nextName), `skip: the turn passes to ${s.nextName} at once`, first === undefined ? 'no read' : `${first.t}ms row "${first.row}"`);
+    part('projector', 'k', first !== undefined && r.afterPass.every((a) => a.flip === null), 'skip: no data-flip remains after the Pass-to tap', notes.projector.skip.afterPass);
+    part('projector', 'k', settled !== undefined && dist(settled.token, end) <= NEAR_PX, `skip: the token stands on space ${color.to} by the next sample`, notes.projector.skip.afterPass);
+    ctx.check('projector skip: no page error', s.errors.length === 0, s.errors.join(' | '));
+  }
+  // (l) projector: Draw during the camera glide to the next pilgrim.
+  {
+    const s = await recordGlideDraw(ctx, 'projector', flight);
+    const { r } = s;
+    notes.projector.glideDraw = { glidingAtDraw: r.glidingAtDraw, cam: r.cam, afterDraw: r.afterDraw };
+    part('projector', 'l', r.glidingAtDraw === true && r.deckThere === true, 'skip: the camera is gliding to the next pilgrim when Draw is tapped', JSON.stringify({ gliding: r.glidingAtDraw, deck: r.deckThere, cam: r.cam }));
+    part('projector', 'l', r.afterDraw.deck === false && r.afterDraw.drawn === true && r.afterDraw.message.endsWith(s.drawnMsg) && r.afterDraw.message !== r.messageBeforeDraw, 'skip: the Draw during the glide draws at once', JSON.stringify({ ...r.afterDraw, want: s.drawnMsg }));
+    ctx.check('projector glide draw: no page error', s.errors.length === 0, s.errors.join(' | '));
+  }
+
   console.log(JSON.stringify({ motion: notes }));
 }
