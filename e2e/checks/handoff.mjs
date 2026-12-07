@@ -220,7 +220,8 @@ async function firstTurns(ctx, preset, { layout, density = null, extras = false 
     checkShown(ctx, `${label} after Start`, await readHandoff(page), mm, 0, { recap: null });
 
     await page.waitForTimeout(450);
-    await page.locator(`${OPEN} > button`).tap();
+    // The surface button: the handoff's own Sound button (plan 06-26) is its sibling, a switch.
+    await page.locator(`${OPEN} > button:not([role="switch"])`).tap();
     await page.locator('dialog[data-handoff]').first().waitFor({ state: 'detached', timeout: 5000 }).catch(() => {});
     await page.waitForTimeout(50);
     await settle(page);

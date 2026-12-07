@@ -7,6 +7,7 @@ import { viewModel } from './viewModel.js';
 import { setupScreen } from './setupScreen.jsx';
 import { playScreen } from './playScreen.jsx';
 import { rootProps } from './shell.js';
+import { renderMatrix } from '../test-utils/renderMatrix.jsx';
 
 // Render pins on the Sound controls (D-21, UI-SPEC "Layout: Setup and End", "Settings sheet", "Verification Hooks"):
 // for each sound store snapshot, on, off and none (no Web Audio), and each layout, the setup switch row with its
@@ -163,7 +164,8 @@ describe('the Sound controls on the play screen', () => {
       it(`${layout}, sound ${sound}: the Settings sheet has a Sound row under Large text, with no helper`, () => {
         const sheet = settingsPart(playHtml(layout, sound, 'settings'));
         expect(sheet).not.toBe('');
-        const sw = switches(sheet);
+        // The switch rows; the sheet's own copy of the Sound button (plan 06-26) is the icon switch after them.
+        const sw = switches(sheet).filter((s) => s.label === null);
         expect(sw.length).toBe(2);
         expect(sw[0].text.startsWith(SETTINGS.large)).toBe(true);
         expect(sw[1].text).toBe(SETTINGS.sound + (sound === 'on' ? SETTINGS.on : SETTINGS.off));
@@ -183,6 +185,73 @@ describe('the Sound controls on the play screen', () => {
       expect(sheet).not.toContain(`>${SETTINGS.sound}<`);
     });
   }
+});
+
+// Plan 06-26 (D-21, UI-SPEC "Sheets and Overlays", Sound stays reachable): every modal surface carries its own copy of
+// the Sound button, the last button inside the dialog; on the handoff it follows the surface button, never inside it.
+const DIALOG_STATES = ['question', 'handoff-first', 'handoff-later', 'journal-sheet', 'settings-sheet'];
+// Every dialog element in the HTML (dialogs never nest here).
+const dialogs = (html) => [...html.matchAll(/<dialog\b[\s\S]*?<\/dialog>/g)].map((m) => m[0]);
+// The open tag of every button in the HTML, in document order.
+const buttonTags = (html) => [...html.matchAll(/<button\b[^>]*>/g)].map((m) => m[0]);
+const isSoundCopy = (tag) => tag.includes(`aria-label="${SETTINGS.sound}"`) && tag.includes('role="switch"');
+
+describe('the Sound button inside every dialog', () => {
+  for (const sound of ['on', 'off']) {
+    const entries = renderMatrix({ sound }).filter((e) => DIALOG_STATES.includes(e.state));
+
+    it(`sound ${sound}: the card, both sheets and the handoff are all covered, in each of their layouts`, () => {
+      expect(new Set(entries.map((e) => e.state))).toEqual(new Set(DIALOG_STATES));
+      for (const e of entries) expect(dialogs(decoded(e.html)).length, e.label).toBe(1);
+    });
+
+    it(`sound ${sound}: each dialog holds exactly one Sound button, its last button, with no id and the shared state`, () => {
+      for (const e of entries) {
+        const dialog = dialogs(decoded(e.html))[0];
+        const tags = buttonTags(dialog);
+        const copies = tags.filter(isSoundCopy);
+        expect(copies.length, e.label).toBe(1);
+        expect(tags[tags.length - 1], e.label).toBe(copies[0]);
+        expect(copies[0], e.label).not.toMatch(/\sid="/);
+        expect(copies[0], e.label).toContain(`aria-checked="${sound === 'on' ? 'true' : 'false'}"`);
+        // Fixed to the window: phone 56u under the top safe area, a wide screen 8u from the top beside the panel.
+        expect(copies[0], e.label).toContain('position:fixed');
+        if (e.layout === 'phone') expect(copies[0], e.label).toContain('top:calc(env(safe-area-inset-top) + calc(56 * var(--u)))');
+        else expect(copies[0], e.label).toMatch(/top:calc\(8 \* var\(--u\)\);right:calc\(min\(calc\(340 \* var\(--u\)\), 40vw\)/);
+        // The board's own button keeps its id, outside the dialog.
+        expect(decoded(e.html).split('id="sound-button"').length - 1, e.label).toBe(1);
+        expect(dialog, e.label).not.toContain('id="sound-button"');
+      }
+    });
+
+    it(`sound ${sound}: on the handoff the Sound button comes after the surface button's closing tag, a sibling and not a descendant`, () => {
+      const handoffs = entries.filter((e) => e.state.startsWith('handoff'));
+      // Two handoff states, in the phone and compact layouts, with Large text off and on.
+      expect(handoffs.length).toBe(8);
+      for (const e of handoffs) {
+        const dialog = dialogs(decoded(e.html))[0];
+        expect(dialog, e.label).toContain('data-handoff=');
+        const tags = buttonTags(dialog);
+        expect(tags.length, e.label).toBe(2);
+        const surfaceEnd = dialog.indexOf('</button>');
+        expect(dialog.indexOf(tags[1]), e.label).toBeGreaterThan(surfaceEnd);
+        expect(isSoundCopy(tags[0]), e.label).toBe(false);
+        // The surface button holds no other button.
+        expect(dialog.slice(dialog.indexOf(tags[0]) + tags[0].length, surfaceEnd), e.label).not.toContain('<button');
+      }
+    });
+  }
+
+  // Rendered while the tests are collected, as the on and off matrices are, so a busy machine cannot time the test out.
+  const noSound = renderMatrix({ sound: 'none' });
+  it('sound none: no dialog holds a Sound button, and nothing anywhere is named Sound', () => {
+    const entries = noSound;
+    for (const e of entries.filter((x) => DIALOG_STATES.includes(x.state))) {
+      const dialog = dialogs(decoded(e.html))[0];
+      expect(buttonTags(dialog).some(isSoundCopy), e.label).toBe(false);
+    }
+    for (const e of entries) expect(decoded(e.html), e.label).not.toContain(`aria-label="${SETTINGS.sound}"`);
+  });
 });
 
 describe('data-sound on the root', () => {

@@ -9,7 +9,8 @@ import { handoffFor } from '../ui/turnView.js';
 /* The render matrix (UI-SPEC "Verification Hooks", test 4): every populated screen state rendered with
    renderToString, as App renders it, in each layout where the state exists and with Large text off and on.
    Each state is built by the real reducer from a fixed seed. src/ui/colors.test.jsx checks every style value of
-   every entry against the tokens module (LAY-04, D-17). */
+   every entry against the tokens module (LAY-04, D-17). Every state renders with sound on (D-21), so the gates cover
+   the Sound controls: the setup row and button, the board's button and the copy inside every dialog. */
 
 export const MATRIX_LAYOUTS = ['phone', 'wide-full', 'wide-compact'];
 
@@ -58,19 +59,20 @@ const actionsFor = (g) => ({
   onCloseSheet: NOOP,
   onDismissHandoff: NOOP,
   onToggleLarge: NOOP,
+  onToggleSound: NOOP,
 });
 
-function renderPlay(g, layout, large, { sheet = null, withHandoff = false } = {}) {
+function renderPlay(g, layout, large, sound, { sheet = null, withHandoff = false } = {}) {
   const game = viewModel(g);
   const handoff = withHandoff ? handoffFor({ layout, phase: game.phase, key: game.turnKey, dismissedKey: -1, player: game.players[game.cur], recap: game.recap }) : null;
   if (withHandoff && handoff === null) throw new Error(`renderMatrix: no handoff in ${layout}`);
-  return renderToString(playScreen({ game, ui: { layout, large, snapKey: `0:${g.cur}`, sheet, handoff }, actions: actionsFor(g), refs: { journal: { current: null } } }));
+  return renderToString(playScreen({ game, ui: { layout, large, sound, snapKey: `0:${g.cur}`, sheet, handoff }, actions: actionsFor(g), refs: { journal: { current: null } } }));
 }
 
-function renderSetup(layout, large) {
+function renderSetup(layout, large, sound) {
   const setup = { numP: 2, quiz: false, large, applying: false, updateWaiting: false, installMode: null, replaySeed: null };
-  const actions = { setNumP: NOOP, toggleQuiz: NOOP, toggleLarge: NOOP, onStart: NOOP, promptInstall: NOOP };
-  return renderToString(setupScreen({ ui: { layout, large }, setup, actions }));
+  const actions = { setNumP: NOOP, toggleQuiz: NOOP, toggleLarge: NOOP, toggleSound: NOOP, onStart: NOOP, promptInstall: NOOP };
+  return renderToString(setupScreen({ ui: { layout, large, sound }, setup, actions }));
 }
 
 let built = null;
@@ -89,20 +91,21 @@ function states() {
   return built;
 }
 
-/* -> [{ label, layout, large, state, html }], one entry per state, layout and Large setting. */
-export function renderMatrix() {
+/* -> [{ label, layout, large, state, html }], one entry per state, layout and Large setting. sound is the sound store
+   snapshot every entry renders with: 'on' by default, 'off' or 'none' (no Web Audio) for the render tests. */
+export function renderMatrix({ sound = 'on' } = {}) {
   const s = states();
   const render = {
-    setup: (layout, large) => renderSetup(layout, large),
-    deck: (layout, large) => renderPlay(s.opening, layout, large),
-    'deck-trapped': (layout, large) => renderPlay(s.trapped, layout, large),
-    drawn: (layout, large) => renderPlay(s.drawn, layout, large),
-    question: (layout, large) => renderPlay(s.quiz, layout, large),
-    'handoff-first': (layout, large) => renderPlay(s.opening, layout, large, { withHandoff: true }),
-    'handoff-later': (layout, large) => renderPlay(s.later, layout, large, { withHandoff: true }),
-    'journal-sheet': (layout, large) => renderPlay(s.drawn, layout, large, { sheet: 'journal' }),
-    'settings-sheet': (layout, large) => renderPlay(s.drawn, layout, large, { sheet: 'settings' }),
-    end: (layout, large) => renderPlay(s.ended, layout, large),
+    setup: (layout, large) => renderSetup(layout, large, sound),
+    deck: (layout, large) => renderPlay(s.opening, layout, large, sound),
+    'deck-trapped': (layout, large) => renderPlay(s.trapped, layout, large, sound),
+    drawn: (layout, large) => renderPlay(s.drawn, layout, large, sound),
+    question: (layout, large) => renderPlay(s.quiz, layout, large, sound),
+    'handoff-first': (layout, large) => renderPlay(s.opening, layout, large, sound, { withHandoff: true }),
+    'handoff-later': (layout, large) => renderPlay(s.later, layout, large, sound, { withHandoff: true }),
+    'journal-sheet': (layout, large) => renderPlay(s.drawn, layout, large, sound, { sheet: 'journal' }),
+    'settings-sheet': (layout, large) => renderPlay(s.drawn, layout, large, sound, { sheet: 'settings' }),
+    end: (layout, large) => renderPlay(s.ended, layout, large, sound),
   };
   const out = [];
   for (const [state, layouts] of Object.entries(MATRIX_STATES)) {

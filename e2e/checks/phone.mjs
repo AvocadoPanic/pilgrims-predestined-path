@@ -244,7 +244,8 @@ async function journalSheet(ctx, page, mm, label, variant, { mustScroll = false 
   const ways = [
     ['its close button', () => page.locator('dialog[data-sheet="journal"]').getByRole('button', { name: PLAY.closeSheet, exact: true }).click()],
     ['Escape', () => page.keyboard.press('Escape')],
-    ['a tap on the dimmed area', () => page.mouse.click(Math.round(s.innerWidth / 2), 8)],
+    // Near the top left corner: the sheet's own Sound button (plan 06-26) sits on the dimmed area at the top right.
+    ['a tap on the dimmed area', () => page.mouse.click(8, 8)],
   ];
   for (const [how, act] of ways) {
     const open = await readSheet(page);

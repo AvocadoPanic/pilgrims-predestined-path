@@ -125,6 +125,15 @@ function board(game,ui,actions,style){
   );
 }
 
+/* The Sound button every dialog carries (D-21, UI-SPEC "Sheets and Overlays", Sound stays reachable): built here and
+   passed as the extra of the question card, the Journal and Settings sheets and the handoff, so each renders it last
+   in its own tab order, after (never inside) its other controls. It toggles the one sound store, like the board's
+   button. null when the browser has no Web Audio (ui.sound 'none'). */
+function dialogSound(ui,actions){
+  if(ui.sound!=="on"&&ui.sound!=="off")return null;
+  return <SoundButton state={ui.sound} onToggle={actions.onToggleSound} placement={ui.layout==="phone"?"dialog-phone":"dialog-wide"}/>;
+}
+
 /* The Settings sheet (UI-SPEC "Settings sheet", D-15, D-21): the big-type switch row and its helper, the Sound switch
    row (no helper; absent when the browser has no Web Audio), then the pinned footer. Each switch takes effect at once
    and never touches the game; the Sound row and the Sound button flip the one sound store. variant is 'bottom' on a phone and 'center'
@@ -132,7 +141,7 @@ function board(game,ui,actions,style){
 function settingsSheet(ui,actions,variant){
   if(ui.sheet!=="settings")return null;
   return(
-    <Sheet name="settings" title={SETTINGS.title} variant={variant} openerId="settings-button" onClose={actions.onCloseSheet} closeLabel={PLAY.closeSheet}>
+    <Sheet name="settings" title={SETTINGS.title} variant={variant} openerId="settings-button" onClose={actions.onCloseSheet} closeLabel={PLAY.closeSheet} extra={dialogSound(ui,actions)}>
       <div style={{display:"flex",flexDirection:"column",gap:u(4)}}>
         {switchRow({label:SETTINGS.large,on:!!ui.large,onWord:SETTINGS.on,offWord:SETTINGS.off,helper:SETTINGS.largeHelper,helperId:"settings-large-help",onToggle:actions.onToggleLarge})}
         {(ui.sound==="on"||ui.sound==="off")&&switchRow({label:SETTINGS.sound,on:ui.sound==="on",onWord:SETTINGS.on,offWord:SETTINGS.off,onToggle:actions.onToggleSound})}
@@ -145,13 +154,13 @@ function settingsSheet(ui,actions,variant){
    the token to arrive (UI-SPEC "Motion" rule 1, at most 1250ms after the tap); until then the bar or panel shows the
    drawn card. Nothing else waits: the deck, the turn button and the chips show the new state at once. */
 function question(game,ui,actions,phone){
-  return game.question&&!motionOf(ui).holding&&<QuestionCard key={"q"+game.question.qn} question={game.question} onContinue={actions.onContinue} onNext={actions.onNext} onAnswer={actions.onAnswer} layout={phone?"sheet":"overlay"}/>;
+  return game.question&&!motionOf(ui).holding&&<QuestionCard key={"q"+game.question.qn} question={game.question} onContinue={actions.onContinue} onNext={actions.onNext} onAnswer={actions.onAnswer} layout={phone?"sheet":"overlay"} extra={dialogSound(ui,actions)}/>;
 }
 
 /* The handoff (D-11 to D-13): on a phone and in compact density, at the start of every turn. ui.handoff is null or
    { player, recap }; keyed by the turn, so each turn opens a fresh dialog with a fresh tap guard. */
 function handoff(game,ui,actions){
-  return ui.handoff&&<Handoff key={"h"+game.turnKey} player={ui.handoff.player} recap={ui.handoff.recap?ui.handoff.recap.text:null} onDismiss={actions.onDismissHandoff}/>;
+  return ui.handoff&&<Handoff key={"h"+game.turnKey} player={ui.handoff.player} recap={ui.handoff.recap?ui.handoff.recap.text:null} onDismiss={actions.onDismissHandoff} extra={dialogSound(ui,actions)}/>;
 }
 
 /* ═══════════════════ PHONE PARTS ═══════════════════ */
@@ -212,7 +221,7 @@ function JournalLines({log}){
 function journalSheet(game,ui,actions,variant){
   if(ui.sheet!=="journal")return null;
   return(
-    <Sheet name="journal" title={PLAY.logTitle} variant={variant} openerId="journal-row" onClose={actions.onCloseSheet} closeLabel={PLAY.closeSheet}>
+    <Sheet name="journal" title={PLAY.logTitle} variant={variant} openerId="journal-row" onClose={actions.onCloseSheet} closeLabel={PLAY.closeSheet} extra={dialogSound(ui,actions)}>
       <div style={{fontSize:SIZE.label,fontWeight:700,lineHeight:1.4,color:TEXT_MUTED,letterSpacing:u(2),textTransform:"uppercase",paddingBottom:u(8)}}>{PLAY.pilgrims}</div>
       {standings(game)}
       <div aria-hidden="true" style={{flex:"0 0 auto",height:"1px",background:DIVIDER,margin:`${u(16)} 0`}}/>

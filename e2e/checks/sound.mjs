@@ -22,10 +22,16 @@
 //   cues:   with motion on, on a phone: a plain color move of n spaces starts min(n, 8) step ticks (triangle, 392 Hz)
 //           after the draw sweep, at least 70ms apart; in the firstQuestion scenario the question chime (sine 440 Hz
 //           and 659 Hz) starts within 300ms of the card opening. Start on a phone plays the handoff's one soft note.
+//   dialogs: on a phone (and in compact density) the handoff, the Journal sheet, the Settings sheet and the question
+//            card, on a projector the Settings sheet and the question card: each shows one Sound button, visible, inside
+//            the viewport, on top at its center, last in the dialog's tab order, with no id, over the board's own Sound
+//            button (within 2px); a tap flips data-sound and the board's button and leaves the dialog open. On the
+//            handoff a tap on it 600ms after the handoff opened leaves the handoff open, and a tap on the field then
+//            dismisses it.
 import { startGame, draw, passTurn, continueCard, unitPx } from '../lib/harness.mjs';
 import { findScenario, mirror } from '../seeds.mjs';
 import { findColorMove, playSteps } from './motion.mjs';
-import { SETTINGS, QUESTION_UI, QUIZ_UI } from '../../src/content/copy.js';
+import { SETTINGS, QUESTION_UI, QUIZ_UI, SETUP } from '../../src/content/copy.js';
 import { SOUND_KEY } from '../../src/ui/settingsStore.js';
 
 // Runs in the page before its own scripts.
@@ -95,7 +101,6 @@ async function finishTurn(page) {
   else await passTurn(page);
 }
 
-const soundSwitch = (page) => page.getByRole('switch', { name: SETTINGS.sound, exact: true });
 const icon = (page) =>
   page.evaluate(() => {
     const svg = document.querySelector('#sound-button svg');
@@ -127,8 +132,11 @@ async function gestureAndButton(ctx, game) {
     ctx.check('gesture: Draw started at least one triangle oscillator', a.oscillators.includes('triangle'), say(a));
     const firstDraw = a.oscillators.length;
 
-    const sw = soundSwitch(page);
-    ctx.check('button: one switch named Sound on the play screen', (await sw.count()) === 1, `${await sw.count()} found`);
+    // The board's own button. A question card the Draw opened carries its own copy (plan 06-26), so the count is of the
+    // switches named Sound outside every dialog.
+    const sw = page.locator('#sound-button');
+    const outside = await page.evaluate((name) => [...document.querySelectorAll('button[role="switch"]')].filter((b) => b.getAttribute('aria-label') === name && !b.closest('dialog')).length, SETTINGS.sound);
+    ctx.check('button: one switch named Sound on the play screen, outside the dialogs', outside === 1 && (await sw.getAttribute('aria-label')) === SETTINGS.sound && (await sw.getAttribute('role')) === 'switch', `${outside} found`);
     ctx.check('button: the Sound switch is checked while sound is on', (await sw.getAttribute('aria-checked')) === 'true');
     const onIcon = await icon(page);
     ctx.check('button: the on icon is the speaker with waves, no slash', onIcon !== null && onIcon.icon === 'sound-on' && !onIcon.slash, JSON.stringify(onIcon));
@@ -200,7 +208,8 @@ const rootSound = (page) => page.evaluate(() => {
   return root ? root.getAttribute('data-sound') : null;
 });
 const setupRow = (page) => page.locator('[data-setup-block="controls"]').getByRole('switch', { name: SETTINGS.sound, exact: true });
-const settingsRow = (page) => page.locator('dialog[data-sheet="settings"]').getByRole('switch', { name: SETTINGS.sound, exact: true });
+// The Sound switch row of the Settings sheet, not the sheet's own copy of the round Sound button (an icon with a label).
+const settingsRow = (page) => page.locator('dialog[data-sheet="settings"] button[role="switch"]:not([aria-label])').filter({ hasText: SETTINGS.sound });
 const stored = (page) => page.evaluate((key) => window.localStorage.getItem(key), SOUND_KEY);
 // The icon inside the Sound button with this id: { icon, slash } or null.
 const iconOf = (page, id) =>
@@ -544,6 +553,172 @@ async function questionChime(ctx) {
   }
 }
 
+// ─── The Sound button inside every dialog (D-21, plan 06-26) ───
+
+// What a dialog's copy of the Sound button and the board's own button show now, or null when the dialog is gone.
+const probeDialog = (page, dialogSel) =>
+  page.evaluate(
+    ({ sel, name }) => {
+      const d = document.querySelector(sel);
+      if (!d) return null;
+      const box = (el) => {
+        if (!el) return null;
+        const r = el.getBoundingClientRect();
+        return { left: r.left, top: r.top, right: r.right, bottom: r.bottom, width: r.width, height: r.height };
+      };
+      const copies = [...d.querySelectorAll('button[role="switch"]')].filter((b) => b.getAttribute('aria-label') === name);
+      const btn = copies[0] || null;
+      const b = box(btn);
+      const at = b ? document.elementFromPoint((b.left + b.right) / 2, (b.top + b.bottom) / 2) : null;
+      const focusables = [...d.querySelectorAll('button, a[href], input, select, textarea, [tabindex]')].filter(
+        (el) => !el.disabled && el.getAttribute('tabindex') !== '-1' && el.getClientRects().length > 0,
+      );
+      const board = document.getElementById('sound-button');
+      const root = document.querySelector('[data-screen]');
+      return {
+        open: d.open,
+        copies: copies.length,
+        hasId: btn ? btn.hasAttribute('id') : null,
+        box: b,
+        onTop: at !== null && btn !== null && btn.contains(at),
+        inView: b !== null && b.width > 0 && b.left >= 0 && b.top >= 0 && b.right <= window.innerWidth && b.bottom <= window.innerHeight,
+        last: btn !== null && focusables[focusables.length - 1] === btn,
+        focusables: focusables.length,
+        copyChecked: btn ? btn.getAttribute('aria-checked') : null,
+        boardChecked: board ? board.getAttribute('aria-checked') : null,
+        boardBox: box(board),
+        root: root ? root.getAttribute('data-sound') : null,
+      };
+    },
+    { sel: dialogSel, name: SETTINGS.sound },
+  );
+
+// Focuses the control before the dialog's Sound button and presses Tab: true when focus lands on the Sound button.
+async function tabLandsLast(page, dialogSel) {
+  const ready = await page.evaluate(
+    ({ sel, name }) => {
+      const d = document.querySelector(sel);
+      if (!d) return false;
+      const focusables = [...d.querySelectorAll('button, a[href], input, select, textarea, [tabindex]')].filter(
+        (el) => !el.disabled && el.getAttribute('tabindex') !== '-1' && el.getClientRects().length > 0,
+      );
+      const i = focusables.findIndex((el) => el.getAttribute('aria-label') === name && el.getAttribute('role') === 'switch');
+      if (i < 1) return false;
+      focusables[i - 1].focus();
+      return document.activeElement === focusables[i - 1];
+    },
+    { sel: dialogSel, name: SETTINGS.sound },
+  );
+  if (!ready) return false;
+  await page.keyboard.press('Tab');
+  return page.evaluate(
+    ({ sel, name }) => {
+      const a = document.activeElement;
+      const d = document.querySelector(sel);
+      return d !== null && a !== null && d.contains(a) && a.getAttribute('aria-label') === name && a.getAttribute('role') === 'switch';
+    },
+    { sel: dialogSel, name: SETTINGS.sound },
+  );
+}
+
+const within = (a, b, px) => a !== null && b !== null && ['left', 'top', 'right', 'bottom'].every((k) => Math.abs(a[k] - b[k]) <= px);
+const boxSay = (b) => (b === null ? 'missing' : `${b.left.toFixed(1)},${b.top.toFixed(1)} ${b.width.toFixed(1)}x${b.height.toFixed(1)}`);
+
+// The checks every dialog gets. tapCopy taps (or clicks) the dialog's Sound button. Returns true when all passed.
+async function dialogChecks(ctx, page, label, dialogSel, tapCopy) {
+  await quiet(page);
+  let s = await probeDialog(page, dialogSel);
+  if (s === null) {
+    ctx.check(`${label}: the dialog is open`, false);
+    return false;
+  }
+  const results = [];
+  const check = (name, ok, detail) => {
+    results.push(ok);
+    ctx.check(`${label}: ${name}`, ok, detail);
+  };
+  check('one Sound button inside the dialog, with no id', s.copies === 1 && s.hasId === false, JSON.stringify({ copies: s.copies, hasId: s.hasId }));
+  check('it is visible, inside the viewport and on top at its center', s.inView && s.onTop, JSON.stringify({ box: s.box, onTop: s.onTop }));
+  check('it is last in the dialog tab order, and Tab from the control before it lands on it', s.last && (await tabLandsLast(page, dialogSel)), `${s.focusables} focusable controls`);
+  check("it sits on the board's own Sound button (within 2px)", within(s.box, s.boardBox, 2), `copy ${boxSay(s.box)}, board ${boxSay(s.boardBox)}`);
+  const before = s.root;
+  await tapCopy();
+  await quiet(page);
+  s = await probeDialog(page, dialogSel);
+  const flipped = s !== null && before === 'on' && s.root === 'off' && s.copyChecked === 'false' && s.boardChecked === 'false';
+  check("a tap turns sound off: data-sound, the dialog's button and the board's button all follow", flipped, JSON.stringify(s && { root: s.root, copy: s.copyChecked, board: s.boardChecked, before }));
+  check('the dialog stays open after the tap', s !== null && s.open === true);
+  await tapCopy();
+  await quiet(page);
+  s = await probeDialog(page, dialogSel);
+  check('a second tap turns sound back on everywhere, the dialog still open', s !== null && s.open && s.root === 'on' && s.copyChecked === 'true' && s.boardChecked === 'true', JSON.stringify(s && { root: s.root, copy: s.copyChecked, board: s.boardChecked }));
+  return results.every(Boolean);
+}
+
+// The surfaces of one preset, in the order a game reaches them: the handoff after Start, the Journal and Settings
+// sheets, then the question card of the firstQuestion scenario.
+async function dialogButtons(ctx, preset, game) {
+  const phoneLike = preset !== 'projector';
+  const { page, context, errors } = await ctx.openPage(ctx, preset, { seed: game.code, init: spyAudio });
+  const passed = [];
+  const copySel = (sel) => `${sel} button[role="switch"][aria-label="${SETTINGS.sound}"]`;
+  const press = (sel) => async () => {
+    const el = page.locator(copySel(sel));
+    if (phoneLike) await el.tap();
+    else await el.click();
+  };
+  try {
+    await page.waitForSelector('[data-screen="setup"]', { timeout: 5000 });
+    await page.getByRole('button', { name: String(game.numP), exact: true }).click();
+    await page.getByRole('button', { name: SETUP.start }).click();
+    await page.waitForSelector('#draw-card', { state: 'attached' });
+
+    if (phoneLike) {
+      const sel = 'dialog[data-handoff][open]';
+      const shown = await page.waitForSelector(sel, { timeout: 5000 }).then(() => true, () => false);
+      ctx.check(`dialogs ${preset} handoff: the handoff opens after Start`, shown);
+      if (shown) {
+        const opened = Date.now();
+        if (await dialogChecks(ctx, page, `dialogs ${preset} handoff`, sel, press(sel))) passed.push('handoff');
+        // A tap on Sound at least 600ms after the handoff opened (the tap guard is long over) leaves it open.
+        await page.waitForTimeout(Math.max(0, 600 - (Date.now() - opened)));
+        await press(sel)();
+        await quiet(page);
+        ctx.check(`dialogs ${preset} handoff: a tap on Sound 600ms after it opened does not dismiss the handoff`, (await page.locator(sel).count()) === 1);
+        await press(sel)();
+        await page.locator('dialog[data-handoff][open] > button:not([role="switch"])').tap();
+        const gone = await page.locator('dialog[data-handoff]').first().waitFor({ state: 'detached', timeout: 5000 }).then(() => true, () => false);
+        ctx.check(`dialogs ${preset} handoff: a tap on the field then dismisses it`, gone);
+      }
+
+      await page.locator('#journal-row').click();
+      const jSel = 'dialog[data-sheet="journal"][open]';
+      if (await page.waitForSelector(jSel, { timeout: 5000 }).then(() => true, () => false)) {
+        if (await dialogChecks(ctx, page, `dialogs ${preset} journal`, jSel, press(jSel))) passed.push('journal');
+      } else ctx.check(`dialogs ${preset} journal: the Journal sheet opens`, false);
+      await page.keyboard.press('Escape');
+      await page.waitForSelector('dialog[data-sheet="journal"]', { state: 'detached', timeout: 5000 }).catch(() => {});
+    }
+
+    const sSel = 'dialog[data-sheet="settings"][open]';
+    if (await openSettings(page)) {
+      if (await dialogChecks(ctx, page, `dialogs ${preset} settings`, sSel, press(sSel))) passed.push('settings');
+    } else ctx.check(`dialogs ${preset} settings: the Settings sheet opens`, false);
+    await closeSettings(page);
+
+    const mm = mirror({ code: game.code, numP: game.numP });
+    await playSteps(page, game, mm);
+    const qSel = 'dialog[data-shell][open]';
+    if (await page.waitForSelector(qSel, { timeout: 5000 }).then(() => true, () => false)) {
+      if (await dialogChecks(ctx, page, `dialogs ${preset} question card`, qSel, press(qSel))) passed.push('question card');
+    } else ctx.check(`dialogs ${preset} question card: the card opens`, false);
+    ctx.check(`dialogs ${preset}: no page error`, errors.length === 0, errors.join(' | '));
+    ctx.note({ step: 'dialog sound buttons', preset, passed });
+  } finally {
+    await context.close();
+  }
+}
+
 export default async function soundGroup(ctx) {
   const notes = [];
   const c = { ...ctx, note: (n) => notes.push(n) };
@@ -559,5 +734,7 @@ export default async function soundGroup(ctx) {
   if (game !== null) await hiddenTab(c, game);
   await stepTicks(c);
   await questionChime(c);
+  const first = findScenario('firstQuestion');
+  if (first !== null) for (const preset of ['phone', 'phoneWide', 'projector']) await dialogButtons(c, preset, first);
   if (process.env.SOUND_NOTES) console.log(JSON.stringify({ notes }));
 }

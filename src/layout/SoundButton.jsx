@@ -19,14 +19,28 @@ function SpeakerIcon({on}){
   );
 }
 
+/* Where a dialog's own copy of the button sits (D-21, UI-SPEC "Sheets and Overlays"): fixed to the window, over the
+   board's own Sound button, so muting while a card, a sheet or the handoff is open is a tap on the same spot. On the
+   board the Sound button is the first of two 44u discs 8u apart, 8u from the board's top right corner (Sound, then
+   Settings), so its right edge is 60u in from the board's right edge. On a phone the board starts below the chip
+   strip, 56u under the top safe area when the strip is one row; on a wide screen the board ends where the side panel,
+   min(340u, 40vw) wide, begins. */
+const PLACEMENT={
+  "dialog-phone":{position:"fixed",top:`calc(env(safe-area-inset-top) + ${u(56)})`,right:u(60)},
+  "dialog-wide":{position:"fixed",top:u(8),right:`calc(min(${u(340)}, 40vw) + ${u(60)} + env(safe-area-inset-right))`},
+};
+
 /* The Sound switch (D-21): one button with role switch, named by the copy module's Sound label, aria-checked true while
    sound is on. state is the sound store's snapshot; for 'none' (no Web Audio) or anything else it renders nothing, so
-   a browser without sound shows no control. An icon and an accessible name, no text, so it adds no text run. */
-export default function SoundButton({id,state,onToggle,style}){
+   a browser without sound shows no control. An icon and an accessible name, no text, so it adds no text run.
+   placement is 'board' (the default: its caller places it with style), 'dialog-phone' or 'dialog-wide' (a dialog's
+   own copy, fixed at the spot above). A dialog copy never carries an id, so the board's button keeps its id alone. */
+export default function SoundButton({id,state,onToggle,style,placement="board"}){
   if(state!=="on"&&state!=="off")return null;
   const on=state==="on";
+  const fixed=PLACEMENT[placement];
   return(
-    <button id={id} type="button" role="switch" aria-checked={on?"true":"false"} aria-label={SETTINGS.sound} onClick={onToggle} style={{...ICON_BUTTON,...style}}>
+    <button id={fixed?undefined:id} type="button" role="switch" aria-checked={on?"true":"false"} aria-label={SETTINGS.sound} onClick={onToggle} style={{...ICON_BUTTON,...fixed,...style}}>
       <SpeakerIcon on={on}/>
     </button>
   );
