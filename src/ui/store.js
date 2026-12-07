@@ -41,7 +41,8 @@ export const motionStore =
 /* The app's one motion timeline (plan 06-21; plan 06-22 wires it into the screen). It reads the reducer's events and
    never changes the game. Flights are timed by the straight distance between two space centers in board units, and
    a quiz bonus steps over the plain spaces only, as bonusWalk counts them. Where motion is reduced every plan
-   resolves at once with no timer. */
+   resolves at once with no timer. Its sound cues (plan 06-26) go to the sound store, which plays nothing before the
+   first tap, while muted or while the tab is hidden. */
 const boardDistance = (a, b) => {
   const p = BOARD_POINTS[a];
   const q = BOARD_POINTS[b];
@@ -53,4 +54,5 @@ export const presenter = createPresenter({
   clear: (h) => clearTimeout(h),
   timing: { ...MOTION, distance: boardDistance, isPlain, lastSpace: FINAL_IDX },
   isReduced: () => motionStore.getSnapshot() === 'reduce',
+  onCue: (id) => soundStore.play(id),
 });

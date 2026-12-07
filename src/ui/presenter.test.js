@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { beatsFor, createPresenter } from './presenter.js';
+import { beatsFor, createPresenter, uiCues, STEP_CUES, STEP_CUE_GAP } from './presenter.js';
 import { finishAnimations } from './motion.js';
 import { MOTION } from './tokens.js';
 import { reducer, initialState } from '../game/engine.js';
@@ -806,6 +806,277 @@ describe('createPresenter: celebrations', () => {
         expect(Number.isInteger(e.at) && e.at >= 0 && e.at <= FINAL_IDX, JSON.stringify(e)).toBe(true);
       }
     }
+  });
+});
+
+// Sound cues on the timeline (plan 06-26, D-20, UI-SPEC "Sound" S2 to S7 and S10). onCue records each cue id with the
+// fake clock's time since the presenter was made.
+describe('createPresenter: sound cues', () => {
+  let sched;
+  let t0;
+  beforeEach(() => {
+    vi.useFakeTimers();
+    sched = fakeScheduler();
+    t0 = Date.now();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+  const make = (reduced = false) => {
+    const heard = [];
+    const p = createPresenter({ schedule: sched.schedule, clear: sched.clear, timing: TIMING, isReduced: () => reduced, onCue: (id) => heard.push([id, Date.now() - t0]) });
+    return { p, heard };
+  };
+  const ids = (heard) => heard.map(([id]) => id);
+  const timesOf = (heard, id) => heard.filter(([x]) => x === id).map(([, t]) => t);
+  // Pilgrim 0 stands on space at with every motion finished and nothing heard yet.
+  const standing = (p, heard, at) => {
+    const events = [...START, ...moveTo(0, at)];
+    p.present(START, pl(0, 0));
+    p.present(events, pl(at, 0));
+    p.skipAll();
+    heard.length = 0;
+    return events;
+  };
+  const trappedAt35 = (p, heard) => {
+    const events = [...START, { type: 'move', player: 0, card: red, to: 35 }, { type: 'trap', player: 0, at: 35, color: 'orange' }];
+    p.present(START, pl(0, 0));
+    p.present(events, pl(35, 0));
+    p.skipAll();
+    heard.length = 0;
+    return events;
+  };
+  const W14 = bonusWalk(14);
+
+  it('move: a 4-space move ticks step four times, one as each step begins', () => {
+    const { p, heard } = make();
+    p.present(START, pl(0, 0));
+    expect(heard).toEqual([]);
+    p.present([...START, ...moveTo(0, 4)], pl(4, 0));
+    vi.advanceTimersByTime(174);
+    expect(heard).toEqual([]);
+    vi.advanceTimersByTime(5000);
+    expect(heard).toEqual([['step', 175], ['step', 285], ['step', 395], ['step', 505]]);
+    expect(sched.live.size).toBe(0);
+  });
+
+  it('long move: a 12-space move ticks step 8 times, the first 8 steps, at least 70ms apart', () => {
+    const { p, heard } = make();
+    const before = standing(p, heard, 20);
+    p.present([...before, { type: 'move', player: 0, card: red, to: 32 }, { type: 'land', player: 0, at: 32 }], pl(32, 0));
+    vi.advanceTimersByTime(5000);
+    const ticks = timesOf(heard, 'step');
+    expect(ticks.length).toBe(STEP_CUES);
+    expect(ids(heard)).toEqual(ticks.map(() => 'step'));
+    // 900ms over 12 steps is 75ms a step, from the flip midpoint.
+    expect(ticks).toEqual([0, 1, 2, 3, 4, 5, 6, 7].map((k) => 175 + Math.round(k * 75)));
+    ticks.slice(1).forEach((t, k) => expect(t - ticks[k]).toBeGreaterThanOrEqual(STEP_CUE_GAP));
+  });
+
+  it('long move: a walk whose steps come faster than 70ms leaves ticks out rather than crowding them', () => {
+    const { p, heard } = make();
+    p.present(START, pl(0, 0));
+    p.present([...START, ...moveTo(0, 30)], pl(30, 0));
+    vi.advanceTimersByTime(5000);
+    const ticks = timesOf(heard, 'step');
+    expect(ticks.length).toBeGreaterThan(0);
+    expect(ticks.length).toBeLessThanOrEqual(STEP_CUES);
+    ticks.slice(1).forEach((t, k) => expect(t - ticks[k]).toBeGreaterThanOrEqual(STEP_CUE_GAP));
+  });
+
+  it('jump: a character card calls flight once, at the start of the flight', () => {
+    const { p, heard } = make();
+    p.present(START, pl(0, 0));
+    p.present([...START, { type: 'jump', player: 1, card: loc(24), dir: 'forward', to: 24 }, { type: 'land', player: 1, at: 24 }], pl(0, 24));
+    vi.advanceTimersByTime(5000);
+    expect(heard).toEqual([['flight', 175]]);
+  });
+
+  it('jump to the space the pilgrim stands on: no flight, so no cue', () => {
+    const { p, heard } = make();
+    p.present(START, pl(24, 0));
+    p.present([...START, { type: 'jump', player: 0, card: loc(24), dir: 'nowhere', to: 24 }, { type: 'land', player: 0, at: 24 }], pl(24, 0));
+    vi.advanceTimersByTime(5000);
+    expect(heard).toEqual([]);
+  });
+
+  it('shortcut: the ride calls shortcut once, as it starts', () => {
+    const { p, heard } = make();
+    const before = standing(p, heard, 48);
+    p.present([...before, { type: 'shortcut', player: 0, at: 48, to: 60 }, { type: 'turn', player: 1, need: null }], pl(60, 0));
+    expect(heard).toEqual([['shortcut', 0]]);
+    vi.advanceTimersByTime(5000);
+    expect(heard).toEqual([['shortcut', 0]]);
+  });
+
+  it('freed: the escape card calls freed once as it is drawn, then the walk out ticks its steps', () => {
+    const { p, heard } = make();
+    const before = trappedAt35(p, heard);
+    p.present([...before, { type: 'freed', player: 0, color: 'orange' }, { type: 'land', player: 0, at: 40 }], pl(40, 0));
+    expect(heard).toEqual([['freed', 0]]);
+    vi.advanceTimersByTime(5000);
+    expect(timesOf(heard, 'freed')).toEqual([0]);
+    expect(timesOf(heard, 'step')).toEqual([0, 1, 2, 3, 4].map((k) => 175 + Math.round(k * (stepMs(5) / 5))));
+  });
+
+  it('trap: landing in a trap calls trap once, when the token arrives', () => {
+    const { p, heard } = make();
+    p.present(START, pl(0, 0));
+    p.present([...START, { type: 'move', player: 0, card: red, to: 9 }, { type: 'trap', player: 0, at: 9, color: 'orange' }], pl(9, 0));
+    const arrive = 175 + stepMs(9);
+    vi.advanceTimersByTime(arrive - 1);
+    expect(timesOf(heard, 'trap')).toEqual([]);
+    vi.advanceTimersByTime(1);
+    expect(timesOf(heard, 'trap')).toEqual([arrive]);
+    vi.advanceTimersByTime(5000);
+    expect(timesOf(heard, 'trap')).toEqual([arrive]);
+    expect(new Set(ids(heard))).toEqual(new Set(['step', 'trap']));
+  });
+
+  it('bonus: a quiz bonus ticks step once per bonus step', () => {
+    const { p, heard } = make();
+    const before = standing(p, heard, 14);
+    p.present([...before, { type: 'bonus', player: 0, from: 14, to: W14.to, steps: W14.steps }, { type: 'turn', player: 1, need: null }], pl(W14.to, 0));
+    vi.advanceTimersByTime(5000);
+    expect(ids(heard)).toEqual(Array.from({ length: W14.steps }, () => 'step'));
+    const each = stepMs(W14.steps) / W14.steps;
+    expect(timesOf(heard, 'step')).toEqual(Array.from({ length: W14.steps }, (_, k) => Math.round(k * each)));
+  });
+
+  it('win: reaching Glorification calls glory once, when the token arrives', () => {
+    const { p, heard } = make();
+    p.present(START, pl(0, 130));
+    p.present([...START, { type: 'move', player: 1, card: red, to: 133 }, { type: 'win', player: 1 }], pl(0, 133));
+    vi.advanceTimersByTime(5000);
+    expect(timesOf(heard, 'glory')).toEqual([175 + stepMs(3)]);
+    expect(ids(heard)).toEqual(['step', 'step', 'step', 'glory']);
+  });
+
+  it('silent events: still trapped, a rest stop, a plain landing, a wayside, a deal, a reshuffle and a turn add no cue of their own', () => {
+    const { p, heard } = make();
+    p.present(START, pl(0, 0));
+    p.present([...START, { type: 'stillTrapped', player: 0, card: red, need: 'blue' }, { type: 'turn', player: 1, need: null }], pl(0, 0));
+    vi.advanceTimersByTime(5000);
+    expect(heard).toEqual([]);
+    for (const tail of [
+      [{ type: 'land', player: 0, at: 5 }],
+      [{ type: 'land', player: 0, at: 5 }, { type: 'rest', player: 0, at: 5 }],
+      [{ type: 'land', player: 0, at: 5 }, { type: 'wayside', player: 0, at: 5 }],
+      [{ type: 'land', player: 0, at: 5 }, { type: 'reshuffle' }, { type: 'turn', player: 1, need: null }],
+    ]) {
+      const q = make();
+      q.p.present(START, pl(0, 0));
+      q.p.present([...START, { type: 'move', player: 0, card: red, to: 5 }, ...tail], pl(5, 0));
+      vi.advanceTimersByTime(5000);
+      expect(ids(q.heard), tail.map((e) => e.type).join()).toEqual(['step', 'step', 'step', 'step', 'step']);
+    }
+  });
+
+  it('reduce mode: each cue is called exactly once at present(), one step for a whole move, and no cue timer is made', () => {
+    const run = (setup, added, players) => {
+      const { p, heard } = make(true);
+      const before = setup(p, heard);
+      const at = Date.now() - t0;
+      p.present([...before, ...added], players);
+      const now = [...heard];
+      vi.advanceTimersByTime(5000);
+      expect(heard).toEqual(now);
+      expect(heard.every(([, t]) => t === at)).toBe(true);
+      return ids(heard);
+    };
+    const fresh = (p, heard) => {
+      p.present(START, pl(0, 0));
+      heard.length = 0;
+      return START;
+    };
+    expect(run(fresh, moveTo(0, 4), pl(4, 0))).toEqual(['step']);
+    expect(run(fresh, moveTo(0, 30), pl(30, 0))).toEqual(['step']);
+    expect(run(fresh, [{ type: 'jump', player: 1, card: loc(24), dir: 'forward', to: 24 }, { type: 'land', player: 1, at: 24 }], pl(0, 24))).toEqual(['flight']);
+    expect(run((p, h) => standing(p, h, 48), [...SHORTCUT_BONUS, { type: 'turn', player: 1, need: null }], pl(W60.to, 0))).toEqual(['shortcut', 'step']);
+    expect(run(trappedAt35, [{ type: 'freed', player: 0, color: 'orange' }, { type: 'land', player: 0, at: 40 }], pl(40, 0))).toEqual(['freed', 'step']);
+    expect(run(fresh, [{ type: 'move', player: 0, card: red, to: 9 }, { type: 'trap', player: 0, at: 9, color: 'orange' }], pl(9, 0))).toEqual(['step', 'trap']);
+    expect(run((p, h) => standing(p, h, 14), [{ type: 'bonus', player: 0, from: 14, to: W14.to, steps: W14.steps }], pl(W14.to, 0))).toEqual(['step']);
+    expect(run(fresh, [{ type: 'stillTrapped', player: 0, card: red, need: 'blue' }], pl(0, 0))).toEqual([]);
+    // A reduced win: its still rays stay until settled, so no timer at all is made, for the cues or anything else.
+    const heard = [];
+    const schedule = vi.fn();
+    const q = createPresenter({ schedule, clear: vi.fn(), timing: TIMING, isReduced: () => true, onCue: (id) => heard.push([id, 0]) });
+    q.present(START, pl(0, 130));
+    q.present([...START, { type: 'move', player: 1, card: red, to: 133 }, { type: 'win', player: 1 }], pl(0, 133));
+    expect(ids(heard)).toEqual(['step', 'glory']);
+    expect(schedule).not.toHaveBeenCalled();
+  });
+
+  it('skipAll() in the middle of a move: the ticks already heard are not replayed and the rest are never heard', () => {
+    const { p, heard } = make();
+    p.present(START, pl(0, 0));
+    p.present([...START, ...moveTo(0, 4)], pl(4, 0));
+    vi.advanceTimersByTime(290);
+    expect(heard).toEqual([['step', 175], ['step', 285]]);
+    p.skipAll();
+    vi.advanceTimersByTime(5000);
+    expect(heard).toEqual([['step', 175], ['step', 285]]);
+    expect(sched.live.size).toBe(0);
+  });
+
+  it('a new present() while a walk is ticking drops the old ticks and plays the new group', () => {
+    const { p, heard } = make();
+    p.present(START, pl(0, 0));
+    const events = [...START, ...moveTo(0, 4)];
+    p.present(events, pl(4, 0));
+    vi.advanceTimersByTime(180);
+    p.present([...events, { type: 'turn', player: 1, need: null }, { type: 'jump', player: 1, card: loc(24), dir: 'forward', to: 24 }, { type: 'land', player: 1, at: 24 }], pl(4, 24));
+    vi.advanceTimersByTime(5000);
+    expect(ids(heard)).toEqual(['step', 'flight']);
+  });
+
+  it('a cue that throws does not stop the motion', () => {
+    const p = createPresenter({ schedule: sched.schedule, clear: sched.clear, timing: TIMING, isReduced: () => false, onCue: () => { throw new Error('no sound'); } });
+    p.present(START, pl(0, 0));
+    const events = [...START, ...moveTo(0, 4)];
+    expect(() => p.present(events, pl(4, 0))).not.toThrow();
+    vi.advanceTimersByTime(5000);
+    expect(p.getSnapshot().done).toBe(events.length);
+  });
+
+  it('beats carry the cue ids: step on walks, flight, shortcut, freed on the escape flip, trap and glory on arrival', () => {
+    const cueOf = (events, positions) => beatsFor(events, positions, TIMING).map((b) => [b.kind, b.cue ?? null]);
+    expect(cueOf(moveTo(0, 4), [0, 0])).toEqual([['flip', null], ['steps', 'step'], ['none', null]]);
+    expect(cueOf([{ type: 'freed', player: 0, color: 'orange' }, { type: 'trap', player: 0, at: 65, color: 'blue' }], [60, 0])).toEqual([['flip', 'freed'], ['steps', 'step'], ['none', 'trap']]);
+    expect(cueOf([{ type: 'move', player: 0, card: red, to: 133 }, { type: 'win', player: 0 }], [130, 0])).toEqual([['flip', null], ['steps', 'step'], ['none', 'glory']]);
+    expect(cueOf(SHORTCUT_BONUS, [48, 0])).toEqual([['ride', 'shortcut'], ['steps', 'step']]);
+  });
+});
+
+describe('uiCues: the cues the screen owns (S4 question, S8 right answer, S9 handoff)', () => {
+  const none = { qn: null, result: null, handoffKey: null, trapCue: false };
+  it('a card opening gives question', () => {
+    expect(uiCues(none, { ...none, qn: 3 })).toEqual(['question']);
+    expect(uiCues({ ...none, qn: 3 }, { ...none, qn: 4 })).toEqual(['question']);
+  });
+  it('a card opening on a trap space, whose landing already sounded the trap cue, gives nothing', () => {
+    expect(uiCues(none, { ...none, qn: 3, trapCue: true })).toEqual([]);
+  });
+  it('a result changing to correct gives right', () => {
+    expect(uiCues({ ...none, qn: 3 }, { ...none, qn: 3, result: 'correct' })).toEqual(['right']);
+  });
+  it('a result changing to wrong or pass gives nothing', () => {
+    expect(uiCues({ ...none, qn: 3 }, { ...none, qn: 3, result: 'wrong' })).toEqual([]);
+    expect(uiCues({ ...none, qn: 3 }, { ...none, qn: 3, result: 'pass' })).toEqual([]);
+  });
+  it('a new handoff key gives pass', () => {
+    expect(uiCues(none, { ...none, handoffKey: 1 })).toEqual(['pass']);
+    expect(uiCues({ ...none, handoffKey: 1 }, { ...none, handoffKey: 2 })).toEqual(['pass']);
+  });
+  it('closing a card, a handoff going away and the same values twice give nothing', () => {
+    expect(uiCues({ ...none, qn: 3, result: 'correct' }, none)).toEqual([]);
+    expect(uiCues({ ...none, handoffKey: 2 }, none)).toEqual([]);
+    const v = { qn: 5, result: 'correct', handoffKey: 4, trapCue: false };
+    expect(uiCues(v, { ...v })).toEqual([]);
+    expect(uiCues(none, none)).toEqual([]);
+  });
+  it('a missing prev counts as nothing shown', () => {
+    expect(uiCues(undefined, { ...none, handoffKey: 1 })).toEqual(['pass']);
   });
 });
 

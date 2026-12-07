@@ -17,8 +17,14 @@
 //   blocked:      with setItem throwing, every control still flips and no page error is logged
 //   unsupported:  with no AudioContext, no element named Sound on setup or in play, and data-sound none
 //   hidden tab:   with the page's visibility forced to hidden, a Draw starts no oscillator
+// Plan 06-26 adds (D-20): the spy also records each oscillator's first scheduled frequency, its frequency.value when
+// started and the page clock (performance.now) at its start.
+//   cues:   with motion on, on a phone: a plain color move of n spaces starts min(n, 8) step ticks (triangle, 392 Hz)
+//           after the draw sweep, at least 70ms apart; in the firstQuestion scenario the question chime (sine 440 Hz
+//           and 659 Hz) starts within 300ms of the card opening. Start on a phone plays the handoff's one soft note.
 import { startGame, draw, passTurn, continueCard, unitPx } from '../lib/harness.mjs';
-import { findScenario } from '../seeds.mjs';
+import { findScenario, mirror } from '../seeds.mjs';
+import { findColorMove, playSteps } from './motion.mjs';
 import { SETTINGS, QUESTION_UI, QUIZ_UI } from '../../src/content/copy.js';
 import { SOUND_KEY } from '../../src/ui/settingsStore.js';
 
@@ -40,9 +46,18 @@ function spyAudio() {
   const create = owner.createOscillator;
   owner.createOscillator = function createOscillator(...a) {
     const osc = create.apply(this, a);
+    // The first value the engine schedules is the note's pitch (or a sweep's first pitch); frequency.value can still
+    // read the default 440 before the first render quantum applies it.
+    let first = null;
+    const freq = osc.frequency;
+    const setAt = freq.setValueAtTime;
+    freq.setValueAtTime = function setValueAtTimeSpy(v, t) {
+      if (first === null) first = v;
+      return setAt.call(this, v, t);
+    };
     const start = osc.start;
     osc.start = function startSpy(when, ...rest) {
-      window.__audio.oscillators.push({ type: this.type, when: when === undefined ? 0 : when });
+      window.__audio.oscillators.push({ type: this.type, when: when === undefined ? 0 : when, freq: first, value: this.frequency.value, at: performance.now() });
       return start.call(this, when, ...rest);
     };
     return osc;
@@ -54,6 +69,9 @@ const readAudio = (page) =>
     contexts: window.__audio.contexts.map((c) => c.state),
     oscillators: window.__audio.oscillators.map((o) => o.type),
   }));
+// Every oscillator started so far: { type, when, freq, value, at }.
+const readOscillators = (page) => page.evaluate(() => window.__audio.oscillators.map((o) => ({ ...o })));
+const near = (f, hz) => typeof f === 'number' && Math.abs(f - hz) < 1;
 
 // Waits until every context reports running (or 3 seconds pass), then reads the counters.
 async function running(page) {
@@ -99,7 +117,9 @@ async function gestureAndButton(ctx, game) {
     await quiet(page);
     a = await readAudio(page);
     ctx.check('gesture: Start makes one audio context', a.contexts.length === 1, say(a));
-    ctx.check('gesture: Start plays nothing', a.oscillators.length === 0, say(a));
+    // On a phone the handoff appears after Start, with its one soft note (S9); Start itself plays nothing.
+    const atStart = await readOscillators(page);
+    ctx.check('gesture: Start plays only the handoff note (one sine at 392 Hz)', atStart.length === 1 && atStart[0].type === 'sine' && near(atStart[0].freq, 392), JSON.stringify(atStart));
     await draw(page);
     a = await running(page);
     ctx.check('gesture: after Draw there is still exactly one context', a.contexts.length === 1, say(a));
@@ -450,6 +470,80 @@ async function hiddenTab(ctx, game) {
   }
 }
 
+// ─── The cues on the motion timeline (D-20, plan 06-26) ───
+
+// With motion on, a plain color move ticks one step per space (at most 8), at least 70ms apart, after the draw sweep.
+async function stepTicks(ctx) {
+  const label = 'cues';
+  const move = findColorMove();
+  ctx.check(`${label}: a deck whose first draw is a plain color move was found`, move !== null);
+  if (move === null) return;
+  const { page, context, errors } = await ctx.openPage(ctx, 'phone', { seed: move.code, motion: true, init: spyAudio });
+  try {
+    await startGame(page, { pilgrims: 2 });
+    await quiet(page);
+    const before = (await readOscillators(page)).length;
+    await draw(page);
+    await page.waitForTimeout(1800);
+    const heard = (await readOscillators(page)).slice(before);
+    const n = move.to - move.from;
+    const want = Math.min(n, 8);
+    ctx.check(`${label}: Draw starts its sweep first (triangle from 900 Hz)`, heard.length > 0 && heard[0].type === 'triangle' && near(heard[0].freq, 900), JSON.stringify(heard.slice(0, 2)));
+    const ticks = heard.filter((o, i) => i > 0 && o.type === 'triangle' && near(o.freq, 392));
+    ctx.check(`${label}: a ${n}-space color move starts ${want} step ticks (triangle, 392 Hz) after the sweep`, ticks.length === want, `${ticks.length} ticks of ${heard.length} oscillators`);
+    const gaps = ticks.slice(1).map((o, k) => Math.round((o.when - ticks[k].when) * 1000));
+    ctx.check(`${label}: the step ticks are at least 70ms apart`, gaps.every((g) => g >= 69), JSON.stringify(gaps));
+    ctx.check(`${label}: a plain move sounds nothing but the sweep and its ticks`, heard.length === 1 + ticks.length, JSON.stringify(heard.map((o) => [o.type, o.freq])));
+    ctx.check(`${label}: step ticks, no page error`, errors.length === 0, errors.join(' | '));
+    ctx.note({ step: 'step ticks', spaces: n, ticks: ticks.length, gapsMs: gaps });
+  } finally {
+    await context.close();
+  }
+}
+
+// With motion on, the question chime (A4 then E5) starts within 300ms of the card opening.
+async function questionChime(ctx) {
+  const label = 'cues';
+  const game = findScenario('firstQuestion');
+  ctx.check(`${label}: the firstQuestion scenario was found`, game !== null);
+  if (game === null) return;
+  const { page, context, errors } = await ctx.openPage(ctx, 'phone', { seed: game.code, motion: true, init: spyAudio });
+  try {
+    await startGame(page, { pilgrims: game.numP });
+    const mm = mirror({ code: game.code, numP: game.numP });
+    const last = game.steps.length - 1;
+    await playSteps(page, { ...game, steps: game.steps.slice(0, last) }, mm);
+    await quiet(page);
+    // The page's own clock when a question card dialog first carries open.
+    await page.evaluate(() => {
+      window.__opened = null;
+      const seen = () => {
+        if (window.__opened === null && document.querySelector('dialog[data-shell][open]')) window.__opened = performance.now();
+      };
+      new MutationObserver(seen).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['open'] });
+    });
+    const before = (await readOscillators(page)).length;
+    await draw(page);
+    mm.draw();
+    await page.waitForSelector('dialog[data-shell][open]', { timeout: 5000 });
+    await page.waitForTimeout(500);
+    const opened = await page.evaluate(() => window.__opened);
+    const heard = (await readOscillators(page)).slice(before);
+    const chime = heard.filter((o) => o.type === 'sine' && (near(o.freq, 440) || near(o.freq, 659)));
+    const a4 = chime.find((o) => near(o.freq, 440));
+    const e5 = chime.find((o) => near(o.freq, 659));
+    ctx.check(`${label}: the card is a question card, not a trap`, mm.state.ts === 'question' && mm.state.question.trapped === false);
+    ctx.check(`${label}: the question chime starts its A4 and its E5 (sine)`, a4 !== undefined && e5 !== undefined && chime.length === 2, JSON.stringify(heard.map((o) => [o.type, o.freq])));
+    const off = a4 && e5 && typeof opened === 'number' ? [a4.at - opened, e5.at - opened].map((d) => Math.round(d)) : null;
+    ctx.check(`${label}: the chime starts within 300ms of the card opening`, off !== null && off.every((d) => Math.abs(d) <= 300), JSON.stringify({ off, opened }));
+    ctx.check(`${label}: E5 is scheduled 90ms after A4`, a4 !== undefined && e5 !== undefined && Math.abs((e5.when - a4.when) * 1000 - 90) < 2, a4 && e5 ? String((e5.when - a4.when) * 1000) : 'missing');
+    ctx.check(`${label}: question chime, no page error`, errors.length === 0, errors.join(' | '));
+    ctx.note({ step: 'question chime', offsetsMs: off });
+  } finally {
+    await context.close();
+  }
+}
+
 export default async function soundGroup(ctx) {
   const notes = [];
   const c = { ...ctx, note: (n) => notes.push(n) };
@@ -463,5 +557,7 @@ export default async function soundGroup(ctx) {
   await blockedStorage(c);
   await unsupported(c);
   if (game !== null) await hiddenTab(c, game);
+  await stepTicks(c);
+  await questionChime(c);
   if (process.env.SOUND_NOTES) console.log(JSON.stringify({ notes }));
 }

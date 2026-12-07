@@ -34,8 +34,10 @@ const lastSpaceOf = (timing) => (typeof timing.lastSpace === 'number' ? timing.l
    events: the events to show, in order. positions: the displayed space of each pilgrim (by id) before them.
    timing: { flip, step: { perSpace, min, max }, flight: { perUnit, min, max }, ride, cardWait, turnEndHold,
    distance(fromIndex, toIndex) in board units, optional isPlain(index) and lastSpace }.
-   Returns [{ kind, event, player, path, ms, at, group }]: kind is flip, steps, flight, ride, hold or none; event is
-   the index in events; path the spaces the token visits; at the ms offset from the start of its group. Every event
+   Returns [{ kind, event, player, path, ms, at, group, cue? }]: kind is flip, steps, flight, ride, hold or none; event
+   is the index in events; path the spaces the token visits; at the ms offset from the start of its group; cue the
+   sound that starts with the beat (D-20): step on a walk (one tick per step, see cuePlan), flight on a character
+   card's flight, shortcut on a ride, freed on the flip of the escape card, trap and glory on the arrival. Every event
    has at least one beat. Groups are the events of one DRAW, of one CONTINUE and of one turn change (and the deal);
    they play one after another, and a DRAW group ends by timing.cardWait at the latest (rule 1). A CONTINUE group ends
    by timing.turnEndCap (rule 2): when its ride and bonus steps run longer back to back, the later beats start earlier
@@ -56,15 +58,16 @@ export function beatsFor(events, positions, timing) {
   const drawGroups = new Set();
   const continueGroups = new Set();
 
-  const beat = (kind, event, player, path, ms, at) => out.push({ kind, event, player, path, ms, at, group });
-  const token = (kind, event, player, path, ms) => {
-    beat(kind, event, player, path, ms, cursor);
+  // cue, when given, is the sound that starts with the beat (D-20); a beat that shows nothing has none.
+  const beat = (kind, event, player, path, ms, at, cue) => out.push({ kind, event, player, path, ms, at, group, ...(cue ? { cue } : {}) });
+  const token = (kind, event, player, path, ms, cue) => {
+    beat(kind, event, player, path, ms, cursor, path.length > 0 && (kind === 'steps' || ms > 0) ? cue : undefined);
     cursor += ms;
     if (path.length > 0) pos[player] = path[path.length - 1];
     if (path.length > 0 && ms > 0) moved = true;
   };
-  const flip = (event, player) => {
-    beat('flip', event, player, [], timing.flip, 0);
+  const flip = (event, player, cue) => {
+    beat('flip', event, player, [], timing.flip, 0, cue);
     cursor = Math.floor(timing.flip / 2);
   };
 
@@ -84,27 +87,27 @@ export function beatsFor(events, positions, timing) {
         break;
       case 'move':
         flip(i, p);
-        token('steps', i, p, range(pos[p] + 1, e.to), stepsMs(range(pos[p] + 1, e.to).length));
+        token('steps', i, p, range(pos[p] + 1, e.to), stepsMs(range(pos[p] + 1, e.to).length), 'step');
         break;
       case 'freed': {
-        flip(i, p);
+        flip(i, p, 'freed');
         // A freed pilgrim walks by color, but its move event is not written: the landing that follows says where.
         const end = events.slice(i + 1).find((x) => x.player === p && (x.type === 'land' || x.type === 'trap' || x.type === 'win'));
         const to = end === undefined ? pos[p] : end.type === 'win' ? last : end.at;
         const path = range(pos[p] + 1, to);
-        token('steps', i, p, path, stepsMs(path.length));
+        token('steps', i, p, path, stepsMs(path.length), 'step');
         break;
       }
       case 'jump':
         flip(i, p);
-        token('flight', i, p, [e.to], e.to === pos[p] ? 0 : flightMs(distance(pos[p], e.to)));
+        token('flight', i, p, [e.to], e.to === pos[p] ? 0 : flightMs(distance(pos[p], e.to)), 'flight');
         break;
       case 'shortcut':
-        token('ride', i, p, [e.to], timing.ride);
+        token('ride', i, p, [e.to], timing.ride, 'shortcut');
         break;
       case 'bonus': {
         const path = range(e.from + 1, e.to).filter(plain);
-        token('steps', i, p, path, stepsMs(path.length));
+        token('steps', i, p, path, stepsMs(path.length), 'step');
         break;
       }
       case 'turn':
@@ -112,8 +115,9 @@ export function beatsFor(events, positions, timing) {
         beat('hold', i, p, [], movedBefore ? timing.turnEndHold : 0, cursor);
         break;
       default:
-        // deal, land, trap, wayside, rest, win, reshuffle: nothing moves; placed where the motion before it ends.
-        beat('none', i, p, [], 0, cursor);
+        // deal, land, trap, wayside, rest, win, reshuffle: nothing moves; placed where the motion before it ends. A trap
+        // and the win sound as the token arrives.
+        beat('none', i, p, [], 0, cursor, e.type === 'trap' ? 'trap' : e.type === 'win' ? 'glory' : undefined);
     }
   });
 
@@ -143,6 +147,57 @@ export function beatsFor(events, positions, timing) {
       }
     }
   }
+  return out;
+}
+
+/* The sound cues (D-20, UI-SPEC "Sound" S2 to S7 and S10). A walk ticks once per step, at most STEP_CUES times and
+   never closer than STEP_CUE_GAP ms together; the engine refuses a tick that comes sooner anyway, so a tick here that
+   would come too soon is left out rather than lost. The draw cue (S1) belongs to the Draw tap, and the question,
+   right answer and handoff cues (S4, S8, S9) to the screen (uiCues). */
+export const STEP_CUES = 8;
+export const STEP_CUE_GAP = 70;
+
+/* The cues of beats with motion: [{ t, id }] in ms from now, groupStart being each group's start from now. */
+function cuePlan(beats, groupStart) {
+  const plan = [];
+  for (const b of beats) {
+    if (!b.cue) continue;
+    const t = groupStart[b.group] + b.at;
+    if (b.cue !== 'step') {
+      plan.push({ t, id: b.cue });
+      continue;
+    }
+    const each = b.ms / b.path.length;
+    let ticks = 0;
+    let lastTick = -Infinity;
+    for (let k = 0; k < b.path.length && ticks < STEP_CUES; k++) {
+      const at = t + Math.round(k * each);
+      if (at - lastTick < STEP_CUE_GAP) continue;
+      plan.push({ t: at, id: 'step' });
+      ticks += 1;
+      lastTick = at;
+    }
+  }
+  return plan;
+}
+
+/* The cues of beats with reduced motion: each once, in order, and a single step tick for a whole walk (UI-SPEC
+   "Sound": reduced motion does not mute sound). */
+const stillCues = (beats) => beats.filter((b) => b.cue).map((b) => b.cue);
+
+/* The cues the screen itself owns (D-20, S4, S8, S9), from what it showed before (prev) and shows now (next), each
+   { qn, result, handoffKey, trapCue }: qn is the open question card's counter or null, result its quiz result or
+   null, handoffKey the turn key of the handoff on screen or null, and trapCue true when the card's own landing already
+   sounded the trap cue. Returns the cue ids to play: question when a card opens (unless the trap cue just sounded for
+   it), right when the quiz result becomes correct, pass when a handoff appears. A wrong answer, a pass, a closing card
+   and no change give nothing. */
+export function uiCues(prev, next) {
+  const a = prev || {};
+  const b = next || {};
+  const out = [];
+  if (typeof b.qn === 'number' && b.qn !== a.qn && b.trapCue !== true) out.push('question');
+  if (b.result === 'correct' && a.result !== 'correct') out.push('right');
+  if (typeof b.handoffKey === 'number' && b.handoffKey !== a.handoffKey) out.push('pass');
   return out;
 }
 
@@ -227,8 +282,10 @@ function stillEffectsFor(fresh, beats, last) {
    { done, shown, focus, tokenMs, lift, ride, flip, effects, endHold }.
    The celebrations run on timers of their own beside the motion timers: an effect may outlast the move it marks
    (the ring after a ride is still fading when the token is at rest), and it never holds play back. skipAll() and
-   reset() remove every effect at once. */
-export function createPresenter({ schedule, clear, timing, isReduced = () => true }) {
+   reset() remove every effect at once.
+   onCue(id) is called as each sounding beat starts (with reduced motion, once per cue at present()); a cue not yet
+   reached when skipAll() or reset() runs is never called. */
+export function createPresenter({ schedule, clear, timing, isReduced = () => true, onCue = () => {} }) {
   const INITIAL = rest(0);
   let snap = INITIAL;
   let planned = 0;
@@ -243,6 +300,14 @@ export function createPresenter({ schedule, clear, timing, isReduced = () => tru
   const listeners = new Set();
 
   const emit = () => [...listeners].forEach((l) => l());
+  // A cue is a side effect on the same timeline; a failing sound never breaks the board.
+  const cue = (id) => {
+    try {
+      onCue(id);
+    } catch {
+      // the sound is lost, the motion goes on
+    }
+  };
   // The motion part of next with the live effects and the end hold in place.
   const withFx = (next) =>
     (next.effects === fx || (next.effects.length === 0 && fx.length === 0)) && next.endHold === held ? next : { ...next, effects: fx, endHold: held };
@@ -368,6 +433,18 @@ export function createPresenter({ schedule, clear, timing, isReduced = () => tru
     for (const b of beats) if (firstOf[b.group] === undefined) firstOf[b.group] = fresh[b.event].type;
     const capOf = (g) => (typeof timing.turnEndCap === 'number' && CONTINUE_HEADS.includes(firstOf[g]) ? groupStart[g] + timing.turnEndCap : Infinity);
     showEffects(effectsFor(fresh, beats, groupStart, capOf, before, lastSpaceOf(timing)));
+    // Each cue starts with its beat; the timers are motion timers, so skipAll() drops the ones not yet heard.
+    for (const { t, id } of cuePlan(beats, groupStart)) {
+      if (t <= 0) {
+        cue(id);
+        continue;
+      }
+      const h = schedule(() => {
+        timers = timers.filter((x) => x !== h);
+        cue(id);
+      }, t);
+      timers.push(h);
+    }
 
     if (total === 0) {
       replace(rest(planned));
@@ -428,8 +505,10 @@ export function createPresenter({ schedule, clear, timing, isReduced = () => tru
       stop();
       if (reduced()) {
         const fresh = events.slice(offset);
-        showEffects(stillEffectsFor(fresh, beatsFor(fresh, before, timing), lastSpaceOf(timing)));
+        const beats = beatsFor(fresh, before, timing);
+        showEffects(stillEffectsFor(fresh, beats, lastSpaceOf(timing)));
         if (!isRestAt(snap, planned) || snap.effects !== fx) replace(rest(planned));
+        stillCues(beats).forEach(cue);
         return;
       }
       run(events.slice(offset), offset, before);

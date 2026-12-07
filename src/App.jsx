@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useCallback, useMemo, useReducer, useSyncExternalStore } from "react";
 import { updates, installs } from "./pwa/store.js";
 import { layoutStore, wake, soundStore, motionStore, presenter } from "./ui/store.js";
+import { uiCues } from "./ui/presenter.js";
 import { finishAnimations } from "./ui/motion.js";
 import { setupScreen } from "./layout/setupScreen.jsx";
 import { playScreen } from "./layout/playScreen.jsx";
@@ -111,6 +112,16 @@ export default function App(){
   /* Wide at full density has no handoff, so every turn there counts as dismissed: a handoff showing when the window
      becomes wide goes away with the deck ready, and a window that turns back mid-turn shows none until the next turn. */
   useEffect(()=>{if(layout==="wide-full")setDismissedKey(key);},[layout,key]);
+
+  /* The cues the screen owns (D-20, S4, S8, S9): the question chime when a card is on screen (not while the board
+     still holds the move that opens it), the right-answer notes when a quiz result turns correct, and one soft note
+     when a handoff appears. A card on a trap space skips its chime: the landing has just sounded the trap cue. The
+     effect runs only in a browser, so the recorded games and the hook harness never request a cue. */
+  const cueQ=game.question!==null&&!holding?game.question:null;
+  const cueQn=cueQ?cueQ.qn:null,cueResult=cueQ?cueQ.result:null,cueTrap=cueQ?cueQ.trapped===true:false;
+  const cueHandoff=handoff?key:null;
+  const cuesSeen=useRef(null);
+  useEffect(()=>{const nextCues={qn:cueQn,result:cueResult,handoffKey:cueHandoff,trapCue:cueTrap};for(const id of uiCues(cuesSeen.current,nextCues))soundStore.play(id);cuesSeen.current=nextCues;},[cueQn,cueResult,cueHandoff,cueTrap]);
 
   /* Each screen sits on one root, fixed to the window, that carries the layout attributes and the two scale units
      (rootProps); the page never scrolls. The setup root scrolls inside itself; on the play and end root only the
