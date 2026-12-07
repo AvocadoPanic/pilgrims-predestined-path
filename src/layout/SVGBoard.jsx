@@ -22,8 +22,9 @@ function getAngle(pts,i){
    text. Nothing here uses an SVG filter: a blur or drop shadow inside the camera layer is too slow on phones.
    The lantern is a square of darkness with a clear center, drawn between the background art and the road and
    moved by a CSS transform onto the active token, so it travels with the camera glide. It is 2900 units on a
-   side, so it covers the 920 by 1080 board from any space. Its glide is a fixed 700ms in the camera's easing
-   (plan 06-22 ties it to the token's move). */
+   side, so it covers the 920 by 1080 board from any space. While a move plays it takes the token's own time and
+   easing, step by step, so it travels with the token and reaches the destination when the camera does; at rest (a
+   new turn, a snap-back) it glides 700ms in the camera's easing. */
 const LANTERN_HALF=1450;
 const LANTERN_MS=700;
 /* A token's center: the pi-th pilgrim on a space sits up and to the right of the one before. */
@@ -33,8 +34,15 @@ const tokenAt=(p,pi)=>[p[0]-6+pi*12,p[1]-12-pi*4];
 /* Tokens are one layer drawn over every space and label. Each is a persistent group, keyed by its pilgrim, drawn
    around its own origin and placed by a CSS transform, so a change of space is a transition of that transform:
    a glide in place of a jump. Under prefers-reduced-motion the app.css rule cuts every transition to 0.01ms, so
-   the token jumps. TOKEN_MS is the glide when no timeline says otherwise; linear, as the steps of M3 are. */
+   the token jumps. TOKEN_MS is the glide when no timeline says otherwise; linear, as the steps of M3 are. A tokenMs
+   of 0 (the timeline at rest) means no transition at all, so the token is drawn at its place in the very frame of
+   the change: even reduced motion's 0.01ms transition starts only once Chrome has committed a frame, and on a
+   projector a token read two or three frames after a Draw was still at its old place.
+   The easing of a move (UI-SPEC "Motion"): steps are linear and the last step, the one onto the focus space, eases
+   out (M3); a flight takes the flight curve (M4); a ride eases in and out (M5). */
 const TOKEN_MS=240;
+const STEP_LAST_EASE="ease-out";
+const RIDE_EASE="ease-in-out";
 /* A token in flight on a character card is drawn at this scale (M4). */
 const LIFT_SCALE=1.25;
 
@@ -43,10 +51,11 @@ const LIFT_SCALE=1.25;
    BoardViewport sizes the box and moves it to follow the active pilgrim.
    players holds the true positions (the reducer's); the trace harness reads them from this prop. The optional
    shownPositions (one space index per pilgrim id) is where the timeline shows each token while a move plays;
-   tokenMs is the transition for the current token update, lift the pilgrim id in flight and ride the shortcut
-   space whose line is being ridden. With none of them the board draws the true positions.
+   tokenMs is the transition for the current token update, lift the pilgrim id in flight, ride the shortcut
+   space whose line is being ridden and focus the space the moving token is bound for. With none of them the board
+   draws the true positions.
    The test harness calls this function directly with faked hooks, so useMemo is the only hook it may use. */
-export default function SVGBoard({spaces,players,cur,pts,shownPositions=null,tokenMs=TOKEN_MS,lift=null,ride=null}){
+export default function SVGBoard({spaces,players,cur,pts,shownPositions=null,tokenMs=TOKEN_MS,lift=null,ride=null,focus=null}){
   /* background trees */
   const trees=useMemo(()=>{
     const t=[];
@@ -80,9 +89,16 @@ export default function SVGBoard({spaces,players,cur,pts,shownPositions=null,tok
     return {pl,xy:tokenAt(pts[at],players.filter(o=>placeOf(o)===at).indexOf(pl))};
   });
 
-  /* The lantern's center: the active pilgrim's token where it is drawn, or the start when no pilgrim is active. */
+  /* The easing of each token's next change: the flight curve while it flies, the ride curve on the space a ridden
+     shortcut leads to, ease-out on its last step (the focus space), else linear. */
+  const rideTo=ride!==null&&spaces[ride]&&spaces[ride].special?spaces[ride].special.to:null;
+  const easeOf=(pl,at)=>!shown?"linear":lift===pl.id?MOTION.flight.ease:rideTo!==null&&at===rideTo?RIDE_EASE:focus!==null&&at===focus?STEP_LAST_EASE:"linear";
+
+  /* The lantern's center: the active pilgrim's token where it is drawn, or the start when no pilgrim is active.
+     While a move plays it moves with that token, in the token's time and easing. */
   const active=placed.find(t=>t.pl.id===cur);
   const lamp=active?active.xy:pts[0];
+  const lampMove=shown&&active?`${tokenMs}ms ${easeOf(active.pl,placeOf(active.pl))}`:`${LANTERN_MS}ms ${MOTION.glide.ease}`;
 
   /* The spaces and their labels depend only on the board data and the ridden shortcut, so a token update does not
      rebuild them. */
@@ -233,7 +249,7 @@ export default function SVGBoard({spaces,players,cur,pts,shownPositions=null,tok
 
       {/* Lantern light, between the background art and the road */}
       <rect data-lantern="" aria-hidden="true" pointerEvents="none" x={-LANTERN_HALF} y={-LANTERN_HALF} width={LANTERN_HALF*2} height={LANTERN_HALF*2} fill="url(#lantern)"
-        style={{transform:`translate(${lamp[0]}px, ${lamp[1]}px)`,transition:`transform ${LANTERN_MS}ms ${MOTION.glide.ease}`}}/>
+        style={{transform:`translate(${lamp[0]}px, ${lamp[1]}px)`,transition:`transform ${lampMove}`}}/>
 
       {/* Road: shadow, body, center highlight */}
       <path d={pathD} fill="none" stroke="rgba(0,0,0,0.5)" strokeWidth="26" strokeLinecap="round" strokeLinejoin="round"/>
@@ -253,7 +269,7 @@ export default function SVGBoard({spaces,players,cur,pts,shownPositions=null,tok
         const tw=cur===pl.id?2.5:1.5;
         const scale=lift===pl.id?LIFT_SCALE:1;
         return <g key={pl.id} data-token={pl.id} data-active={cur===pl.id?"true":undefined}
-          style={{transform:`translate(${xy[0]}px, ${xy[1]}px) scale(${scale})`,transition:`transform ${tokenMs}ms linear`}}>
+          style={{transform:`translate(${xy[0]}px, ${xy[1]}px) scale(${scale})`,transition:tokenMs>0?`transform ${tokenMs}ms ${easeOf(pl,placeOf(pl))}`:"none"}}>
           <ellipse cx={0} cy={9} rx={8} ry={3} fill="rgba(0,0,0,0.45)"/>
           <circle cx={0} cy={0} r={8}
             fill={pl.color} stroke={cur===pl.id?"#fff":"rgba(0,0,0,0.4)"}

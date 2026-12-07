@@ -90,14 +90,29 @@ function boardButtons(ui,actions){
   );
 }
 
+/* The motion a screen shows (D-19): App's ui.motion, or for a caller that passes none (the render tests, the render
+   matrix) the board at rest, holding nothing back. */
+const AT_REST={holding:false,shown:null,focus:null,tokenMs:0,lift:null,ride:null,flip:null,effects:[],endHold:false,active:null};
+const motionOf=ui=>ui.motion||AT_REST;
+
 /* The board viewport: a zoomed view that follows the active pilgrim, full bleed. It sits in a positioned holder that
-   takes the place the viewport had in the screen (style) and carries the floating buttons over its top right corner. */
+   takes the place the viewport had in the screen (style) and carries the floating buttons over its top right corner.
+   While a move plays (ui.motion.holding) the tokens stand where the timeline shows them (players stays the true
+   positions), and the camera glides to the moving token's destination over the time the move has left: the step
+   time for each space still to walk, or the whole flight or ride (UI-SPEC "Board Camera": the camera glides to the
+   destination over the same time). At rest it follows the active pilgrim as before. */
 function board(game,ui,actions,style){
-  const active=game.players[game.cur];
+  const mo=motionOf(ui);
+  const cur=mo.holding&&typeof mo.active==="number"?mo.active:game.cur;
+  const shown=mo.holding&&Array.isArray(mo.shown)?mo.shown:null;
+  const at=shown&&typeof shown[cur]==="number"?shown[cur]:game.players[cur].position;
+  const moving=mo.holding&&typeof mo.focus==="number";
+  const target=moving?mo.focus:at;
+  const glide=moving&&mo.tokenMs>0?mo.tokenMs*(Math.abs(mo.focus-at)+1):null;
   return(
     <div style={{position:"relative",display:"flex",...style}}>
-      <BoardViewport target={BOARD_POINTS[active.position]} targetIndex={active.position} snapKey={ui.snapKey} label={PLAY.boardLabel} style={{flex:"1 1 auto",minWidth:0,minHeight:0}}>
-        <SVGBoard spaces={VIEW_SPACES} players={game.players} cur={game.cur} pts={BOARD_POINTS}/>
+      <BoardViewport target={BOARD_POINTS[target]} targetIndex={target} snapKey={ui.snapKey} glide={glide} label={PLAY.boardLabel} style={{flex:"1 1 auto",minWidth:0,minHeight:0}}>
+        <SVGBoard spaces={VIEW_SPACES} players={game.players} cur={cur} pts={BOARD_POINTS} shownPositions={shown} tokenMs={mo.tokenMs} lift={mo.lift} ride={mo.ride} focus={moving?mo.focus:null}/>
       </BoardViewport>
       {boardButtons(ui,actions)}
     </div>
@@ -120,9 +135,11 @@ function settingsSheet(ui,actions,variant){
   );
 }
 
-/* The question card, a bottom sheet on a phone and a centered overlay on a wide screen. */
-function question(game,actions,phone){
-  return game.question&&<QuestionCard key={"q"+game.question.qn} question={game.question} onContinue={actions.onContinue} onNext={actions.onNext} onAnswer={actions.onAnswer} layout={phone?"sheet":"overlay"}/>;
+/* The question card, a bottom sheet on a phone and a centered overlay on a wide screen. After a draw it waits for
+   the token to arrive (UI-SPEC "Motion" rule 1, at most 1250ms after the tap); until then the bar or panel shows the
+   drawn card. Nothing else waits: the deck, the turn button and the chips show the new state at once. */
+function question(game,ui,actions,phone){
+  return game.question&&!motionOf(ui).holding&&<QuestionCard key={"q"+game.question.qn} question={game.question} onContinue={actions.onContinue} onNext={actions.onNext} onAnswer={actions.onAnswer} layout={phone?"sheet":"overlay"}/>;
 }
 
 /* The handoff (D-11 to D-13): on a phone and in compact density, at the start of every turn. ui.handoff is null or
@@ -239,7 +256,7 @@ function phoneScreen({game,ui,actions}){
         {game.phase==="play"&&actionRow(game,actions)}
         {ended&&game.winner&&endBlock(game,actions)}
       </div>
-      {question(game,actions,true)}
+      {question(game,ui,actions,true)}
       {journalSheet(game,ui,actions,"bottom")}
       {settingsSheet(ui,actions,"bottom")}
       {handoff(game,ui,actions)}
@@ -275,7 +292,7 @@ function compactScreen({game,ui,actions}){
         {game.phase==="end"&&game.winner&&endBlock(game,actions)}
         {journalRow(game,actions)}
       </aside>
-      {question(game,actions,false)}
+      {question(game,ui,actions,false)}
       {journalSheet(game,ui,actions,"center")}
       {settingsSheet(ui,actions,"center")}
       {handoff(game,ui,actions)}
@@ -287,8 +304,9 @@ function compactScreen({game,ui,actions}){
 /* A plain function that App calls and returns, like setupScreen: the hook harness and the recorded games read
    every element it builds straight from App's element tree, so the turn message, the standings rows, the journal
    and the turn button must be built here and never inside a child component's own render.
-   game is viewModel(g). ui is { layout, large, sound, snapKey, sheet, handoff }; sheet is null, "journal" or
-   "settings"; sound is the sound store's snapshot, "on", "off" or "none".
+   game is viewModel(g). ui is { layout, large, sound, snapKey, sheet, handoff, motion }; sheet is null, "journal" or
+   "settings"; sound is the sound store's snapshot, "on", "off" or "none"; motion (optional) is
+   { holding, shown, focus, tokenMs, lift, ride, flip, effects, endHold, active } from App's presenter.
    actions is { onDraw, onNext, onContinue, onAnswer, onPlayAgain, onOpenSheet, onCloseSheet, onDismissHandoff,
    onToggleLarge, onToggleSound }; onDraw is a function only while a draw is due. refs is { journal }.
    The harness has no matchMedia, so it always sees the wide layout at full density; the phone and compact trees
@@ -340,7 +358,7 @@ export function playScreen({game,ui,actions,refs}){
         </div>
       </aside>
 
-      {question(game,actions,false)}
+      {question(game,ui,actions,false)}
       {settingsSheet(ui,actions,"center")}
     </div>
   );

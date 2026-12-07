@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useCallback, useMemo, useReducer, useSyncExternalStore } from "react";
 import { updates, installs } from "./pwa/store.js";
-import { layoutStore, wake, soundStore } from "./ui/store.js";
+import { layoutStore, wake, soundStore, motionStore, presenter } from "./ui/store.js";
 import { setupScreen } from "./layout/setupScreen.jsx";
 import { playScreen } from "./layout/playScreen.jsx";
 import { viewModel } from "./layout/viewModel.js";
@@ -29,7 +29,26 @@ export default function App(){
   const layout=useSyncExternalStore(layoutStore.subscribe,layoutStore.getSnapshot,layoutStore.getServerSnapshot);
   /* Sound (D-20, D-21): "on", "off", or "none" when the browser has no Web Audio (and always in Node). */
   const sound=useSyncExternalStore(soundStore.subscribe,soundStore.getSnapshot,soundStore.getServerSnapshot);
-  const ui={layout,large,sound};
+  /* Motion (D-19, UI-SPEC "Motion"): the presenter shows the reducer's events on the board over time, and only the
+     view waits for it. holding is computed here, during render, from the two store snapshots (never from state set in
+     an effect), so wherever motion is reduced, and in Node and the hook harness, where the motion store answers
+     "reduce", nothing is ever held and every surface shows its final state at once (rules 5 and 6). */
+  const motion=useSyncExternalStore(motionStore.subscribe,motionStore.getSnapshot,motionStore.getServerSnapshot);
+  const pres=useSyncExternalStore(presenter.subscribe,presenter.getSnapshot,presenter.getServerSnapshot);
+  const holding=motion==="full"&&pres.done<g.events.length;
+  /* The spaces the presenter last saw. In the one render between a new reducer state and the effect that presents
+     it, the board keeps the tokens there, so no token shows at its destination before it sets out. */
+  const seen=useRef(null);
+  useEffect(()=>{presenter.present(g.events,g.players);seen.current=g.players.map(p=>p.position);},[g.events.length]);
+  const shown=!holding?null:pres.shown!==null?pres.shown:seen.current!==null&&seen.current.length===g.players.length?seen.current:null;
+  /* While the board catches up, it follows the pilgrim whose turn it was in the events shown so far: a Continue
+     passes the turn in the same tap as its move, and the mover keeps the light and the camera until it lands. */
+  let mover=null;
+  if(holding){
+    for(let i=Math.min(pres.done,g.events.length)-1;i>=0&&mover===null;i--)if(g.events[i].type==="turn")mover=g.events[i].player;
+    if(mover===null)mover=0;
+  }
+  const ui={layout,large,sound,motion:{holding,shown,focus:holding?pres.focus:null,tokenMs:pres.tokenMs,lift:pres.lift,ride:pres.ride,flip:pres.flip,effects:pres.effects,endHold:pres.endHold,active:mover}};
   /* The open sheet on the play and end screens: null or "journal". The Journal sheet belongs to the phone and the
      short wide layouts, so a window that becomes wide at full density closes it. */
   const[sheet,setSheet]=useState(null);
@@ -42,7 +61,7 @@ export default function App(){
   const[startFlow]=useState(()=>createStartWithUpdate({updates,save:saveStartHandoff,clear:clearStartHandoff,onApplyingChange:setApplying}));
   useEffect(()=>()=>startFlow.cancel(),[startFlow]);
 
-  const begin=(n,code=replaySeed,q=quiz)=>{const s=decodeSeed(code);setDismissedKey(0);dispatch({type:"START",numP:n,seed:s===null?freshSeed():s,quiz:q===true,pool:{size:POOL.length,core:Math.min(POOL_CORE,POOL.length)}});};
+  const begin=(n,code=replaySeed,q=quiz)=>{const s=decodeSeed(code);setDismissedKey(0);presenter.reset();seen.current=null;dispatch({type:"START",numP:n,seed:s===null?freshSeed():s,quiz:q===true,pool:{size:POOL.length,core:Math.min(POOL_CORE,POOL.length)}});};
   const playAgain=()=>{
     setReplaySeed(null);
     try{
@@ -70,7 +89,8 @@ export default function App(){
      the last dismissed handoff is kept here, so the reducer and the deck stream never hear of it. Dismissing it also
      brings the camera back to the pilgrim whose turn it is. */
   const key=game.turnKey;
-  const handoff=handoffFor({layout,phase,key,dismissedKey,player:game.players[cur],recap:game.recap});
+  /* The handoff waits while the board is still showing the move that ended the turn (rule 2). */
+  const handoff=holding?null:handoffFor({layout,phase,key,dismissedKey,player:game.players[cur],recap:game.recap});
   const dismissHandoff=()=>{wake.ensure();soundStore.unlock();setDismissedKey(key);setSnap(v=>v+1);};
   /* Wide at full density has no handoff, so every turn there counts as dismissed: a handoff showing when the window
      becomes wide goes away with the deck ready, and a window that turns back mid-turn shows none until the next turn. */
