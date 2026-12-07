@@ -173,4 +173,22 @@ Positions show as #{n} on screen. Unchanged from earlier phases: Draw Card with 
 
 ## Reply
 
-Status: awaiting sign-off
+Received 2026-12-07, verbatim:
+
+> approve
+
+The question was put as: reply "approve" to keep everything as listed, or "edit:" plus your changes. So every default stands:
+
+| Question | Answer |
+|---|---|
+| Q1 to Q18 | Keep as built, including Q16 (the wide journal with Large text shows no lines until the side panel is scrolled) |
+| Q19 | WINDOWS entry 12 accepted as it is: waived in .planning/WINDOWS.md as a known limit, no change |
+| Q20 | The 40 screenshots stay in the repository |
+
+The existing journal line with a long dash (src/content/copy.js line 75, seen in pictures 39 and 40) stays unchanged.
+
+### Applied edits
+
+None. No source file was changed for this sign-off.
+
+Status: approved
