@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 06
 current_phase_name: Phone and Projector Play
 status: executing
-stopped_at: Completed 06-22-PLAN.md
-last_updated: "2026-12-07T00:06:48.104Z"
+stopped_at: Completed 06-23-PLAN.md
+last_updated: "2026-12-07T00:48:20.440Z"
 last_activity: 2026-12-07
-last_activity_desc: "Plan 06-22 completed: presenter wired into App and the play screen (tokens step, fly and ride; camera and lantern follow; question card waits for the token, about 1.1s at most measured; nothing held under reduced motion); WINDOWS 7 fixed; npm test 1602 passed, all 15 e2e groups pass (motion 64 checks)"
-state_head: dfa82a622e0942eecff933ad652606e438cc3303
+last_activity_desc: "Plan 06-23 completed: the deck flips to the drawn card (M2, app.css data-flip); a Continue move plays (capped at 1400ms), holds 400ms, then the handoff or camera turn; every tap first finishes running motion (settleMotion); a deck tap during the hold on a phone shows the handoff and never draws; npm test 1619 passed; motion 99 and handoff 121 checks pass"
+state_head: 73475ae47c586ece6e64dd1aecab597272482b28
 progress:
   total_phases: 7
   completed_phases: 5
   total_plans: 93
-  completed_plans: 86
+  completed_plans: 87
   percent: 71
 ---
 
@@ -28,9 +28,9 @@ See: .planning/PROJECT.md (updated 2026-12-05)
 ## Current Position
 
 Phase: 06 (Phone and Projector Play) — EXECUTING
-Plan: 23 of 29
+Plan: 24 of 29
 Status: Ready to execute
-Last activity: 2026-12-06 — Plan 06-22 completed: presenter wired into App and the play screen (tokens step, fly and ride; camera and lantern follow; question card waits for the token, about 1.1s at most measured; nothing held under reduced motion); WINDOWS 7 fixed; npm test 1602 passed, all 15 e2e groups pass (motion 64 checks)
+Last activity: 2026-12-07: Plan 06-23 completed: the deck flips to the drawn card (M2, app.css data-flip); a Continue move plays (capped at 1400ms), holds 400ms, then the handoff or camera turn; every tap first finishes running motion (settleMotion); a deck tap during the hold on a phone shows the handoff and never draws; npm test 1619 passed; motion 99 and handoff 121 checks pass
 
 Progress: [████████████████████] 64/64 plans ([███████░░░] 71%)
 
@@ -149,6 +149,7 @@ Progress: [████████████████████] 64/64 p
 | Phase 06 P20 | 23min | 1 tasks | 6 files |
 | Phase 06 P21 | 35min | 2 tasks | 10 files |
 | Phase 06 P22 | 75min | 1 tasks | 4 files |
+| Phase 06 P23 | 35 min | 2 tasks | 9 files |
 
 ## Accumulated Context
 
@@ -319,6 +320,8 @@ Recent decisions affecting current work:
 - [Phase 06]: 06-22: present() runs in an effect; a ref of the positions the presenter last saw keeps tokens in place for the one render before it
 - [Phase 06]: 06-22: ui.motion.active keeps the board's active token, lantern and camera on the mover while a Continue's move plays (cur has already passed)
 - [Phase 06]: 06-22: SVGBoard token transition is none when tokenMs is 0, so reduced motion draws the new place in the frame of the change
+- [Phase 06]: 06-23: on phone and compact a deck tap during the turn-end hold settles the motion and shows the handoff instead of drawing; wide full draws at once
+- [Phase 06]: 06-23: every App action handler starts with settleMotion() (presenter.skipAll plus finishAnimations); a Continue group is capped at 1400ms by shifting later beats earlier
 
 ### Pending Todos
 
@@ -348,6 +351,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-07T00:06:42.911Z
-Stopped at: Completed 06-22-PLAN.md
+Last session: 2026-12-07T00:48:13.576Z
+Stopped at: Completed 06-23-PLAN.md
 Resume file: None
