@@ -3,15 +3,15 @@ gsd_state_version: "1.0"
 current_phase: 06
 current_phase_name: Phone and Projector Play
 status: executing
-stopped_at: Completed 06-28-PLAN.md
-last_updated: "2026-12-07T08:09:17.272Z"
+stopped_at: "06-29 halted after the push: deploy blocked by GitHub billing lock"
+last_updated: "2026-12-07T09:52:32.877Z"
 last_activity: "2026-12-07: Plan 06-28 completed: the signoff e2e group writes 40 screenshots (phone 390x844 and 1920x1080, normal and Large, plus the compact handoff), the gallery and 06-SIGNOFF.md from the production build; the user approved the look (reply 'approve', 2026-12-07, D-24); WINDOWS 12 waived; the card e2e check now expects the 1A card position"
-state_head: aa1ebbe31ac7ccacc8330c27979f4fe9d37079ff
+state_head: 7a0986d24af9871d040390826af8e1c91e3b5854
 progress:
   total_phases: 7
   completed_phases: 5
   total_plans: 93
-  completed_plans: 92
+  completed_plans: 93
   percent: 71
 last_activity_desc: "Plan 06-28 completed: the signoff e2e group writes 40 screenshots (phone 390x844 and 1920x1080, normal and Large, plus the compact handoff), the gallery and 06-SIGNOFF.md from the production build; the user approved the look (reply 'approve', 2026-12-07, D-24); WINDOWS 12 waived; the card e2e check now expects the 1A card position"
 ---
@@ -354,6 +354,7 @@ Recent decisions affecting current work:
 - [Phase 3]: Code review findings WR-01 and IN-01 to IN-03 still open (03-REVIEW-DISPOSITION.md); `docs/PWA.md:153` still says the progress-aware wait was never pushed, which is now false.
 - [Phase 3]: The phone and installed-app part of "Start with an update waiting" was dropped from UAT (Claude cannot test it), not passed.
 - [Phase 7]: ESV ships on our reading of Crossway's "commentary" clause; revisit if Crossway objects.
+- 06-29: pushed once (6619b0d..7a0986d, user reply 'Push') but deploy run 47792678330 was not started: GitHub account locked due to a billing issue. Live site still serves 6619b0d; live checks e-h unrun. Rerunning the deploy needs the user's go-ahead (D-25).
 
 ## Deferred Items
 
@@ -365,6 +366,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-07T08:09:06.294Z
-Stopped at: Completed 06-28-PLAN.md
-Resume file: None
+Last session: 2026-12-07T09:52:28.587Z
+Stopped at: 06-29 halted after the push: deploy blocked by GitHub billing lock
+Resume file: .planning/phases/06-phone-and-projector-play/06-29-SUMMARY.md
