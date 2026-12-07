@@ -307,7 +307,9 @@ describe('createPresenter', () => {
     expect(p.getSnapshot()).toMatchObject({ done: events.length, shown: null, focus: null });
   });
 
-  it('reduce mode: done jumps to the events length at once, shown stays null and no timer is scheduled', () => {
+  // A plain move has no celebration, so here no timer at all is scheduled; in reduce mode there is never a motion timer,
+  // only the removal timer of a still effect (see the celebrations cases below).
+  it('reduce mode: done jumps to the events length at once, shown stays null and a plain move schedules no timer', () => {
     const schedule = vi.fn();
     const p = createPresenter({ schedule, clear: vi.fn(), timing: TIMING, isReduced: () => true });
     const events = [...START, ...moveTo(0, 9), { type: 'turn', player: 1, need: null }];
@@ -529,6 +531,281 @@ describe('createPresenter: the turn-end beat and the skip rule', () => {
     vi.advanceTimersByTime(5000);
     expect(p.getSnapshot()).toMatchObject({ done: events.length, shown: null, focus: null });
     expect(sched.live.size).toBe(0);
+  });
+});
+
+// The celebrations (plan 06-25, D-19, UI-SPEC "Celebrations" C1 and C3 to C6). Effects are plain data in the snapshot;
+// each is removed by its own timer. kinds(p) lists the effects showing now as [kind, at] pairs, in the order added.
+const kinds = (p) => p.getSnapshot().effects.map((e) => [e.kind, e.at]);
+// Every snapshot a presenter publishes from now on, for checks over a whole timeline.
+const heardAll = (p) => {
+  const all = [];
+  p.subscribe(() => all.push(p.getSnapshot()));
+  return all;
+};
+
+describe('createPresenter: celebrations', () => {
+  let sched;
+  beforeEach(() => {
+    vi.useFakeTimers();
+    sched = fakeScheduler();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+  const make = (reduced = false) => createPresenter({ schedule: sched.schedule, clear: sched.clear, timing: TIMING, isReduced: () => reduced });
+  // Pilgrim 0 has walked to space at and every motion is finished.
+  const standing = (p, at) => {
+    const events = [...START, ...moveTo(0, at)];
+    p.present(START, pl(0, 0));
+    p.present(events, pl(at, 0));
+    p.skipAll();
+    return events;
+  };
+  // Pilgrim 0 has walked into the trap on space 35 (orange) and every motion is finished.
+  const trapped = (p) => {
+    const events = [...START, { type: 'move', player: 0, card: red, to: 35 }, { type: 'trap', player: 0, at: 35, color: 'orange' }];
+    p.present(START, pl(0, 0));
+    p.present(events, pl(35, 0));
+    p.skipAll();
+    return events;
+  };
+  const W14 = bonusWalk(14);
+  const bonusFrom14 = { type: 'bonus', player: 0, from: 14, to: W14.to, steps: W14.steps };
+
+  it('shortcut: a gold ring at the destination when the ride ends, removed 500ms later', () => {
+    const p = make();
+    const before = standing(p, 48);
+    p.present([...before, { type: 'shortcut', player: 0, at: 48, to: 60 }, { type: 'turn', player: 1, need: null }], pl(60, 0));
+    vi.advanceTimersByTime(599);
+    expect(kinds(p)).toEqual([]);
+    vi.advanceTimersByTime(1);
+    expect(kinds(p)).toEqual([['ring', 60]]);
+    vi.advanceTimersByTime(499);
+    expect(kinds(p)).toEqual([['ring', 60]]);
+    vi.advanceTimersByTime(1);
+    expect(kinds(p)).toEqual([]);
+    expect(sched.live.size).toBe(0);
+  });
+
+  it('bonus: a floater with the step count from the first step for 900ms, and a small ring on each stepped space as the token reaches it, 250ms each', () => {
+    const p = make();
+    const before = standing(p, 14);
+    const path = range(15, W14.to).filter(isPlain);
+    expect(path.length).toBe(W14.steps);
+    const each = stepMs(path.length) / path.length;
+    p.present([...before, bonusFrom14, { type: 'turn', player: 1, need: null }], pl(W14.to, 0));
+    const floater = p.getSnapshot().effects[0];
+    expect(floater).toMatchObject({ kind: 'floater', at: W14.to, player: 0, n: W14.steps });
+    expect(kinds(p)).toEqual([['floater', W14.to]]);
+    vi.advanceTimersByTime(each - 1);
+    expect(kinds(p)).toEqual([['floater', W14.to]]);
+    vi.advanceTimersByTime(1);
+    expect(kinds(p)).toEqual([['floater', W14.to], ['ring-small', path[0]]]);
+    vi.advanceTimersByTime(each);
+    expect(kinds(p)).toEqual([['floater', W14.to], ['ring-small', path[0]], ['ring-small', path[1]]]);
+    vi.advanceTimersByTime(250 - each);
+    expect(kinds(p)).toEqual([['floater', W14.to], ['ring-small', path[1]]]);
+    vi.advanceTimersByTime(each);
+    expect(kinds(p)).toEqual([['floater', W14.to]]);
+    vi.advanceTimersByTime(900 - 250 - 2 * each - 1);
+    expect(kinds(p)).toEqual([['floater', W14.to]]);
+    vi.advanceTimersByTime(1);
+    expect(kinds(p)).toEqual([]);
+    expect(sched.live.size).toBe(0);
+  });
+
+  it('freed: a burst on the trap space for 500ms and a 300ms hop of the token, both before the steps begin', () => {
+    const p = make();
+    const before = trapped(p);
+    p.present([...before, { type: 'freed', player: 0, color: 'orange' }, { type: 'land', player: 0, at: 40 }], pl(40, 0));
+    expect(kinds(p)).toEqual([['burst', 35], ['hop', 35]]);
+    expect(p.getSnapshot().effects[1]).toMatchObject({ kind: 'hop', player: 0 });
+    expect(p.getSnapshot().shown).toEqual([35, 0]);
+    vi.advanceTimersByTime(MOTION.flip / 2);
+    expect(p.getSnapshot().shown).toEqual([36, 0]);
+    vi.advanceTimersByTime(300 - MOTION.flip / 2);
+    expect(kinds(p)).toEqual([['burst', 35]]);
+    vi.advanceTimersByTime(200);
+    expect(kinds(p)).toEqual([]);
+  });
+
+  it('trap: one gentle pulse on the trap space when the token arrives, removed after 800ms, and nothing else', () => {
+    const p = make();
+    p.present(START, pl(0, 0));
+    const all = heardAll(p);
+    p.present([...START, { type: 'move', player: 0, card: red, to: 35 }, { type: 'trap', player: 0, at: 35, color: 'orange' }], pl(35, 0));
+    const arrive = 175 + stepMs(35);
+    vi.advanceTimersByTime(arrive - 1);
+    expect(kinds(p)).toEqual([]);
+    vi.advanceTimersByTime(1);
+    expect(kinds(p)).toEqual([['pulse', 35]]);
+    vi.advanceTimersByTime(799);
+    expect(kinds(p)).toEqual([['pulse', 35]]);
+    vi.advanceTimersByTime(1);
+    expect(kinds(p)).toEqual([]);
+    vi.advanceTimersByTime(5000);
+    expect(new Set(all.flatMap((s) => s.effects.map((e) => e.kind)))).toEqual(new Set(['pulse']));
+    expect(all.every((s) => s.endHold === false)).toBe(true);
+  });
+
+  it('win: focus on 133; rays for 2400ms and three rings at 133 300ms apart from the arrival; the end block held until 1200ms after it', () => {
+    const p = make();
+    p.present(START, pl(0, 130));
+    const all = heardAll(p);
+    const events = [...START, { type: 'move', player: 1, card: red, to: 133 }, { type: 'win', player: 1 }];
+    p.present(events, pl(0, 133));
+    expect(p.getSnapshot().endHold).toBe(true);
+    const arrive = 175 + stepMs(3);
+    vi.advanceTimersByTime(175);
+    expect(p.getSnapshot().focus).toBe(133);
+    vi.advanceTimersByTime(arrive - 175 - 1);
+    expect(kinds(p)).toEqual([]);
+    vi.advanceTimersByTime(1);
+    expect(kinds(p)).toEqual([['rays', 133], ['ring', 133]]);
+    vi.advanceTimersByTime(1200 - 1);
+    expect(p.getSnapshot().endHold).toBe(true);
+    vi.advanceTimersByTime(1);
+    expect(p.getSnapshot().endHold).toBe(false);
+    vi.advanceTimersByTime(2400 - 1200 - 1);
+    expect(kinds(p)).toEqual([['rays', 133]]);
+    vi.advanceTimersByTime(1);
+    expect(kinds(p)).toEqual([]);
+    expect(sched.live.size).toBe(0);
+    // Each ring is first seen 300ms after the one before it.
+    const firstSeen = new Map();
+    all.forEach((s, k) => s.effects.forEach((e) => firstSeen.has(e.id) || firstSeen.set(e.id, { kind: e.kind, k })));
+    const rings = [...firstSeen.values()].filter((e) => e.kind === 'ring');
+    expect(rings.length).toBe(3);
+    expect(p.getSnapshot()).toMatchObject({ done: events.length, endHold: false, effects: [] });
+  });
+
+  it('win: the three rings start at the arrival, 300ms and 600ms after it, each for 500ms', () => {
+    const p = make();
+    p.present(START, pl(0, 130));
+    p.present([...START, { type: 'move', player: 1, card: red, to: 133 }, { type: 'win', player: 1 }], pl(0, 133));
+    const arrive = 175 + stepMs(3);
+    const ringsAt = (t) => {
+      vi.advanceTimersByTime(t - now);
+      now = t;
+      return p.getSnapshot().effects.filter((e) => e.kind === 'ring').length;
+    };
+    let now = 0;
+    expect([ringsAt(arrive), ringsAt(arrive + 299), ringsAt(arrive + 300), ringsAt(arrive + 499), ringsAt(arrive + 500), ringsAt(arrive + 600), ringsAt(arrive + 800), ringsAt(arrive + 1100)]).toEqual([1, 1, 2, 2, 1, 2, 1, 0]);
+  });
+
+  it('stillTrapped, rest, a landing on a plain space and wayside: no effect', () => {
+    for (const tail of [
+      [{ type: 'stillTrapped', player: 0, card: red, need: 'blue' }],
+      [...moveTo(0, 6)],
+      [{ type: 'move', player: 0, card: red, to: 5 }, { type: 'land', player: 0, at: 5 }, { type: 'rest', player: 0, at: 5 }],
+      [{ type: 'move', player: 0, card: red, to: 5 }, { type: 'land', player: 0, at: 5 }, { type: 'wayside', player: 0, at: 5 }],
+    ]) {
+      const p = make();
+      p.present(START, pl(0, 0));
+      const all = heardAll(p);
+      p.present([...START, ...tail], pl(tail[0].type === 'stillTrapped' ? 0 : tail[0].to, 0));
+      vi.advanceTimersByTime(5000);
+      expect(all.every((s) => s.effects.length === 0 && s.endHold === false), tail.map((e) => e.type).join()).toBe(true);
+      expect(sched.live.size).toBe(0);
+    }
+  });
+
+  it('reduce mode: a shortcut, a bonus and a freed pilgrim each show one still ring at the destination for 600ms; done is at once', () => {
+    const cases = [
+      [(p) => standing(p, 48), [{ type: 'shortcut', player: 0, at: 48, to: 60 }], 60],
+      [(p) => standing(p, 14), [bonusFrom14], W14.to],
+      [trapped, [{ type: 'freed', player: 0, color: 'orange' }, { type: 'land', player: 0, at: 40 }], 40],
+    ];
+    for (const [setup, added, dest] of cases) {
+      const p = make(true);
+      const before = setup(p);
+      const events = [...before, ...added, { type: 'turn', player: 1, need: null }];
+      p.present(events, pl(dest, 0));
+      const s = p.getSnapshot();
+      expect([s.done, s.shown, s.endHold], added[0].type).toEqual([events.length, null, false]);
+      expect(s.effects.map(({ kind, at, still }) => ({ kind, at, still })), added[0].type).toEqual([{ kind: 'ring', at: dest, still: true }]);
+      // No motion timer: the only timer left is the still ring's removal.
+      expect(sched.live.size).toBe(1);
+      vi.advanceTimersByTime(599);
+      expect(p.getSnapshot().effects.length).toBe(1);
+      vi.advanceTimersByTime(1);
+      expect(p.getSnapshot().effects).toEqual([]);
+      expect(sched.live.size).toBe(0);
+    }
+  });
+
+  it('reduce mode: a shortcut and a bonus in one Continue show a single still ring, at the bonus destination', () => {
+    const p = make(true);
+    const before = standing(p, 48);
+    const W60 = bonusWalk(60);
+    p.present([...before, ...SHORTCUT_BONUS, { type: 'turn', player: 1, need: null }], pl(W60.to, 0));
+    expect(kinds(p)).toEqual([['ring', W60.to]]);
+  });
+
+  it('reduce mode: a trap shows nothing; a win shows still rays that stay, and the end block is never held', () => {
+    const p = make(true);
+    p.present(START, pl(0, 0));
+    p.present([...START, { type: 'move', player: 0, card: red, to: 35 }, { type: 'trap', player: 0, at: 35, color: 'orange' }], pl(35, 0));
+    expect(p.getSnapshot().effects).toEqual([]);
+    expect(sched.live.size).toBe(0);
+    const q = make(true);
+    q.present(START, pl(0, 130));
+    const all = heardAll(q);
+    const events = [...START, { type: 'move', player: 1, card: red, to: 133 }, { type: 'win', player: 1 }];
+    q.present(events, pl(0, 133));
+    expect(q.getSnapshot()).toMatchObject({ done: events.length, endHold: false });
+    expect(q.getSnapshot().effects.map(({ kind, at, still }) => ({ kind, at, still }))).toEqual([{ kind: 'rays', at: 133, still: true }]);
+    vi.advanceTimersByTime(10000);
+    expect(kinds(q)).toEqual([['rays', 133]]);
+    expect(all.every((s) => s.endHold === false)).toBe(true);
+  });
+
+  it('skipAll() and reset() leave no effect, no end hold and no timer', () => {
+    for (const end of ['skipAll', 'reset']) {
+      const p = make();
+      p.present(START, pl(0, 130));
+      p.present([...START, { type: 'move', player: 1, card: red, to: 133 }, { type: 'win', player: 1 }], pl(0, 133));
+      vi.advanceTimersByTime(175 + stepMs(3) + 100);
+      expect(p.getSnapshot().effects.length).toBeGreaterThan(0);
+      expect(p.getSnapshot().endHold).toBe(true);
+      p[end]();
+      expect(p.getSnapshot()).toMatchObject({ effects: [], endHold: false });
+      expect(sched.live.size).toBe(0);
+    }
+    const q = make(true);
+    q.present(START, pl(0, 130));
+    q.present([...START, { type: 'move', player: 1, card: red, to: 133 }, { type: 'win', player: 1 }], pl(0, 133));
+    q.skipAll();
+    expect(q.getSnapshot().effects).toEqual([]);
+  });
+
+  it('a whole game: every effect id is unique, every kind is known and every effect is at a board space', () => {
+    for (const reduced of [false, true]) {
+      const p = make(reduced);
+      const all = heardAll(p);
+      let s = reducer(initialState(), { type: 'START', numP: 2, seed: 7, quiz: true, pool: { size: POOL.length, core: Math.min(POOL_CORE, POOL.length) } });
+      p.present(s.events, s.players);
+      for (let n = 0; n < 2000 && s.phase === 'play'; n++) {
+        if (s.ts === 'draw') s = reducer(s, { type: 'DRAW' });
+        else if (s.ts === 'question') {
+          if (s.question.quiz === true && s.question.result === null) s = reducer(s, { type: 'ANSWER', pick: s.question.order.indexOf(0) });
+          s = reducer(reducer(s, { type: 'CONTINUE' }), { type: 'NEXT' });
+        } else s = reducer(s, { type: 'NEXT' });
+        p.present(s.events, s.players);
+        vi.advanceTimersByTime(3000);
+      }
+      expect(s.phase).toBe('end');
+      const seen = new Map();
+      for (const snap of all) for (const e of snap.effects) seen.set(e.id, e);
+      const ids = [...seen.keys()];
+      expect(new Set(ids).size).toBe(ids.length);
+      expect(ids.length).toBeGreaterThan(reduced ? 1 : 5);
+      for (const e of seen.values()) {
+        expect(['ring', 'ring-small', 'floater', 'burst', 'hop', 'pulse', 'rays']).toContain(e.kind);
+        expect(Number.isInteger(e.at) && e.at >= 0 && e.at <= FINAL_IDX, JSON.stringify(e)).toBe(true);
+      }
+    }
   });
 });
 
