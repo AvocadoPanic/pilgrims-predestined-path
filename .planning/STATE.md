@@ -3,17 +3,17 @@ gsd_state_version: "1.0"
 current_phase: 06
 current_phase_name: Phone and Projector Play
 status: executing
-stopped_at: Completed 06-27-PLAN.md
-last_updated: "2026-12-07T03:33:08.911Z"
-last_activity: "2026-12-07: Plan 06-27 completed: the sound e2e group proves all ten cues at their moments (oscillators decoded by wave, pitch and offset, matched exactly against the mirror's events), seven silence checks, no same-cue overlap and nothing 4s after the last tap (248 checks); overflow part (e) puts the dialog Sound button above the longest card's sheet at Large text (291 checks); docs/PWA.md documents ppp:sound and the real start handoff shape; WINDOWS 11 records the wide-layout Sound button over a tall card"
-state_head: 624c641162290ebf1175fa4cd779fbc4d73981e6
+stopped_at: Completed 06-28-PLAN.md
+last_updated: "2026-12-07T08:09:17.272Z"
+last_activity: "2026-12-07: Plan 06-28 completed: the signoff e2e group writes 40 screenshots (phone 390x844 and 1920x1080, normal and Large, plus the compact handoff), the gallery and 06-SIGNOFF.md from the production build; the user approved the look (reply 'approve', 2026-12-07, D-24); WINDOWS 12 waived; the card e2e check now expects the 1A card position"
+state_head: aa1ebbe31ac7ccacc8330c27979f4fe9d37079ff
 progress:
   total_phases: 7
   completed_phases: 5
   total_plans: 93
-  completed_plans: 91
+  completed_plans: 92
   percent: 71
-last_activity_desc: "Plan 06-27 completed: the sound e2e group proves all ten cues at their moments (oscillators decoded by wave, pitch and offset, matched exactly against the mirror's events), seven silence checks, no same-cue overlap and nothing 4s after the last tap (248 checks); overflow part (e) puts the dialog Sound button above the longest card's sheet at Large text (291 checks); docs/PWA.md documents ppp:sound and the real start handoff shape; WINDOWS 11 records the wide-layout Sound button over a tall card"
+last_activity_desc: "Plan 06-28 completed: the signoff e2e group writes 40 screenshots (phone 390x844 and 1920x1080, normal and Large, plus the compact handoff), the gallery and 06-SIGNOFF.md from the production build; the user approved the look (reply 'approve', 2026-12-07, D-24); WINDOWS 12 waived; the card e2e check now expects the 1A card position"
 ---
 
 # Project State
@@ -28,9 +28,9 @@ See: .planning/PROJECT.md (updated 2026-12-05)
 ## Current Position
 
 Phase: 06 (Phone and Projector Play) — EXECUTING
-Plan: 28 of 29
+Plan: 29 of 29
 Status: Ready to execute
-Last activity: 2026-12-07: Plan 06-27 completed: the sound e2e group proves all ten cues at their moments (oscillators decoded by wave, pitch and offset, matched exactly against the mirror's events), seven silence checks, no same-cue overlap and nothing 4s after the last tap (248 checks); overflow part (e) puts the dialog Sound button above the longest card's sheet at Large text (291 checks); docs/PWA.md documents ppp:sound and the real start handoff shape; WINDOWS 11 records the wide-layout Sound button over a tall card
+Last activity: 2026-12-07: Plan 06-28 completed: the signoff e2e group writes 40 screenshots (phone 390x844 and 1920x1080, normal and Large, plus the compact handoff), the gallery and 06-SIGNOFF.md from the production build; the user approved the look (reply 'approve', 2026-12-07, D-24); WINDOWS 12 waived; the card e2e check now expects the 1A card position
 
 Progress: [████████████████████] 64/64 plans ([███████░░░] 71%)
 
@@ -154,6 +154,7 @@ Progress: [████████████████████] 64/64 p
 | Phase 06 P25 | 37 min | 3 tasks | 9 files |
 | Phase 06 P26 | 42 min | 2 tasks | 11 files |
 | Phase 06 P27 | 26min | 1 tasks | 3 files |
+| Phase 06 P28 | 81min | 3 tasks | 4 files |
 
 ## Accumulated Context
 
@@ -333,6 +334,8 @@ Recent decisions affecting current work:
 - [Phase 06]: 06-26: a dialog's Sound button sits over the board's own Sound button (right 60u phone; min(340u,40vw)+60u wide), not the plan's 8u (the Settings spot)
 - [Phase 06]: 06-26: step ticks are the first 8 steps of a walk, skipping any tick under 70ms after the last; a trap card skips the question chime
 - [Phase 06]: 06-27: the sound e2e group decodes oscillators into cues by wave, pitch and offset and matches each tap exactly against cues derived from the mirror's events; a character card always opens its card, so the flight moment hears S1, S3 and S4
+- [Phase 06]: 06-28: the signoff e2e group (node e2e/run.mjs signoff --out <dir>) writes 40 screenshots, the gallery and 06-SIGNOFF.md from the production build; four-pilgrim decks 2224A4 and 222224
+- [Phase 06]: 06-28 D-24 sign-off: the user replied 'approve' (2026-12-07); every default stands, WINDOWS 12 (compact handoff text under its Sound button) waived as a known limit, screenshots stay committed
 
 ### Pending Todos
 
@@ -362,6 +365,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-07T03:33:03.518Z
-Stopped at: Completed 06-27-PLAN.md
+Last session: 2026-12-07T08:09:06.294Z
+Stopped at: Completed 06-28-PLAN.md
 Resume file: None

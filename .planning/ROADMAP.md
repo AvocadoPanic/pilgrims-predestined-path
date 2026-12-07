@@ -362,7 +362,7 @@ Plans:
   3. A player can switch on Large text, and all text meets WCAG AA contrast (4.5:1 for normal text) against its background, checked by a test.
   4. After each turn the screen shows "Pass to [next pilgrim]", and on browsers that support Screen Wake Lock the screen stays awake for the whole game.
 
-**Plans:** 27/29 plans executed
+**Plans:** 28/29 plans executed
 
 Plans:
 - [x] 06-01-PLAN.md - Tracer: browser checks on the installed Chrome (nested e2e package behind a blocking package approval), device presets, seed helper, a page-shell check that fails today
@@ -410,7 +410,7 @@ Plans:
 
 **Wave 23** *(blocked on Wave 22 completion)*
 
-- [ ] 06-28-PLAN.md - Sign-off sheet with 40 emulated screenshots and the blocking D-24 look approval
+- [x] 06-28-PLAN.md - Sign-off sheet with 40 emulated screenshots and the blocking D-24 look approval
 
 **Wave 24** *(blocked on Wave 23 completion)*
 
@@ -459,5 +459,5 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7
 | 3. Honest Copy on a Tested Engine | 9/9 | Complete    | 2026-12-05 |
 | 4. Hard Questions on the Special Spaces | 15/15 | Complete    | 2026-10-19 |
 | 5. A Question Every Third Draw | 28/28 | Complete    | 2026-12-05 |
-| 6. Phone and Projector Play | 27/29 | In Progress | - |
+| 6. Phone and Projector Play | 28/29 | In Progress | - |
 | 7. Your Translation, Even Offline | 0/TBD | Not started | - |
