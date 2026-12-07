@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { readFileSync } from 'node:fs';
 import { renderToString } from 'react-dom/server';
 import { reducer, initialState } from '../game/engine.js';
 import { PLAY } from '../content/copy.js';
@@ -93,5 +94,24 @@ describe.each(PLAYERS.map((p) => [p.name, p]))('the handoff for %s', (name, play
     expect(prop(button, 'overflow-y')).toBe('auto');
     expect(prop(styles(h)[0], 'overflow')).toBe('hidden');
     expect(count(h, 'overflow-wrap:break-word')).toBeGreaterThanOrEqual(4);
+  });
+});
+
+// User decision 2A (2026-12-07): the tap guard's 400ms start at the first painted frame. The guard's timing is proven
+// in src/ui/turnView.test.js (createPaintedTapGuard) and the e2e handoff group; these pins tie the component to it.
+describe('the handoff tap guard', () => {
+  const source = readFileSync(new URL('./Handoff.jsx', import.meta.url), 'utf8');
+  it('uses the guard that starts at the first painted frame, with requestAnimationFrame and its cancel', () => {
+    expect(source).toContain("import { createPaintedTapGuard } from '../ui/turnView.js';");
+    expect(source).not.toMatch(/createTapGuard\(/);
+    expect(source).toMatch(/createPaintedTapGuard\(\{ now: [^}]*raf, cancel \}\)/);
+    expect(source).toContain('win.requestAnimationFrame(cb)');
+    expect(source).toContain('win.cancelAnimationFrame(id)');
+  });
+  it('cancels a pending start when it unmounts', () => {
+    expect(source).toMatch(/return \(\) => \{\s*mounted\.current = false;\s*g\.stop\(\);/);
+  });
+  it('refuses a tap while the guard does not accept it', () => {
+    expect(source).toContain('if (sent.current || !guard.current || !guard.current.accepts()) return;');
   });
 });

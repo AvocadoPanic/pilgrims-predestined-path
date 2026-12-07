@@ -2,14 +2,15 @@ import { useLayoutEffect, useRef } from 'react';
 import { PLAY } from '../content/copy.js';
 import { FONT, SIZE, u, RADIUS, TEXT } from '../ui/tokens.js';
 import { openDialog } from '../ui/dialog.js';
-import { createTapGuard } from '../ui/turnView.js';
+import { createPaintedTapGuard } from '../ui/turnView.js';
 
 /* ═══════════════════ HANDOFF ═══════════════════ */
 /* The pass-the-device screen (UI-SPEC "Handoff", D-11 to D-13): at the start of every turn on a phone or in wide
    compact density, a native dialog filled with the next pilgrim's field color covers the board until that pilgrim
    takes the phone. One button covers the whole dialog. A tap, Enter or Space on it closes the handoff and puts focus
-   on the deck; it never draws. Escape does nothing, and taps in its first 400ms are ignored (MOTION.tapGuard), so the
-   tap that ended the last turn cannot dismiss it.
+   on the deck; it never draws. Escape does nothing, and taps are ignored until 400ms after the first frame painted
+   with the handoff on screen (MOTION.tapGuard; user decision 2A, 2026-12-07), so the tap that ended the last turn
+   cannot dismiss it and the next pilgrim sees it for the whole 400ms.
    player is a view-model player ({ id, name, color, ink, field }). recap is the last journal line of the turn just
    played that is not a system line, or null before the first turn (then no recap block is rendered). onDismiss is
    called once. extra, when given, is rendered after the button as its sibling (06-26 passes the Sound button), so a
@@ -41,13 +42,19 @@ export default function Handoff({ player, recap, onDismiss, extra = null }) {
   const sent = useRef(false);
   const ids = `handoff-${player.id}`;
 
-  /* Open as a modal with focus on the surface button before the first paint, and start the tap guard then. */
+  /* Open as a modal with focus on the surface button before the first paint. The tap guard is made here but its 400ms
+     start at the first painted frame (two nested animation frames later); until then every tap is refused. */
   useLayoutEffect(() => {
     mounted.current = true;
-    guard.current = createTapGuard({ now: () => globalThis.performance.now() });
+    const win = globalThis;
+    const raf = typeof win.requestAnimationFrame === 'function' ? (cb) => win.requestAnimationFrame(cb) : null;
+    const cancel = typeof win.cancelAnimationFrame === 'function' ? (id) => win.cancelAnimationFrame(id) : null;
+    const g = createPaintedTapGuard({ now: () => win.performance.now(), raf, cancel });
+    guard.current = g;
     openDialog(dialogRef.current, buttonRef.current);
     return () => {
       mounted.current = false;
+      g.stop();
     };
   }, []);
 

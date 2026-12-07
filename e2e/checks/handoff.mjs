@@ -1,6 +1,6 @@
 // Handoff group (LAY-05, D-11 to D-13): on a phone, a tablet and in wide compact density, at the start of every turn
-// a full-screen dialog in the next pilgrim's field color names who plays next; it ignores taps for its first 400ms
-// and Escape, a later tap shows the board with focus on the deck, and it never draws. On a laptop and a projector
+// a full-screen dialog in the next pilgrim's field color names who plays next; it ignores taps until 400ms after its
+// first painted frame (user decision 2A, 2026-12-07) and Escape, a later tap shows the board with focus on the deck, and it never draws. On a laptop and a projector
 // there is no handoff; after a Continue on a question card the turn message starts with the Pass-to prefix until that
 // pilgrim draws. A window that becomes wide at full density drops a showing handoff, and turning back mid-turn shows
 // none until the next turn. The reducer runs beside the page (the mirror driver in e2e/seeds.mjs), so every check
@@ -14,28 +14,57 @@ import { viewModel } from '../../src/layout/viewModel.js';
 
 const OPEN = 'dialog[data-handoff][open]';
 
-// HANDOFF_NOTES=1 prints, per preset, how long after the first handoff opened the tap at once reached it.
+// HANDOFF_NOTES=1 prints, per preset, how long after the first handoff opened (and after its first painted frame) the
+// tap at once reached it, and the timings of the late-first-frame check.
 const NOTES = [];
 
-// Run in the page before its own scripts: records the page time at which the first handoff dialog is shown (its tap
-// guard starts in the same layout effect, just before showModal) and the page time of the first click that reaches a
-// handoff dialog. Read back as window.__guardProbe.
-const GUARD_PROBE = () => {
-  const probe = { shownAt: null, tapAt: null };
+// Run in the page before its own scripts: records the page time at which the first handoff dialog is shown
+// (showModal), the page time just after its first frame was painted (a message posted from the first animation frame
+// callback after showModal arrives once that frame is painted), and the page time of every click that reaches a
+// handoff dialog. stall, when above 0, holds the main thread that many ms right after that first showModal, which puts
+// the first painted frame that much later, as a cold browser profile does (260 to 350ms, measured). Read back as
+// window.__guardProbe. Passed to addInitScript as source text, so it must not use anything from this module.
+const GUARD_PROBE = (stall = 0) => {
+  const probe = { shownAt: null, paintedAt: null, tapAt: null, taps: [] };
   window.__guardProbe = probe;
   const showModal = HTMLDialogElement.prototype.showModal;
   HTMLDialogElement.prototype.showModal = function showModalProbe(...args) {
-    if (probe.shownAt === null && this.hasAttribute('data-handoff')) probe.shownAt = performance.now();
-    return showModal.apply(this, args);
+    const first = probe.shownAt === null && this.hasAttribute('data-handoff');
+    if (first) {
+      probe.shownAt = performance.now();
+      requestAnimationFrame(() => {
+        const ch = new MessageChannel();
+        ch.port1.onmessage = () => {
+          probe.paintedAt = performance.now();
+        };
+        ch.port2.postMessage(0);
+      });
+    }
+    const out = showModal.apply(this, args);
+    if (first && stall > 0) {
+      const end = performance.now() + stall;
+      while (performance.now() < end);
+    }
+    return out;
   };
   document.addEventListener(
     'click',
     (e) => {
-      if (probe.tapAt === null && e.target instanceof Element && e.target.closest('dialog[data-handoff]')) probe.tapAt = performance.now();
+      if (!(e.target instanceof Element) || !e.target.closest('dialog[data-handoff]')) return;
+      const t = performance.now();
+      if (probe.tapAt === null) probe.tapAt = t;
+      probe.taps.push(t);
     },
     true,
   );
 };
+const probeSource = (stall) => `(${GUARD_PROBE.toString()})(${stall});`;
+const readProbe = (page) => page.evaluate(() => ({ ...window.__guardProbe, now: performance.now() }));
+// Waits until the page clock reaches at (page ms); returns at once if it already has.
+async function waitUntilPageTime(page, at) {
+  const { now } = await readProbe(page);
+  if (at > now) await page.waitForTimeout(Math.ceil(at - now));
+}
 
 // Two frames, so what is read afterwards belongs to the screen that was just rendered.
 const settle = (page) => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
@@ -194,22 +223,24 @@ async function firstTurns(ctx, preset, { layout, density = null, extras = false 
   const code = plainFirst(2);
   ctx.check(`${preset}: a deck whose first draw is a plain landing was found`, code !== null);
   if (code === null) return;
-  const { page, context, errors } = await ctx.openPage(ctx, preset, { seed: code, init: GUARD_PROBE });
+  const { page, context, errors } = await ctx.openPage(ctx, preset, { seed: code, init: probeSource(0) });
   const label = `${preset} handoff`;
   try {
     const mm = mirror({ code, numP: 2 });
-    // A tap at once is ignored: the page reports that the tap reached the handoff inside its guard, and 300ms later
-    // the handoff is still open. Then one tap after 450ms more closes it.
+    // A tap at once is ignored: the page reports that the tap reached the handoff before the guard's 400ms (counted
+    // from its first painted frame) were over, and 300ms later the handoff is still open. Then a tap after the guard
+    // closes it.
     await start(page, 2, { tapAtOnce: true });
     await page.waitForTimeout(300);
     let h = await readHandoff(page);
-    const probe = await page.evaluate(() => window.__guardProbe);
+    const probe = await readProbe(page);
     const landed = probe.shownAt !== null && probe.tapAt !== null ? Math.round(probe.tapAt - probe.shownAt) : null;
-    NOTES.push({ preset, tapAfterOpenMs: landed });
+    const afterPaint = probe.paintedAt !== null && probe.tapAt !== null ? Math.round(probe.tapAt - probe.paintedAt) : null;
+    NOTES.push({ preset, tapAfterOpenMs: landed, paintedAfterOpenMs: probe.paintedAt !== null && probe.shownAt !== null ? Math.round(probe.paintedAt - probe.shownAt) : null, tapAfterPaintMs: afterPaint });
     ctx.check(
-      `${label}: the tap at once reached the handoff inside its ${MOTION.tapGuard}ms guard`,
-      landed !== null && landed >= 0 && landed < MOTION.tapGuard,
-      landed === null ? `handoff shown at ${probe.shownAt}, tap on it at ${probe.tapAt} (page ms)` : `the tap landed ${landed}ms after the handoff opened`,
+      `${label}: the tap at once reached the handoff inside the ${MOTION.tapGuard}ms after its first painted frame`,
+      landed !== null && landed >= 0 && afterPaint !== null && afterPaint < MOTION.tapGuard,
+      landed === null || afterPaint === null ? `handoff shown at ${probe.shownAt}, painted at ${probe.paintedAt}, tap on it at ${probe.tapAt} (page ms)` : `the tap landed ${landed}ms after the handoff opened, ${afterPaint}ms after its first painted frame`,
     );
     ctx.check(`${label}: a tap at once leaves the handoff open 300ms later (tap guard)`, h.open && h.id === '0', `open ${h.open}, data-handoff ${h.id}`);
     const opened = await waitOpen(page, 0);
@@ -219,7 +250,9 @@ async function firstTurns(ctx, preset, { layout, density = null, extras = false 
     if (!opened) return;
     checkShown(ctx, `${label} after Start`, await readHandoff(page), mm, 0, { recap: null });
 
-    await page.waitForTimeout(450);
+    // The guard starts in the animation frame after the first painted one; 450ms after that painted frame it is over.
+    await page.waitForTimeout(150);
+    await waitUntilPageTime(page, (probe.paintedAt ?? 0) + MOTION.tapGuard + 50);
     // The surface button: the handoff's own Sound button (plan 06-26) is its sibling, a switch.
     await page.locator(`${OPEN} > button:not([role="switch"])`).tap();
     await page.locator('dialog[data-handoff]').first().waitFor({ state: 'detached', timeout: 5000 }).catch(() => {});
@@ -414,6 +447,64 @@ async function rotation(ctx) {
   }
 }
 
+// A late first frame (user decision 2A, 2026-12-07): the guard's 400ms count from the handoff's first painted frame,
+// not from the moment it opens. The probe holds the main thread STALL_MS right after the first handoff's showModal, as
+// a cold browser profile delays that frame. A raw touch then lands about 150ms after the first painted frame, which
+// is more than 400ms after the opening: a guard that started at the opening would let it through, so this check fails
+// on such a guard. The handoff must stay open; a second touch 400ms after the painted frame (and a frame more) closes it.
+const STALL_MS = 300;
+async function lateFirstFrame(ctx, preset) {
+  const code = plainFirst(2);
+  if (code === null) return;
+  const { page, context, errors } = await ctx.openPage(ctx, preset, { seed: code, init: probeSource(STALL_MS) });
+  const label = `${preset} handoff with a late first frame`;
+  try {
+    await start(page, 2);
+    const painted = await page.waitForFunction(() => window.__guardProbe && window.__guardProbe.paintedAt !== null, null, { timeout: 5000 }).then(() => true, () => false);
+    ctx.check(`${label}: the handoff opened and its first frame was painted`, painted);
+    if (!painted) return;
+    let probe = await readProbe(page);
+    const { width, height } = page.viewportSize();
+    await waitUntilPageTime(page, Math.max(probe.paintedAt + 150, probe.shownAt + MOTION.tapGuard + 80));
+    await page.touchscreen.tap(width / 2, height / 2);
+    await page.waitForTimeout(100);
+    let h = await readHandoff(page);
+    probe = await readProbe(page);
+    const first = probe.taps.length > 0 ? probe.taps[0] : null;
+    const gap = Math.round(probe.paintedAt - probe.shownAt);
+    const sinceOpen = first === null ? null : Math.round(first - probe.shownAt);
+    const sincePaint = first === null ? null : Math.round(first - probe.paintedAt);
+    ctx.check(`${label}: the first frame was painted at least ${STALL_MS}ms after the handoff opened`, gap >= STALL_MS, `${gap}ms`);
+    ctx.check(
+      `${label}: the first tap reached the handoff ${MOTION.tapGuard}ms or more after it opened (a guard counted from the opening would let it through)`,
+      sinceOpen !== null && sinceOpen >= MOTION.tapGuard,
+      sinceOpen === null ? 'no tap reached the handoff' : `${sinceOpen}ms after it opened`,
+    );
+    ctx.check(
+      `${label}: the first tap reached the handoff inside the ${MOTION.tapGuard}ms after its first painted frame`,
+      sincePaint !== null && sincePaint >= 0 && sincePaint < MOTION.tapGuard,
+      sincePaint === null ? 'no tap reached the handoff' : `${sincePaint}ms after the first painted frame`,
+    );
+    ctx.check(`${label}: a tap inside ${MOTION.tapGuard}ms of the first painted frame leaves the handoff open`, h.open && h.id === '0', `open ${h.open}, ${h.count} handoff dialog(s)`);
+    if (!h.open) return;
+    await waitUntilPageTime(page, probe.paintedAt + MOTION.tapGuard + 60);
+    await page.touchscreen.tap(width / 2, height / 2);
+    await page.locator('dialog[data-handoff]').first().waitFor({ state: 'detached', timeout: 2000 }).catch(() => {});
+    h = await readHandoff(page);
+    probe = await readProbe(page);
+    const second = probe.taps.length > 1 ? Math.round(probe.taps[1] - probe.paintedAt) : null;
+    ctx.check(
+      `${label}: a tap ${MOTION.tapGuard}ms or more after the first painted frame closes the handoff`,
+      second !== null && second >= MOTION.tapGuard && !h.open && h.count === 0,
+      `second tap ${second}ms after the first painted frame, ${h.count} handoff dialog(s)`,
+    );
+    NOTES.push({ preset, lateFirstFrame: { paintedAfterOpenMs: gap, tapAfterOpenMs: sinceOpen, tapAfterPaintMs: sincePaint, secondTapAfterPaintMs: second } });
+    ctx.check(`${label}: no page error`, errors.length === 0, errors.join(' | '));
+  } finally {
+    await context.close();
+  }
+}
+
 // Shows the play screen once in a throwaway page before the first tap-guard check. Every e2e run starts Chrome with a
 // fresh profile, and there the first play-screen frame waits on the GPU process (long raster flushes and ANGLE worker
 // tasks in a trace) and is shown 260 to 350ms after the handoff opens. Even a raw touch sent at once reached the
@@ -436,6 +527,7 @@ export default async function handoff(ctx) {
   await firstTurns(ctx, 'phone', { layout: 'phone', extras: true });
   await firstTurns(ctx, 'tablet', { layout: 'phone' });
   await firstTurns(ctx, 'phoneWide', { layout: 'wide', density: 'compact' });
+  for (const preset of ['phone', 'phoneWide']) await lateFirstFrame(ctx, preset);
   if (question !== null) {
     await afterContinue(ctx, 'phone', question);
     for (const preset of ['laptop', 'projector']) await wideFull(ctx, preset, question);

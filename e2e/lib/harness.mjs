@@ -54,12 +54,19 @@ export async function openPage(ctx, presetName, { seed, motion = false, query = 
 
 // When the pass-the-device screen is open: wait out its short guard time, tap it and wait until it is gone.
 // Otherwise does nothing (the screen only exists in builds that have it).
+// The guard runs 400ms from the handoff's first painted frame (user decision 2A), and a cold first frame can come 260 to
+// 350ms after the dialog opens, so a tap 450ms after it opened may still be refused. A refused tap does nothing, so
+// this taps again (up to six times) until the handoff closes.
 export async function dismissHandoff(page) {
   const handoff = page.locator('dialog[data-handoff][open]');
   if ((await handoff.count()) === 0) return;
   await page.waitForTimeout(450);
-  await handoff.first().click();
-  await handoff.first().waitFor({ state: 'detached', timeout: 5000 }).catch(() => {});
+  for (let i = 0; i < 6; i++) {
+    if ((await handoff.count()) === 0) return;
+    await handoff.first().click({ timeout: 2000 }).catch(() => {});
+    const gone = await handoff.first().waitFor({ state: 'detached', timeout: i === 5 ? 5000 : 250 }).then(() => true, () => false);
+    if (gone) return;
+  }
 }
 
 // Picks the pilgrim count, optionally switches Quiz mode or Large text on, presses Start and waits for the draw button.

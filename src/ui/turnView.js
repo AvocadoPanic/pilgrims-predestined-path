@@ -45,3 +45,39 @@ export function createTapGuard({ now, ms = 400 }) {
   const start = now();
   return { accepts: () => now() - start >= ms };
 }
+
+/* The handoff's guard (user decision 2A, 2026-12-07): the ms window starts at the first frame the browser has
+   painted with the handoff on screen, not when the dialog opens, because a cold first frame can come 260 to 350ms
+   after the opening. raf is requestAnimationFrame and cancel is cancelAnimationFrame: a callback scheduled from a
+   requestAnimationFrame callback runs at the start of the frame after the first painted one, so the guard is made
+   there. Until then accepts() refuses every tap. Without raf (a test without a DOM) the guard starts at once.
+   stop() cancels a pending start (call it when the handoff unmounts). started() tells whether the window began. */
+export function createPaintedTapGuard({ now, raf, cancel, ms = 400 }) {
+  let guard = null;
+  let outer = null;
+  let inner = null;
+  const begin = () => {
+    inner = null;
+    guard = createTapGuard({ now, ms });
+  };
+  if (typeof raf === 'function') {
+    outer = raf(() => {
+      outer = null;
+      inner = raf(begin);
+    });
+  } else {
+    guard = createTapGuard({ now, ms });
+  }
+  return {
+    started: () => guard !== null,
+    accepts: () => guard !== null && guard.accepts(),
+    stop: () => {
+      if (typeof cancel === 'function') {
+        if (outer !== null) cancel(outer);
+        if (inner !== null) cancel(inner);
+      }
+      outer = null;
+      inner = null;
+    },
+  };
+}

@@ -3,7 +3,7 @@ import { reducer, initialState } from '../game/engine.js';
 import { SPACES } from '../game/board.js';
 import { POOL, POOL_CORE } from '../content/questions.js';
 import { viewModel } from '../layout/viewModel.js';
-import { turnKey, passPrefixPlayer, handoffFor, createTapGuard } from './turnView.js';
+import { turnKey, passPrefixPlayer, handoffFor, createTapGuard, createPaintedTapGuard } from './turnView.js';
 
 // The turn rules behind the handoff and the wide turn-message cue (LAY-05, D-11 to D-13). Every event list is made by
 // the real reducer from a fixed seed, played with the taps a player makes.
@@ -192,6 +192,116 @@ describe('createTapGuard', () => {
     const c = clock();
     const g = createTapGuard({ now: c.now });
     c.at(401);
+    expect(g.accepts()).toBe(true);
+  });
+});
+
+// User decision 2A (2026-12-07): the handoff's 400ms start at its first painted frame. A fake requestAnimationFrame
+// runs one frame per flush(): every callback queued before the flush, in order.
+describe('createPaintedTapGuard', () => {
+  const setup = () => {
+    let now = 1000;
+    let id = 0;
+    let queue = [];
+    const cancelled = [];
+    const raf = (cb) => {
+      id += 1;
+      queue.push({ id, cb });
+      return id;
+    };
+    const cancel = (n) => {
+      cancelled.push(n);
+      queue = queue.filter((q) => q.id !== n);
+    };
+    const flush = (ms = 16) => {
+      now += ms;
+      const due = queue;
+      queue = [];
+      due.forEach((q) => q.cb(now));
+    };
+    return { now: () => now, wait: (ms) => (now += ms), raf, cancel, flush, cancelled, pending: () => queue.length };
+  };
+
+  it('refuses a tap before the guard starts, even long after the handoff opened', () => {
+    const c = setup();
+    const g = createPaintedTapGuard({ now: c.now, raf: c.raf, cancel: c.cancel });
+    expect(g.started()).toBe(false);
+    expect(g.accepts()).toBe(false);
+    c.wait(600);
+    expect(g.accepts()).toBe(false);
+    c.flush();
+    expect(g.started()).toBe(false);
+    expect(g.accepts()).toBe(false);
+  });
+
+  it('starts in the second animation frame, the one after the first painted frame', () => {
+    const c = setup();
+    const g = createPaintedTapGuard({ now: c.now, raf: c.raf, cancel: c.cancel });
+    c.flush(300);
+    expect(g.started()).toBe(false);
+    c.flush(16);
+    expect(g.started()).toBe(true);
+    expect(c.pending()).toBe(0);
+  });
+
+  it('refuses a tap at 399ms after it starts and accepts one at 400ms', () => {
+    const c = setup();
+    const g = createPaintedTapGuard({ now: c.now, raf: c.raf, cancel: c.cancel });
+    c.flush(300);
+    c.flush(16);
+    c.wait(399);
+    expect(g.accepts()).toBe(false);
+    c.wait(1);
+    expect(g.accepts()).toBe(true);
+  });
+
+  it('a tap 400ms after the dialog opened is refused when the first frame came late', () => {
+    const c = setup();
+    const g = createPaintedTapGuard({ now: c.now, raf: c.raf, cancel: c.cancel });
+    c.flush(300);
+    c.flush(16);
+    c.wait(84);
+    expect(g.accepts()).toBe(false);
+  });
+
+  it('stop() before the first frame cancels the start', () => {
+    const c = setup();
+    const g = createPaintedTapGuard({ now: c.now, raf: c.raf, cancel: c.cancel });
+    g.stop();
+    expect(c.cancelled).toEqual([1]);
+    c.flush();
+    c.flush();
+    expect(g.started()).toBe(false);
+    expect(g.accepts()).toBe(false);
+  });
+
+  it('stop() between the two frames cancels the inner one', () => {
+    const c = setup();
+    const g = createPaintedTapGuard({ now: c.now, raf: c.raf, cancel: c.cancel });
+    c.flush();
+    g.stop();
+    expect(c.cancelled).toEqual([2]);
+    c.flush();
+    expect(g.started()).toBe(false);
+  });
+
+  it('without requestAnimationFrame it starts at once', () => {
+    const c = setup();
+    const g = createPaintedTapGuard({ now: c.now, raf: null, cancel: null });
+    expect(g.started()).toBe(true);
+    c.wait(399);
+    expect(g.accepts()).toBe(false);
+    c.wait(1);
+    expect(g.accepts()).toBe(true);
+    g.stop();
+  });
+
+  it('takes its window length from ms', () => {
+    const c = setup();
+    const g = createPaintedTapGuard({ now: c.now, raf: c.raf, cancel: c.cancel, ms: 100 });
+    c.flush();
+    c.flush();
+    c.wait(100);
     expect(g.accepts()).toBe(true);
   });
 });
