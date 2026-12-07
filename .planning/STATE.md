@@ -3,17 +3,17 @@ gsd_state_version: "1.0"
 current_phase: 06
 current_phase_name: Phone and Projector Play
 status: executing
-stopped_at: Completed 06-24-PLAN.md
-last_updated: "2026-12-07T01:21:20.503Z"
-last_activity: "2026-12-07: Plan 06-24 completed: sheets and cards rise or fade in (M6), the handoff fades in with a growing disc (M7), presses give (M8), the waiting token pulses with a gold ring (M9), all in app.css by attribute selector with the reduced-motion rule last; new reduced-motion e2e group (43 checks) shows at most 0.01ms left after a draw, a bonus Continue and a win; npm test 1628 passed"
-state_head: 6d94d8bb2c709c8d8b983b8145e47a1318a86bfe
+stopped_at: Completed 06-25-PLAN.md
+last_updated: "2026-12-07T02:08:02.181Z"
+last_activity: "2026-12-07: Plan 06-25 completed: celebrations C1 to C6 as presenter effects drawn in aria-hidden board layers (shortcut ring, bonus +n floater and small rings, escape burst and hop, gentle two-pass trap pulse, Glorification rays and rings with the end block held 1200ms after arrival) and the right-answer sheen on the card; with reduced motion a still ring or still rays; new celebrations e2e group (125 checks), reduced-motion group 82 checks; npm test 1649 passed"
+state_head: d36ffde98cd3355ebe72f939f19aed143ef8d51c
 progress:
   total_phases: 7
   completed_phases: 5
   total_plans: 93
-  completed_plans: 88
+  completed_plans: 89
   percent: 71
-last_activity_desc: "Plan 06-24 completed: sheets and cards rise or fade in (M6), the handoff fades in with a growing disc (M7), presses give (M8), the waiting token pulses with a gold ring (M9), all in app.css by attribute selector with the reduced-motion rule last; new reduced-motion e2e group (43 checks) shows at most 0.01ms left after a draw, a bonus Continue and a win; npm test 1628 passed"
+last_activity_desc: "Plan 06-25 completed: celebrations C1 to C6 as presenter effects drawn in aria-hidden board layers (shortcut ring, bonus +n floater and small rings, escape burst and hop, gentle two-pass trap pulse, Glorification rays and rings with the end block held 1200ms after arrival) and the right-answer sheen on the card; with reduced motion a still ring or still rays; new celebrations e2e group (125 checks), reduced-motion group 82 checks; npm test 1649 passed"
 ---
 
 # Project State
@@ -28,9 +28,9 @@ See: .planning/PROJECT.md (updated 2026-12-05)
 ## Current Position
 
 Phase: 06 (Phone and Projector Play) — EXECUTING
-Plan: 25 of 29
+Plan: 26 of 29
 Status: Ready to execute
-Last activity: 2026-12-07: Plan 06-24 completed: sheets and cards rise or fade in (M6), the handoff fades in with a growing disc (M7), presses give (M8), the waiting token pulses with a gold ring (M9), all in app.css by attribute selector with the reduced-motion rule last; new reduced-motion e2e group (43 checks) shows at most 0.01ms left after a draw, a bonus Continue and a win; npm test 1628 passed
+Last activity: 2026-12-07: Plan 06-25 completed: celebrations C1 to C6 as presenter effects drawn in aria-hidden board layers (shortcut ring, bonus +n floater and small rings, escape burst and hop, gentle two-pass trap pulse, Glorification rays and rings with the end block held 1200ms after arrival) and the right-answer sheen on the card; with reduced motion a still ring or still rays; new celebrations e2e group (125 checks), reduced-motion group 82 checks; npm test 1649 passed
 
 Progress: [████████████████████] 64/64 plans ([███████░░░] 71%)
 
@@ -151,6 +151,7 @@ Progress: [████████████████████] 64/64 p
 | Phase 06 P22 | 75min | 1 tasks | 4 files |
 | Phase 06 P23 | 35 min | 2 tasks | 9 files |
 | Phase 06 P24 | 25min | 1 tasks | 7 files |
+| Phase 06 P25 | 37 min | 3 tasks | 9 files |
 
 ## Accumulated Context
 
@@ -325,6 +326,8 @@ Recent decisions affecting current work:
 - [Phase 06]: 06-23: every App action handler starts with settleMotion() (presenter.skipAll plus finishAnimations); a Continue group is capped at 1400ms by shifting later beats earlier
 - [Phase 06]: 06-24: the M9 pulse ring is drawn in the active token group after its disc and gem (data-pulse), only while ts is draw and nothing is held; all surface motion lives in app.css by attribute selector with the reduced-motion rule last
 - [Phase 06]: 06-24: the 400ms handoff tap guard is unchanged by the 300ms M7 fade; the relation is recorded in deferred-items.md under the open tap-guard question for the user
+- [Phase 06]: 06-25: celebration effects live on their own presenter timers beside the motion timers; any tap (settleMotion) clears them; a Continue group's effects end by turnEndCap
+- [Phase 06]: 06-25: the end block is held while the winning move plays and until 1200ms after arrival (never with reduced motion); the right-answer sheen only plays for a correct pick
 
 ### Pending Todos
 
@@ -354,6 +357,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-07T01:21:15.017Z
-Stopped at: Completed 06-24-PLAN.md
+Last session: 2026-12-07T02:07:56.737Z
+Stopped at: Completed 06-25-PLAN.md
 Resume file: None
