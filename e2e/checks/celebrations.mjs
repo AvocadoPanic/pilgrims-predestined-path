@@ -2,14 +2,23 @@
 // its tap with reduced motion (fast), then motion is turned on and the tap is recorded: from the click, every
 // animation frame notes each [data-effect] element in the board (its kind, when it is first there, where, whether it
 // sits in the aria-hidden effects group and takes no pointer events) and when it leaves the page, for RECORD_MS.
+// On a phone and on a projector:
 //   shortcut: Continue on a shortcut card ends the ride with a gold ring at the destination (C1).
+//   bonus: Continue after a right answer shows a small ring on each bonus step and one "+n" floater (C3).
+//   wrong answer, Pass: the answer and the Continue add nothing to the effects layer.
+//   trap: the landing shows one gentle pulse on the trap space, nothing red, and the page does not move (C5); played
+//     on, the trapped pilgrim's escape draw shows a burst on the trap space and the token hops (C4).
+//   win: rays behind the castle, three rings at the last space 300ms apart, the camera on the last space, and the end
+//     block absent 600ms after the token arrives and there by 2200ms (C6).
+// Every effect sits in the aria-hidden group, takes no pointer events and is gone within 3s of appearing.
 // Prints one extra JSON line, {"celebrations": ...}, with what each moment showed and how long each effect stayed.
 import { startGame } from '../lib/harness.mjs';
 import { mirror, findScenario } from '../seeds.mjs';
 import { playSteps } from './motion.mjs';
 import { BOARD_POINTS } from '../../src/layout/boardPoints.js';
-import { QUESTION_UI, END } from '../../src/content/copy.js';
+import { QUESTION_UI, QUIZ_UI, END, PLAY } from '../../src/content/copy.js';
 
+const PRESETS = ['phone', 'projector'];
 const VIEW = '[data-camera-target]';
 const CARD = 'dialog[data-shell][open]';
 const BOARD_W = 920;
@@ -138,17 +147,26 @@ function common(ctx, label, rec, errors) {
   ctx.check(`${label}: no page error`, errors.length === 0, errors.join(' | '));
 }
 
-// C1: plays to the shortcut card with reduced motion, turns motion on and records the Continue that rides it.
+// The Continue button of the open question card.
+const continueButton = (page) => page.locator(CARD).getByRole('button', { name: QUESTION_UI.continue });
+
+// Opens a page for a scenario, starts its game and replays its steps with reduced motion, mirrored in mm.
+async function openAt(ctx, preset, game, steps = game.steps) {
+  const opened = await ctx.openPage(ctx, preset, { seed: game.code, motion: false });
+  const mm = mirror({ code: game.code, numP: game.numP, quiz: game.quiz === true });
+  await startGame(opened.page, { pilgrims: game.numP, quiz: game.quiz === true });
+  await playSteps(opened.page, { ...game, steps }, mm);
+  return { ...opened, mm };
+}
+
+// C1: plays to the shortcut card, turns motion on and records the Continue that rides it.
 async function shortcutMoment(ctx, preset, game) {
-  const { page, context, errors } = await ctx.openPage(ctx, preset, { seed: game.code, motion: false });
+  const { page, context, errors, mm } = await openAt(ctx, preset, game);
   try {
-    const mm = mirror({ code: game.code, numP: game.numP });
-    await startGame(page, { pilgrims: game.numP });
-    await playSteps(page, game, mm);
     const to = mm.state.question.to;
     await setMotion(page, true);
     await arm(page);
-    await page.locator(CARD).getByRole('button', { name: QUESTION_UI.continue }).click();
+    await continueButton(page).click();
     mm.cont();
     return { rec: await recorded(page), errors, to };
   } finally {
@@ -156,26 +174,232 @@ async function shortcutMoment(ctx, preset, game) {
   }
 }
 
+// C3: plays to the quiz card that gives a bonus, picks the right answer, turns motion on and records the Continue.
+async function bonusMoment(ctx, preset, game) {
+  const { page, context, errors, mm } = await openAt(ctx, preset, game);
+  try {
+    const i = mm.rightOption();
+    await page.locator('dialog[open] [role="group"] button').nth(i).click();
+    mm.answer(i);
+    await continueButton(page).waitFor({ state: 'visible', timeout: 5000 });
+    const who = mm.state.cur;
+    const steps = mm.state.question.bonus ? mm.state.question.bonus.steps : null;
+    const shortcut = typeof mm.state.question.to === 'number';
+    await setMotion(page, true);
+    await arm(page, { who });
+    await continueButton(page).click();
+    mm.cont();
+    const bonus = mm.state.events.filter((e) => e.type === 'bonus').pop();
+    return { rec: await recorded(page), errors, steps, shortcut, to: bonus ? bonus.to : null };
+  } finally {
+    await context.close();
+  }
+}
+
+// No effect for a wrong answer or a Pass: plays to the same quiz card, turns motion on, then records the answer tap
+// and, 300ms later, the Continue.
+async function noEffectMoment(ctx, preset, game, kind) {
+  const { page, context, errors, mm } = await openAt(ctx, preset, game);
+  try {
+    const right = mm.rightOption();
+    const shortcut = typeof mm.state.question.to === 'number';
+    await setMotion(page, true);
+    await arm(page);
+    if (kind === 'wrong') {
+      const i = (right + 1) % 3;
+      await page.locator('dialog[open] [role="group"] button').nth(i).click();
+      mm.answer(i);
+    } else {
+      await page.locator(CARD).getByRole('button', { name: QUIZ_UI.pass }).click();
+      mm.answer('pass');
+    }
+    await page.waitForTimeout(300);
+    await continueButton(page).click();
+    mm.cont();
+    return { rec: await recorded(page), errors, shortcut, result: kind };
+  } finally {
+    await context.close();
+  }
+}
+
+// The steps after the trap scenario's landing up to and including the draw that frees the trapped pilgrim (C4), or
+// null when the game ends first.
+function escapeSteps(game) {
+  const m = mirror({ code: game.code, numP: game.numP });
+  for (const s of game.steps) (s.a === 'answer' ? m.answer(s.i) : m[s.a]());
+  const who = m.state.cur;
+  const trap = m.state.players[who].position;
+  const steps = [];
+  for (let n = 0; n < 600 && m.state.phase === 'play'; n++) {
+    if (m.state.ts === 'draw') {
+      const p = m.state.cur;
+      const from = m.state.events.length;
+      m.draw();
+      steps.push({ a: 'draw' });
+      if (p === who && m.state.events.slice(from).some((e) => e.type === 'freed')) return { steps, who, trap };
+    } else if (m.state.ts === 'question') {
+      m.cont();
+      steps.push({ a: 'cont' });
+    } else {
+      m.pass();
+      steps.push({ a: 'pass' });
+    }
+  }
+  return null;
+}
+
+// C5 and C4 on one page: plays to the draw before the trap landing, records the landing with motion on; then plays on
+// with reduced motion to the draw before the escape and records the escape with motion on.
+async function trapMoments(ctx, preset, game, escape) {
+  const { page, context, errors, mm } = await openAt(ctx, preset, game, game.steps.slice(0, -1));
+  try {
+    await setMotion(page, true);
+    const who = mm.state.cur;
+    await arm(page, { who });
+    await page.locator('#draw-card').click();
+    mm.draw();
+    const landing = await recorded(page);
+    const trap = mm.state.players[who].position;
+    await setMotion(page, false);
+    await page.locator(CARD).waitFor({ state: 'attached', timeout: 5000 });
+    await playSteps(page, { steps: escape.steps.slice(0, -1) }, mm);
+    await setMotion(page, true);
+    await arm(page, { who });
+    await page.locator('#draw-card').click();
+    mm.draw();
+    const freed = await recorded(page);
+    return { landing, freed, errors, who, trap };
+  } finally {
+    await context.close();
+  }
+}
+
+// C6: plays to the draw before the win, turns motion on and records the winning draw.
+async function winMoment(ctx, preset, game) {
+  const { page, context, errors, mm } = await openAt(ctx, preset, game, game.steps.slice(0, -1));
+  try {
+    const who = mm.state.cur;
+    await setMotion(page, true);
+    await arm(page, { who });
+    await page.locator('#draw-card').click();
+    mm.draw();
+    return { rec: await recorded(page), errors, who, phase: mm.state.phase };
+  } finally {
+    await context.close();
+  }
+}
+
+// When the token of a lone pilgrim is first drawn within 2px of its place on the space, or null.
+const arrivedAt = (rec, space) => {
+  const p = BOARD_POINTS[space];
+  const s = rec.token.find((x) => Math.hypot(x.x - (p[0] - 6) * x.zoom, x.y - (p[1] - 12) * x.zoom) <= 2);
+  return s === undefined ? null : s.t;
+};
+
 export default async function celebrations(ctx) {
-  const games = { shortcut: findScenario('shortcut') };
+  const games = { shortcut: findScenario('shortcut'), bonus: findScenario('quizBonus'), trap: findScenario('trap'), win: findScenario('shortGame') };
   for (const [k, g] of Object.entries(games)) ctx.check(`the scenario for the ${k} moment was found`, g !== null);
   if (Object.values(games).some((g) => g === null)) return;
-  const notes = { decks: Object.fromEntries(Object.entries(games).map(([k, g]) => [k, g.code])), recordMs: RECORD_MS };
+  const escape = escapeSteps(games.trap);
+  ctx.check('the trapped pilgrim of the trap scenario draws its escape color before the game ends', escape !== null);
+  if (escape === null) return;
+  const notes = { decks: Object.fromEntries(Object.entries(games).map(([k, g]) => [k, g.code])), recordMs: RECORD_MS, removalMs: {} };
+  // The longest stay seen for each effect kind, over every moment and preset.
+  const stays = notes.removalMs;
+  const tally = (rec) => rec.effects.forEach((f) => (stays[f.kind] = Math.max(stays[f.kind] ?? 0, lifetime(f) ?? Infinity)));
+  const kindsOf = (rec) => rec.effects.map((f) => f.kind);
 
-  // C1, the shortcut ring, on a phone.
-  {
-    const preset = 'phone';
-    const label = `${preset} shortcut`;
-    const r = await shortcutMoment(ctx, preset, games.shortcut);
-    const rings = r.rec.effects.filter((f) => f.kind === 'ring');
-    const ring = rings[0];
-    (notes[preset] ||= {}).shortcut = { to: r.to, ...brief(r.rec) };
-    ctx.check(`${label}: the effects layer is empty before the Continue`, r.rec.childrenBefore === 0, `${r.rec.childrenBefore} children`);
-    ctx.check(`${label}: a gold ring appears within ${APPEAR_MS}ms of the Continue`, ring !== undefined && ring.first <= APPEAR_MS, ring ? `${ring.first}ms` : 'no ring');
-    ctx.check(`${label}: exactly one ring`, rings.length === 1, `${rings.length}`);
-    ctx.check(`${label}: the ring sits within ${NEAR_PX}px of the destination space ${r.to}`, ring !== undefined && offFrom(ring, r.to) <= NEAR_PX, ring ? `${offFrom(ring, r.to).toFixed(2)}px` : 'no ring');
-    common(ctx, label, r.rec, r.errors);
+  for (const preset of PRESETS) {
+    const n = (notes[preset] = {});
+
+    // C1, the shortcut ring.
+    {
+      const label = `${preset} shortcut`;
+      const r = await shortcutMoment(ctx, preset, games.shortcut);
+      const rings = r.rec.effects.filter((f) => f.kind === 'ring');
+      const ring = rings[0];
+      n.shortcut = { to: r.to, ...brief(r.rec) };
+      tally(r.rec);
+      ctx.check(`${label}: the effects layer is empty before the Continue`, r.rec.childrenBefore === 0, `${r.rec.childrenBefore} children`);
+      ctx.check(`${label}: a gold ring appears within ${APPEAR_MS}ms of the Continue`, ring !== undefined && ring.first <= APPEAR_MS, ring ? `${ring.first}ms` : 'no ring');
+      ctx.check(`${label}: exactly one ring and nothing else`, rings.length === 1 && r.rec.effects.length === 1, kindsOf(r.rec).join());
+      ctx.check(`${label}: the ring sits within ${NEAR_PX}px of the destination space ${r.to}`, ring !== undefined && offFrom(ring, r.to) <= NEAR_PX, ring ? `${offFrom(ring, r.to).toFixed(2)}px` : 'no ring');
+      common(ctx, label, r.rec, r.errors);
+    }
+
+    // C3, the bonus steps: a small ring on each stepped space and the "+n" floater.
+    {
+      const label = `${preset} bonus`;
+      const r = await bonusMoment(ctx, preset, games.bonus);
+      const small = r.rec.effects.filter((f) => f.kind === 'ring-small');
+      const floaters = r.rec.effects.filter((f) => f.kind === 'floater');
+      n.bonus = { steps: r.steps, to: r.to, ...brief(r.rec) };
+      tally(r.rec);
+      ctx.check(`${label}: the right answer gave a bonus`, typeof r.steps === 'number' && r.steps > 0, `${r.steps}`);
+      ctx.check(`${label}: one small ring per bonus step`, small.length === r.steps, `${small.length} for ${r.steps} steps`);
+      ctx.check(`${label}: one floater reading ${PLAY.floater(r.steps)}`, floaters.length === 1 && floaters[0].text === PLAY.floater(r.steps), JSON.stringify(floaters.map((f) => f.text)));
+      ctx.check(`${label}: the last small ring sits on the bonus destination ${r.to}`, small.length > 0 && offFrom(small[small.length - 1], r.to) <= NEAR_PX, small.length ? `${offFrom(small[small.length - 1], r.to).toFixed(2)}px` : 'none');
+      ctx.check(`${label}: the effects appear within ${APPEAR_MS}ms`, r.rec.effects.length > 0 && r.rec.effects.every((f) => f.first <= APPEAR_MS), JSON.stringify(r.rec.effects.map((f) => [f.kind, f.first])));
+      common(ctx, label, r.rec, r.errors);
+    }
+
+    // No effect for a wrong answer or a Pass (no penalty, no celebration).
+    for (const kind of ['wrong', 'pass']) {
+      const label = `${preset} ${kind === 'wrong' ? 'wrong answer' : 'Pass'}`;
+      const r = await noEffectMoment(ctx, preset, games.bonus, kind);
+      n[kind] = brief(r.rec);
+      ctx.check(`${label}: the quiz card sits on no shortcut, so its Continue moves nobody`, r.shortcut === false);
+      ctx.check(`${label}: the answer and the Continue add no child to the effects layer`, r.rec.childrenMax === 0 && r.rec.effects.length === 0, `${r.rec.childrenMax} children; ${kindsOf(r.rec).join()}`);
+      ctx.check(`${label}: no page error`, r.errors.length === 0, r.errors.join(' | '));
+    }
+
+    // C5, a trap landing (gentle), then C4, the escape.
+    {
+      const r = await trapMoments(ctx, preset, games.trap, escape);
+      const label = `${preset} trap`;
+      const pulses = r.landing.effects.filter((f) => f.kind === 'pulse');
+      n.trap = { at: r.trap, ...brief(r.landing), rootMoved: r.landing.rootMoved };
+      tally(r.landing);
+      ctx.check(`${label}: the landing shows one pulse and no other effect`, pulses.length === 1 && r.landing.effects.length === 1, kindsOf(r.landing).join());
+      ctx.check(`${label}: the pulse sits on the trap space ${r.trap}`, pulses.length === 1 && offFrom(pulses[0], r.trap) <= NEAR_PX, pulses.length ? `${offFrom(pulses[0], r.trap).toFixed(2)}px` : 'none');
+      ctx.check(`${label}: no effect is drawn in red`, r.landing.red.length === 0, r.landing.red.join(' | '));
+      ctx.check(`${label}: the page does not move (the screen root's box is unchanged)`, r.landing.rootMoved === false);
+      common(ctx, label, r.landing, []);
+
+      const fl = `${preset} freed`;
+      const bursts = r.freed.effects.filter((f) => f.kind === 'burst');
+      const hop = r.freed.hops[String(r.who)];
+      n.freed = { at: r.trap, ...brief(r.freed), hop };
+      tally(r.freed);
+      ctx.check(`${fl}: the escape shows one burst on the trap space ${r.trap}`, bursts.length === 1 && offFrom(bursts[0], r.trap) <= NEAR_PX, bursts.length ? `${offFrom(bursts[0], r.trap).toFixed(2)}px` : kindsOf(r.freed).join());
+      ctx.check(`${fl}: the freed pilgrim's token hops (data-hop) and stops hopping`, hop !== undefined && hop.first !== null && hop.first <= APPEAR_MS && hop.gone !== null && hop.gone - hop.first <= GONE_MS, JSON.stringify(hop));
+      ctx.check(`${fl}: no effect is drawn in red`, r.freed.red.length === 0, r.freed.red.join(' | '));
+      common(ctx, fl, r.freed, r.errors);
+    }
+
+    // C6, Glorification.
+    {
+      const label = `${preset} win`;
+      const r = await winMoment(ctx, preset, games.win);
+      const last = BOARD_POINTS.length - 1;
+      const rays = r.rec.effects.filter((f) => f.kind === 'rays');
+      const rings = r.rec.effects.filter((f) => f.kind === 'ring');
+      const arrived = arrivedAt(r.rec, last);
+      const cam = r.rec.cams.length > 0 ? r.rec.cams[r.rec.cams.length - 1].cam : null;
+      n.win = { arrivedMs: arrived, endMs: r.rec.endAt, cams: r.rec.cams, ...brief(r.rec) };
+      tally(r.rec);
+      ctx.check(`${label}: the draw ended the game`, r.phase === 'end', r.phase);
+      ctx.check(`${label}: the token reaches space ${last}`, arrived !== null, JSON.stringify(r.rec.token.slice(-1)));
+      ctx.check(`${label}: rays turn behind the castle`, rays.length === 1);
+      ctx.check(`${label}: three rings at space ${last}`, rings.length === 3 && rings.every((f) => offFrom(f, last) <= NEAR_PX), JSON.stringify(rings.map((f) => offFrom(f, last).toFixed(2))));
+      ctx.check(`${label}: the rings start about 300ms apart`, rings.length === 3 && [1, 2].every((k) => Math.abs(rings[k].first - rings[k - 1].first - 300) <= 60), JSON.stringify(rings.map((f) => f.first)));
+      ctx.check(`${label}: the camera ends on space ${last}`, cam === last, `${cam}`);
+      ctx.check(`${label}: the end block is absent 600ms after the token arrives`, arrived !== null && (r.rec.endAt === null || r.rec.endAt > arrived + 600), `arrived ${arrived}ms, end ${r.rec.endAt}ms`);
+      ctx.check(`${label}: the end block is there by 2200ms after the token arrives`, arrived !== null && r.rec.endAt !== null && r.rec.endAt <= arrived + 2200, `arrived ${arrived}ms, end ${r.rec.endAt}ms`);
+      common(ctx, label, r.rec, r.errors);
+    }
   }
 
+  ctx.check('every effect kind seen is removed within 3000ms', Object.values(stays).every((ms) => ms <= GONE_MS), JSON.stringify(stays));
   console.log(JSON.stringify({ celebrations: notes }));
 }

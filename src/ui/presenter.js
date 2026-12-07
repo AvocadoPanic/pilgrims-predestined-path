@@ -28,6 +28,7 @@ function opensGroup(e, prev) {
 
 /* The board's last space when the timing does not name it. */
 const LAST_SPACE = 133;
+const lastSpaceOf = (timing) => (typeof timing.lastSpace === 'number' ? timing.lastSpace : LAST_SPACE);
 
 /* Turns reducer events into timed beats.
    events: the events to show, in order. positions: the displayed space of each pilgrim (by id) before them.
@@ -153,19 +154,69 @@ const isRestAt = (s, done) =>
 /* The celebrations (D-19, UI-SPEC "Celebrations" C1 and C3 to C6): how long each effect stays on the board, in ms.
    An effect is plain data, { id, kind, at, player?, n?, still? }; the board draws it and app.css moves it. Each one
    is removed by its own timer when its time is up, so none piles up over a long game. */
-export const EFFECT_MS = { ring: 500 };
+export const EFFECT_MS = { ring: 500, ringSmall: 250, floater: 900, burst: 500, hop: 300, pulse: 800, rays: 2400, still: 600 };
+/* Glorification (C6): three rings this far apart, and the end block held this long after the token arrives. */
+export const WIN_RINGS = 3;
+export const WIN_RINGS_APART = 300;
+export const END_HOLD_MS = 1200;
 
-/* Plans the effects of fresh events from their beats. groupStart is each group's start from now. Returns
-   [{ start, ms, effect }] with effect lacking its id; start and ms in ms from now. */
-function effectsFor(fresh, beats, groupStart) {
-  const out = [];
-  const add = (start, ms, effect) => out.push({ start, ms, effect });
+/* Plans the effects of fresh events from their beats, with motion. groupStart is each group's start from now and
+   capOf(group) the time from now by which that group's effects must be gone (rule 2: a Continue's move and its
+   celebration end by turnEndCap; an effect still running then is cut there). before is each pilgrim's displayed
+   space before the events. Returns { plan: [{ start, ms, effect }], holdUntil } with times in ms from now; effect
+   lacks its id; holdUntil is when the end block may show, or null when nobody won. */
+function effectsFor(fresh, beats, groupStart, capOf, before, last) {
+  const plan = [];
+  let holdUntil = null;
+  const pos = [...before];
   for (const b of beats) {
     const t = groupStart[b.group] + b.at;
-    // C1: when the ride along a shortcut ends, a gold ring bursts where the token lands.
-    if (b.kind === 'ride') add(t + b.ms, EFFECT_MS.ring, { kind: 'ring', at: b.path[0] });
+    const cap = capOf(b.group);
+    const add = (start, ms, effect) => {
+      if (start < cap) plan.push({ start, ms: Math.min(ms, cap - start), effect });
+    };
+    const e = fresh[b.event];
+    const p = b.player;
+    if (b.kind === 'ride') {
+      // C1: when the ride along a shortcut ends, a gold ring bursts where the token lands.
+      add(t + b.ms, EFFECT_MS.ring, { kind: 'ring', at: b.path[0] });
+    } else if (b.kind === 'steps' && e.type === 'bonus' && b.path.length > 0) {
+      // C3: the step count floats up from the token from its first step, and each space it reaches gets a small ring.
+      add(t, EFFECT_MS.floater, { kind: 'floater', at: b.path[b.path.length - 1], player: p, n: e.steps });
+      const each = b.ms / b.path.length;
+      b.path.forEach((space, k) => add(t + Math.round((k + 1) * each), EFFECT_MS.ringSmall, { kind: 'ring-small', at: space }));
+    } else if (b.kind === 'flip' && e.type === 'freed' && typeof pos[p] === 'number') {
+      // C4: as the escape card is drawn, the trap space's ring bursts outward and the token hops, before it steps away.
+      add(t, EFFECT_MS.burst, { kind: 'burst', at: pos[p] });
+      add(t, EFFECT_MS.hop, { kind: 'hop', at: pos[p], player: p });
+    } else if (b.kind === 'none' && e.type === 'trap') {
+      // C5: gentle, not a celebration: the trap space's ring pulses twice when the token arrives.
+      add(t, EFFECT_MS.pulse, { kind: 'pulse', at: e.at });
+    } else if (b.kind === 'none' && e.type === 'win') {
+      // C6: rays behind the castle and three rings at the last space from the arrival; the end block waits.
+      add(t, EFFECT_MS.rays, { kind: 'rays', at: last });
+      for (let k = 0; k < WIN_RINGS; k++) add(t + k * WIN_RINGS_APART, EFFECT_MS.ring, { kind: 'ring', at: last });
+      holdUntil = Math.max(holdUntil ?? 0, t + END_HOLD_MS);
+    }
+    if (b.path.length > 0 && typeof p === 'number') pos[p] = b.path[b.path.length - 1];
   }
-  return out;
+  return { plan, holdUntil };
+}
+
+/* Plans the effects of fresh events with reduced motion (UI-SPEC "Celebrations", reduced): nothing moves, so a group
+   with a shortcut, a bonus or an escape shows one still ring where its last such move ends, removed after 600ms by a
+   timer and never animated; a win shows still rays that stay until the game is settled or reset; a trap shows
+   nothing. The end block is never held. */
+function stillEffectsFor(fresh, beats, last) {
+  const plan = [];
+  const lastOf = new Map();
+  for (const b of beats) {
+    const e = fresh[b.event];
+    if (['shortcut', 'bonus', 'freed'].includes(e.type) && b.path.length > 0) lastOf.set(b.group, b.path[b.path.length - 1]);
+  }
+  for (const at of lastOf.values()) plan.push({ start: 0, ms: EFFECT_MS.still, effect: { kind: 'ring', at, still: true } });
+  if (fresh.some((e) => e.type === 'win')) plan.push({ start: 0, ms: null, effect: { kind: 'rays', at: last, still: true } });
+  return { plan, holdUntil: null };
 }
 
 /* The timeline as an external store (useSyncExternalStore: subscribe, getSnapshot, getServerSnapshot).
@@ -183,15 +234,18 @@ export function createPresenter({ schedule, clear, timing, isReduced = () => tru
   let planned = 0;
   let base = null;
   let timers = [];
-  // The effects on the board now, the timers that add and remove them, and the next effect id (unique per presenter).
+  // The effects on the board now, whether the end block is held, the timers that add and remove them, and the next
+  // effect id (unique per presenter, so unique within a game).
   let fx = [];
+  let held = false;
   let fxTimers = [];
   let nextId = 1;
   const listeners = new Set();
 
   const emit = () => [...listeners].forEach((l) => l());
-  // The motion part of next with the live effects in place.
-  const withFx = (next) => (next.effects === fx || (next.effects.length === 0 && fx.length === 0) ? next : { ...next, effects: fx });
+  // The motion part of next with the live effects and the end hold in place.
+  const withFx = (next) =>
+    (next.effects === fx || (next.effects.length === 0 && fx.length === 0)) && next.endHold === held ? next : { ...next, effects: fx, endHold: held };
   const replace = (next) => {
     snap = withFx(next);
     emit();
@@ -206,6 +260,7 @@ export function createPresenter({ schedule, clear, timing, isReduced = () => tru
     fxTimers = [];
     live.forEach((h) => clear(h));
     fx = [];
+    held = false;
   };
   const settle = () => {
     stop();
@@ -220,22 +275,29 @@ export function createPresenter({ schedule, clear, timing, isReduced = () => tru
     }, ms);
     fxTimers.push(h);
   };
-  // Shows each planned effect from its start for its ms, then removes it. Effects due now join fx at once, with no
-  // emit: the caller's next replace() publishes them.
-  function showEffects(plan) {
+  // Shows each planned effect from its start for its ms (ms null: until settled), then removes it, and holds the end
+  // block until holdUntil. Changes due now are made at once with no emit: the caller's next replace() publishes them.
+  function showEffects({ plan, holdUntil }) {
     for (const { start, ms, effect } of plan) {
       const e = { id: nextId++, ...effect };
-      const remove = () => {
-        fx = fx.filter((x) => x !== e);
-        replace(snap);
-      };
       if (start <= 0) fx = [...fx, e];
       else
         later(() => {
           fx = [...fx, e];
           replace(snap);
         }, start);
-      later(remove, Math.max(0, start) + ms);
+      if (ms !== null)
+        later(() => {
+          fx = fx.filter((x) => x !== e);
+          replace(snap);
+        }, Math.max(0, start) + ms);
+    }
+    if (holdUntil !== null) {
+      held = true;
+      later(() => {
+        held = false;
+        replace(snap);
+      }, holdUntil);
     }
   }
   const reduced = () => {
@@ -301,7 +363,11 @@ export function createPresenter({ schedule, clear, timing, isReduced = () => tru
       at(upTo, (d) => (d.done = Math.max(d.done, offset + i + 1)));
     });
     const total = Math.max(0, ...changes.map(([t]) => t));
-    showEffects(effectsFor(fresh, beats, groupStart));
+    // A Continue group's effects end by turnEndCap from its start (rule 2); other groups' effects run their length.
+    const firstOf = [];
+    for (const b of beats) if (firstOf[b.group] === undefined) firstOf[b.group] = fresh[b.event].type;
+    const capOf = (g) => (typeof timing.turnEndCap === 'number' && CONTINUE_HEADS.includes(firstOf[g]) ? groupStart[g] + timing.turnEndCap : Infinity);
+    showEffects(effectsFor(fresh, beats, groupStart, capOf, before, lastSpaceOf(timing)));
 
     if (total === 0) {
       replace(rest(planned));
@@ -361,7 +427,9 @@ export function createPresenter({ schedule, clear, timing, isReduced = () => tru
       base = now;
       stop();
       if (reduced()) {
-        if (!isRestAt(snap, planned)) replace(rest(planned));
+        const fresh = events.slice(offset);
+        showEffects(stillEffectsFor(fresh, beatsFor(fresh, before, timing), lastSpaceOf(timing)));
+        if (!isRestAt(snap, planned) || snap.effects !== fx) replace(rest(planned));
         return;
       }
       run(events.slice(offset), offset, before);

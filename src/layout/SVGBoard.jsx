@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { CHX, TEXT, TEXT_MUTED, ACCENT, SETBACK, HALO, PILGRIMS, MOTION } from "../ui/tokens.js";
-import { BOARD, WAYSIDE } from "../content/copy.js";
+import { BOARD, WAYSIDE, PLAY } from "../content/copy.js";
 import QuestionMarker from "../QuestionMarker.jsx";
 import { BOARD_POINTS } from "./boardPoints.js";
 
@@ -48,13 +48,40 @@ const LIFT_SCALE=1.25;
 
 /* ═══════════════════ CELEBRATIONS (D-19, C1 to C6) ═══════════════════ */
 /* The presenter's effects, drawn over the tokens in one group that is hidden from assistive technology and takes no
-   pointer events. Each effect is one element marked data-effect with its kind, drawn at its final size and place;
-   app.css moves it. With no effects the group is empty, so a board at rest draws nothing more. */
+   pointer events. Each effect is one element marked data-effect with its kind, drawn at its start size and place;
+   app.css moves it. A still effect (reduced motion) carries data-still and is drawn at its final look, with no
+   animation. With no effects the group is empty, so a board at rest draws nothing more. The kinds: ring (gold, C1
+   and C6), ring-small (gold, each bonus step, C3), floater (the "+{n}" of a bonus over the dark halo, C3), burst (the
+   trap space's white ring, C4) and pulse (the same ring, gently, C5). rays (C6) sit behind the castle in a group of
+   their own, and hop (C4) is no shape: it marks the pilgrim's token group with data-hop. */
 function effectShape(fx,pts){
   const p=pts[fx.at];
   if(!p)return null;
-  if(fx.kind==="ring")return <circle key={fx.id} data-effect="ring" cx={p[0]} cy={p[1]} r={10} fill="none" stroke={ACCENT} strokeWidth={2}/>;
+  const still=fx.still===true;
+  if(fx.kind==="ring")return <circle key={fx.id} data-effect="ring" data-still={still?"":undefined} cx={p[0]} cy={p[1]} r={still?16:10} fill="none" stroke={ACCENT} strokeWidth={2} opacity={still?0.8:undefined}/>;
+  if(fx.kind==="ring-small")return <circle key={fx.id} data-effect="ring-small" cx={p[0]} cy={p[1]} r={4} fill="none" stroke={ACCENT} strokeWidth={1.5}/>;
+  if(fx.kind==="burst")return <circle key={fx.id} data-effect="burst" cx={p[0]} cy={p[1]} r={9} fill="none" stroke="#fff" strokeWidth={2}/>;
+  if(fx.kind==="pulse")return <circle key={fx.id} data-effect="pulse" cx={p[0]} cy={p[1]} r={9} fill="none" stroke="#fff" strokeWidth={2.5} opacity={0.9}/>;
+  if(fx.kind==="floater"){
+    const xy=tokenAt(p,0);
+    return <text key={fx.id} data-effect="floater" x={xy[0]} y={xy[1]-14} textAnchor="middle" fontSize="10" fontWeight="700" fill={ACCENT} stroke={HALO} strokeWidth={2.5} paintOrder="stroke" strokeLinejoin="round" fontFamily="'EB Garamond',Georgia,serif">{PLAY.floater(fx.n)}</text>;
+  }
   return null;
+}
+
+/* Twelve thin gold wedges around the castle's center (C6), 120 units long and 6 degrees wide. They are symmetric
+   about the center, so app.css can turn them about their own box's center. */
+const RAY_CENTER=[440,30];
+const RAYS=Array.from({length:12},(_,k)=>{
+  const a=k*Math.PI/6,half=3*Math.PI/180,len=120;
+  const pt=b=>`${(RAY_CENTER[0]+Math.cos(b)*len).toFixed(1)},${(RAY_CENTER[1]+Math.sin(b)*len).toFixed(1)}`;
+  return `${RAY_CENTER[0]},${RAY_CENTER[1]} ${pt(a-half)} ${pt(a+half)}`;
+});
+function raysShape(fx){
+  const still=fx.still===true;
+  return <g key={fx.id} data-effect="rays" data-still={still?"":undefined} opacity={still?0.5:0.7}>
+    {RAYS.map((pts,k)=><polygon key={k} points={pts} fill={ACCENT}/>)}
+  </g>;
 }
 
 /* ═══════════════════ SVG BOARD ═══════════════════ */
@@ -70,6 +97,7 @@ function effectShape(fx,pts){
    The test harness calls this function directly with faked hooks, so useMemo is the only hook it may use. */
 export default function SVGBoard({spaces,players,cur,pts,shownPositions=null,tokenMs=TOKEN_MS,lift=null,ride=null,focus=null,pulse=false,effects}){
   const fxList=Array.isArray(effects)?effects:[];
+  const hops=new Set(fxList.filter(fx=>fx.kind==="hop").map(fx=>fx.player));
   /* background trees */
   const trees=useMemo(()=>{
     const t=[];
@@ -234,6 +262,11 @@ export default function SVGBoard({spaces,players,cur,pts,shownPositions=null,tok
         <polygon points={`${t.x},${t.y-t.h} ${t.x-t.h*0.45},${t.y} ${t.x+t.h*0.45},${t.y}`} fill={t.c}/>
       </g>)}
 
+      {/* Celebrations behind the castle: the Glorification rays */}
+      <g data-effects="back" aria-hidden="true" pointerEvents="none">
+        {fxList.filter(fx=>fx.kind==="rays").map(raysShape)}
+      </g>
+
       {/* Castle at top */}
       <g transform="translate(440,15)" opacity="0.9">
         <rect x="-25" y="10" width="50" height="40" fill="#8a7520" rx="2"/>
@@ -282,7 +315,7 @@ export default function SVGBoard({spaces,players,cur,pts,shownPositions=null,tok
       {placed.map(({pl,xy})=>{
         const tw=cur===pl.id?2.5:1.5;
         const scale=lift===pl.id?LIFT_SCALE:1;
-        return <g key={pl.id} data-token={pl.id} data-active={cur===pl.id?"true":undefined}
+        return <g key={pl.id} data-token={pl.id} data-active={cur===pl.id?"true":undefined} data-hop={hops.has(pl.id)?"":undefined}
           style={{transform:`translate(${xy[0]}px, ${xy[1]}px) scale(${scale})`,transition:tokenMs>0?`transform ${tokenMs}ms ${easeOf(pl,placeOf(pl))}`:"none"}}>
           <ellipse cx={0} cy={9} rx={8} ry={3} fill="rgba(0,0,0,0.45)"/>
           <circle cx={0} cy={0} r={8}
@@ -295,7 +328,7 @@ export default function SVGBoard({spaces,players,cur,pts,shownPositions=null,tok
       })}
 
       {/* Celebrations, over the tokens */}
-      <g data-effects="" aria-hidden="true" pointerEvents="none">
+      <g data-effects="front" aria-hidden="true" pointerEvents="none">
         {fxList.map(fx=>effectShape(fx,pts))}
       </g>
     </svg>

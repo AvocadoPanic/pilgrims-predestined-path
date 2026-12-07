@@ -94,6 +94,10 @@ function boardButtons(ui,actions){
    matrix) the board at rest, holding nothing back. */
 const AT_REST={holding:false,shown:null,focus:null,tokenMs:0,lift:null,ride:null,flip:null,effects:[],endHold:false,active:null};
 const motionOf=ui=>ui.motion||AT_REST;
+/* Glorification (C6): the end block waits while the winning move plays and until 1200ms after the token arrives
+   (ui.motion.endHold), so the table sees the arrival first. With reduced motion, in the test harness and under
+   renderToString nothing is held and it shows at once. */
+const endHeld=ui=>{const mo=motionOf(ui);return mo.holding===true||mo.endHold===true;};
 
 /* The board viewport: a zoomed view that follows the active pilgrim, full bleed. It sits in a positioned holder that
    takes the place the viewport had in the screen (style) and carries the floating buttons over its top right corner.
@@ -256,7 +260,9 @@ function phoneScreen({game,ui,actions}){
         {journalRow(game,actions)}
         <p aria-live="polite" style={messageStyle(game,0)}>{game.msg}</p>
         {game.phase==="play"&&actionRow(game,ui,actions)}
-        {ended&&game.winner&&endBlock(game,actions)}
+        {/* While the end block waits, an empty row keeps the bar at its play height, so the board does not resize
+            under the camera's glide to Glorification. */}
+        {ended&&game.winner&&(endHeld(ui)?<div aria-hidden="true" data-end-wait="" style={{minHeight:ACTION_ROW_H}}/>:endBlock(game,actions))}
       </div>
       {question(game,ui,actions,true)}
       {journalSheet(game,ui,actions,"bottom")}
@@ -291,7 +297,7 @@ function compactScreen({game,ui,actions}){
         </div>
         <p aria-live="polite" style={messageStyle(game,0)}>{game.msg}</p>
         {game.phase==="play"&&actionRow(game,ui,actions)}
-        {game.phase==="end"&&game.winner&&endBlock(game,actions)}
+        {game.phase==="end"&&game.winner&&!endHeld(ui)&&endBlock(game,actions)}
         {journalRow(game,actions)}
       </aside>
       {question(game,ui,actions,false)}
@@ -349,7 +355,7 @@ export function playScreen({game,ui,actions,refs}){
         {game.phase==="play"&&game.recap&&<RecapLine entry={game.recap}/>}
 
         {/* The end block takes the place of the action area and the recap line; standings and journal stay. */}
-        {game.phase==="end"&&game.winner&&endBlock(game,actions)}
+        {game.phase==="end"&&game.winner&&!endHeld(ui)&&endBlock(game,actions)}
 
         {/* The journal: the first and only element here with a ref (the harness finds it so), pinned to its newest line. */}
         <div ref={refs.journal} data-journal="" style={{flex:"1 1 auto",minHeight:u(96),overflowY:"auto",marginTop:u(16)}}>
