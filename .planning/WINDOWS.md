@@ -1,10 +1,10 @@
 ---
 schema_version: 1
-open_count: 3
+open_count: 4
 waived_count: 1
 fixed_count: 7
-total_count: 11
-last_updated: 2026-12-07T06:32:18.825Z
+total_count: 12
+last_updated: 2026-12-07T06:49:02.481Z
 ---
 
 # Broken Windows Ledger
@@ -26,6 +26,7 @@ last_updated: 2026-12-07T06:32:18.825Z
 | 9 | 06 | todo | src/layout/playScreen.jsx |  | Phone 320x568 with Large text: the phone action row reserves 176px (sized for the 216px wide card of a 390 phone), but at 320px the drawn card is 174px wide and needs up to 216px (Common grace flavor), so the row grows on a draw and the board viewport shrinks under the camera glide; with four pilgrims (chips in two rows) and that card the board is 99px, under the 120px floor. The real games measured stay at 137 to 139px (row 176 to 178px). Measured by the overflow e2e group (OVERFLOW_NOTES, recorded not judged). Fixing it trades the constant row height against the 120px board floor at 320px: needs a design decision. | waived | accepted by the user (reply "A", 2026-12-06): known limit, no change. The board shrinks only while that card shows, only at 320x568 with Large text, and recovers next turn; ACTION_ROW_H and CardView text sizing stay as they are. | 2026-12-06T20:08:45.548Z | 2026-12-06T21:12:29.971Z |
 | 10 | 06 | unmet-truth | e2e/checks/handoff.mjs | 182 | e2e handoff group: phone tap-guard check fails every run (3 of 3 on 2026-12-06), also on pre-06-20 source; see 06 deferred-items.md | fixed |  | 2026-12-06T21:58:53.973Z | 2026-12-06T22:49:53.641Z |
 | 11 | 06 | todo | src/layout/SoundButton.jsx |  | Wide layouts: the dialog copy of the Sound button (placement dialog-wide, fixed top 8u) sits over the top edge of a tall centered question card. Measured by the overflow e2e group part (e), longest card: projector 1920x1080 button y 14.4 to 93.6 vs card top 28.8 (64.8px inside the card), laptop 1366x650 button y 8.7 to 56.3 vs card top 17.3 (39px inside). With Go deeper open and the card body scrolled (projector, normal text) a line of body text passes under it (screenshot: part of 'Session VI, ch. VII (Waterworth)' hidden); the text can be scrolled out from under it. At Large text and in the pick state no painted text was under it. Phones are clear (8px gap above the sheet at 320x568 and 390x844). Recorded by 06-27, not redesigned: moving it needs a placement decision (UI-SPEC puts it over the board's own Sound button). | fixed |  | 2026-12-07T03:22:47.015Z | 2026-12-07T06:32:18.825Z |
+| 12 | 06 | todo | src/layout/Handoff.jsx |  | Compact density (844x390): the compact handoff's own Sound button (placement dialog-wide, fixed top 8u, x 402 to 446) sits over the handoff's centered text. Measured by the signoff e2e group (06-28): normal text, the 'Last turn' label (y 34 to 52, x 397 to 447) is under the button (y 8 to 52) at rest; Large text, the label (y 24 to 49) is under it at rest, and the content (407px in a 390px window) scrolls 17px, so the recap line passes under the button while scrolling. The button stays on top and works; the label is partly hidden (screenshots 27 and 28). Phones are clear (button y 103 to 147, handoff text starts at y 241 or lower). Recorded, not redesigned: needs a user decision (06-SIGNOFF.md Q19). | open |  | 2026-12-07T06:49:02.481Z |  |
 
 ````json
 [
@@ -170,6 +171,19 @@ last_updated: 2026-12-07T06:32:18.825Z
     "reason": "",
     "recorded_at": "2026-12-07T03:22:47.015Z",
     "resolved_at": "2026-12-07T06:32:18.825Z",
+    "milestone": null
+  },
+  {
+    "id": 12,
+    "kind": "todo",
+    "phase": "06",
+    "file": "src/layout/Handoff.jsx",
+    "line": null,
+    "description": "Compact density (844x390): the compact handoff's own Sound button (placement dialog-wide, fixed top 8u, x 402 to 446) sits over the handoff's centered text. Measured by the signoff e2e group (06-28): normal text, the 'Last turn' label (y 34 to 52, x 397 to 447) is under the button (y 8 to 52) at rest; Large text, the label (y 24 to 49) is under it at rest, and the content (407px in a 390px window) scrolls 17px, so the recap line passes under the button while scrolling. The button stays on top and works; the label is partly hidden (screenshots 27 and 28). Phones are clear (button y 103 to 147, handoff text starts at y 241 or lower). Recorded, not redesigned: needs a user decision (06-SIGNOFF.md Q19).",
+    "status": "open",
+    "reason": "",
+    "recorded_at": "2026-12-07T06:49:02.481Z",
+    "resolved_at": null,
     "milestone": null
   }
 ]
