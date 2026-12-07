@@ -34,7 +34,25 @@ function blockAt(at) {
   return [at, css.length];
 }
 
-const KEYFRAMES = ['ppp-breathe', 'ppp-flip-out', 'ppp-flip-in', 'ppp-rise', 'ppp-fade-scale', 'ppp-fade', 'ppp-grow', 'ppp-pulse', 'ppp-ring'];
+const KEYFRAMES = [
+  'ppp-breathe', 'ppp-flip-out', 'ppp-flip-in', 'ppp-rise', 'ppp-fade-scale', 'ppp-fade', 'ppp-grow', 'ppp-pulse',
+  // The celebrations (plan 06-25, UI-SPEC "Celebrations" C1 to C6).
+  'ppp-ring', 'ppp-ring-small', 'ppp-float', 'ppp-hop', 'ppp-trap-pulse', 'ppp-rays', 'ppp-sheen', 'ppp-check',
+];
+
+// The celebration rules, each with the animation it must declare.
+const EFFECT_RULES = {
+  '[data-effect="ring"]': 'animation: ppp-ring 500ms ease-out both',
+  '[data-effect="burst"]': 'animation: ppp-ring 500ms ease-out both',
+  '[data-effect="ring-small"]': 'animation: ppp-ring-small 250ms ease-out both',
+  '[data-effect="floater"]': 'animation: ppp-float 900ms ease-out both',
+  '[data-token][data-hop]': 'animation: ppp-hop 300ms ease-out both',
+  '[data-effect="pulse"]': 'animation: ppp-trap-pulse 400ms ease-in-out 2 both',
+  '[data-effect="rays"]': 'animation: ppp-rays 2400ms ease-out both',
+  '[data-quiz-result="correct"] [data-correct="true"]': 'animation: ppp-sheen 600ms ease-in-out',
+  '[data-quiz-result="correct"] [data-correct="true"] polyline': 'animation: ppp-check 300ms ease-out both',
+  '[data-still]': 'animation: none',
+};
 
 const SELECTORS = [
   'dialog[data-shell="sheet"][open] [data-question-space]',
@@ -50,6 +68,7 @@ const SELECTORS = [
   '[data-flip="out"]',
   '[data-flip="in"]',
   '[data-breathe]',
+  ...Object.keys(EFFECT_RULES),
 ];
 
 // The rule (selector list split on commas) that a selector belongs to, as its declaration text.
@@ -59,7 +78,8 @@ function ruleFor(selector) {
 }
 
 describe('src/app.css motion (D-19, plans 06-23 and 06-24)', () => {
-  it('defines each keyframe exactly once', () => {
+  it('defines each of the sixteen keyframes exactly once', () => {
+    expect(KEYFRAMES.length).toBe(16);
     for (const name of KEYFRAMES) {
       const n = (css.match(new RegExp(`@keyframes\\s+${name}(?![\\w-])`, 'g')) || []).length;
       expect(n, name).toBe(1);
@@ -118,15 +138,18 @@ describe('src/app.css motion (D-19, plans 06-23 and 06-24)', () => {
     expect(/outline(?:-width|-style)?\s*:\s*(?:none|0)\b/i.test(raw)).toBe(false);
   });
 
-  it('keeps every animation within 1600ms (the 6s breathe aside) and no loop faster than twice a second (rule 7)', () => {
-    const anims = values('animation');
+  it('keeps every animation within 1600ms (the 6s breathe and the 2400ms rays aside) and no loop faster than twice a second (rule 7)', () => {
+    // animation: none (the still effects) starts nothing and is left out.
+    const anims = values('animation').filter((v) => v !== 'none');
     // One animation declaration per keyframe: each keyframe is used by exactly one rule.
     expect(anims.length).toBe(KEYFRAMES.length);
+    for (const name of KEYFRAMES) expect(anims.filter((v) => v.startsWith(`${name} `)).length, name).toBe(1);
     for (const v of anims) {
       const t = v.match(/(\d+(?:\.\d+)?)(ms|s)\b/);
       expect(t, v).not.toBeNull();
       const d = ms(t[1], t[2]);
       if (v.startsWith('ppp-breathe ')) expect(d).toBe(6000);
+      else if (v.startsWith('ppp-rays ')) expect(d).toBe(2400);
       else expect(d, v).toBeLessThanOrEqual(1600);
       // A loop (or an alternating one) shows one change per duration: at least 500ms each, so at most two a second.
       if (/\binfinite\b/.test(v)) expect(d, v).toBeGreaterThanOrEqual(500);
@@ -136,6 +159,57 @@ describe('src/app.css motion (D-19, plans 06-23 and 06-24)', () => {
       expect(t, v).not.toBeNull();
       expect(ms(t[1], t[2]), v).toBeLessThanOrEqual(240);
     }
+  });
+
+  it('gives each celebration its motion (C1 to C6), and the still effects none', () => {
+    for (const [selector, animation] of Object.entries(EFFECT_RULES)) expect(ruleFor(selector), selector).toContain(animation);
+    // The burst shares the ring's keyframes and ends at scale 2.7 (radius 9 to about 24).
+    expect(css).toMatch(/\n\[data-effect="burst"\] \{ --ring-end: 2\.7; \}/);
+    for (const s of ['[data-effect="ring"]', '[data-effect="ring-small"]', '[data-effect="rays"]']) {
+      expect(ruleFor(s), s).toContain('transform-box: fill-box');
+      expect(ruleFor(s), s).toContain('transform-origin: center');
+    }
+    // C1 radius 10 to 28; C3 small ring 4 to 12 and the floater up 16 units; C4 the hop 6 units, by translate so the
+    // token's own transform stays; C6 30 degrees.
+    expect(css).toMatch(/@keyframes ppp-ring \{ from \{ transform: scale\(1\); opacity: 0\.8; \} to \{ transform: scale\(var\(--ring-end, 2\.8\)\); opacity: 0; \} \}/);
+    expect(css).toMatch(/@keyframes ppp-ring-small \{ from \{ transform: scale\(1\); opacity: 0\.8; \} to \{ transform: scale\(3\); opacity: 0; \} \}/);
+    expect(css).toMatch(/@keyframes ppp-float \{ from \{ transform: translateY\(0\); opacity: 1; \} to \{ transform: translateY\(-16px\); opacity: 0; \} \}/);
+    expect(css).toMatch(/@keyframes ppp-hop \{ from \{ translate: 0 0; \} 50% \{ translate: 0 -6px; \} to \{ translate: 0 0; \} \}/);
+    expect(css).toMatch(/@keyframes ppp-rays \{ from \{ transform: rotate\(0deg\); opacity: 0\.7; \}[^}]*\} to \{ transform: rotate\(30deg\); opacity: 0; \} \}/);
+    // The still rule comes after every effect rule, so it wins over each of them.
+    const still = css.indexOf('[data-still]');
+    for (const s of Object.keys(EFFECT_RULES).filter((k) => k !== '[data-still]')) expect(css.indexOf(s), s).toBeLessThan(still);
+  });
+
+  it('puts every celebration rule before the reduced-motion block', () => {
+    const at = css.indexOf('@media (prefers-reduced-motion: reduce)');
+    for (const s of Object.keys(EFFECT_RULES)) {
+      expect(css.indexOf(s), s).toBeGreaterThan(-1);
+      expect(css.lastIndexOf(s), s).toBeLessThan(at);
+    }
+  });
+
+  it('loops only the breathe and the waiting ring; the trap pulse runs exactly two 400ms passes (two changes in 800ms, never more than two a second)', () => {
+    const anims = values('animation').filter((v) => v !== 'none');
+    const loops = anims.filter((v) => /\binfinite\b/.test(v)).map((v) => v.split(' ')[0]);
+    expect(loops.sort()).toEqual(['ppp-breathe', 'ppp-pulse']);
+    expect(values('animation-iteration-count').filter((v) => !/!important/.test(v))).toEqual([]);
+    // Only the trap pulse names an iteration count, and it is 2.
+    const counted = anims.filter((v) => v.split(/\s+/).some((w) => /^\d+(?:\.\d+)?$/.test(w)));
+    expect(counted).toEqual(['ppp-trap-pulse 400ms ease-in-out 2 both']);
+    expect(css).toMatch(/@keyframes ppp-trap-pulse \{ from \{ opacity: 0\.9; \} 50% \{ opacity: 0\.3; \} to \{ opacity: 0\.9; \} \}/);
+  });
+
+  it('the right-answer sheen peaks at alpha 0.12 over the block, in gold, and needs no url', () => {
+    const at = css.indexOf('@keyframes ppp-sheen');
+    const [, end] = blockAt(at);
+    const block = css.slice(at, end);
+    const alphas = [...block.matchAll(/rgba\(\s*218,\s*165,\s*32,\s*([\d.]+)\s*\)/g)].map((m) => Number(m[1]));
+    expect(alphas.length).toBe(2);
+    for (const a of alphas) expect(a).toBeLessThanOrEqual(0.12);
+    // The block's own tint is its background color, which the sheen (a background image) leaves in place.
+    expect(/background-color|background\s*:/.test(block)).toBe(false);
+    expect(block).toMatch(/background-position: -100% 0;[\s\S]*background-position: 200% 0;/);
   });
 });
 

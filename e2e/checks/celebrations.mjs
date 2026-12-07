@@ -5,7 +5,9 @@
 // On a phone and on a projector:
 //   shortcut: Continue on a shortcut card ends the ride with a gold ring at the destination (C1).
 //   bonus: Continue after a right answer shows a small ring on each bonus step and one "+n" floater (C3).
-//   wrong answer, Pass: the answer and the Continue add nothing to the effects layer.
+//   right answer (phone): on the card the correct block runs its sheen and its check mark draws itself, both
+//     finite and ended within 1s (C2).
+//   wrong answer, Pass: the answer and the Continue add nothing to the effects layer, and the card runs no animation.
 //   trap: the landing shows one gentle pulse on the trap space, nothing red, and the page does not move (C5); played
 //     on, the trapped pilgrim's escape draw shows a burst on the trap space and the token hops (C4).
 //   win: rays behind the castle, three rings at the last space 300ms apart, the camera on the last space, and the end
@@ -196,8 +198,65 @@ async function bonusMoment(ctx, preset, game) {
   }
 }
 
+// Installs a card recorder: from the next click, the open question card's animations (CSS animations and
+// transitions on it and inside it) are read in the third animation frame and again 1000ms after the click. Each is
+// { name, state, end, on }, on being "block" for the correct option's list item and "check" for its check mark.
+const armCard = (page) =>
+  page.evaluate((card) => {
+    const rec = { early: null, late: null, done: false };
+    window.__card = rec;
+    const read = () => {
+      const d = document.querySelector(card);
+      if (d === null) return null;
+      return d.getAnimations({ subtree: true }).map((a) => {
+        const el = a.effect ? a.effect.target : null;
+        const ct = a.effect ? a.effect.getComputedTiming() : null;
+        const on = el === null ? '?' : el.getAttribute('data-correct') === 'true' ? 'block' : el.tagName.toLowerCase() === 'polyline' ? 'check' : el.tagName.toLowerCase();
+        return { name: a.animationName || a.transitionProperty || '', state: a.playState, end: ct && Number.isFinite(ct.endTime) ? ct.endTime : 'Infinity', on };
+      });
+    };
+    document.addEventListener(
+      'click',
+      () => {
+        const t0 = performance.now();
+        let frames = 0;
+        const tick = (now) => {
+          frames += 1;
+          const t = now - t0;
+          if (frames === 3) rec.early = { t: Math.round(t), list: read() };
+          if (t >= 1000) {
+            rec.late = { t: Math.round(t), list: read() };
+            rec.done = true;
+          } else requestAnimationFrame(tick);
+        };
+        requestAnimationFrame(tick);
+      },
+      { capture: true, once: true },
+    );
+  }, CARD);
+const cardRecorded = async (page) => {
+  await page.waitForFunction(() => window.__card && window.__card.done === true, null, { timeout: 10000 });
+  return page.evaluate(() => window.__card);
+};
+const running = (read) => (read && read.list ? read.list.filter((a) => a.state === 'running') : []);
+
+// C2: plays to the quiz card, turns motion on and records the right answer's tap on the card.
+async function sheenMoment(ctx, preset, game) {
+  const { page, context, errors, mm } = await openAt(ctx, preset, game);
+  try {
+    const i = mm.rightOption();
+    await setMotion(page, true);
+    await armCard(page);
+    await page.locator('dialog[open] [role="group"] button').nth(i).click();
+    mm.answer(i);
+    return { card: await cardRecorded(page), errors, result: mm.state.question.result };
+  } finally {
+    await context.close();
+  }
+}
+
 // No effect for a wrong answer or a Pass: plays to the same quiz card, turns motion on, then records the answer tap
-// and, 300ms later, the Continue.
+// (on the board and on the card) and, 300ms later, the Continue.
 async function noEffectMoment(ctx, preset, game, kind) {
   const { page, context, errors, mm } = await openAt(ctx, preset, game);
   try {
@@ -205,6 +264,7 @@ async function noEffectMoment(ctx, preset, game, kind) {
     const shortcut = typeof mm.state.question.to === 'number';
     await setMotion(page, true);
     await arm(page);
+    await armCard(page);
     if (kind === 'wrong') {
       const i = (right + 1) % 3;
       await page.locator('dialog[open] [role="group"] button').nth(i).click();
@@ -213,10 +273,13 @@ async function noEffectMoment(ctx, preset, game, kind) {
       await page.locator(CARD).getByRole('button', { name: QUIZ_UI.pass }).click();
       mm.answer('pass');
     }
+    // The card's early read is taken in the third frame after the answer tap, before the Continue.
+    await page.waitForFunction(() => window.__card && window.__card.early !== null, null, { timeout: 5000 });
+    const early = await page.evaluate(() => window.__card.early);
     await page.waitForTimeout(300);
     await continueButton(page).click();
     mm.cont();
-    return { rec: await recorded(page), errors, shortcut, result: kind };
+    return { rec: await recorded(page), errors, shortcut, result: kind, cardEarly: early };
   } finally {
     await context.close();
   }
@@ -224,7 +287,7 @@ async function noEffectMoment(ctx, preset, game, kind) {
 
 // The steps after the trap scenario's landing up to and including the draw that frees the trapped pilgrim (C4), or
 // null when the game ends first.
-function escapeSteps(game) {
+export function escapeSteps(game) {
   const m = mirror({ code: game.code, numP: game.numP });
   for (const s of game.steps) (s.a === 'answer' ? m.answer(s.i) : m[s.a]());
   const who = m.state.cur;
@@ -343,6 +406,21 @@ export default async function celebrations(ctx) {
       common(ctx, label, r.rec, r.errors);
     }
 
+    // C2, a right answer, on the card (phone): the sheen on the correct block and the check mark drawing itself.
+    if (preset === 'phone') {
+      const label = `${preset} right answer`;
+      const r = await sheenMoment(ctx, preset, games.bonus);
+      const on = (read, part) => running(read).filter((a) => a.on === part);
+      const sheen = on(r.card.early, 'block');
+      const check = on(r.card.early, 'check');
+      n.right = { result: r.result, early: r.card.early, late: r.card.late };
+      ctx.check(`${label}: the pick was right`, r.result === 'correct', r.result);
+      ctx.check(`${label}: the correct block runs one finite sheen (ppp-sheen)`, sheen.length === 1 && sheen[0].name === 'ppp-sheen' && sheen[0].end !== 'Infinity', JSON.stringify(r.card.early));
+      ctx.check(`${label}: its check mark runs one finite draw (ppp-check)`, check.length === 1 && check[0].name === 'ppp-check' && check[0].end !== 'Infinity', JSON.stringify(r.card.early));
+      ctx.check(`${label}: both have ended within 1 second`, r.card.late !== null && r.card.late.list !== null && on(r.card.late, 'block').length === 0 && on(r.card.late, 'check').length === 0, JSON.stringify(r.card.late));
+      ctx.check(`${label}: no page error`, r.errors.length === 0, r.errors.join(' | '));
+    }
+
     // No effect for a wrong answer or a Pass (no penalty, no celebration).
     for (const kind of ['wrong', 'pass']) {
       const label = `${preset} ${kind === 'wrong' ? 'wrong answer' : 'Pass'}`;
@@ -350,6 +428,8 @@ export default async function celebrations(ctx) {
       n[kind] = brief(r.rec);
       ctx.check(`${label}: the quiz card sits on no shortcut, so its Continue moves nobody`, r.shortcut === false);
       ctx.check(`${label}: the answer and the Continue add no child to the effects layer`, r.rec.childrenMax === 0 && r.rec.effects.length === 0, `${r.rec.childrenMax} children; ${kindsOf(r.rec).join()}`);
+      n[kind].card = r.cardEarly;
+      ctx.check(`${label}: the card has no running animation after the answer`, r.cardEarly !== null && r.cardEarly.list !== null && running(r.cardEarly).length === 0, JSON.stringify(r.cardEarly));
       ctx.check(`${label}: no page error`, r.errors.length === 0, r.errors.join(' | '));
     }
 

@@ -50,9 +50,46 @@ dialog[data-handoff][open] [data-disc] { animation: ppp-grow 300ms ease-out both
 
 /* The celebrations (D-19, UI-SPEC "Celebrations"). The presenter adds each effect to the board's effects layer and
    removes it when its time is up; these rules only move it. Every effect is a one-shot. */
-/* C1, a shortcut: a gold ring bursts where the ride ends, radius 10 to 28 board units, opacity 0.8 to 0, 500ms. */
-@keyframes ppp-ring { from { transform: scale(1); opacity: 0.8; } to { transform: scale(2.8); opacity: 0; } }
-[data-effect="ring"] { animation: ppp-ring 500ms ease-out both; transform-box: fill-box; transform-origin: center; }
+/* C1, a shortcut, and C6, Glorification: a gold ring bursts, radius 10 to 28 board units, opacity 0.8 to 0, 500ms.
+   C4, out of a trap: the trap space's white ring bursts the same way, radius 9 to about 24 (end scale 2.7). */
+@keyframes ppp-ring { from { transform: scale(1); opacity: 0.8; } to { transform: scale(var(--ring-end, 2.8)); opacity: 0; } }
+[data-effect="ring"], [data-effect="burst"] { animation: ppp-ring 500ms ease-out both; transform-box: fill-box; transform-origin: center; }
+[data-effect="burst"] { --ring-end: 2.7; }
+
+/* C3, bonus steps: a small gold ring on each space the token reaches, radius 4 to 12, 250ms; and the "+{n}" floater
+   rises 16 board units and fades over 900ms. */
+@keyframes ppp-ring-small { from { transform: scale(1); opacity: 0.8; } to { transform: scale(3); opacity: 0; } }
+[data-effect="ring-small"] { animation: ppp-ring-small 250ms ease-out both; transform-box: fill-box; transform-origin: center; }
+@keyframes ppp-float { from { transform: translateY(0); opacity: 1; } to { transform: translateY(-16px); opacity: 0; } }
+[data-effect="floater"] { animation: ppp-float 900ms ease-out both; }
+
+/* C4: the freed pilgrim's token hops 6 board units up and back, 300ms. It moves by the translate property, which
+   adds to the token's own transform (its place and its glide) instead of replacing it. */
+@keyframes ppp-hop { from { translate: 0 0; } 50% { translate: 0 -6px; } to { translate: 0 0; } }
+[data-token][data-hop] { animation: ppp-hop 300ms ease-out both; }
+
+/* C5, into a trap, gentle and not a celebration: the trap space's ring dims and comes back twice, 400ms each, so it
+   never changes more than twice a second (rule 7). No shake and no red. */
+@keyframes ppp-trap-pulse { from { opacity: 0.9; } 50% { opacity: 0.3; } to { opacity: 0.9; } }
+[data-effect="pulse"] { animation: ppp-trap-pulse 400ms ease-in-out 2 both; }
+
+/* C6: twelve gold rays turn 30 degrees about the castle's center over 2400ms and fade at the end. */
+@keyframes ppp-rays { from { transform: rotate(0deg); opacity: 0.7; } 75% { opacity: 0.7; } to { transform: rotate(30deg); opacity: 0; } }
+[data-effect="rays"] { animation: ppp-rays 2400ms ease-out both; transform-box: fill-box; transform-origin: center; }
+
+/* C2, a right answer, on the card: a gold sheen sweeps once across the correct block (600ms) over its own tint, which
+   stays, and the check mark draws itself (300ms). The sheen peaks at alpha 0.12, so the text on the block keeps its
+   contrast. Only a right pick gets it: a wrong answer or a Pass shows the same block with no motion. */
+@keyframes ppp-sheen {
+  from { background-image: linear-gradient(100deg, transparent 0%, rgba(218,165,32,0.12) 50%, transparent 100%); background-size: 50% 100%; background-repeat: no-repeat; background-position: -100% 0; }
+  to { background-image: linear-gradient(100deg, transparent 0%, rgba(218,165,32,0.12) 50%, transparent 100%); background-size: 50% 100%; background-repeat: no-repeat; background-position: 200% 0; }
+}
+[data-quiz-result="correct"] [data-correct="true"] { animation: ppp-sheen 600ms ease-in-out; }
+@keyframes ppp-check { from { stroke-dasharray: 15; stroke-dashoffset: 15; } to { stroke-dasharray: 15; stroke-dashoffset: 0; } }
+[data-quiz-result="correct"] [data-correct="true"] polyline { animation: ppp-check 300ms ease-out both; }
+
+/* With reduced motion the presenter draws still effects (a ring at its end size, rays at 0.5 opacity): no motion. */
+[data-still] { animation: none; }
 
 /* Players who ask for less motion get every animation and transition cut to one instant step, and every loop to
    one pass. Its !important declarations outrank every rule above; it stays the last rule in the file. */
