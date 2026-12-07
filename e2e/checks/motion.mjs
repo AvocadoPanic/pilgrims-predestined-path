@@ -12,13 +12,19 @@
 // Timing is checked against the wall clock (RESEARCH Pitfall 9: Playwright's clock does not drive CSS transitions),
 // with generous bounds. Prints one extra JSON line, {"motion": ...}, with the parts, the samples and the measured
 // card-open delays of both presets.
+//
+// Plan 06-23 adds (g), the card flip (M2): on a phone with motion on, the deck turns into the picture of the deck
+// marked data-flip="out" at once, the drawn face marked data-flip="in" follows within 400ms, nothing is marked by
+// 600ms and the face shows the card, and the token sets out no earlier than 120ms after the tap (at the flip's
+// midpoint). With reduced motion no frame ever shows data-flip.
 import { startGame, draw, passTurn, continueCard } from '../lib/harness.mjs';
 import { mirror } from '../seeds.mjs';
 import { encodeSeed } from '../../src/game/seedCode.js';
 import { SPACES } from '../../src/game/board.js';
 import { MOTION } from '../../src/ui/tokens.js';
 import { BOARD_POINTS } from '../../src/layout/boardPoints.js';
-import { QUESTION_UI } from '../../src/content/copy.js';
+import { QUESTION_UI, cardLabel } from '../../src/content/copy.js';
+import { viewModel } from '../../src/layout/viewModel.js';
 
 const VIEW = '[data-camera-target]';
 const CARD = 'dialog[data-shell][open]';
@@ -42,6 +48,12 @@ const CARD_REDUCED_MS = 200;
 const STEP_SLACK_MS = Math.floor(MOTION.flip / 2) + 400;
 // (d): the ride and the same slack.
 const RIDE_SLACK_MS = 400;
+// (g): the flip-out picture shows in the first frames after the tap, the face by FLIP_IN_MS, no flip mark is left by
+// FLIP_DONE_MS, and the token does not move before TOKEN_START_MS (the flip's midpoint is at 175ms).
+const FLIP_OUT_MS = 100;
+const FLIP_IN_MS = 400;
+const FLIP_DONE_MS = 600;
+const TOKEN_START_MS = 120;
 
 const stepsMs = (n) => Math.min(MOTION.step.max, Math.max(MOTION.step.min, MOTION.step.perSpace * n));
 
@@ -122,7 +134,7 @@ const SETTLE_FRAMES = 3;
 // line `line`. Every frame notes whether a question card is open, so its opening time is known to the frame.
 const arm = (page, who, ms, line = null) =>
   page.evaluate(
-    ({ sel, card, every, ms, boardW, settleFrames, who, line }) => {
+    ({ sel, card, every, ms, boardW, settleFrames, who, line, doneMs }) => {
       const view = document.querySelector(sel);
       const read = () => {
         const stage = view.firstElementChild.getBoundingClientRect();
@@ -138,7 +150,9 @@ const arm = (page, who, ms, line = null) =>
           line: ln ? getComputedStyle(ln).opacity : null,
         };
       };
-      const rec = { before: read(), t0: null, samples: [], openAt: null, openEarly: false, done: false };
+      // flipOutAt, flipInAt: the first frame (ms after the tap) that shows each flip mark; flipSeen: any frame did;
+      // flipAtDone and faceAtDone: the flip mark and the drawn face's text in the first frame at or after doneMs.
+      const rec = { before: read(), t0: null, samples: [], openAt: null, openEarly: false, done: false, flipOutAt: null, flipInAt: null, flipSeen: false, flipAtDone: undefined, faceAtDone: null };
       window.__motion = rec;
       document.addEventListener(
         'click',
@@ -150,6 +164,17 @@ const arm = (page, who, ms, line = null) =>
             const t = now - rec.t0;
             if (t >= 0) frames += 1;
             const open = document.querySelector(card) !== null;
+            const mark = document.querySelector('[data-flip]');
+            const flip = mark === null ? null : mark.getAttribute('data-flip');
+            const at = Math.max(0, Math.round(t));
+            if (flip !== null) rec.flipSeen = true;
+            if (flip === 'out' && rec.flipOutAt === null) rec.flipOutAt = at;
+            if (flip === 'in' && rec.flipInAt === null) rec.flipInAt = at;
+            if (t >= doneMs && rec.flipAtDone === undefined) {
+              const face = document.querySelector('[data-drawn]');
+              rec.flipAtDone = flip;
+              rec.faceAtDone = face === null ? '' : face.textContent;
+            }
             if (open && rec.openAt === null) rec.openAt = Math.round(t);
             if (open && t <= 150) rec.openEarly = true;
             if (frames >= settleFrames && t >= due) {
@@ -164,7 +189,7 @@ const arm = (page, who, ms, line = null) =>
         { capture: true, once: true },
       );
     },
-    { sel: VIEW, card: CARD, every: EVERY_MS, ms, boardW: BOARD_W, settleFrames: SETTLE_FRAMES, who, line },
+    { sel: VIEW, card: CARD, every: EVERY_MS, ms, boardW: BOARD_W, settleFrames: SETTLE_FRAMES, who, line, doneMs: FLIP_DONE_MS },
   );
 
 // Where a lone token on the given space is drawn, in stage px: the space's center in board units plus the token
@@ -222,7 +247,10 @@ async function recordDraw(ctx, preset, game, motion) {
     const rec = await page.evaluate(() => window.__motion);
     // Where the keyboard focus is once the record ends: a card that opened late still takes it (the 05-28 fix).
     const focusInCard = await page.evaluate((sel) => document.activeElement !== null && document.activeElement.closest(sel) !== null, CARD);
-    return { start, end, rec, errors, focusInCard, moved: m.state.players[0].position === game.to };
+    // The words the drawn face leads with: the card's label, or a character card's name.
+    const c = viewModel(m.state).card;
+    const label = c ? (c.type === 'location' ? c.name : cardLabel(c)) : null;
+    return { start, end, rec, errors, focusInCard, label, moved: m.state.players[0].position === game.to };
   } finally {
     await context.close();
   }
@@ -299,6 +327,16 @@ export default async function motion(ctx) {
       part(preset, 'a', first !== undefined && rowShows(first.row, color.to), `steps: the marked pilgrim row shows space ${color.to} on the first sample`, first === undefined ? 'no sample' : `${first.t}ms "${first.row}"`);
       part(preset, 'e', mid.length > 0 && mid.every((s) => s.cam === color.to), `camera target: while the token moves the camera targets space ${color.to}`, n.steps.samples);
       ctx.check(`${preset} steps: no page error`, r.errors.length === 0, r.errors.join(' | '));
+
+      // (g) the flip, judged on the phone (UI-SPEC M2), noted on both presets.
+      const moving = rec.samples.find((s) => dist(s, start) > NEAR_PX);
+      n.flip = { outMs: rec.flipOutAt, inMs: rec.flipInAt, markAtDone: rec.flipAtDone ?? null, faceAtDone: rec.faceAtDone, label: r.label, tokenStartMs: moving === undefined ? null : moving.t };
+      if (preset === 'phone') {
+        part(preset, 'g', rec.flipOutAt !== null && rec.flipOutAt <= FLIP_OUT_MS, `flip: right after the Draw tap the deck picture marked data-flip="out" shows (by ${FLIP_OUT_MS}ms)`, `first seen ${rec.flipOutAt}ms`);
+        part(preset, 'g', rec.flipInAt !== null && rec.flipInAt <= FLIP_IN_MS, `flip: the drawn face marked data-flip="in" shows within ${FLIP_IN_MS}ms`, `first seen ${rec.flipInAt}ms`);
+        part(preset, 'g', rec.flipAtDone === null && r.label !== null && typeof rec.faceAtDone === 'string' && rec.faceAtDone.includes(r.label), `flip: by ${FLIP_DONE_MS}ms no data-flip remains and the drawn face shows ${JSON.stringify(r.label)}`, `mark ${rec.flipAtDone}, face ${JSON.stringify(rec.faceAtDone)}`);
+        part(preset, 'g', moving !== undefined && moving.t >= TOKEN_START_MS, `flip: the token's first movement sample is no earlier than ${TOKEN_START_MS}ms after the tap`, moving === undefined ? 'the token never moved' : `first moved ${moving.t}ms`);
+      }
     }
 
     // (b) flight: a character card.
@@ -358,6 +396,8 @@ export default async function motion(ctx) {
       n.reduced = { end: fmt(end), samples: told(rec.samples) };
       part(preset, 'f', first !== undefined && dist(first, end) <= NEAR_PX, `reduced: the token is at space ${color.to} on the first sample`, first === undefined ? 'no sample' : `first ${first.t}ms ${fmt(first)}, destination ${fmt(end)}`);
       part(preset, 'f', rec.samples.every((s) => dist(s, end) <= NEAR_PX), 'reduced: no sample lies away from the destination', n.reduced.samples);
+      n.reduced.flipSeen = rec.flipSeen;
+      part(preset, 'f', rec.flipSeen === false, 'reduced: no frame shows a data-flip mark; the drawn card is simply there', `flip seen ${rec.flipSeen}`);
       ctx.check(`${preset} reduced: no page error`, r.errors.length === 0, r.errors.join(' | '));
 
       const q = await recordDraw(ctx, preset, card, false);

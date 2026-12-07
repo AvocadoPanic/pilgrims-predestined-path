@@ -93,6 +93,36 @@ describe('the drawn card (a card face)', () => {
   });
 });
 
+describe('the flip (D-19 M2, plan 06-23)', () => {
+  it('flip out: the deck picture with data-flip="out", the deck words, no control and no id', () => {
+    const s = html({ drawn: true, card: SINGLE, flip: 'out' });
+    expect(s).toMatch(/^<div[^>]*data-flip="out"/);
+    expect(s).toMatch(/^<div[^>]*aria-hidden="true"/);
+    expect(s).not.toContain('id="draw-card"');
+    expect(s).not.toContain('<button');
+    expect(s).not.toContain('data-drawn');
+    expect(runs({ drawn: true, card: SINGLE, flip: 'out' })).toEqual(['✠', CARD.draw, CARD.submit]);
+  });
+
+  it('flip in: the drawn face with data-flip="in" and the card words', () => {
+    const s = html({ drawn: true, card: SINGLE, flip: 'in' });
+    expect(s).toMatch(/^<div[^>]*data-drawn=""[^>]*data-flip="in"/);
+    expect(runs({ drawn: true, card: SINGLE, flip: 'in' })).toEqual([cardLabel(SINGLE), FLAVORS.green, CARD.nextColor(SINGLE)]);
+    expect(runs({ drawn: true, card: LOCATION, flip: 'in' })).toEqual([LOCATION.icon, LOCATION.name, CARD.goTo(LOCATION.name)]);
+  });
+
+  it('no flip: no data-flip anywhere, and the same markup as before', () => {
+    for (const props of [{ drawn: false, onDraw }, { drawn: true, card: SINGLE }, { drawn: true, card: DOUBLE }, { drawn: true, card: LOCATION }]) {
+      expect(html(props)).not.toContain('data-flip');
+      expect(html({ ...props, flip: null })).toBe(html(props));
+    }
+  });
+
+  it('a flip never touches the deck while a draw is due', () => {
+    expect(html({ drawn: false, onDraw, flip: 'out' })).toBe(html({ drawn: false, onDraw }));
+  });
+});
+
 describe('both faces', () => {
   it('use only the four text sizes', () => {
     const sizes = FONT_SIZES.map((s) => s.replace(/\s+/g, ' '));

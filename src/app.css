@@ -8,6 +8,13 @@ body { overscroll-behavior: none; -webkit-text-size-adjust: 100%; touch-action: 
 @keyframes ppp-breathe { from { opacity: 0.7; } to { opacity: 1; } }
 [data-breathe] { animation: ppp-breathe 6s ease-in-out infinite alternate; }
 
+/* M2, the card flip (D-19): on Draw the deck narrows to an edge, then the drawn face widens from it, 175ms each.
+   The presenter sets data-flip on the card frame (out, then in) and removes it when the flip is done. */
+@keyframes ppp-flip-out { from { transform: scaleX(1); } to { transform: scaleX(0.04); } }
+@keyframes ppp-flip-in { from { transform: scaleX(0.04); } to { transform: scaleX(1); } }
+[data-flip="out"] { animation: ppp-flip-out 175ms ease-in both; }
+[data-flip="in"] { animation: ppp-flip-in 175ms ease-out both; }
+
 /* Players who ask for less motion get every animation and transition cut to one instant step. */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {

@@ -223,12 +223,12 @@ const ACTION_ROW_H=`max(${u(96)}, calc(${u(68)} + ${t(78)} + 4px))`;
 
 /* The action row: the deck while a draw is due; after a draw with no question the drawn card and the turn button
    side by side, both stretched to the row height; the drawn card alone while a question is open. */
-function actionRow(game,actions){
+function actionRow(game,ui,actions){
   const active=game.players[game.cur];
   return(
     <div data-action-row="" style={{display:"flex",gap:u(8),minHeight:ACTION_ROW_H,lineHeight:1.3}}>
       <div style={{flex:"1 1 0",minWidth:0,display:"flex"}}>
-        <CardView card={game.card} drawn={!!game.card} onDraw={actions.onDraw} stuckColor={active.trap}/>
+        <CardView card={game.card} drawn={!!game.card} onDraw={actions.onDraw} stuckColor={active.trap} flip={motionOf(ui).flip}/>
       </div>
       {game.ts==="next"&&<button data-press="" onClick={actions.onNext} style={{...PRIMARY,width:"auto",flex:"0 0 40%",minWidth:u(112),minHeight:u(48)}}>{PLAY.passTo(game.next.name)}</button>}
     </div>
@@ -253,7 +253,7 @@ function phoneScreen({game,ui,actions}){
       <div data-bar="" style={{flex:"0 0 auto",position:"relative",boxSizing:"border-box",background:SURFACE_LOW,borderTop:"1px solid rgba(218,165,32,0.25)",boxShadow:`0 ${u(-4)} ${u(16)} rgba(0,0,0,0.5), ${EDGE_LIGHT}`,padding:u(8),paddingBottom:`max(${u(8)}, env(safe-area-inset-bottom))`,display:"flex",flexDirection:"column",gap:u(8),overflowWrap:"break-word",...(ended?{maxHeight:"60dvh",overflowY:"auto",overscrollBehavior:"contain"}:{})}}>
         {journalRow(game,actions)}
         <p aria-live="polite" style={messageStyle(game,0)}>{game.msg}</p>
-        {game.phase==="play"&&actionRow(game,actions)}
+        {game.phase==="play"&&actionRow(game,ui,actions)}
         {ended&&game.winner&&endBlock(game,actions)}
       </div>
       {question(game,ui,actions,true)}
@@ -288,7 +288,7 @@ function compactScreen({game,ui,actions}){
           {chips(game,0)}
         </div>
         <p aria-live="polite" style={messageStyle(game,0)}>{game.msg}</p>
-        {game.phase==="play"&&actionRow(game,actions)}
+        {game.phase==="play"&&actionRow(game,ui,actions)}
         {game.phase==="end"&&game.winner&&endBlock(game,actions)}
         {journalRow(game,actions)}
       </aside>
@@ -340,7 +340,7 @@ export function playScreen({game,ui,actions,refs}){
 
         {game.phase==="play"&&(
           <div style={{minHeight:u(160),display:"flex",flexDirection:"column",gap:u(8)}}>
-            <CardView card={game.card} drawn={!!game.card} onDraw={actions.onDraw} stuckColor={active.trap}/>
+            <CardView card={game.card} drawn={!!game.card} onDraw={actions.onDraw} stuckColor={active.trap} flip={motionOf(ui).flip}/>
             {game.ts==="next"&&<button data-press="" onClick={actions.onNext} style={{...PRIMARY,minHeight:u(56)}}>{PLAY.passTo(game.next.name)}</button>}
           </div>
         )}
