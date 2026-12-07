@@ -109,10 +109,12 @@ function board(game,ui,actions,style){
   const moving=mo.holding&&typeof mo.focus==="number";
   const target=moving?mo.focus:at;
   const glide=moving&&mo.tokenMs>0?mo.tokenMs*(Math.abs(mo.focus-at)+1):null;
+  /* The deck waits for the active pilgrim: the game is in play, nothing is drawn yet and no move is being shown (M9). */
+  const waiting=game.phase==="play"&&game.ts==="draw"&&!mo.holding;
   return(
     <div style={{position:"relative",display:"flex",...style}}>
       <BoardViewport target={BOARD_POINTS[target]} targetIndex={target} snapKey={ui.snapKey} glide={glide} label={PLAY.boardLabel} style={{flex:"1 1 auto",minWidth:0,minHeight:0}}>
-        <SVGBoard spaces={VIEW_SPACES} players={game.players} cur={cur} pts={BOARD_POINTS} shownPositions={shown} tokenMs={mo.tokenMs} lift={mo.lift} ride={mo.ride} focus={moving?mo.focus:null}/>
+        <SVGBoard spaces={VIEW_SPACES} players={game.players} cur={cur} pts={BOARD_POINTS} shownPositions={shown} tokenMs={mo.tokenMs} lift={mo.lift} ride={mo.ride} focus={moving?mo.focus:null} pulse={waiting}/>
       </BoardViewport>
       {boardButtons(ui,actions)}
     </div>

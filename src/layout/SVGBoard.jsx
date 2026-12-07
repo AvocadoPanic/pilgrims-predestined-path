@@ -53,9 +53,10 @@ const LIFT_SCALE=1.25;
    shownPositions (one space index per pilgrim id) is where the timeline shows each token while a move plays;
    tokenMs is the transition for the current token update, lift the pilgrim id in flight, ride the shortcut
    space whose line is being ridden and focus the space the moving token is bound for. With none of them the board
-   draws the true positions.
+   draws the true positions. pulse, while the deck waits, rings the active token in gold (M9): the ring sits after
+   the token's own circles, so a query for the token's first circle still finds its disc, and app.css makes it pulse.
    The test harness calls this function directly with faked hooks, so useMemo is the only hook it may use. */
-export default function SVGBoard({spaces,players,cur,pts,shownPositions=null,tokenMs=TOKEN_MS,lift=null,ride=null,focus=null}){
+export default function SVGBoard({spaces,players,cur,pts,shownPositions=null,tokenMs=TOKEN_MS,lift=null,ride=null,focus=null,pulse=false}){
   /* background trees */
   const trees=useMemo(()=>{
     const t=[];
@@ -275,6 +276,7 @@ export default function SVGBoard({spaces,players,cur,pts,shownPositions=null,tok
             fill={pl.color} stroke={cur===pl.id?"#fff":"rgba(0,0,0,0.4)"}
             strokeWidth={tw}/>
           <circle cx={0} cy={0} r={8-tw/2} fill="url(#gem)"/>
+          {pulse&&cur===pl.id&&<circle data-pulse="" aria-hidden="true" cx={0} cy={0} r={11} fill="none" stroke={ACCENT} strokeWidth={1.5} opacity={0.6}/>}
           <text x={0} y={3} textAnchor="middle" fontSize="9" fontWeight="bold" fill={PILGRIMS[pl.id].ink}>{pl.id+1}</text>
         </g>;
       })}

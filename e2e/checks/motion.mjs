@@ -26,6 +26,11 @@
 // passes the turn at once with the flip gone and the token on its space; (l) a Draw during the camera glide that
 // follows draws at once; (m) on a phone a deck tap while the view holds the bonus brings the handoff up at once and
 // does not draw, so the next pilgrim always meets the handoff first.
+//
+// Plan 06-24 adds (n), the surface motions, with motion on: on a phone the handoff that opens after Start has one
+// running, finite animation of its own (ppp-fade, M7) and so has its disc (ppp-grow); the Settings sheet's frame has
+// one running, finite animation as it opens (ppp-rise on a phone, ppp-fade-scale on a projector, M6); and the waiting
+// pilgrim's pulse ring loops (ppp-pulse, M9). The reduced-motion side is the reduced-motion group.
 import { startGame, draw, passTurn, continueCard, dismissHandoff } from '../lib/harness.mjs';
 import { mirror, findScenario } from '../seeds.mjs';
 import { encodeSeed } from '../../src/game/seedCode.js';
@@ -316,7 +321,7 @@ async function recordRide(ctx, preset, game) {
 }
 
 // Replays a scenario's steps with reduced motion up to its last draw (a quiz card open), mirrored in mm.
-async function playSteps(page, game, mm) {
+export async function playSteps(page, game, mm) {
   for (const s of game.steps) {
     if (s.a === 'draw') {
       await draw(page);
@@ -533,6 +538,62 @@ async function recordGlideDraw(ctx, preset, game) {
   }
 }
 
+// (n): opens the app with motion on, starts a two-pilgrim game and reads, the moment each surface is open, the
+// animations on it: the handoff and its disc (phone only; a wide window has no handoff), then the active token's
+// pulse ring, then the Settings sheet's frame. An entry is { n, running, finite, names }.
+async function recordSurfaces(ctx, preset) {
+  const { page, context, errors } = await ctx.openPage(ctx, preset, { motion: true });
+  try {
+    await page.getByRole('button', { name: '2', exact: true }).click();
+    // Clicks the element at tapSel inside the page, then polls (not in animation frames, so a slow first frame cannot
+    // delay the read) until openSel is there, and reads the animations on each of readSels.
+    const tapAndRead = (tapSel, openSel, readSels) =>
+      page.evaluate(
+        async ({ tapSel, openSel, readSels }) => {
+          const entry = (el) => {
+            if (el === null) return null;
+            const list = el.getAnimations();
+            return {
+              n: list.length,
+              running: list.filter((a) => a.playState === 'running').length,
+              finite: list.filter((a) => Number.isFinite(a.effect.getComputedTiming().endTime)).length,
+              names: list.map((a) => a.animationName || a.transitionProperty || '?'),
+            };
+          };
+          document.querySelector(tapSel).click();
+          const t0 = performance.now();
+          while (document.querySelector(openSel) === null && performance.now() - t0 < 3000) await new Promise((r) => setTimeout(r, 0));
+          const at = Math.round(performance.now() - t0);
+          const out = { at };
+          for (const s of readSels) out[s] = entry(document.querySelector(s));
+          return out;
+        },
+        { tapSel, openSel, readSels },
+      );
+    const out = { handoff: null, disc: null, ring: null, sheet: null };
+    if (preset === 'phone') {
+      const disc = `${HANDOFF} [data-disc]`;
+      const h = await tapAndRead('[data-setup-start]', HANDOFF, [HANDOFF, disc]);
+      out.handoffAt = h.at;
+      out.handoff = h[HANDOFF];
+      out.disc = h[disc];
+      await dismissHandoff(page);
+    } else {
+      await tapAndRead('[data-setup-start]', '#draw-card', []);
+    }
+    await page.waitForSelector('#draw-card', { state: 'attached' });
+    out.ring = await page.evaluate(() => {
+      const ring = document.querySelector('[data-token][data-active="true"] [data-pulse]');
+      return ring === null ? null : ring.getAnimations().map((a) => ({ name: a.animationName || '?', state: a.playState, end: String(a.effect.getComputedTiming().endTime) }));
+    });
+    const sheet = await tapAndRead('#settings-button', 'dialog[data-sheet="settings"][open] [data-frame]', ['dialog[data-sheet="settings"][open] [data-frame]']);
+    out.sheet = { at: sheet.at, ...sheet['dialog[data-sheet="settings"][open] [data-frame]'] };
+    return { out, errors };
+  } finally {
+    await context.close();
+  }
+}
+
 export default async function motion(ctx) {
   const color = findColorMove();
   const flight = findFirstDraw('jump');
@@ -731,6 +792,22 @@ export default async function motion(ctx) {
     part('projector', 'l', r.glidingAtDraw === true && r.deckThere === true, 'skip: the camera is gliding to the next pilgrim when Draw is tapped', JSON.stringify({ gliding: r.glidingAtDraw, deck: r.deckThere, cam: r.cam }));
     part('projector', 'l', r.afterDraw.deck === false && r.afterDraw.drawn === true && r.afterDraw.message.endsWith(s.drawnMsg) && r.afterDraw.message !== r.messageBeforeDraw, 'skip: the Draw during the glide draws at once', JSON.stringify({ ...r.afterDraw, want: s.drawnMsg }));
     ctx.check('projector glide draw: no page error', s.errors.length === 0, s.errors.join(' | '));
+  }
+
+  // (n) the surface motions, with motion on.
+  for (const preset of PRESETS) {
+    const { out, errors } = await recordSurfaces(ctx, preset);
+    notes[preset].surfaces = out;
+    const one = (e, name) => e !== null && e.n === 1 && e.running === 1 && e.finite === 1 && e.names[0] === name;
+    if (preset === 'phone') {
+      part(preset, 'n', one(out.handoff, 'ppp-fade'), 'surfaces: the handoff has one running, finite animation (ppp-fade) as it opens', JSON.stringify(out.handoff));
+      part(preset, 'n', one(out.disc, 'ppp-grow'), 'surfaces: the handoff disc grows (one running, finite ppp-grow)', JSON.stringify(out.disc));
+    }
+    const ring = out.ring || [];
+    part(preset, 'n', ring.length === 1 && ring[0].name === 'ppp-pulse' && ring[0].state === 'running' && ring[0].end === 'Infinity', 'surfaces: the waiting pilgrim\'s ring pulses (ppp-pulse, looping)', JSON.stringify(out.ring));
+    const sheetName = preset === 'phone' ? 'ppp-rise' : 'ppp-fade-scale';
+    part(preset, 'n', one(out.sheet, sheetName), `surfaces: the Settings sheet frame has one running, finite animation (${sheetName}) as it opens`, JSON.stringify(out.sheet));
+    ctx.check(`${preset} surfaces: no page error`, errors.length === 0, errors.join(' | '));
   }
 
   console.log(JSON.stringify({ motion: notes }));
