@@ -145,29 +145,55 @@ export function beatsFor(events, positions, timing) {
   return out;
 }
 
-/* The snapshot at rest: done events presented, the true positions shown, nothing moving. effects and endHold are
-   filled by the celebrations (plan 06-25). */
+/* The snapshot at rest: done events presented, the true positions shown, nothing moving, no celebration showing. */
 const rest = (done) => ({ done, shown: null, focus: null, tokenMs: 0, lift: null, ride: null, flip: null, effects: [], endHold: false });
 const isRestAt = (s, done) =>
   s.done === done && s.shown === null && s.focus === null && s.tokenMs === 0 && s.lift === null && s.ride === null && s.flip === null && s.effects.length === 0 && s.endHold === false;
+
+/* The celebrations (D-19, UI-SPEC "Celebrations" C1 and C3 to C6): how long each effect stays on the board, in ms.
+   An effect is plain data, { id, kind, at, player?, n?, still? }; the board draws it and app.css moves it. Each one
+   is removed by its own timer when its time is up, so none piles up over a long game. */
+export const EFFECT_MS = { ring: 500 };
+
+/* Plans the effects of fresh events from their beats. groupStart is each group's start from now. Returns
+   [{ start, ms, effect }] with effect lacking its id; start and ms in ms from now. */
+function effectsFor(fresh, beats, groupStart) {
+  const out = [];
+  const add = (start, ms, effect) => out.push({ start, ms, effect });
+  for (const b of beats) {
+    const t = groupStart[b.group] + b.at;
+    // C1: when the ride along a shortcut ends, a gold ring bursts where the token lands.
+    if (b.kind === 'ride') add(t + b.ms, EFFECT_MS.ring, { kind: 'ring', at: b.path[0] });
+  }
+  return out;
+}
 
 /* The timeline as an external store (useSyncExternalStore: subscribe, getSnapshot, getServerSnapshot).
    present(events, players) shows the events not yet presented, starting from where the last ones left the tokens;
    players are the reducer's (true) pilgrims. skipAll() ends every running motion at once (rule 4); reset() forgets
    the game. With isReduced() true every plan resolves at once with no timer, so every surface renders in its final
    state (rules 5 and 6). The snapshot is replaced on each change, never mutated:
-   { done, shown, focus, tokenMs, lift, ride, flip, effects, endHold }. */
+   { done, shown, focus, tokenMs, lift, ride, flip, effects, endHold }.
+   The celebrations run on timers of their own beside the motion timers: an effect may outlast the move it marks
+   (the ring after a ride is still fading when the token is at rest), and it never holds play back. skipAll() and
+   reset() remove every effect at once. */
 export function createPresenter({ schedule, clear, timing, isReduced = () => true }) {
   const INITIAL = rest(0);
   let snap = INITIAL;
   let planned = 0;
   let base = null;
   let timers = [];
+  // The effects on the board now, the timers that add and remove them, and the next effect id (unique per presenter).
+  let fx = [];
+  let fxTimers = [];
+  let nextId = 1;
   const listeners = new Set();
 
   const emit = () => [...listeners].forEach((l) => l());
+  // The motion part of next with the live effects in place.
+  const withFx = (next) => (next.effects === fx || (next.effects.length === 0 && fx.length === 0) ? next : { ...next, effects: fx });
   const replace = (next) => {
-    snap = next;
+    snap = withFx(next);
     emit();
   };
   const stop = () => {
@@ -175,10 +201,43 @@ export function createPresenter({ schedule, clear, timing, isReduced = () => tru
     timers = [];
     live.forEach((h) => clear(h));
   };
+  const stopFx = () => {
+    const live = fxTimers;
+    fxTimers = [];
+    live.forEach((h) => clear(h));
+    fx = [];
+  };
   const settle = () => {
     stop();
+    stopFx();
     if (!isRestAt(snap, planned)) replace(rest(planned));
   };
+  // Runs fn after ms on an effect timer.
+  const later = (fn, ms) => {
+    const h = schedule(() => {
+      fxTimers = fxTimers.filter((x) => x !== h);
+      fn();
+    }, ms);
+    fxTimers.push(h);
+  };
+  // Shows each planned effect from its start for its ms, then removes it. Effects due now join fx at once, with no
+  // emit: the caller's next replace() publishes them.
+  function showEffects(plan) {
+    for (const { start, ms, effect } of plan) {
+      const e = { id: nextId++, ...effect };
+      const remove = () => {
+        fx = fx.filter((x) => x !== e);
+        replace(snap);
+      };
+      if (start <= 0) fx = [...fx, e];
+      else
+        later(() => {
+          fx = [...fx, e];
+          replace(snap);
+        }, start);
+      later(remove, Math.max(0, start) + ms);
+    }
+  }
   const reduced = () => {
     try {
       return isReduced() !== false;
@@ -242,6 +301,7 @@ export function createPresenter({ schedule, clear, timing, isReduced = () => tru
       at(upTo, (d) => (d.done = Math.max(d.done, offset + i + 1)));
     });
     const total = Math.max(0, ...changes.map(([t]) => t));
+    showEffects(effectsFor(fresh, beats, groupStart));
 
     if (total === 0) {
       replace(rest(planned));
@@ -282,6 +342,7 @@ export function createPresenter({ schedule, clear, timing, isReduced = () => tru
       if (events.length < planned) {
         // A new game: forget the old one and present from its first event.
         stop();
+        stopFx();
         planned = 0;
         base = null;
         snap = rest(0);
@@ -308,6 +369,7 @@ export function createPresenter({ schedule, clear, timing, isReduced = () => tru
     skipAll: settle,
     reset() {
       stop();
+      stopFx();
       planned = 0;
       base = null;
       if (snap !== INITIAL) replace(INITIAL);

@@ -34,7 +34,7 @@ function blockAt(at) {
   return [at, css.length];
 }
 
-const KEYFRAMES = ['ppp-breathe', 'ppp-flip-out', 'ppp-flip-in', 'ppp-rise', 'ppp-fade-scale', 'ppp-fade', 'ppp-grow', 'ppp-pulse'];
+const KEYFRAMES = ['ppp-breathe', 'ppp-flip-out', 'ppp-flip-in', 'ppp-rise', 'ppp-fade-scale', 'ppp-fade', 'ppp-grow', 'ppp-pulse', 'ppp-ring'];
 
 const SELECTORS = [
   'dialog[data-shell="sheet"][open] [data-question-space]',
@@ -59,7 +59,7 @@ function ruleFor(selector) {
 }
 
 describe('src/app.css motion (D-19, plans 06-23 and 06-24)', () => {
-  it('defines each of the eight keyframes exactly once', () => {
+  it('defines each keyframe exactly once', () => {
     for (const name of KEYFRAMES) {
       const n = (css.match(new RegExp(`@keyframes\\s+${name}(?![\\w-])`, 'g')) || []).length;
       expect(n, name).toBe(1);

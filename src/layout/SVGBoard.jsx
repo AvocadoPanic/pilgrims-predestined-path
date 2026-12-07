@@ -46,6 +46,17 @@ const RIDE_EASE="ease-in-out";
 /* A token in flight on a character card is drawn at this scale (M4). */
 const LIFT_SCALE=1.25;
 
+/* ═══════════════════ CELEBRATIONS (D-19, C1 to C6) ═══════════════════ */
+/* The presenter's effects, drawn over the tokens in one group that is hidden from assistive technology and takes no
+   pointer events. Each effect is one element marked data-effect with its kind, drawn at its final size and place;
+   app.css moves it. With no effects the group is empty, so a board at rest draws nothing more. */
+function effectShape(fx,pts){
+  const p=pts[fx.at];
+  if(!p)return null;
+  if(fx.kind==="ring")return <circle key={fx.id} data-effect="ring" cx={p[0]} cy={p[1]} r={10} fill="none" stroke={ACCENT} strokeWidth={2}/>;
+  return null;
+}
+
 /* ═══════════════════ SVG BOARD ═══════════════════ */
 /* The board art, drawn in a 920 by 1080 box. It fills whatever box it is placed in and never moves itself:
    BoardViewport sizes the box and moves it to follow the active pilgrim.
@@ -55,8 +66,10 @@ const LIFT_SCALE=1.25;
    space whose line is being ridden and focus the space the moving token is bound for. With none of them the board
    draws the true positions. pulse, while the deck waits, rings the active token in gold (M9): the ring sits after
    the token's own circles, so a query for the token's first circle still finds its disc, and app.css makes it pulse.
+   effects is the presenter's list of celebrations showing now (absent or empty at rest).
    The test harness calls this function directly with faked hooks, so useMemo is the only hook it may use. */
-export default function SVGBoard({spaces,players,cur,pts,shownPositions=null,tokenMs=TOKEN_MS,lift=null,ride=null,focus=null,pulse=false}){
+export default function SVGBoard({spaces,players,cur,pts,shownPositions=null,tokenMs=TOKEN_MS,lift=null,ride=null,focus=null,pulse=false,effects}){
+  const fxList=Array.isArray(effects)?effects:[];
   /* background trees */
   const trees=useMemo(()=>{
     const t=[];
@@ -280,6 +293,11 @@ export default function SVGBoard({spaces,players,cur,pts,shownPositions=null,tok
           <text x={0} y={3} textAnchor="middle" fontSize="9" fontWeight="bold" fill={PILGRIMS[pl.id].ink}>{pl.id+1}</text>
         </g>;
       })}
+
+      {/* Celebrations, over the tokens */}
+      <g data-effects="" aria-hidden="true" pointerEvents="none">
+        {fxList.map(fx=>effectShape(fx,pts))}
+      </g>
     </svg>
   );
 }

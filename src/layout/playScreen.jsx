@@ -114,7 +114,7 @@ function board(game,ui,actions,style){
   return(
     <div style={{position:"relative",display:"flex",...style}}>
       <BoardViewport target={BOARD_POINTS[target]} targetIndex={target} snapKey={ui.snapKey} glide={glide} label={PLAY.boardLabel} style={{flex:"1 1 auto",minWidth:0,minHeight:0}}>
-        <SVGBoard spaces={VIEW_SPACES} players={game.players} cur={cur} pts={BOARD_POINTS} shownPositions={shown} tokenMs={mo.tokenMs} lift={mo.lift} ride={mo.ride} focus={moving?mo.focus:null} pulse={waiting}/>
+        <SVGBoard spaces={VIEW_SPACES} players={game.players} cur={cur} pts={BOARD_POINTS} shownPositions={shown} tokenMs={mo.tokenMs} lift={mo.lift} ride={mo.ride} focus={moving?mo.focus:null} pulse={waiting} effects={mo.effects}/>
       </BoardViewport>
       {boardButtons(ui,actions)}
     </div>

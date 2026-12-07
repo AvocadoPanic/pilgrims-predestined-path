@@ -48,6 +48,12 @@ dialog[data-handoff][open] [data-disc] { animation: ppp-grow 300ms ease-out both
 @keyframes ppp-pulse { from { transform: scale(1); opacity: 0.8; } to { transform: scale(1.45); opacity: 0; } }
 [data-pulse] { animation: ppp-pulse 1600ms ease-out infinite; transform-box: fill-box; transform-origin: center; }
 
+/* The celebrations (D-19, UI-SPEC "Celebrations"). The presenter adds each effect to the board's effects layer and
+   removes it when its time is up; these rules only move it. Every effect is a one-shot. */
+/* C1, a shortcut: a gold ring bursts where the ride ends, radius 10 to 28 board units, opacity 0.8 to 0, 500ms. */
+@keyframes ppp-ring { from { transform: scale(1); opacity: 0.8; } to { transform: scale(2.8); opacity: 0; } }
+[data-effect="ring"] { animation: ppp-ring 500ms ease-out both; transform-box: fill-box; transform-origin: center; }
+
 /* Players who ask for less motion get every animation and transition cut to one instant step, and every loop to
    one pass. Its !important declarations outrank every rule above; it stays the last rule in the file. */
 @media (prefers-reduced-motion: reduce) {
