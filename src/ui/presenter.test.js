@@ -398,6 +398,195 @@ describe('createPresenter', () => {
   });
 });
 
+// The turn-end beat and the skip rule (plan 06-23, UI-SPEC "Motion" sequencing rules 2, 3 and 4). A bonus walks at
+// most 2 plain spaces, so with the real numbers a ride and its bonus end well inside 1400ms; slow steps make the
+// plain sum longer than the cap.
+const SLOW = { ...TIMING, step: { perSpace: 500, min: 300, max: 5000 } };
+const W60 = bonusWalk(60);
+const SHORTCUT_BONUS = [{ type: 'shortcut', player: 0, at: 48, to: 60 }, { type: 'bonus', player: 0, from: 60, to: W60.to, steps: W60.steps }];
+
+describe('beatsFor: the continue group ends by turnEndCap', () => {
+  it('the 1400ms cap: a ride and slow bonus steps longer than 1400ms back to back overlap and end at 1400ms; each keeps its length', () => {
+    const steps = clamp(300, 500 * W60.steps, 5000);
+    expect(MOTION.ride + steps).toBeGreaterThan(MOTION.turnEndCap);
+    const beats = beatsFor([...SHORTCUT_BONUS, { type: 'turn', player: 1, need: null }], [48, 0], SLOW);
+    expect(end(beats, 0)).toBe(MOTION.turnEndCap);
+    const [ride, walk, hold] = beats;
+    expect([ride.kind, ride.at, ride.ms]).toEqual(['ride', 0, MOTION.ride]);
+    expect([walk.kind, walk.ms]).toEqual(['steps', steps]);
+    expect(walk.at).toBe(MOTION.turnEndCap - steps);
+    expect(walk.at).toBeLessThan(ride.at + ride.ms);
+    expect(hold).toMatchObject({ kind: 'hold', ms: MOTION.turnEndHold, at: 0, group: 1 });
+  });
+
+  it('a continue group inside the cap keeps its plain back-to-back layout', () => {
+    const beats = beatsFor(SHORTCUT_BONUS, [48, 0], TIMING);
+    expect(beats.map((b) => [b.kind, b.at, b.ms])).toEqual([['ride', 0, 600], ['steps', 600, stepMs(W60.steps)]]);
+  });
+
+  it('a bonus alone longer than the cap is cut to end at 1400ms', () => {
+    const slower = { ...TIMING, step: { perSpace: 1000, min: 300, max: 5000 } };
+    const beats = beatsFor([{ type: 'bonus', player: 0, from: 60, to: W60.to, steps: W60.steps }], [60, 0], slower);
+    expect(end(beats)).toBe(MOTION.turnEndCap);
+    expect(beats[0]).toMatchObject({ kind: 'steps', at: 0, ms: MOTION.turnEndCap });
+  });
+});
+
+describe('createPresenter: the turn-end beat and the skip rule', () => {
+  let sched;
+  beforeEach(() => {
+    vi.useFakeTimers();
+    sched = fakeScheduler();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+  const make = (timing = TIMING) => createPresenter({ schedule: sched.schedule, clear: sched.clear, timing, isReduced: () => false });
+  // A game where pilgrim 0 has landed on the shortcut space 48 and its card is open (the draw already shown).
+  const atShortcut = (p) => {
+    const events = [...START, ...moveTo(0, 48)];
+    p.present(START, pl(0, 0));
+    p.present(events, pl(48, 0));
+    p.skipAll();
+    return events;
+  };
+
+  it('the 400ms hold: a continue group with a move ends by 1400ms, holds 400ms, then done reaches the events length; focus stays on the destination until then', () => {
+    const p = make(SLOW);
+    const before = atShortcut(p);
+    const events = [...before, ...SHORTCUT_BONUS, { type: 'turn', player: 1, need: null }];
+    p.present(events, pl(W60.to, 0));
+    vi.advanceTimersByTime(MOTION.turnEndCap - 1);
+    let s = p.getSnapshot();
+    expect(s.done).toBeLessThan(events.length - 1);
+    expect(s.focus).toBe(W60.to);
+    vi.advanceTimersByTime(1);
+    s = p.getSnapshot();
+    expect([s.done, s.focus, s.shown]).toEqual([events.length - 1, W60.to, [W60.to, 0]]);
+    vi.advanceTimersByTime(MOTION.turnEndHold - 1);
+    s = p.getSnapshot();
+    expect([s.done, s.focus]).toEqual([events.length - 1, W60.to]);
+    vi.advanceTimersByTime(1);
+    expect(p.getSnapshot()).toEqual({ done: events.length, shown: null, focus: null, tokenMs: 0, lift: null, ride: null, flip: null, effects: [], endHold: false });
+    expect(sched.live.size).toBe(0);
+  });
+
+  it('the no-move case: a Continue with no move (no event of its own) followed by the turn passes it at once', () => {
+    const p = make();
+    p.present(START, pl(0, 0));
+    const landed = [...START, ...moveTo(0, 14)];
+    p.present(landed, pl(14, 0));
+    vi.advanceTimersByTime(5000);
+    const events = [...landed, { type: 'turn', player: 1, need: null }];
+    p.present(events, pl(14, 0));
+    expect(p.getSnapshot()).toMatchObject({ done: events.length, shown: null, focus: null });
+    expect(sched.live.size).toBe(0);
+  });
+
+  it('a NEXT after a plain landing: the turn passes with no delay, even while the landing is still showing', () => {
+    const p = make();
+    p.present(START, pl(0, 0));
+    const landed = [...START, ...moveTo(0, 6)];
+    p.present(landed, pl(6, 0));
+    vi.advanceTimersByTime(100);
+    const events = [...landed, { type: 'turn', player: 1, need: null }];
+    p.present(events, pl(6, 0));
+    expect(p.getSnapshot()).toMatchObject({ done: events.length, shown: null, focus: null });
+    expect(sched.live.size).toBe(0);
+  });
+
+  it('skipAll mid-group: in the middle of the continue group done is the events length at once, shown and focus are null and no timer remains', () => {
+    const p = make();
+    const before = atShortcut(p);
+    const events = [...before, ...SHORTCUT_BONUS, { type: 'turn', player: 1, need: null }];
+    p.present(events, pl(W60.to, 0));
+    vi.advanceTimersByTime(300);
+    expect(p.getSnapshot().done).toBeLessThan(events.length);
+    p.skipAll();
+    expect(p.getSnapshot()).toEqual({ done: events.length, shown: null, focus: null, tokenMs: 0, lift: null, ride: null, flip: null, effects: [], endHold: false });
+    expect(sched.live.size).toBe(0);
+  });
+
+  it('a racing present(): new events while a group still plays finish the old group first, then play from where it ends', () => {
+    const p = make();
+    const before = atShortcut(p);
+    const cont = [...before, ...SHORTCUT_BONUS, { type: 'turn', player: 1, need: null }];
+    p.present(cont, pl(W60.to, 0));
+    vi.advanceTimersByTime(200);
+    const heard = [];
+    const off = p.subscribe(() => heard.push(p.getSnapshot()));
+    const events = [...cont, ...moveTo(1, 3)];
+    p.present(events, pl(W60.to, 3));
+    off();
+    // The old group is finished: every one of its events is done and pilgrim 0 stands on its bonus destination.
+    expect(heard.length).toBeGreaterThan(0);
+    expect(heard[0].done).toBe(cont.length);
+    expect(heard.every((s) => s.shown === null || s.shown[0] === W60.to)).toBe(true);
+    const s = p.getSnapshot();
+    expect([s.done, s.shown, s.flip]).toEqual([cont.length, [W60.to, 0], 'out']);
+    vi.advanceTimersByTime(5000);
+    expect(p.getSnapshot()).toMatchObject({ done: events.length, shown: null, focus: null });
+    expect(sched.live.size).toBe(0);
+  });
+});
+
+// finishAnimations (src/ui/motion.js): the second half of the skip rule, against a fake document (RESEARCH Pitfall 3).
+// Loaded by path at run time so that each case stands on its own.
+const MOTION_MODULE = './motion.js';
+const loadMotion = () => import(/* @vite-ignore */ MOTION_MODULE);
+const fakeAnimation = (endTime, { throws = false } = {}) => ({
+  effect: { getComputedTiming: () => ({ endTime }) },
+  finish: vi.fn(() => {
+    if (throws) throw new Error('InvalidStateError');
+  }),
+});
+
+describe('finishAnimations', () => {
+  it('finishes every animation with a finite end time and never a looping one', async () => {
+    const { finishAnimations } = await loadMotion();
+    const glide = fakeAnimation(512);
+    const pulse = fakeAnimation(Infinity);
+    const flip = fakeAnimation(175);
+    finishAnimations({ getAnimations: () => [glide, pulse, flip] });
+    expect(glide.finish).toHaveBeenCalledTimes(1);
+    expect(flip.finish).toHaveBeenCalledTimes(1);
+    expect(pulse.finish).not.toHaveBeenCalled();
+  });
+
+  it('an animation whose finish() throws does not stop the others', async () => {
+    const { finishAnimations } = await loadMotion();
+    const bad = fakeAnimation(300, { throws: true });
+    const good = fakeAnimation(300);
+    expect(() => finishAnimations({ getAnimations: () => [bad, good] })).not.toThrow();
+    expect(bad.finish).toHaveBeenCalledTimes(1);
+    expect(good.finish).toHaveBeenCalledTimes(1);
+  });
+
+  it('an animation with no effect, or whose timing cannot be read, is left alone', async () => {
+    const { finishAnimations } = await loadMotion();
+    const bare = { effect: null, finish: vi.fn() };
+    const odd = { effect: { getComputedTiming: () => { throw new Error('gone'); } }, finish: vi.fn() };
+    const good = fakeAnimation(80);
+    expect(() => finishAnimations({ getAnimations: () => [bare, odd, good] })).not.toThrow();
+    expect(bare.finish).not.toHaveBeenCalled();
+    expect(odd.finish).not.toHaveBeenCalled();
+    expect(good.finish).toHaveBeenCalledTimes(1);
+  });
+
+  it('a document without getAnimations, one whose getAnimations throws, or no document does nothing', async () => {
+    const { finishAnimations } = await loadMotion();
+    expect(() => finishAnimations({})).not.toThrow();
+    expect(() => finishAnimations({ getAnimations: () => { throw new Error('no'); } })).not.toThrow();
+    expect(() => finishAnimations(undefined)).not.toThrow();
+    expect(() => finishAnimations(null)).not.toThrow();
+  });
+
+  it('the motion module imports nothing', () => {
+    const src = readFileSync(fileURLToPath(new URL('./motion.js', import.meta.url)), 'utf8');
+    expect(/^\s*import\b/m.test(src)).toBe(false);
+  });
+});
+
 describe('the presenter module', () => {
   const source = readFileSync(fileURLToPath(new URL('./presenter.js', import.meta.url)), 'utf8');
   it('has no import, reads no clock and uses no unseeded randomness', () => {
