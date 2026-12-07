@@ -13,6 +13,11 @@
 //   (d) The longest card (quiz reveal, Go deeper open) with Large text: on a 320 by 568 and a 390 by 844 phone only
 //       the card body scrolls, the footer is on screen and the sheet's top edge is at or below 15% of the height; on
 //       the laptop and the projector the card is inside the window (the card group's longest-card checks).
+//   (e) The same longest card, Large text, with sound on: on a 320 by 568 and a 390 by 844 phone the dialog's own Sound
+//       button is fully inside the viewport, on top at its center, and wholly above the sheet's top edge (the last
+//       part of the E9 backstop). On the laptop and the projector (Large text, and the projector with normal text
+//       too) the button and the centered card are only measured, in the pick state and with Go deeper open: the JSON
+//       line reports whether the button covers the card frame and which painted card text, if any, lies under it.
 //
 // The longest message a turn can end on is a still-trapped line that names the pilgrim, the card and the color it
 // needs: 61 characters at most ("Christiana draws Double Yellow - needs orange. Still trapped."), found by playing
@@ -28,9 +33,10 @@
 import { startGame, draw, passTurn, continueCard, dismissHandoff } from '../lib/harness.mjs';
 import { findScenario, mirror } from '../seeds.mjs';
 import { encodeSeed } from '../../src/game/seedCode.js';
-import { PLAY, QUESTION_UI, FLAVORS, CARD, cardLabel } from '../../src/content/copy.js';
+import { PLAY, QUESTION_UI, FLAVORS, CARD, cardLabel, SETTINGS } from '../../src/content/copy.js';
 import { viewModel } from '../../src/layout/viewModel.js';
 import { longest } from './card.mjs';
+import { playSteps } from './motion.mjs';
 
 const EDGE = 0.5;
 const LEAST_VIEW = 120;
@@ -518,6 +524,109 @@ async function widePanel(ctx, game, longest, preset) {
   }
 }
 
+// The dialog's own Sound button and the open card: their boxes, whether the button is on top at its center, how far
+// its bottom edge sits above the card frame's top edge, and the card text (if any) whose line boxes meet the button.
+const readSoundOverCard = (page) =>
+  page.evaluate((name) => {
+    const box = (el) => {
+      if (!el) return null;
+      const r = el.getBoundingClientRect();
+      return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height };
+    };
+    const d = document.querySelector('dialog[data-shell]');
+    const frame = d ? d.querySelector('[data-card-state]') : null;
+    const btn = d ? [...d.querySelectorAll('button[role="switch"]')].find((b) => b.getAttribute('aria-label') === name) || null : null;
+    const b = box(btn);
+    const f = box(frame);
+    const at = b ? document.elementFromPoint((b.left + b.right) / 2, (b.top + b.bottom) / 2) : null;
+    const meets = (r) => b !== null && r.width > 0 && r.height > 0 && r.left < b.right && r.right > b.left && r.top < b.bottom && r.bottom > b.top;
+    // A text line counts only where it is painted: clipped by every scrolling or clipping box from its parent up to
+    // the frame (the card body scrolls, so lines scrolled out of it are not under the button).
+    const clipOf = (el) => {
+      let c = { left: -Infinity, right: Infinity, top: -Infinity, bottom: Infinity };
+      for (let a = el; a && a !== d; a = a.parentElement) {
+        const cs = getComputedStyle(a);
+        if (a !== frame && cs.overflowX === 'visible' && cs.overflowY === 'visible') continue;
+        const r = a.getBoundingClientRect();
+        c = { left: Math.max(c.left, r.left), right: Math.min(c.right, r.right), top: Math.max(c.top, r.top), bottom: Math.min(c.bottom, r.bottom) };
+        if (a === frame) break;
+      }
+      return c;
+    };
+    const cut = (r, c) => ({ left: Math.max(r.left, c.left), right: Math.min(r.right, c.right), top: Math.max(r.top, c.top), bottom: Math.min(r.bottom, c.bottom), width: Math.min(r.right, c.right) - Math.max(r.left, c.left), height: Math.min(r.bottom, c.bottom) - Math.max(r.top, c.top) });
+    const under = [];
+    if (frame && b) {
+      const walk = document.createTreeWalker(frame, NodeFilter.SHOW_TEXT);
+      for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+        if (!n.textContent.trim()) continue;
+        const range = document.createRange();
+        range.selectNodeContents(n);
+        const clip = clipOf(n.parentElement);
+        if ([...range.getClientRects()].some((r) => meets(cut(r, clip)))) under.push(n.textContent.trim().slice(0, 40));
+      }
+    }
+    return {
+      shell: d ? d.getAttribute('data-shell') : null,
+      state: d ? d.getAttribute('data-card-state') : null,
+      button: b,
+      frame: f,
+      onTop: at !== null && btn !== null && btn.contains(at),
+      win: { width: window.innerWidth, height: window.innerHeight },
+      overlapsFrame: b !== null && f !== null && meets(f),
+      textUnder: under,
+    };
+  }, SETTINGS.sound);
+
+// (e) Opens the longest card with Large text (when large), answers it right and opens Go deeper, then reads the dialog's
+// Sound button against the card. On a phone it checks the button; elsewhere it only reports.
+async function soundOverCard(ctx, game, preset, { large = true } = {}) {
+  const phone = preset === 'phone' || preset === 'phoneSmall';
+  const label = `${preset} longest card${large ? ' with Large text' : ''}`;
+  const { page, context, errors } = await ctx.openPage(ctx, preset, { seed: game.code });
+  try {
+    const mm = mirror({ code: game.code, numP: game.numP, quiz: game.quiz });
+    await startGame(page, { pilgrims: game.numP, quiz: game.quiz, large });
+    await playSteps(page, game, mm);
+    await settle(page);
+    const pick = await readSoundOverCard(page);
+    const right = mm.rightOption();
+    await page.locator('dialog[open] [role="group"] button').nth(right).click();
+    mm.answer(right);
+    await page.locator('dialog[data-shell][data-quiz-result="correct"]').waitFor({ state: 'attached', timeout: 5000 });
+    await page.locator('dialog[open]').getByRole('button', { name: QUESTION_UI.goDeeper }).click();
+    await page.locator('dialog[data-shell][data-card-state="deeper"]').waitFor({ state: 'attached', timeout: 5000 });
+    await settle(page);
+    const r = await readSoundOverCard(page);
+    const b = r.button;
+    const f = r.frame;
+    const entry = {
+      preset,
+      large,
+      window: `${r.win.width}x${r.win.height}`,
+      button: b && { top: r1(b.top), bottom: r1(b.bottom), left: r1(b.left), right: r1(b.right) },
+      cardTop: f && r1(f.top),
+      gapAboveCard: b && f ? r1(f.top - b.bottom) : null,
+      overlapsCard: r.overlapsFrame,
+      textUnder: r.textUnder,
+      pick: { cardTop: pick.frame && r1(pick.frame.top), overlapsCard: pick.overlapsFrame, textUnder: pick.textUnder },
+    };
+    if (phone) {
+      ctx.check(`${label}: the card is open in the sheet shell with Go deeper expanded`, r.shell === 'sheet' && r.state === 'deeper', `data-shell ${r.shell}, data-card-state ${r.state}`);
+      ctx.check(
+        `${label}: the dialog's Sound button is fully inside the viewport`,
+        b !== null && b.width > 0 && b.left >= -EDGE && b.top >= -EDGE && b.right <= r.win.width + EDGE && b.bottom <= r.win.height + EDGE,
+        say(b),
+      );
+      ctx.check(`${label}: the Sound button is on top at its center`, r.onTop === true);
+      ctx.check(`${label}: the Sound button is wholly above the sheet's top edge`, b !== null && f !== null && b.bottom <= f.top + EDGE, `button bottom ${b ? r1(b.bottom) : 'missing'}, sheet top ${f ? r1(f.top) : 'missing'}`);
+      ctx.check(`${label}: no page error`, errors.length === 0, errors.join(' | '));
+    }
+    return entry;
+  } finally {
+    await context.close();
+  }
+}
+
 export default async function overflow(ctx) {
   const parts = {};
   const part = (key) => {
@@ -548,8 +657,12 @@ export default async function overflow(ctx) {
   for (const preset of ['laptop', 'projector']) await widePanel(c, trapped, longestMsg, preset);
   const d = part('d');
   for (const preset of ['phoneSmall', 'phone', 'laptop', 'projector']) await longest(d, long, preset, { large: true });
+  const e = part('e');
+  const soundButton = [];
+  for (const preset of ['phoneSmall', 'phone', 'laptop', 'projector']) soundButton.push(await soundOverCard(e, long, preset));
+  soundButton.push(await soundOverCard(e, long, 'projector', { large: false }));
 
   const status = Object.fromEntries(Object.entries(parts).map(([k, v]) => [k, { ...v, result: v.failed === 0 && v.checks > 0 ? 'passed' : 'failed' }]));
-  console.log(JSON.stringify({ overflow: { deck: trapped.code, longestMessage: longestMsg.text.length, parts: status, boardViewport: board } }));
+  console.log(JSON.stringify({ overflow: { deck: trapped.code, longestMessage: longestMsg.text.length, parts: status, boardViewport: board, soundButton } }));
   if (process.env.OVERFLOW_NOTES) console.log(JSON.stringify({ notes: NOTES }));
 }

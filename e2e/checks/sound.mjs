@@ -28,11 +28,31 @@
 //            button (within 2px); a tap flips data-sound and the board's button and leaves the dialog open. On the
 //            handoff a tap on it 600ms after the handoff opened leaves the handoff open, and a tap on the field then
 //            dismisses it.
-import { startGame, draw, passTurn, continueCard, unitPx } from '../lib/harness.mjs';
+// Plan 06-27 adds the whole cue map and the silence rules (D-19 sound, D-20, UI-SPEC "Sound"). Every oscillator a page
+// starts is decoded into cues: a cue is recognized only when all of its voices (wave, first scheduled frequency and
+// offset from the cue's start, partials included) are there, so S1 to S10 are told apart by wave and pitch.
+//   cue map:  on a phone with motion on, each tap hears exactly the cues the reducer's events call for (the mirror says
+//             which) and nothing else: a character card's flight S3; the trap scenario's landing S5 with no question
+//             chime; the escape draw S6; the shortcut scenario's question chime S4 on its draw and the ride S7 on its
+//             Continue; a right answer in quizBonus S8, its Continue's bonus step ticks S2; the handoff note S9 when
+//             the turn passes; the winning draw of shortGame S10 (F major, then C major 900ms later); every Draw S1.
+//   silence:  no oscillator starts for a wrong answer, a quiz Pass, toggling Large text, opening and closing the
+//             Journal and Settings sheets or dragging the board; a whole turn with sound muted, or with the page
+//             forced hidden, starts none at all.
+//   limits:   on every page no cue starts again while the same cue is still sounding, every oscillator belongs to
+//             a cue, and nothing starts an oscillator 4 seconds after the last tap.
+//   reduced:  in the default reduced-motion context a color move onto a question starts one step tick, then the
+//             question's two notes.
+// Prints one JSON line {"sound": ...} with the cue map, the silence checks and the limits before the group line.
+import { startGame, draw, passTurn, continueCard, dismissHandoff, unitPx } from '../lib/harness.mjs';
 import { findScenario, mirror } from '../seeds.mjs';
 import { findColorMove, playSteps } from './motion.mjs';
-import { SETTINGS, QUESTION_UI, QUIZ_UI, SETUP } from '../../src/content/copy.js';
+import { escapeSteps } from './celebrations.mjs';
+import { SETTINGS, QUESTION_UI, QUIZ_UI, SETUP, PLAY } from '../../src/content/copy.js';
 import { SOUND_KEY } from '../../src/ui/settingsStore.js';
+import { CUES } from '../../src/ui/sound.js';
+import { STEP_CUE_GAP } from '../../src/ui/presenter.js';
+import { encodeSeed } from '../../src/game/seedCode.js';
 
 // Runs in the page before its own scripts.
 function spyAudio() {
@@ -719,6 +739,478 @@ async function dialogButtons(ctx, preset, game) {
   }
 }
 
+// ─── The whole cue map and the silence rules (D-19 sound, D-20, plan 06-27) ───
+
+const DIALOG_CARD = 'dialog[data-shell][open]';
+const HANDOFF_OPEN = 'dialog[data-handoff][open]';
+// How long after a tap its cues may still start: the longest walk is about 1.1s and the card or handoff follows it.
+const HEAR_MS = 2600;
+// Nothing may start an oscillator this long after the last tap.
+const SILENT_AFTER_MS = 4000;
+
+// Every oscillator a cue starts: its wave, its first scheduled frequency (a sweep's first pitch) and its offset in
+// seconds from the cue's start, partials included.
+const VOICES = Object.fromEntries(
+  Object.entries(CUES).map(([id, cue]) => [
+    id,
+    cue.notes.flatMap((n) => {
+      const f = typeof n.freq === 'number' ? n.freq : n.sweep[0];
+      return [{ freq: f, at: n.at }, ...(n.partials || []).map((p) => ({ freq: f * p.ratio, at: n.at }))].map((v) => ({ ...v, wave: cue.wave }));
+    }),
+  ]),
+);
+// Seconds from a cue's start until its last note has decayed (a step tick also keeps 70ms from the next).
+const LENGTH = Object.fromEntries(
+  Object.entries(CUES).map(([id, cue]) => [id, Math.max(id === 'step' ? STEP_CUE_GAP / 1000 : 0, cue.notes.reduce((m, n) => Math.max(m, n.at + n.dur), 0))]),
+);
+// Bigger cues first, so a chord is taken whole before one of its tones could pass for a one-note cue.
+const BY_SIZE = Object.keys(VOICES).sort((a, b) => VOICES[b].length - VOICES[a].length);
+
+// Decodes oscillators ({ type, when, freq, at }) into cues: [{ id, when, at }] in start order, and the stray
+// oscillators no cue accounts for. A cue counts only when every one of its voices is there at its offset.
+function decode(oscs) {
+  const list = [...oscs].sort((a, b) => a.when - b.when);
+  const used = list.map(() => false);
+  const cues = [];
+  for (let i = 0; i < list.length; i++) {
+    if (used[i]) continue;
+    const o = list[i];
+    for (const id of BY_SIZE) {
+      const voices = VOICES[id];
+      if (!voices.some((v) => v.at === 0 && v.wave === o.type && Math.abs(o.freq - v.freq) < 0.5)) continue;
+      const take = [];
+      for (const v of voices) {
+        const j = list.findIndex((x, k) => !used[k] && !take.includes(k) && x.type === v.wave && Math.abs(x.freq - v.freq) < 0.5 && Math.abs(x.when - (o.when + v.at)) < 0.002);
+        if (j < 0) break;
+        take.push(j);
+      }
+      if (take.length === voices.length && take.includes(i)) {
+        take.forEach((k) => (used[k] = true));
+        cues.push({ id, when: o.when, at: o.at });
+        break;
+      }
+    }
+  }
+  return { cues, stray: list.filter((_, k) => !used[k]).map((o) => [o.type, o.freq]) };
+}
+
+// The cues of a decode other than the step ticks, sorted, and the number of step ticks.
+const tallyOf = ({ cues }) => ({ ids: cues.filter((c) => c.id !== 'step').map((c) => c.id).sort(), steps: cues.filter((c) => c.id === 'step').length });
+
+// The cues a tap should sound besides its step ticks, from the reducer's state before and after it (UI-SPEC "Sound"):
+// the Draw sweep for a draw, the flight of a character card that moves the token, the ride of a shortcut, the escape,
+// a trap landing, the win, the question chime when a card opens that is not on a trap landing, and the handoff note
+// when the turn passes (every layout here is a phone, so every turn change shows the handoff).
+function expectedCues(before, after, { drew = false } = {}) {
+  const pos = before.players.map((p) => p.position);
+  const ids = drew ? ['draw'] : [];
+  for (const e of after.events.slice(before.events.length)) {
+    if (e.type === 'jump' && e.to !== pos[e.player]) ids.push('flight');
+    if (e.type === 'shortcut') ids.push('shortcut');
+    if (e.type === 'freed') ids.push('freed');
+    if (e.type === 'trap') ids.push('trap');
+    if (e.type === 'win') ids.push('glory');
+    if (e.type === 'turn') ids.push('pass');
+    if (typeof e.player === 'number' && typeof e.to === 'number') pos[e.player] = e.to;
+  }
+  const q = after.question;
+  if (after.ts === 'question' && q && (!before.question || before.question.qn !== q.qn) && q.trapped !== true) ids.push('question');
+  return ids.sort();
+}
+
+// Notes the page clock and the audio clock at every tap (pointer, click, touch or key), so the last tap is known.
+const markTaps = (page) =>
+  page.evaluate(() => {
+    window.__lastTap = null;
+    const mark = () => {
+      const c = window.__audio.contexts[0];
+      window.__lastTap = { at: performance.now(), audio: c ? c.currentTime : null };
+    };
+    for (const t of ['pointerdown', 'click', 'touchstart', 'keydown']) document.addEventListener(t, mark, true);
+  });
+
+// Runs a tap and returns the decode of the oscillators started from it until ms later.
+async function hear(page, tap, ms = HEAR_MS) {
+  await quiet(page);
+  const before = (await readOscillators(page)).length;
+  await tap();
+  await page.waitForTimeout(ms);
+  const heard = (await readOscillators(page)).slice(before);
+  return { heard, ...decode(heard) };
+}
+const heardSay = (h) => JSON.stringify({ cues: h.cues.map((c) => c.id), stray: h.stray });
+
+// Turns motion on (or off) and waits two frames, so the motion store has heard the change before the next tap.
+async function setMotion(page, on) {
+  await page.emulateMedia({ reducedMotion: on ? 'no-preference' : 'reduce' });
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+}
+
+// One cue-map moment: the tap heard exactly the cues the mirror calls for (want, plus step ticks when walk is true),
+// and it holds the cue under test. Returns true when it passed.
+function moment(ctx, report, label, cue, h, want, { walk = false } = {}) {
+  const t = tallyOf(h);
+  const exact = JSON.stringify(t.ids) === JSON.stringify(want) && h.stray.length === 0 && (walk ? t.steps >= 1 && t.steps <= 8 : t.steps === 0);
+  const ok = exact && t.ids.includes(cue);
+  ctx.check(`cue map: ${label} sounds ${cue} and exactly the cues its events call for`, ok, `want ${JSON.stringify(want)}${walk ? ' and 1 to 8 step ticks' : ''}; heard ${heardSay(h)}`);
+  report.cues[cue] = report.cues[cue] === false ? false : ok;
+  return ok;
+}
+
+// The limits on one page, read at least 4.5 seconds after its last tap: no oscillator started 4 seconds or more after
+// that tap, no cue started again while the same cue was still sounding, and every oscillator belongs to a cue.
+async function limits(ctx, report, page, label) {
+  const wait = await page.evaluate((ms) => (window.__lastTap ? Math.max(0, window.__lastTap.at + ms + 500 - performance.now()) : 0), SILENT_AFTER_MS);
+  await page.waitForTimeout(Math.ceil(wait));
+  const { oscs, tap } = await page.evaluate(() => ({ oscs: window.__audio.oscillators.map((o) => ({ ...o })), tap: window.__lastTap }));
+  const late = tap === null ? [] : oscs.filter((o) => o.at > tap.at + SILENT_AFTER_MS || (tap.audio !== null && o.when > tap.audio + SILENT_AFTER_MS / 1000));
+  const { cues, stray } = decode(oscs);
+  const overlaps = [];
+  for (const id of Object.keys(CUES)) {
+    const starts = cues.filter((c) => c.id === id).map((c) => c.when);
+    for (let k = 1; k < starts.length; k++) if (starts[k] - starts[k - 1] < LENGTH[id] - 0.001) overlaps.push({ id, gapMs: Math.round((starts[k] - starts[k - 1]) * 1000) });
+  }
+  ctx.check(`limits ${label}: nothing starts an oscillator ${SILENT_AFTER_MS / 1000} seconds after the last tap (nothing loops)`, tap !== null && late.length === 0, JSON.stringify(late.map((o) => [o.type, o.freq])));
+  ctx.check(`limits ${label}: no cue starts again while the same cue is still sounding`, overlaps.length === 0, JSON.stringify(overlaps));
+  ctx.check(`limits ${label}: every oscillator started belongs to one of the ten cues`, stray.length === 0, JSON.stringify(stray));
+  const l = report.limits;
+  l.pages += 1;
+  l.oscillators += oscs.length;
+  l.cues += cues.length;
+  l.late += late.length;
+  l.overlaps += overlaps.length;
+  l.stray += stray.length;
+}
+
+// Opens a phone page with the spy and the tap marker, starts the scenario's game and replays steps with reduced motion.
+async function openScenario(ctx, game, steps, { quiz = false } = {}) {
+  const opened = await ctx.openPage(ctx, 'phone', { seed: game.code, init: spyAudio });
+  await markTaps(opened.page);
+  const mm = mirror({ code: game.code, numP: game.numP, quiz });
+  await startGame(opened.page, { pilgrims: game.numP, quiz });
+  await playSteps(opened.page, { ...game, steps }, mm);
+  return { ...opened, mm };
+}
+
+// Draws with motion on and checks the draw sounded what the mirror's events call for.
+async function drawMoment(ctx, report, page, mm, label, cue, { ms = HEAR_MS } = {}) {
+  const before = mm.state;
+  const h = await hear(page, async () => {
+    await draw(page);
+    mm.draw();
+  }, ms);
+  const want = expectedCues(before, mm.state, { drew: true });
+  const walks = mm.state.events.slice(before.events.length).some((e) => e.type === 'move' || (e.type === 'freed' && mm.state.players[e.player].position !== before.players[e.player].position));
+  moment(ctx, report, label, cue, h, want, { walk: walks });
+  return h;
+}
+
+// The first deck whose first draw is a character card that flies the first pilgrim to another space with no trap and
+// no win. Every character card lands on its character's named space, so its question card opens too (S4).
+function findFlight() {
+  for (let seed = 1; seed <= 3000; seed++) {
+    const code = encodeSeed(seed);
+    const m = mirror({ code, numP: 2 });
+    const before = m.state;
+    m.draw();
+    const added = m.state.events.slice(before.events.length).map((e) => e.type);
+    const card = m.state.ts === 'next' || (m.state.ts === 'question' && m.state.question.trapped !== true);
+    if (added.join() === 'jump,land' && m.state.players[0].position !== before.players[0].position && card) return { code, numP: 2 };
+  }
+  return null;
+}
+
+// S1 and S3 on a flight, S9 on the handoff when the turn passes, then the silence of the sheets, Large text and a
+// board drag.
+async function flightAndSilence(ctx, report) {
+  const game = findFlight();
+  ctx.check('cue map: a deck whose first draw is a character card flight was found', game !== null);
+  if (game === null) return;
+  const { page, context, cdp, errors, mm } = await openScenario(ctx, game, []);
+  try {
+    await setMotion(page, true);
+    const h = await drawMoment(ctx, report, page, mm, 'a character card draw', 'flight', { ms: 1800 });
+    const flight = h.heard.find((o) => o.type === 'sine' && near(o.freq, 400));
+    ctx.check('cue map: the flight is a sine starting near 400 Hz', flight !== undefined, heardSay(h));
+    report.cues.draw = tallyOf(h).ids.includes('draw') && h.heard[0] !== undefined && h.heard[0].type === 'triangle' && near(h.heard[0].freq, 900);
+    ctx.check('cue map: every Draw starts the sweep first (triangle from 900 Hz)', report.cues.draw, heardSay(h));
+
+    // The turn passes (Continue on the character's card, or Pass to): the handoff appears with its one note.
+    const before = mm.state;
+    const p = await hear(page, async () => {
+      if (mm.state.ts === 'question') {
+        await page.locator(DIALOG_CARD).getByRole('button', { name: QUESTION_UI.continue }).click();
+        mm.cont();
+        await page.waitForSelector(HANDOFF_OPEN, { timeout: 5000 }).catch(() => {});
+        return;
+      }
+      const passed = await page.evaluate((prefix) => {
+        const b = [...document.querySelectorAll('button')].find((el) => el.getClientRects().length > 0 && el.textContent.trimStart().startsWith(prefix));
+        if (b) b.click();
+        return b !== undefined;
+      }, PLAY.passTo(''));
+      if (!passed) throw new Error('no pass button is visible');
+      mm.pass();
+      await page.waitForSelector(HANDOFF_OPEN, { timeout: 5000 }).catch(() => {});
+    }, 600);
+    moment(ctx, report, 'the handoff when the turn passes', 'pass', p, expectedCues(before, mm.state));
+    ctx.check('cue map: the handoff note is a sine near 392 Hz', p.heard.length === 1 && p.heard[0].type === 'sine' && near(p.heard[0].freq, 392), heardSay(p));
+    await dismissHandoff(page);
+    await page.waitForTimeout(1200);
+
+    // Silence: the Journal sheet and the Settings sheet opened and closed, Large text toggled on and off inside
+    // Settings, and a one-finger drag of the board.
+    const count = async () => {
+      await quiet(page);
+      await page.waitForTimeout(250);
+      return (await readOscillators(page)).length;
+    };
+    const c0 = await count();
+    await page.locator('#journal-row').click();
+    const journal = await page.waitForSelector('dialog[data-sheet="journal"][open]', { timeout: 5000 }).then(() => true, () => false);
+    await count();
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('dialog[data-sheet="journal"]', { state: 'detached', timeout: 5000 }).catch(() => {});
+    const settings = await openSettings(page);
+    const c1 = await count();
+    const large = page.locator('dialog[data-sheet="settings"] button[role="switch"]').filter({ hasText: SETTINGS.large });
+    await large.click();
+    const on = (await page.locator('[data-screen][data-large-text="on"]').count()) === 1;
+    await count();
+    await large.click();
+    const off = (await page.locator('[data-screen][data-large-text="off"]').count()) === 1;
+    const c2 = await count();
+    await closeSettings(page);
+    const c3 = await count();
+    report.silence.sheets = journal && settings && c1 === c0 && c3 === c2;
+    ctx.check('silence: opening and closing the Journal and Settings sheets starts no oscillator', report.silence.sheets, JSON.stringify({ journal, settings, c0, c1, c2, c3 }));
+    report.silence.largeText = on && off && c2 === c1;
+    ctx.check('silence: toggling Large text on and off starts no oscillator', report.silence.largeText, JSON.stringify({ on, off, c1, c2 }));
+
+    const stage = () => page.evaluate(() => getComputedStyle(document.querySelector('[data-camera-target]').firstElementChild).transform);
+    const box = await page.locator('[data-camera-target]').boundingBox();
+    const cx = Math.round(box.x + box.width / 2), cy = Math.round(box.y + box.height / 2);
+    const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y, id: 1 }] });
+    const s0 = await stage();
+    const d0 = await count();
+    // A 160px drag down, and when the board had no room that way (the view already at an edge), one up.
+    for (const dir of [1, -1]) {
+      await touch('touchStart', cx, cy);
+      for (let i = 1; i <= 8; i++) await touch('touchMove', cx, cy + dir * i * 20);
+      await touch('touchEnd');
+      await quiet(page);
+      if ((await stage()) !== s0) break;
+    }
+    const s1 = await stage();
+    const d1 = await count();
+    report.silence.drag = s1 !== s0 && d1 === d0;
+    ctx.check('silence: dragging the board moves it and starts no oscillator', report.silence.drag, JSON.stringify({ moved: s1 !== s0, d0, d1 }));
+    await limits(ctx, report, page, 'flight page');
+    ctx.check('cue map: flight page, no page error', errors.length === 0, errors.join(' | '));
+  } finally {
+    await context.close();
+  }
+}
+
+// S5 on the trap scenario's landing (and no question chime for its card), then S6 on the escape draw.
+async function trapAndFreed(ctx, report, game) {
+  const escape = escapeSteps(game);
+  ctx.check('cue map: the trapped pilgrim of the trap scenario draws its escape color', escape !== null);
+  if (escape === null) return;
+  const { page, context, errors, mm } = await openScenario(ctx, game, game.steps.slice(0, -1));
+  try {
+    await setMotion(page, true);
+    const h = await drawMoment(ctx, report, page, mm, 'the trap scenario landing', 'trap');
+    const low = h.heard.filter((o) => o.type === 'triangle' && (near(o.freq, 220) || near(o.freq, 165)));
+    ctx.check('cue map: the trap is triangles near 220 Hz and 165 Hz', low.length === 2 && near(low[0].freq, 220) && near(low[1].freq, 165), JSON.stringify(low.map((o) => o.freq)));
+    const pair = h.heard.filter((o) => o.type === 'sine' && (near(o.freq, 440) || near(o.freq, 659)));
+    ctx.check('cue map: the trap landing starts no 440 and 659 Hz question pair', pair.length === 0, JSON.stringify(pair.map((o) => o.freq)));
+    await setMotion(page, false);
+    if (mm.state.ts === 'question') await page.locator(DIALOG_CARD).waitFor({ state: 'attached', timeout: 5000 });
+    await playSteps(page, { steps: escape.steps.slice(0, -1) }, mm);
+    await setMotion(page, true);
+    const f = await drawMoment(ctx, report, page, mm, 'the escape draw', 'freed');
+    const rise = f.heard.filter((o) => o.type === 'sine' && [523, 659, 784].some((hz) => near(o.freq, hz)));
+    ctx.check('cue map: the escape is sines near 523, 659 and 784 Hz', [523, 659, 784].every((hz) => rise.some((o) => near(o.freq, hz))), JSON.stringify(rise.map((o) => o.freq)));
+    await limits(ctx, report, page, 'trap page');
+    ctx.check('cue map: trap page, no page error', errors.length === 0, errors.join(' | '));
+  } finally {
+    await context.close();
+  }
+}
+
+// S4 on the shortcut scenario's draw (its card opens with motion on), then S7 on its Continue and S9 after it.
+async function shortcutRide(ctx, report, game) {
+  const { page, context, errors, mm } = await openScenario(ctx, game, game.steps.slice(0, -1));
+  try {
+    await setMotion(page, true);
+    await drawMoment(ctx, report, page, mm, 'the shortcut scenario draw (its card opens)', 'question');
+    await page.locator(DIALOG_CARD).waitFor({ state: 'attached', timeout: 5000 });
+    const before = mm.state;
+    const h = await hear(page, async () => {
+      await page.locator(DIALOG_CARD).getByRole('button', { name: QUESTION_UI.continue }).click();
+      mm.cont();
+    });
+    moment(ctx, report, 'the shortcut Continue', 'shortcut', h, expectedCues(before, mm.state));
+    const five = [523, 587, 659, 784, 880].map((hz) => h.heard.filter((o) => o.type === 'sine' && near(o.freq, hz)).length);
+    ctx.check('cue map: the ride is five sines from 523 to 880 Hz', five.every((n) => n === 1), JSON.stringify(five));
+    await dismissHandoff(page);
+    await limits(ctx, report, page, 'shortcut page');
+    ctx.check('cue map: shortcut page, no page error', errors.length === 0, errors.join(' | '));
+  } finally {
+    await context.close();
+  }
+}
+
+// The quizBonus card: kind 'right' answers right (S8) and continues (S2 bonus ticks, S9); 'wrong' and 'pass' answer
+// wrong or press Pass and must hear nothing.
+async function quizMoment(ctx, report, game, kind) {
+  const { page, context, errors, mm } = await openScenario(ctx, game, game.steps, { quiz: true });
+  try {
+    await setMotion(page, true);
+    const right = mm.rightOption();
+    const h = await hear(page, async () => {
+      if (kind === 'pass') {
+        await page.locator(DIALOG_CARD).getByRole('button', { name: QUIZ_UI.pass }).click();
+        mm.answer('pass');
+      } else {
+        const i = kind === 'right' ? right : (right + 1) % 3;
+        await page.locator('dialog[open] [role="group"] button').nth(i).click();
+        mm.answer(i);
+      }
+    }, 900);
+    if (kind === 'right') {
+      moment(ctx, report, 'a right answer', 'right', h, ['right']);
+      const tones = [659, 1318, 880, 1760].map((hz) => h.heard.filter((o) => o.type === 'sine' && near(o.freq, hz)).length);
+      ctx.check('cue map: the right answer is sines near 659 and 880 Hz with their octaves', tones.every((n) => n === 1), JSON.stringify(tones));
+      const before = mm.state;
+      const b = await hear(page, async () => {
+        await page.locator(DIALOG_CARD).getByRole('button', { name: QUESTION_UI.continue }).click();
+        mm.cont();
+      });
+      const bonus = mm.state.events.slice(before.events.length).find((e) => e.type === 'bonus');
+      const t = tallyOf(b);
+      const ok = bonus !== undefined && JSON.stringify(t.ids) === JSON.stringify(expectedCues(before, mm.state)) && b.stray.length === 0 && t.steps >= 1 && t.steps <= 8;
+      ctx.check('cue map: the Continue after a right answer starts step ticks for the bonus steps, then the handoff note', ok, `bonus ${bonus ? bonus.steps : 'none'}; heard ${heardSay(b)}`);
+      report.cues.step = ok;
+      report.bonusTicks = t.steps;
+      await dismissHandoff(page);
+    } else {
+      const ok = h.heard.length === 0 && mm.state.question.result === (kind === 'pass' ? 'pass' : 'wrong');
+      ctx.check(`silence: ${kind === 'pass' ? 'a quiz Pass' : 'a wrong answer'} starts no oscillator`, ok, `result ${mm.state.question.result}; heard ${heardSay(h)}`);
+      report.silence[kind === 'pass' ? 'quizPass' : 'wrongAnswer'] = ok;
+    }
+    await limits(ctx, report, page, `quiz ${kind} page`);
+    ctx.check(`cue map: quiz ${kind} page, no page error`, errors.length === 0, errors.join(' | '));
+  } finally {
+    await context.close();
+  }
+}
+
+// S10 on the winning draw of shortGame: F major (349, 440, 523 Hz) and C major (330, 392, 523 Hz) 900ms later.
+async function glory(ctx, report, game) {
+  const { page, context, errors, mm } = await openScenario(ctx, game, game.steps.slice(0, -1));
+  try {
+    await setMotion(page, true);
+    const h = await drawMoment(ctx, report, page, mm, 'the winning draw', 'glory', { ms: 3500 });
+    ctx.check('cue map: the winning draw ends the game', mm.state.phase === 'end', mm.state.phase);
+    const g = h.cues.find((c) => c.id === 'glory');
+    const at = (hz, dt) => g !== undefined && h.heard.some((o) => o.type === 'sine' && near(o.freq, hz) && Math.abs(o.when - (g.when + dt)) < 0.002);
+    const first = [349, 440, 523].every((hz) => at(hz, 0));
+    const second = [330, 392, 523].every((hz) => at(hz, 0.9));
+    ctx.check('cue map: the win starts F major (349, 440, 523 Hz), then C major (330, 392, 523 Hz) 900ms later', first && second, heardSay(h));
+    await limits(ctx, report, page, 'glory page');
+    ctx.check('cue map: glory page, no page error', errors.length === 0, errors.join(' | '));
+  } finally {
+    await context.close();
+  }
+}
+
+// A whole quizBonus turn and the next draw with sound muted on setup (how 'muted') or with the page forced hidden
+// from load (how 'hidden'), motion on: the context exists, and no oscillator ever starts.
+async function silentRun(ctx, report, game, how) {
+  const { page, context, errors } = await ctx.openPage(ctx, 'phone', { seed: game.code, motion: true, init: spyAudio });
+  try {
+    await page.waitForSelector('[data-screen="setup"]', { timeout: 5000 });
+    if (how === 'muted') await setupRow(page).click();
+    else {
+      await page.evaluate(() => {
+        Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
+        Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+        document.dispatchEvent(new Event('visibilitychange'));
+      });
+    }
+    const mm = mirror({ code: game.code, numP: game.numP, quiz: true });
+    await startGame(page, { pilgrims: game.numP, quiz: true });
+    await playSteps(page, game, mm);
+    const i = mm.rightOption();
+    await page.locator('dialog[open] [role="group"] button').nth(i).click();
+    mm.answer(i);
+    await page.waitForTimeout(500);
+    await page.locator(DIALOG_CARD).getByRole('button', { name: QUESTION_UI.continue }).click();
+    mm.cont();
+    const handoff = await page.waitForSelector(HANDOFF_OPEN, { timeout: 5000 }).then(() => true, () => false);
+    await dismissHandoff(page);
+    await draw(page);
+    await page.waitForTimeout(HEAR_MS);
+    const a = await readAudio(page);
+    const state = how === 'muted' ? await rootSound(page) : await page.evaluate(() => document.visibilityState);
+    const ok = a.contexts.length === 1 && a.oscillators.length === 0 && handoff && (how === 'muted' ? state === 'off' : state === 'hidden');
+    const what = how === 'muted' ? 'with sound muted' : 'with the page hidden';
+    ctx.check(`silence: ${what}, Start, a draw, a card, a right answer, its bonus steps, the handoff and the next draw start no oscillator`, ok, `${say(a)}; handoff ${handoff}; ${how === 'muted' ? 'data-sound' : 'visibility'} ${state}`);
+    report.silence[how] = ok;
+    ctx.check(`silence: ${what}, no page error`, errors.length === 0, errors.join(' | '));
+  } finally {
+    await context.close();
+  }
+}
+
+// Reduced motion keeps sound: in the default context the firstQuestion draw (a color move onto a question space)
+// starts its sweep, exactly one step tick and the question's two notes.
+async function reducedKeepsSound(ctx, report, game) {
+  const { page, context, errors, mm } = await openScenario(ctx, game, []);
+  try {
+    const reduced = await page.evaluate(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    const before = mm.state;
+    const h = await hear(page, async () => {
+      await draw(page);
+      mm.draw();
+    }, 800);
+    const t = tallyOf(h);
+    const moved = mm.state.events.slice(before.events.length).some((e) => e.type === 'move');
+    report.reduced.oneStep = reduced && moved && t.steps === 1;
+    ctx.check('reduced: with reduced motion a color move starts exactly one step tick', report.reduced.oneStep, `reduced ${reduced}; heard ${heardSay(h)}`);
+    report.reduced.question = mm.state.ts === 'question' && t.ids.includes('question') && JSON.stringify(t.ids) === JSON.stringify(expectedCues(before, mm.state, { drew: true })) && h.stray.length === 0;
+    ctx.check('reduced: with reduced motion the question still starts its two notes (440 and 659 Hz)', report.reduced.question, heardSay(h));
+    await limits(ctx, report, page, 'reduced-motion page');
+    ctx.check('reduced: no page error', errors.length === 0, errors.join(' | '));
+  } finally {
+    await context.close();
+  }
+}
+
+// The whole cue map, the silence rules and the limits. Returns the report printed as the {"sound": ...} line.
+export async function cueMap(ctx) {
+  const report = { cues: {}, silence: {}, limits: { pages: 0, oscillators: 0, cues: 0, late: 0, overlaps: 0, stray: 0 }, reduced: {} };
+  const games = { trap: findScenario('trap'), shortcut: findScenario('shortcut'), quizBonus: findScenario('quizBonus'), shortGame: findScenario('shortGame'), firstQuestion: findScenario('firstQuestion') };
+  for (const [k, g] of Object.entries(games)) ctx.check(`cue map: the ${k} scenario was found`, g !== null);
+  if (Object.values(games).some((g) => g === null)) return report;
+  await flightAndSilence(ctx, report);
+  await trapAndFreed(ctx, report, games.trap);
+  await shortcutRide(ctx, report, games.shortcut);
+  for (const kind of ['right', 'wrong', 'pass']) await quizMoment(ctx, report, games.quizBonus, kind);
+  await glory(ctx, report, games.shortGame);
+  for (const how of ['muted', 'hidden']) await silentRun(ctx, report, games.quizBonus, how);
+  await reducedKeepsSound(ctx, report, games.firstQuestion);
+  const ten = Object.keys(CUES);
+  const heard = ten.filter((id) => report.cues[id] === true);
+  ctx.check('cue map: all ten cues were heard at their moments', heard.length === ten.length, `missing ${JSON.stringify(ten.filter((id) => report.cues[id] !== true))}`);
+  const seven = ['wrongAnswer', 'quizPass', 'largeText', 'sheets', 'drag', 'muted', 'hidden'];
+  ctx.check('silence: all seven silence checks passed', seven.every((k) => report.silence[k] === true), JSON.stringify(report.silence));
+  report.summary = { cuesHeard: `${heard.length}/${ten.length}`, silencePassed: `${seven.filter((k) => report.silence[k] === true).length}/${seven.length}` };
+  return report;
+}
+
 export default async function soundGroup(ctx) {
   const notes = [];
   const c = { ...ctx, note: (n) => notes.push(n) };
@@ -736,5 +1228,7 @@ export default async function soundGroup(ctx) {
   await questionChime(c);
   const first = findScenario('firstQuestion');
   if (first !== null) for (const preset of ['phone', 'phoneWide', 'projector']) await dialogButtons(c, preset, first);
+  const report = await cueMap(c);
+  console.log(JSON.stringify({ sound: report }));
   if (process.env.SOUND_NOTES) console.log(JSON.stringify({ notes }));
 }
