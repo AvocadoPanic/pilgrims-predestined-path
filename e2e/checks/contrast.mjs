@@ -182,8 +182,8 @@ function walkPage({ ornaments, min, fallback }) {
   return out;
 }
 
-// Walks the page as it is now and records one screen.
-async function walk(ctx, page, label, tally) {
+// Walks the page as it is now and records one screen. Exported for the live check in live-update.mjs.
+export async function walk(ctx, page, label, tally) {
   await settle(page);
   const r = await page.evaluate(walkPage, { ornaments: ORNAMENTS, min: MIN, fallback: BG });
   tally.screens += 1;

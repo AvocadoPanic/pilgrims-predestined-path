@@ -1,0 +1,443 @@
+// Two-deploy update check on two local production builds (docs/PWA.md "Two-deploy update check", steps 1 to 5 and 8;
+// D-18 through a real reload). Run it with its own builds and server:
+//
+//   node e2e/run.mjs two-deploy --no-build
+//
+// Build A has GITHUB_SHA forty 'a' characters, build B forty 'b' characters, so A's setup footer shows v aaaaaaa. One
+// 127.0.0.1 origin serves A, then B, as a deploy does. Two tabs share one browser context with service workers allowed:
+//   page 1: a 2-pilgrim game in progress on A (deck 2223FC, so it can be played to the end quickly)
+//   page 2: the setup screen of A with ?seed=226K78
+// After the switch to B, page 2 asks its registration for an update and must show UPDATE.waiting; page 1 must not
+// reload. Page 2 then picks 3 pilgrims, Quiz mode and Large text and presses Start: it reloads once onto B's main script
+// and, with no further tap, is in play with three pilgrims and Large text on; its first three cards are the mirror
+// driver's for 226K78 (3 pilgrims, Quiz mode), and its first question card opens in the quiz pick state. Page 1 is
+// then played to the end with no reload, Play Again shows the update line, and Start loads B with two pilgrims.
+// Last, the live script's layout checks (step h of live-update.mjs) run on B in fresh contexts, so the code that
+// runs on the live site after the push has passed here first.
+// Prints one JSON line {"twoDeploy":{...}} with the timings.
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { buildSite, serveSwitchable, openPage, dismissHandoff } from '../lib/harness.mjs';
+import { mirror, findScenario } from '../seeds.mjs';
+import { SETUP, PLAY, END, UPDATE, QUESTION_UI, cardLabel } from '../../src/content/copy.js';
+import { walk } from './contrast.mjs';
+
+export const SEED = '226K78';
+const SHA_A = 'a'.repeat(40);
+const SHA_B = 'b'.repeat(40);
+const HINT_MS = 60000;
+// The label of the Phase 5 button that passed the turn (build A on the live site still has it).
+const OLD_NEXT_LABEL = 'Next Pilgrim \u2192';
+
+const settle = (page) => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+const secs = (ms) => Math.round(ms / 100) / 10;
+
+// Page errors and console errors of one page.
+export function collectErrors(page, label, errors) {
+  page.on('pageerror', (e) => errors.push(`${label} pageerror: ${e.message}`));
+  page.on('console', (m) => {
+    if (m.type() === 'error') errors.push(`${label} console: ${m.text()}`);
+  });
+}
+
+// Full page loads from now on (a reload counts one; history changes do not).
+export function countLoads(page) {
+  const c = { n: 0 };
+  page.on('load', () => {
+    c.n += 1;
+  });
+  return c;
+}
+
+// Waits until a service worker controls the page. A first visit installs the worker but is not controlled by it
+// (no clients.claim, standing rule 4), so the page is reloaded once after the worker is ready.
+export async function waitForWorker(page, timeout = 60000) {
+  const ready = () =>
+    page.evaluate(
+      (ms) => Promise.race([navigator.serviceWorker.ready.then(() => true), new Promise((done) => setTimeout(() => done(false), ms))]),
+      timeout,
+    );
+  if (!(await ready())) throw new Error('no service worker became ready');
+  if (!(await page.evaluate(() => navigator.serviceWorker.controller !== null))) {
+    await page.reload({ waitUntil: 'load' });
+    await ready();
+  }
+  await page.waitForFunction(() => navigator.serviceWorker.controller !== null, null, { timeout });
+}
+
+// The page's main script as an absolute URL.
+export const mainScript = (page) => page.evaluate(() => {
+  const s = document.querySelector('script[type="module"][src]');
+  return s ? s.src : null;
+});
+
+// The main script named by an index.html, as an absolute URL.
+export function scriptInIndex(html, baseUrl) {
+  const m = /<script\b[^>]*type="module"[^>]*\ssrc="([^"]+)"/.exec(html);
+  return m ? new URL(m[1], baseUrl).href : null;
+}
+
+export const hintShown = (page) =>
+  page.evaluate((text) => {
+    const p = document.querySelector('[data-setup-update]');
+    if (p) return p.textContent === text;
+    return document.body.innerText.includes(text);
+  }, UPDATE.waiting);
+
+// Asks the registration to check for a new worker every 5 seconds until the setup screen shows UPDATE.waiting.
+// Returns the milliseconds it took, or null after ms.
+export async function askForUpdate(page, ms) {
+  const t0 = Date.now();
+  while (Date.now() - t0 < ms) {
+    await page.evaluate(() => navigator.serviceWorker.getRegistration().then((r) => (r ? r.update() : null)).catch(() => null));
+    const until = Math.min(Date.now() + 5000, t0 + ms);
+    while (Date.now() < until) {
+      if (await hintShown(page)) return Date.now() - t0;
+      await page.waitForTimeout(250);
+    }
+  }
+  return (await hintShown(page)) ? Date.now() - t0 : null;
+}
+
+// The footer's build id, 'v' and 7 characters, or null.
+export const footerSha = (page) =>
+  page.evaluate(() => {
+    const m = /\bv ([0-9a-z]{7}) \u00b7/.exec(document.body.innerText);
+    return m ? m[1] : null;
+  });
+
+// The visible button that passes the turn: PLAY.passTo on this build, or the Phase 5 label on the live build A.
+async function passButton(page) {
+  const prefix = PLAY.passTo('');
+  const buttons = page.locator('button:visible');
+  const n = await buttons.count();
+  for (let i = 0; i < n; i++) {
+    const b = buttons.nth(i);
+    const t = (await b.innerText()).trim();
+    if (t.startsWith(prefix) || t === OLD_NEXT_LABEL) return b;
+  }
+  return null;
+}
+
+// One tap that moves a game on, on any build and without a mirror: Continue on an open card, else the deck, else the
+// button that passes the turn. Returns 'continue', 'draw', 'pass' or null when nothing could be tapped.
+export async function anyTap(page) {
+  const cont = page.locator('dialog[open]').getByRole('button', { name: QUESTION_UI.continue });
+  if ((await cont.count()) > 0) {
+    await cont.first().click();
+    await dismissHandoff(page);
+    return 'continue';
+  }
+  if ((await page.locator('#draw-card').count()) > 0) {
+    await page.locator('#draw-card').click();
+    return 'draw';
+  }
+  const pass = await passButton(page);
+  if (pass === null) return null;
+  await pass.click();
+  await dismissHandoff(page);
+  return 'pass';
+}
+
+// Taps until the game has seen n draws (a pass or Continue in between as needed). Returns the taps made.
+export async function drawTimes(page, n) {
+  const taps = [];
+  let draws = 0;
+  for (let i = 0; i < n * 6 && draws < n; i++) {
+    const t = await anyTap(page);
+    if (t === null) break;
+    taps.push(t);
+    if (t === 'draw') {
+      draws += 1;
+      await page.waitForSelector('#draw-card', { state: 'detached', timeout: 5000 }).catch(() => {});
+    }
+    await settle(page);
+  }
+  return { draws, taps };
+}
+
+// One tap mirrored in the reducer. Returns the label of the drawn card for a draw (null when no card face showed).
+export async function tapMirror(page, mm) {
+  const s = mm.state;
+  let drawn;
+  if (s.ts === 'draw') {
+    await page.locator('#draw-card').click();
+    mm.draw();
+    drawn = null;
+  } else if (s.ts === 'question') {
+    await page.locator('dialog[data-shell][open]').getByRole('button', { name: QUESTION_UI.continue }).click();
+    mm.cont();
+  } else {
+    const b = await passButton(page);
+    if (b === null) throw new Error('no pass button is visible');
+    await b.click();
+    mm.pass();
+  }
+  const now = mm.state;
+  if (now.phase === 'end') {
+    await page.waitForSelector('[data-screen="end"]', { timeout: 10000 });
+  } else if (now.ts === 'question') {
+    await page.locator('dialog[data-shell][open]').waitFor({ state: 'attached', timeout: 10000 });
+  } else if (now.ts === 'draw') {
+    await page.waitForSelector('#draw-card, dialog[data-handoff][open]', { state: 'attached', timeout: 10000 });
+    await dismissHandoff(page);
+    await page.waitForSelector('#draw-card', { state: 'attached', timeout: 10000 });
+  } else {
+    await page.waitForSelector('#draw-card', { state: 'detached', timeout: 10000 });
+  }
+  if (s.ts === 'draw') {
+    const face = page.locator('[data-drawn]');
+    if ((await face.count()) > 0) drawn = (await face.first().innerText()).replace(/\s+/g, ' ').trim();
+  }
+  await settle(page);
+  return drawn;
+}
+
+// Plays a mirrored game until n cards are drawn; returns the page's card faces and the reducer's labels.
+export async function firstCards(page, mm, n) {
+  const seen = [];
+  const want = [];
+  for (let i = 0; i < n * 6 && want.length < n && mm.state.phase === 'play'; i++) {
+    const before = mm.state.ts;
+    const face = await tapMirror(page, mm);
+    if (before === 'draw') {
+      want.push(cardLabel(mm.state.card));
+      seen.push(face);
+    }
+  }
+  const match = want.length === n && want.every((w, i) => typeof seen[i] === 'string' && seen[i].startsWith(w));
+  return { seen, want, match };
+}
+
+const pilgrimCount = (page) => page.locator(`ul[aria-label="${PLAY.pilgrims}"] > li`).count();
+const rootAttr = (page, name) => page.evaluate((n) => {
+  const r = document.querySelector('[data-screen]');
+  return r ? r.getAttribute(n) : null;
+}, name);
+
+// Runs in the page before its own scripts: counts wake-lock requests on window.__wake.
+function spyWakeLock() {
+  window.__wake = { count: 0 };
+  const wl = navigator.wakeLock;
+  if (!wl || typeof wl.request !== 'function') return;
+  const real = wl.request.bind(wl);
+  wl.request = (type) => {
+    window.__wake.count += 1;
+    return real(type);
+  };
+}
+
+// The new layout on one site (live-update step h; rehearsed on build B by this group). Fresh contexts, workers
+// blocked, so the page comes from the network. query is appended to the address (a cache-buster on the live site).
+// Returns { phone, projector }, each { ok, checks, failed }; every check is also reported through ctx.check.
+export async function layoutChecks(ctx, site, { query = '' } = {}) {
+  const out = {};
+  for (const preset of ['phone', 'projector']) {
+    const res = { ok: true, checks: 0, failed: [] };
+    const label = `${preset} layout`;
+    const check = (name, ok, detail) => {
+      res.checks += 1;
+      if (ok !== true) {
+        res.ok = false;
+        res.failed.push({ name, detail: detail === undefined ? '' : String(detail) });
+      }
+      ctx.check(`${label}: ${name}`, ok, detail);
+    };
+    const errors = [];
+    const { page, context } = await openPage(site, preset, { query, init: spyWakeLock });
+    collectErrors(page, preset, errors);
+    try {
+      await page.waitForSelector('[data-screen="setup"]', { timeout: 15000 });
+      const layout = await rootAttr(page, 'data-layout');
+      check(`the root reports data-layout ${preset === 'phone' ? 'phone' : 'wide'} (the Phase 6 build)`, layout === (preset === 'phone' ? 'phone' : 'wide'), `data-layout ${layout}`);
+      const sw = page.getByRole('switch', { name: /large text/i });
+      await sw.click();
+      const on = await page.waitForSelector('[data-screen][data-large-text="on"]', { timeout: 5000 }).then(() => true, () => false);
+      await sw.click();
+      const off = await page.waitForSelector('[data-screen][data-large-text="off"]', { timeout: 5000 }).then(() => true, () => false);
+      check('the Large text switch turns data-large-text on, then off again', on && off, `on ${on}, off ${off}`);
+      await page.getByRole('button', { name: '2', exact: true }).click();
+      await page.getByRole('button', { name: SETUP.start }).click();
+      await page.waitForSelector('#draw-card', { state: 'attached', timeout: 15000 });
+      if (preset === 'phone') {
+        const handoff = await page.waitForSelector('dialog[data-handoff][open]', { timeout: 5000 }).then(() => true, () => false);
+        check('the pass-the-device screen opens after Start', handoff);
+        await dismissHandoff(page);
+      } else {
+        await settle(page);
+        await page.waitForTimeout(500);
+        const n = await page.locator('dialog[data-handoff]').count();
+        check('no pass-the-device screen exists after Start', n === 0, `${n} handoff dialog(s)`);
+      }
+      await settle(page);
+      const wake = await page.waitForFunction(() => window.__wake && window.__wake.count >= 1, null, { timeout: 3000 }).then(() => true, () => false);
+      check('a screen wake lock was requested after Start', wake, await page.evaluate(() => (window.__wake ? window.__wake.count : 'no spy')));
+      const sound = await rootAttr(page, 'data-sound');
+      const soundButton = await page.locator('#sound-button').count();
+      check('sound is on and the Sound button is there', sound === 'on' && soundButton === 1, `data-sound ${sound}, ${soundButton} #sound-button`);
+      const m = await page.evaluate((pilgrims) => {
+        const root = document.querySelector('[data-screen]');
+        const box = (el) => (el ? el.getBoundingClientRect().top : null);
+        const panel = root ? root.querySelector('aside') : null;
+        return {
+          page: { scrollY: window.scrollY, scrollHeight: document.documentElement.scrollHeight, innerHeight: window.innerHeight, scrollWidth: document.documentElement.scrollWidth, innerWidth: window.innerWidth },
+          root: root ? { scrollTop: root.scrollTop, scrollHeight: root.scrollHeight, clientHeight: root.clientHeight, scrollWidth: root.scrollWidth, clientWidth: root.clientWidth } : null,
+          panel: panel !== null,
+          tops: {
+            standings: box(document.querySelector(`ul[aria-label="${pilgrims}"]`)),
+            message: box(root ? root.querySelector('p[aria-live="polite"]') : null),
+            deck: box(document.querySelector('#draw-card')),
+            journal: box(document.querySelector('[data-journal]')),
+          },
+        };
+      }, PLAY.pilgrims);
+      const p = m.page;
+      check('the page does not scroll', p.scrollY === 0 && p.scrollHeight <= p.innerHeight && p.scrollWidth <= p.innerWidth, JSON.stringify(p));
+      const r = m.root;
+      check('the root does not scroll', r !== null && r.scrollTop === 0 && r.scrollHeight <= r.clientHeight && r.scrollWidth <= r.clientWidth, JSON.stringify(r));
+      if (preset === 'projector') {
+        const order = ['standings', 'message', 'deck', 'journal'];
+        const tops = order.map((k) => m.tops[k]);
+        const ordered = m.panel && tops.every((v) => v !== null) && tops.every((v, i) => i === 0 || v > tops[i - 1]);
+        check('the side panel reads standings, message, deck, journal from the top', ordered, order.map((k, i) => `${k} ${tops[i]}`).join(', '));
+      }
+      const tally = { screens: 0, elements: 0, failures: [], lows: [] };
+      await walk({ check }, page, `${preset} play`, tally);
+      check('no page errors', errors.length === 0, errors.join(' | '));
+    } catch (e) {
+      check('the layout checks ran to the end', false, String(e && e.message ? e.message.split('\n')[0] : e));
+    } finally {
+      await context.close().catch(() => {});
+    }
+    out[preset] = res;
+  }
+  return out;
+}
+
+export default async function twoDeploy(ctx) {
+  const short = findScenario('shortGame');
+  if (!short) throw new Error('the shortGame scenario was not found');
+  const report = { ok: false, a7: SHA_A.slice(0, 7), b7: SHA_B.slice(0, 7), buildSec: null, hintAfterSec: null, startToPlaySec: null, page1: {}, page2: {}, layout: null, errors: [] };
+  const fail = [];
+  const check = (name, ok, detail) => {
+    if (ok !== true) fail.push(name);
+    ctx.check(name, ok, detail);
+  };
+
+  const t0 = Date.now();
+  const dirA = buildSite({ sha: SHA_A });
+  const dirB = buildSite({ sha: SHA_B });
+  report.buildSec = secs(Date.now() - t0);
+  const server = await serveSwitchable(dirA);
+  const site = { ...ctx, baseUrl: server.baseUrl };
+  const scriptA = scriptInIndex(readFileSync(join(dirA, 'index.html'), 'utf8'), server.baseUrl);
+  const scriptB = scriptInIndex(readFileSync(join(dirB, 'index.html'), 'utf8'), server.baseUrl);
+  check('builds A and B name different main scripts', scriptA !== null && scriptB !== null && scriptA !== scriptB, `${scriptA} / ${scriptB}`);
+
+  let context = null;
+  try {
+    // Page 1: a game in progress on A.
+    const p1 = await openPage(site, 'laptop', { serviceWorkers: 'allow', seed: short.code });
+    context = p1.context;
+    const page1 = p1.page;
+    collectErrors(page1, 'page1', report.errors);
+    await waitForWorker(page1);
+    const loads1 = countLoads(page1);
+    check('page 1 runs build A', (await mainScript(page1)) === scriptA, await mainScript(page1));
+    await page1.getByRole('button', { name: String(short.numP), exact: true }).click();
+    await page1.getByRole('button', { name: SETUP.start }).click();
+    await page1.waitForSelector('#draw-card', { state: 'attached', timeout: 10000 });
+    await dismissHandoff(page1);
+    const mm1 = mirror({ code: short.code, numP: short.numP });
+    let draws1 = 0;
+    for (let i = 0; i < 12 && draws1 < 2; i++) {
+      if (mm1.state.ts === 'draw') draws1 += 1;
+      await tapMirror(page1, mm1);
+    }
+    check('page 1 is in a game after two draws', draws1 === 2 && (await rootAttr(page1, 'data-screen')) === 'play', `${draws1} draws`);
+
+    // Page 2: setup on A with the seed.
+    const page2 = await context.newPage();
+    collectErrors(page2, 'page2', report.errors);
+    await page2.goto(`${server.baseUrl}?seed=${SEED}`, { waitUntil: 'load' });
+    await waitForWorker(page2);
+    const loads2 = countLoads(page2);
+    const foot = await footerSha(page2);
+    check('page 2 shows build A in the setup footer (v aaaaaaa)', foot === report.a7, `footer ${foot}`);
+    check(`page 2 shows ${SETUP.replaying(SEED)}`, await page2.evaluate((t) => document.body.innerText.includes(t), SETUP.replaying(SEED)));
+    check('page 2 shows no update line before B is served', !(await hintShown(page2)));
+
+    // Deploy B and ask for the update.
+    server.switchTo(dirB);
+    const hintMs = await askForUpdate(page2, HINT_MS);
+    report.hintAfterSec = hintMs === null ? null : secs(hintMs);
+    check(`page 2 shows "${UPDATE.waiting}" within ${HINT_MS / 1000} s`, hintMs !== null, `after ${report.hintAfterSec} s`);
+    check('page 1 has not reloaded and is still in its game', loads1.n === 0 && (await rootAttr(page1, 'data-screen')) === 'play', `${loads1.n} load(s)`);
+
+    // Page 2: 3 pilgrims, Quiz mode, Large text, Start.
+    await page2.getByRole('button', { name: '3', exact: true }).click();
+    await page2.getByRole('switch', { name: /quiz mode/i }).click();
+    await page2.getByRole('switch', { name: /large text/i }).click();
+    const set = await page2.waitForSelector('[data-screen="setup"][data-large-text="on"]', { timeout: 5000 }).then(() => true, () => false);
+    check('page 2 has Large text on before Start', set);
+    const tStart = Date.now();
+    await page2.getByRole('button', { name: SETUP.start }).click();
+    const reloadDeadline = Date.now() + 30000;
+    while (loads2.n === 0 && Date.now() < reloadDeadline) await page2.waitForTimeout(100);
+    const inPlay = await page2.waitForSelector('[data-screen="play"]', { timeout: 30000 }).then(() => true, () => false);
+    report.startToPlaySec = secs(Date.now() - tStart);
+    check('page 2 reloads after Start and is in play with no further tap', loads2.n >= 1 && inPlay, `${loads2.n} load(s), in play ${inPlay}`);
+    await page2.waitForTimeout(1500);
+    const script2 = await mainScript(page2);
+    const count2 = await pilgrimCount(page2);
+    const large2 = await rootAttr(page2, 'data-large-text');
+    report.page2 = { hint: hintMs !== null, loads: loads2.n, script: script2 === scriptB ? 'B' : script2 === scriptA ? 'A' : script2, pilgrims: count2, largeText: large2 };
+    check('page 2 reloaded exactly once', loads2.n === 1, `${loads2.n} load(s)`);
+    check("page 2 now runs B's main script", script2 === scriptB, script2);
+    check('page 2 began with three pilgrims', count2 === 3, `${count2} pilgrim(s)`);
+    check('page 2 has data-large-text="on" after the reload', large2 === 'on', `data-large-text ${large2}`);
+    await dismissHandoff(page2);
+    await page2.waitForSelector('#draw-card', { state: 'attached', timeout: 10000 });
+    const mm2 = mirror({ code: SEED, numP: 3, quiz: true });
+    const cards = await firstCards(page2, mm2, 3);
+    report.page2.firstCards = cards.seen;
+    check(`page 2's first three cards are the mirror's for ${SEED}, 3 pilgrims, Quiz mode`, cards.match, `page ${JSON.stringify(cards.seen)}, mirror ${JSON.stringify(cards.want)}`);
+    for (let i = 0; i < 60 && mm2.state.phase === 'play' && mm2.state.ts !== 'question'; i++) await tapMirror(page2, mm2);
+    const q = mm2.state.question;
+    const cardState = await page2.locator('dialog[data-shell][open]').getAttribute('data-card-state', { timeout: 5000 }).catch(() => null);
+    report.page2.firstQuestion = { at: q ? q.at : null, quiz: q ? q.quiz : null, state: cardState };
+    check('page 2: the first question card opens in the quiz pick state', mm2.state.ts === 'question' && q.quiz === true && cardState === 'pick', JSON.stringify(report.page2.firstQuestion));
+
+    // Page 1: never reloaded; finish its game, Play Again shows the update line, Start loads B.
+    check('page 1 has still not reloaded', loads1.n === 0, `${loads1.n} load(s)`);
+    for (let i = 0; i < 3000 && mm1.state.phase === 'play'; i++) await tapMirror(page1, mm1);
+    const ended = (await rootAttr(page1, 'data-screen')) === 'end';
+    const loadsInGame = loads1.n;
+    check('page 1 played its game to the end with no reload', ended && loadsInGame === 0, `end ${ended}, ${loadsInGame} load(s)`);
+    await page1.getByRole('button', { name: END.playAgain }).click();
+    await page1.waitForSelector('[data-screen="setup"]', { timeout: 10000 });
+    await settle(page1);
+    const hint1 = await hintShown(page1);
+    check(`page 1: after Play Again the setup screen shows "${UPDATE.waiting}"`, hint1);
+    await page1.getByRole('button', { name: '2', exact: true }).click();
+    await page1.getByRole('button', { name: SETUP.start }).click();
+    const d1 = Date.now() + 30000;
+    while (loads1.n === 0 && Date.now() < d1) await page1.waitForTimeout(100);
+    const inPlay1 = await page1.waitForSelector('[data-screen="play"]', { timeout: 30000 }).then(() => true, () => false);
+    await page1.waitForTimeout(1000);
+    const script1 = await mainScript(page1);
+    const count1 = await pilgrimCount(page1);
+    report.page1 = { draws: draws1, loadsInGame, ended, hintAfterPlayAgain: hint1, loadsOnStart: loads1.n, script: script1 === scriptB ? 'B' : script1 === scriptA ? 'A' : script1, pilgrims: count1 };
+    check("page 1: Start reloads once onto B's main script with two pilgrims", loads1.n === 1 && inPlay1 && script1 === scriptB && count1 === 2, JSON.stringify(report.page1));
+    check('pages 1 and 2: no page errors', report.errors.length === 0, report.errors.join(' | '));
+  } finally {
+    if (context) await context.close().catch(() => {});
+  }
+
+  // Step h of the live script, on B.
+  report.layout = await layoutChecks(ctx, site);
+  if (!report.layout.phone.ok || !report.layout.projector.ok) fail.push('layout');
+  await server.close();
+  report.ok = fail.length === 0;
+  console.log(JSON.stringify({ twoDeploy: report }));
+}

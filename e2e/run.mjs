@@ -1,79 +1,33 @@
 // Builds the production bundle, serves it on 127.0.0.1, opens it in the installed Chrome (Edge as fallback)
 // and runs named check groups from e2e/checks/<group>.mjs.
 //
-//   node e2e/run.mjs <group> [<group> ...] [--expect-fail] [--browser chrome|msedge] [--out <dir>]
+//   node e2e/run.mjs <group> [<group> ...] [--expect-fail] [--browser chrome|msedge] [--out <dir>] [--no-build] [--push]
 //
 // Prints one JSON line per group, then E2E OK or E2E FAIL. With --expect-fail the run exits 0 and prints
 // E2E EXPECTED-FAIL OK only when at least one check failed and no group threw (proof that a group can fail).
-import { execFileSync } from 'node:child_process';
-import { createServer } from 'node:http';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
+// --no-build skips the default build and server (ctx.baseUrl is then null): for groups that build and serve their own
+// sites (two-deploy) or open the live site (live-update). --push is only read by live-update (ctx.args.push).
+import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { extname, join, resolve, sep } from 'node:path';
+import { join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { PRESETS, openPage } from './lib/harness.mjs';
+import { PRESETS, openPage, buildSite, serveSwitchable } from './lib/harness.mjs';
 
 const HERE = fileURLToPath(new URL('.', import.meta.url));
-const ROOT = resolve(HERE, '..');
-const BASE = '/pilgrims-predestined-path/';
-
-const TYPES = {
-  '.html': 'text/html; charset=utf-8',
-  '.js': 'text/javascript; charset=utf-8',
-  '.css': 'text/css; charset=utf-8',
-  '.json': 'application/json; charset=utf-8',
-  '.webmanifest': 'application/manifest+json; charset=utf-8',
-  '.svg': 'image/svg+xml',
-  '.png': 'image/png',
-  '.woff2': 'font/woff2',
-};
 
 function parseArgs(argv) {
-  const args = { groups: [], expectFail: false, browser: null, out: null };
+  const args = { groups: [], expectFail: false, browser: null, out: null, noBuild: false, push: false };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--expect-fail') args.expectFail = true;
     else if (a === '--browser') args.browser = argv[++i];
     else if (a === '--out') args.out = argv[++i];
+    else if (a === '--no-build') args.noBuild = true;
+    else if (a === '--push') args.push = true;
     else if (a.startsWith('--')) throw new Error(`unknown flag: ${a}`);
     else args.groups.push(a);
   }
   return args;
-}
-
-function build(outDir) {
-  const viteBin = join(ROOT, 'node_modules', 'vite', 'bin', 'vite.js');
-  // Child process, not vite.build(): the dev React bundle must never be what gets tested.
-  execFileSync(process.execPath, [viteBin, 'build', '--outDir', outDir, '--emptyOutDir', '--logLevel', 'silent'], {
-    cwd: ROOT,
-    env: { ...process.env, NODE_ENV: 'production' },
-    stdio: 'pipe',
-  });
-}
-
-// Serves only the build folder, only under BASE, and refuses any path that resolves outside the folder.
-function serve(dir) {
-  const root = resolve(dir);
-  const server = createServer((req, res) => {
-    const miss = (code) => {
-      res.writeHead(code, { 'content-type': 'text/plain' });
-      res.end(String(code));
-    };
-    let path;
-    try {
-      path = decodeURIComponent(new URL(req.url, 'http://127.0.0.1').pathname);
-    } catch {
-      return miss(400);
-    }
-    if (!path.startsWith(BASE)) return miss(404);
-    let file = resolve(root, path.slice(BASE.length));
-    if (file !== root && !file.startsWith(root + sep)) return miss(404);
-    if (existsSync(file) && statSync(file).isDirectory()) file = join(file, 'index.html');
-    if (!existsSync(file) || !statSync(file).isFile()) return miss(404);
-    res.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream', 'cache-control': 'no-store' });
-    res.end(readFileSync(file));
-  });
-  return new Promise((ok) => server.listen(0, '127.0.0.1', () => ok(server)));
 }
 
 async function launch(chromium, wanted) {
@@ -99,7 +53,7 @@ async function main() {
     return 1;
   }
   if (args.groups.length === 0) {
-    console.log('usage: node e2e/run.mjs <group> [<group> ...] [--expect-fail] [--browser chrome|msedge] [--out <dir>]');
+    console.log('usage: node e2e/run.mjs <group> [<group> ...] [--expect-fail] [--browser chrome|msedge] [--out <dir>] [--no-build] [--push]');
     console.log('E2E FAIL');
     return 1;
   }
@@ -122,9 +76,12 @@ async function main() {
   let anyFailed = false;
   let anyThrew = false;
   try {
-    build(dist);
-    server = await serve(dist);
-    const baseUrl = `http://127.0.0.1:${server.address().port}${BASE}`;
+    let baseUrl = null;
+    if (!args.noBuild) {
+      buildSite({ outDir: dist });
+      server = await serveSwitchable(dist);
+      baseUrl = server.baseUrl;
+    }
     browser = await launch(chromium, args.browser);
     const out = args.out ? resolve(args.out) : join(tmp, 'out');
     mkdirSync(out, { recursive: true });
@@ -155,7 +112,7 @@ async function main() {
     console.log(JSON.stringify({ error: String(e && e.message ? e.message : e) }));
   } finally {
     if (browser) await browser.close().catch(() => {});
-    if (server) await new Promise((ok) => server.close(ok));
+    if (server) await server.close();
     rmSync(tmp, { recursive: true, force: true });
   }
 

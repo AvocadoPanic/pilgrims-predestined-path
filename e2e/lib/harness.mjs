@@ -1,6 +1,77 @@
 // Device presets and page helpers for the e2e check groups. Every group imports from here through ctx.
 // The page under test is the real production build served by e2e/run.mjs.
+import { execFileSync } from 'node:child_process';
+import { createServer } from 'node:http';
+import { existsSync, mkdtempSync, readFileSync, statSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { basename, extname, join, resolve, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { SETUP, PLAY, QUESTION_UI } from '../../src/content/copy.js';
+
+const ROOT = resolve(fileURLToPath(new URL('.', import.meta.url)), '..', '..');
+export const BASE = '/pilgrims-predestined-path/';
+
+const TYPES = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.webmanifest': 'application/manifest+json; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.woff2': 'font/woff2',
+};
+
+// A production build of the repository. Child process, not vite.build(): the dev React bundle must never be what gets
+// tested. sha (when given) becomes GITHUB_SHA, so the setup footer shows its first 7 characters, as on the live site.
+// outDir (when given) is the folder to build into; otherwise a fresh temporary folder. Returns the folder.
+export function buildSite({ sha, outDir } = {}) {
+  const dir = outDir || join(mkdtempSync(join(tmpdir(), 'ppp-site-')), 'dist');
+  const viteBin = join(ROOT, 'node_modules', 'vite', 'bin', 'vite.js');
+  const env = { ...process.env, NODE_ENV: 'production' };
+  if (sha !== undefined) env.GITHUB_SHA = sha;
+  execFileSync(process.execPath, [viteBin, 'build', '--outDir', dir, '--emptyOutDir', '--logLevel', 'silent'], { cwd: ROOT, env, stdio: 'pipe' });
+  return dir;
+}
+
+// Serves one build folder on 127.0.0.1, only under BASE, and refuses any path that resolves outside the folder.
+// switchTo(dir) replaces the folder, so one origin can serve build A and then build B, as a deploy does.
+// sw.js and index.html are sent with Cache-Control no-cache (the browser must ask again each time, as it does for a
+// worker update check); everything else with no-store.
+// Returns { baseUrl, switchTo(dir), close() }.
+export async function serveSwitchable(dirA) {
+  let root = resolve(dirA);
+  const server = createServer((req, res) => {
+    const miss = (code) => {
+      res.writeHead(code, { 'content-type': 'text/plain' });
+      res.end(String(code));
+    };
+    let path;
+    try {
+      path = decodeURIComponent(new URL(req.url, 'http://127.0.0.1').pathname);
+    } catch {
+      return miss(400);
+    }
+    if (!path.startsWith(BASE)) return miss(404);
+    const here = root;
+    let file = resolve(here, path.slice(BASE.length));
+    if (file !== here && !file.startsWith(here + sep)) return miss(404);
+    if (existsSync(file) && statSync(file).isDirectory()) file = join(file, 'index.html');
+    if (!existsSync(file) || !statSync(file).isFile()) return miss(404);
+    const name = basename(file);
+    const cache = name === 'sw.js' || name === 'index.html' ? 'no-cache' : 'no-store';
+    res.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream', 'cache-control': cache });
+    res.end(readFileSync(file));
+  });
+  await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
+  return {
+    baseUrl: `http://127.0.0.1:${server.address().port}${BASE}`,
+    switchTo(dir) {
+      root = resolve(dir);
+    },
+    close: () => new Promise((ok) => server.close(ok)),
+  };
+}
 
 const PHONE_INSETS = { top: 47, bottom: 34, left: 0, right: 0 };
 const mobile = (width, height, deviceScaleFactor, insets) => ({ width, height, deviceScaleFactor, isMobile: true, hasTouch: true, ...(insets ? { insets } : {}) });
@@ -21,16 +92,18 @@ export const PRESETS = {
 // Returns { page, context, cdp, errors }; errors collects page errors and console errors.
 // init: a function or script source run in the page before any of its own scripts (addInitScript), applied before
 // the first navigation.
-export async function openPage(ctx, presetName, { seed, motion = false, query = '', init } = {}) {
+// serviceWorkers: 'block' (the default, so every group tests the page and not a cached copy) or 'allow' (update checks).
+export async function openPage(ctx, presetName, { seed, motion = false, query = '', init, serviceWorkers = 'block' } = {}) {
   const preset = PRESETS[presetName];
   if (!preset) throw new Error(`unknown preset: ${presetName}`);
+  if (serviceWorkers !== 'block' && serviceWorkers !== 'allow') throw new Error(`serviceWorkers must be 'block' or 'allow': ${serviceWorkers}`);
   const context = await ctx.browser.newContext({
     viewport: { width: preset.width, height: preset.height },
     deviceScaleFactor: preset.deviceScaleFactor,
     isMobile: preset.isMobile,
     hasTouch: preset.hasTouch,
     reducedMotion: motion ? 'no-preference' : 'reduce',
-    serviceWorkers: 'block',
+    serviceWorkers,
   });
   const page = await context.newPage();
   if (init !== undefined) await page.addInitScript(init);
