@@ -3,17 +3,17 @@ gsd_state_version: "1.0"
 current_phase: 06
 current_phase_name: Phone and Projector Play
 status: executing
-stopped_at: Completed 06-23-PLAN.md
-last_updated: "2026-12-07T00:48:20.440Z"
-last_activity: 2026-12-07
-last_activity_desc: "Plan 06-23 completed: the deck flips to the drawn card (M2, app.css data-flip); a Continue move plays (capped at 1400ms), holds 400ms, then the handoff or camera turn; every tap first finishes running motion (settleMotion); a deck tap during the hold on a phone shows the handoff and never draws; npm test 1619 passed; motion 99 and handoff 121 checks pass"
-state_head: 73475ae47c586ece6e64dd1aecab597272482b28
+stopped_at: Completed 06-24-PLAN.md
+last_updated: "2026-12-07T01:21:20.503Z"
+last_activity: "2026-12-07: Plan 06-24 completed: sheets and cards rise or fade in (M6), the handoff fades in with a growing disc (M7), presses give (M8), the waiting token pulses with a gold ring (M9), all in app.css by attribute selector with the reduced-motion rule last; new reduced-motion e2e group (43 checks) shows at most 0.01ms left after a draw, a bonus Continue and a win; npm test 1628 passed"
+state_head: 6d94d8bb2c709c8d8b983b8145e47a1318a86bfe
 progress:
   total_phases: 7
   completed_phases: 5
   total_plans: 93
-  completed_plans: 87
+  completed_plans: 88
   percent: 71
+last_activity_desc: "Plan 06-24 completed: sheets and cards rise or fade in (M6), the handoff fades in with a growing disc (M7), presses give (M8), the waiting token pulses with a gold ring (M9), all in app.css by attribute selector with the reduced-motion rule last; new reduced-motion e2e group (43 checks) shows at most 0.01ms left after a draw, a bonus Continue and a win; npm test 1628 passed"
 ---
 
 # Project State
@@ -28,9 +28,9 @@ See: .planning/PROJECT.md (updated 2026-12-05)
 ## Current Position
 
 Phase: 06 (Phone and Projector Play) — EXECUTING
-Plan: 24 of 29
+Plan: 25 of 29
 Status: Ready to execute
-Last activity: 2026-12-07: Plan 06-23 completed: the deck flips to the drawn card (M2, app.css data-flip); a Continue move plays (capped at 1400ms), holds 400ms, then the handoff or camera turn; every tap first finishes running motion (settleMotion); a deck tap during the hold on a phone shows the handoff and never draws; npm test 1619 passed; motion 99 and handoff 121 checks pass
+Last activity: 2026-12-07: Plan 06-24 completed: sheets and cards rise or fade in (M6), the handoff fades in with a growing disc (M7), presses give (M8), the waiting token pulses with a gold ring (M9), all in app.css by attribute selector with the reduced-motion rule last; new reduced-motion e2e group (43 checks) shows at most 0.01ms left after a draw, a bonus Continue and a win; npm test 1628 passed
 
 Progress: [████████████████████] 64/64 plans ([███████░░░] 71%)
 
@@ -150,6 +150,7 @@ Progress: [████████████████████] 64/64 p
 | Phase 06 P21 | 35min | 2 tasks | 10 files |
 | Phase 06 P22 | 75min | 1 tasks | 4 files |
 | Phase 06 P23 | 35 min | 2 tasks | 9 files |
+| Phase 06 P24 | 25min | 1 tasks | 7 files |
 
 ## Accumulated Context
 
@@ -322,6 +323,8 @@ Recent decisions affecting current work:
 - [Phase 06]: 06-22: SVGBoard token transition is none when tokenMs is 0, so reduced motion draws the new place in the frame of the change
 - [Phase 06]: 06-23: on phone and compact a deck tap during the turn-end hold settles the motion and shows the handoff instead of drawing; wide full draws at once
 - [Phase 06]: 06-23: every App action handler starts with settleMotion() (presenter.skipAll plus finishAnimations); a Continue group is capped at 1400ms by shifting later beats earlier
+- [Phase 06]: 06-24: the M9 pulse ring is drawn in the active token group after its disc and gem (data-pulse), only while ts is draw and nothing is held; all surface motion lives in app.css by attribute selector with the reduced-motion rule last
+- [Phase 06]: 06-24: the 400ms handoff tap guard is unchanged by the 300ms M7 fade; the relation is recorded in deferred-items.md under the open tap-guard question for the user
 
 ### Pending Todos
 
@@ -351,6 +354,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-07T00:48:13.576Z
-Stopped at: Completed 06-23-PLAN.md
+Last session: 2026-12-07T01:21:15.017Z
+Stopped at: Completed 06-24-PLAN.md
 Resume file: None
