@@ -1,10 +1,10 @@
 ---
 schema_version: 1
-open_count: 3
+open_count: 4
 waived_count: 1
 fixed_count: 6
-total_count: 10
-last_updated: 2026-12-07T00:04:50.767Z
+total_count: 11
+last_updated: 2026-12-07T03:22:47.015Z
 ---
 
 # Broken Windows Ledger
@@ -25,6 +25,7 @@ last_updated: 2026-12-07T00:04:50.767Z
 | 8 | 06 | todo | src/layout/playScreen.jsx |  | Compact density (844x390) with Large text: the tallest drawn color card is 207px against the 176px ACTION_ROW_H reservation (card 175px wide), so the compact action row grows on a draw, and the panel content (about 410px with the deck) is taller than the 390px window. The board beside the panel is not resized. Measured by the large-text e2e group (LARGE_NOTES); plan 06-17's overflow backstop owns the fix. | fixed |  | 2026-12-06T18:29:50.506Z | 2026-12-06T20:08:44.253Z |
 | 9 | 06 | todo | src/layout/playScreen.jsx |  | Phone 320x568 with Large text: the phone action row reserves 176px (sized for the 216px wide card of a 390 phone), but at 320px the drawn card is 174px wide and needs up to 216px (Common grace flavor), so the row grows on a draw and the board viewport shrinks under the camera glide; with four pilgrims (chips in two rows) and that card the board is 99px, under the 120px floor. The real games measured stay at 137 to 139px (row 176 to 178px). Measured by the overflow e2e group (OVERFLOW_NOTES, recorded not judged). Fixing it trades the constant row height against the 120px board floor at 320px: needs a design decision. | waived | accepted by the user (reply "A", 2026-12-06): known limit, no change. The board shrinks only while that card shows, only at 320x568 with Large text, and recovers next turn; ACTION_ROW_H and CardView text sizing stay as they are. | 2026-12-06T20:08:45.548Z | 2026-12-06T21:12:29.971Z |
 | 10 | 06 | unmet-truth | e2e/checks/handoff.mjs | 182 | e2e handoff group: phone tap-guard check fails every run (3 of 3 on 2026-12-06), also on pre-06-20 source; see 06 deferred-items.md | fixed |  | 2026-12-06T21:58:53.973Z | 2026-12-06T22:49:53.641Z |
+| 11 | 06 | todo | src/layout/SoundButton.jsx |  | Wide layouts: the dialog copy of the Sound button (placement dialog-wide, fixed top 8u) sits over the top edge of a tall centered question card. Measured by the overflow e2e group part (e), longest card: projector 1920x1080 button y 14.4 to 93.6 vs card top 28.8 (64.8px inside the card), laptop 1366x650 button y 8.7 to 56.3 vs card top 17.3 (39px inside). With Go deeper open and the card body scrolled (projector, normal text) a line of body text passes under it (screenshot: part of 'Session VI, ch. VII (Waterworth)' hidden); the text can be scrolled out from under it. At Large text and in the pick state no painted text was under it. Phones are clear (8px gap above the sheet at 320x568 and 390x844). Recorded by 06-27, not redesigned: moving it needs a placement decision (UI-SPEC puts it over the board's own Sound button). | open |  | 2026-12-07T03:22:47.015Z |  |
 
 ````json
 [
@@ -156,6 +157,19 @@ last_updated: 2026-12-07T00:04:50.767Z
     "reason": "",
     "recorded_at": "2026-12-06T21:58:53.973Z",
     "resolved_at": "2026-12-06T22:49:53.641Z",
+    "milestone": null
+  },
+  {
+    "id": 11,
+    "kind": "todo",
+    "phase": "06",
+    "file": "src/layout/SoundButton.jsx",
+    "line": null,
+    "description": "Wide layouts: the dialog copy of the Sound button (placement dialog-wide, fixed top 8u) sits over the top edge of a tall centered question card. Measured by the overflow e2e group part (e), longest card: projector 1920x1080 button y 14.4 to 93.6 vs card top 28.8 (64.8px inside the card), laptop 1366x650 button y 8.7 to 56.3 vs card top 17.3 (39px inside). With Go deeper open and the card body scrolled (projector, normal text) a line of body text passes under it (screenshot: part of 'Session VI, ch. VII (Waterworth)' hidden); the text can be scrolled out from under it. At Large text and in the pick state no painted text was under it. Phones are clear (8px gap above the sheet at 320x568 and 390x844). Recorded by 06-27, not redesigned: moving it needs a placement decision (UI-SPEC puts it over the board's own Sound button).",
+    "status": "open",
+    "reason": "",
+    "recorded_at": "2026-12-07T03:22:47.015Z",
+    "resolved_at": null,
     "milestone": null
   }
 ]
