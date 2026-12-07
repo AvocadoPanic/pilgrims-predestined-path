@@ -74,7 +74,7 @@ coverage:
     description: "docs/PWA.md Sound preference section and corrected start handoff shape"
     verification:
       - kind: other
-        ref: "grep -c ppp:sound docs/PWA.md (2)"
+        ref: "grep -c ppp:sound docs/PWA.md (1)"
         status: pass
     human_judgment: false
 

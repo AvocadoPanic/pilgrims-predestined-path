@@ -3,17 +3,17 @@ gsd_state_version: "1.0"
 current_phase: 06
 current_phase_name: Phone and Projector Play
 status: executing
-stopped_at: Completed 06-26-PLAN.md
-last_updated: "2026-12-07T02:56:53.913Z"
-last_activity: "2026-12-07: Plan 06-26 completed: sound cues on the motion timeline (step ticks, flight, shortcut, freed, trap, glory via presenter onCue; question chime, right answer and handoff note via uiCues in App) and a Sound button inside the question card, Journal and Settings sheets and the handoff, fixed over the board's Sound button; e2e sound group 177 checks; npm test 1679 passed"
-state_head: 8395f70bbb775d798108fbdef1dd242f51147fcd
+stopped_at: Completed 06-27-PLAN.md
+last_updated: "2026-12-07T03:33:08.911Z"
+last_activity: "2026-12-07: Plan 06-27 completed: the sound e2e group proves all ten cues at their moments (oscillators decoded by wave, pitch and offset, matched exactly against the mirror's events), seven silence checks, no same-cue overlap and nothing 4s after the last tap (248 checks); overflow part (e) puts the dialog Sound button above the longest card's sheet at Large text (291 checks); docs/PWA.md documents ppp:sound and the real start handoff shape; WINDOWS 11 records the wide-layout Sound button over a tall card"
+state_head: 624c641162290ebf1175fa4cd779fbc4d73981e6
 progress:
   total_phases: 7
   completed_phases: 5
   total_plans: 93
-  completed_plans: 90
+  completed_plans: 91
   percent: 71
-last_activity_desc: "Plan 06-26 completed: sound cues on the motion timeline (step ticks, flight, shortcut, freed, trap, glory via presenter onCue; question chime, right answer and handoff note via uiCues in App) and a Sound button inside the question card, Journal and Settings sheets and the handoff, fixed over the board's Sound button; e2e sound group 177 checks; npm test 1679 passed"
+last_activity_desc: "Plan 06-27 completed: the sound e2e group proves all ten cues at their moments (oscillators decoded by wave, pitch and offset, matched exactly against the mirror's events), seven silence checks, no same-cue overlap and nothing 4s after the last tap (248 checks); overflow part (e) puts the dialog Sound button above the longest card's sheet at Large text (291 checks); docs/PWA.md documents ppp:sound and the real start handoff shape; WINDOWS 11 records the wide-layout Sound button over a tall card"
 ---
 
 # Project State
@@ -28,9 +28,9 @@ See: .planning/PROJECT.md (updated 2026-12-05)
 ## Current Position
 
 Phase: 06 (Phone and Projector Play) — EXECUTING
-Plan: 27 of 29
+Plan: 28 of 29
 Status: Ready to execute
-Last activity: 2026-12-07: Plan 06-25 completed: celebrations C1 to C6 as presenter effects drawn in aria-hidden board layers (shortcut ring, bonus +n floater and small rings, escape burst and hop, gentle two-pass trap pulse, Glorification rays and rings with the end block held 1200ms after arrival) and the right-answer sheen on the card; with reduced motion a still ring or still rays; new celebrations e2e group (125 checks), reduced-motion group 82 checks; npm test 1649 passed
+Last activity: 2026-12-07: Plan 06-27 completed: the sound e2e group proves all ten cues at their moments (oscillators decoded by wave, pitch and offset, matched exactly against the mirror's events), seven silence checks, no same-cue overlap and nothing 4s after the last tap (248 checks); overflow part (e) puts the dialog Sound button above the longest card's sheet at Large text (291 checks); docs/PWA.md documents ppp:sound and the real start handoff shape; WINDOWS 11 records the wide-layout Sound button over a tall card
 
 Progress: [████████████████████] 64/64 plans ([███████░░░] 71%)
 
@@ -153,6 +153,7 @@ Progress: [████████████████████] 64/64 p
 | Phase 06 P24 | 25min | 1 tasks | 7 files |
 | Phase 06 P25 | 37 min | 3 tasks | 9 files |
 | Phase 06 P26 | 42 min | 2 tasks | 11 files |
+| Phase 06 P27 | 26min | 1 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -331,6 +332,7 @@ Recent decisions affecting current work:
 - [Phase 06]: 06-25: the end block is held while the winning move plays and until 1200ms after arrival (never with reduced motion); the right-answer sheen only plays for a correct pick
 - [Phase 06]: 06-26: a dialog's Sound button sits over the board's own Sound button (right 60u phone; min(340u,40vw)+60u wide), not the plan's 8u (the Settings spot)
 - [Phase 06]: 06-26: step ticks are the first 8 steps of a walk, skipping any tick under 70ms after the last; a trap card skips the question chime
+- [Phase 06]: 06-27: the sound e2e group decodes oscillators into cues by wave, pitch and offset and matches each tap exactly against cues derived from the mirror's events; a character card always opens its card, so the flight moment hears S1, S3 and S4
 
 ### Pending Todos
 
@@ -360,6 +362,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-07T02:56:48.871Z
-Stopped at: Completed 06-26-PLAN.md
+Last session: 2026-12-07T03:33:03.518Z
+Stopped at: Completed 06-27-PLAN.md
 Resume file: None
