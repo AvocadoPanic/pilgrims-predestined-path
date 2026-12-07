@@ -190,9 +190,13 @@ async function overlay(ctx, game, preset) {
     ctx.check(`${label}: no page error`, errors.length === 0, errors.join(' | '));
     note({ preset, frame: f && { left: +f.left.toFixed(1), top: +f.top.toFixed(1), width: +f.width.toFixed(1), height: +f.height.toFixed(1) }, headingPx: c.headingPx, quipPx: c.quipPx });
     if (preset === 'phoneWide') return;
+    // The overlay's scrim pads 60u at the top and 16u on the other sides (user decision 1A, 2026-12-07), so the card is
+    // centered in the box below the dialog's Sound button: 22u below the window's middle.
+    const uPx = await unitPx(page, 'u');
+    const midY = (60 * uPx + (c.win.height - 16 * uPx)) / 2;
     const dx = f === null ? Infinity : (f.left + f.right) / 2 - c.win.width / 2;
-    const dy = f === null ? Infinity : (f.top + f.bottom) / 2 - c.win.height / 2;
-    ctx.check(`${label}: the card is centered within 2px`, Math.abs(dx) <= 2 && Math.abs(dy) <= 2, `off center by ${dx.toFixed(1)}, ${dy.toFixed(1)}`);
+    const dy = f === null ? Infinity : (f.top + f.bottom) / 2 - midY;
+    ctx.check(`${label}: the card is centered (across the window, and down the space below the Sound button) within 2px`, Math.abs(dx) <= 2 && Math.abs(dy) <= 2, `off center by ${dx.toFixed(1)}, ${dy.toFixed(1)}`);
     ctx.check(`${label}: the card is wider than the old 560px cap`, f !== null && f.width > 560, f ? `${f.width.toFixed(1)}px wide` : 'missing');
     const tu = await unitPx(page, 't');
     ctx.check(`${label}: the question heading is 24 text units (${(24 * tu).toFixed(1)}px)`, c.headingPx !== null && Math.abs(c.headingPx - 24 * tu) <= 1, `${c.headingPx}px`);
