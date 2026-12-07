@@ -1131,20 +1131,21 @@ describe('the card is on the scale units', () => {
     });
   });
 
-  it('the overlay frame is min(640u, 100vw - 64u) wide and at most 100dvh - 32u tall, with 12u corners', () => {
+  it('the overlay frame is min(640u, 100vw - 64u) wide and at most 100dvh - 76u tall, with 12u corners (decision 1A)', () => {
     const frame = decoded(view());
     const tag = frame.slice(0, frame.indexOf('>'));
     expect(tag).toContain('width:min(calc(640 * var(--u)), calc(100vw - calc(64 * var(--u))))');
-    expect(tag).toContain('max-height:calc(100dvh - calc(32 * var(--u)))');
+    expect(tag).toContain('max-height:calc(100dvh - calc(76 * var(--u)))');
     expect(tag).toContain('border-radius:calc(12 * var(--u))');
     expect(tag).toContain('border:2px solid rgba(218,165,32,0.5)');
     expect(tag).not.toContain('560px');
   });
 
-  it('the overlay scrim pads the card by 16u', () => {
+  // Decision 1A (2026-12-07): the card starts below the dialog's Sound button (8u from the top, 44u tall, an 8u gap).
+  it('the overlay scrim pads the card by 60u at the top and 16u on the other sides', () => {
     const html = decoded(renderToString(<QuestionCard question={{ at: 103, again: false, to: null }} onContinue={NOOP} onNext={NOOP} />));
     const i = html.indexOf('<div');
-    expect(html.slice(i, html.indexOf('>', i))).toContain('padding:calc(16 * var(--u))');
+    expect(html.slice(i, html.indexOf('>', i))).toContain('padding:calc(60 * var(--u)) calc(16 * var(--u)) calc(16 * var(--u))');
   });
 
   // The hatch texture is the shared HATCH token from the tokens module, a pattern rather than a layout size.

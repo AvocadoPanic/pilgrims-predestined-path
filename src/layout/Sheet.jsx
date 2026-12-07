@@ -16,15 +16,20 @@ import { openDialog } from '../ui/dialog.js';
 const DIALOG_RESET = { position: 'fixed', inset: 0, width: '100%', height: '100%', maxWidth: 'none', maxHeight: 'none', margin: 0, padding: 0, border: 'none', background: 'transparent', color: 'inherit', overflow: 'hidden', fontFamily: FONT };
 const GOLD_EDGE = '2px solid rgba(218,165,32,0.5)';
 
-/* The scrim lays the frame at the bottom edge (bottom) or in the middle with a 16u margin (center). */
+/* The scrim lays the frame at the bottom edge (bottom) or in the middle (center). A centered frame keeps 16u from the
+   window's left, right and bottom edges and 60u from its top (the dialog's Sound button: 8u from the top, 44u tall,
+   then an 8u gap), so the button never covers it (user decision 1A, 2026-12-07); QuestionCard.jsx uses the same
+   numbers for its centered overlay. */
+const CENTER_PAD = `${u(60)} ${u(16)} ${u(16)}`;
+const CENTER_MAX_HEIGHT = `calc(100dvh - ${u(76)})`;
 const SCRIM = {
   bottom: { width: '100%', height: '100%', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', alignItems: 'stretch', padding: 0, background: SCRIM_BG },
-  center: { width: '100%', height: '100%', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', padding: u(16), background: SCRIM_BG },
+  center: { width: '100%', height: '100%', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', padding: CENTER_PAD, background: SCRIM_BG },
 };
 const FRAME_BASE = { position: 'relative', isolation: 'isolate', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', overflow: 'hidden', background: SURFACE, boxShadow: `${ELEV_2}, ${EDGE_LIGHT}`, overflowWrap: 'break-word' };
 const FRAME = {
   bottom: { ...FRAME_BASE, width: '100%', maxHeight: '85dvh', borderTop: GOLD_EDGE, borderLeft: GOLD_EDGE, borderRight: GOLD_EDGE, borderRadius: `${RADIUS.card} ${RADIUS.card} 0 0` },
-  center: { ...FRAME_BASE, width: `min(${u(480)}, calc(100vw - ${u(64)}))`, maxHeight: `calc(100dvh - ${u(32)})`, border: GOLD_EDGE, borderRadius: RADIUS.card },
+  center: { ...FRAME_BASE, width: `min(${u(480)}, calc(100vw - ${u(64)}))`, maxHeight: CENTER_MAX_HEIGHT, border: GOLD_EDGE, borderRadius: RADIUS.card },
 };
 const TITLE = { margin: 0, padding: `${u(24)} ${u(24)} 0`, fontSize: SIZE.label, fontWeight: 700, lineHeight: 1.4, color: ACCENT, letterSpacing: u(2), textTransform: 'uppercase' };
 const BODY = { flex: '1 1 auto', minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain', padding: `${u(16)} ${u(24)} ${u(24)}`, display: 'flex', flexDirection: 'column' };

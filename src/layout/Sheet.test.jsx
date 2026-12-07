@@ -55,6 +55,16 @@ describe('Sheet', () => {
     expect(center).toContain('width:min(calc(480 * var(--u)), calc(100vw - calc(64 * var(--u))))');
   });
 
+  // Decision 1A (2026-12-07): a centered frame starts below the dialog's Sound button (8u from the top, 44u tall, an
+  // 8u gap), so its scrim pads 60u at the top and 16u elsewhere, and the frame is at most 100dvh - 76u tall.
+  it('a centered panel keeps 60u from the top and 16u from the other edges', () => {
+    const center = sheetHtml({ variant: 'center' });
+    expect(center).toMatch(/data-scrim=""[^>]*padding:calc\(60 \* var\(--u\)\) calc\(16 \* var\(--u\)\) calc\(16 \* var\(--u\)\)/);
+    expect(center).toMatch(/data-frame=""[^>]*max-height:calc\(100dvh - calc\(76 \* var\(--u\)\)\)/);
+    const bottom = sheetHtml();
+    expect(bottom).toMatch(/data-scrim=""[^>]*padding:0/);
+  });
+
   it('renders extra last inside the dialog', () => {
     const html = sheetHtml({ extra: <button type="button">extra control</button> });
     expect(html.indexOf('>extra control<')).toBeGreaterThan(html.indexOf(`>${PLAY.closeSheet}<`));

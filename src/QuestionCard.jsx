@@ -19,7 +19,10 @@ const SIZE_LABEL = SIZE.label;
 const SIZE_HEADING = SIZE.heading;
 const SIZE_DISPLAY = SIZE.display;
 const CARD_WIDTH = 'min(' + u(640) + ', calc(100vw - ' + u(64) + '))';
-const CARD_MAX_HEIGHT = 'calc(100dvh - ' + u(32) + ')';
+// The centered overlay keeps 16u from the window's left, right and bottom edges and 60u from its top, so the
+// dialog's Sound button (8u from the top, 44u tall, then an 8u gap) never covers the card (user decision 1A,
+// 2026-12-07; the centered sheets in src/layout/Sheet.jsx use the same numbers).
+const CARD_MAX_HEIGHT = 'calc(100dvh - ' + u(76) + ')';
 const PAD_BUTTON = u(8) + ' ' + u(16);
 
 const WRAP = { overflowWrap: 'break-word' };
@@ -32,7 +35,7 @@ const CORRECT_TINT = 'rgba(218,165,32,0.08)';
 const OPTION_BUTTON = { ...SECONDARY_BUTTON, width: '100%', minHeight: u(56), padding: u(16), textAlign: 'left', display: 'flex', gap: u(16), alignItems: 'flex-start' };
 const LETTER_CHIP = { flex: '0 0 auto', width: u(32), height: u(32), boxSizing: 'border-box', borderRadius: '50%', border: '1px solid ' + MUTED, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: SIZE_LABEL, lineHeight: 1, fontWeight: 700, color: TEXT };
 const PASS_BUTTON = { ...SECONDARY_BUTTON, width: '100%', minHeight: u(48) };
-const SCRIM = { width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: u(16), boxSizing: 'border-box', background: SCRIM_BG };
+const SCRIM = { width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: u(60) + ' ' + u(16) + ' ' + u(16), boxSizing: 'border-box', background: SCRIM_BG };
 
 /* Two shells for the same card (D-05, D-09). On a phone the card is a bottom sheet: the scrim puts it on the bottom
    edge with no padding, it spans the width, and its height stops short of the top so a strip of the dimmed board

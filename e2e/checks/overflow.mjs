@@ -15,9 +15,12 @@
 //       the laptop and the projector the card is inside the window (the card group's longest-card checks).
 //   (e) The same longest card, Large text, with sound on: on a 320 by 568 and a 390 by 844 phone the dialog's own Sound
 //       button is fully inside the viewport, on top at its center, and wholly above the sheet's top edge (the last
-//       part of the E9 backstop). On the laptop and the projector (Large text, and the projector with normal text
-//       too) the button and the centered card are only measured, in the pick state and with Go deeper open: the JSON
-//       line reports whether the button covers the card frame and which painted card text, if any, lies under it.
+//       part of the E9 backstop). On the laptop, the projector and an 844 by 390 phone on its side (compact density),
+//       each with normal and with Large text, the button is inside the viewport, on top at its center and wholly above
+//       the centered card's top edge, in the pick state and with Go deeper open; after Continue the same holds for the
+//       centered Settings sheet and, in compact density (the only wide layout with one), the Journal sheet (user
+//       decision 1A, 2026-12-07: a centered card starts 60u from the top, below the button). The JSON line also
+//       reports which painted text, if any, lies under the button.
 //
 // The longest message a turn can end on is a still-trapped line that names the pilgrim, the card and the color it
 // needs: 61 characters at most ("Christiana draws Double Yellow - needs orange. Still trapped."), found by playing
@@ -524,18 +527,21 @@ async function widePanel(ctx, game, longest, preset) {
   }
 }
 
-// The dialog's own Sound button and the open card: their boxes, whether the button is on top at its center, how far
-// its bottom edge sits above the card frame's top edge, and the card text (if any) whose line boxes meet the button.
-const readSoundOverCard = (page) =>
-  page.evaluate((name) => {
+// The dialog's own Sound button and an open centered card or sheet: their boxes, whether the button is on top at its
+// center, and the text (if any) inside the frame whose painted line boxes meet the button. sel picks the dialog and
+// frame the frame inside it: the question card by default, or a sheet ('dialog[data-sheet="settings"]', '[data-frame]').
+const CARD_SEL = { dialog: 'dialog[data-shell]', frame: '[data-card-state]' };
+const sheetSel = (name) => ({ dialog: `dialog[data-sheet="${name}"]`, frame: '[data-frame]' });
+const readSoundOver = (page, sel = CARD_SEL) =>
+  page.evaluate(({ name, sel }) => {
     const box = (el) => {
       if (!el) return null;
       const r = el.getBoundingClientRect();
       return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height };
     };
-    const d = document.querySelector('dialog[data-shell]');
-    const frame = d ? d.querySelector('[data-card-state]') : null;
-    const btn = d ? [...d.querySelectorAll('button[role="switch"]')].find((b) => b.getAttribute('aria-label') === name) || null : null;
+    const d = document.querySelector(sel.dialog);
+    const frame = d ? d.querySelector(sel.frame) : null;
+    const btn = d ? [...d.querySelectorAll('button[role="switch"]')].find((x) => x.getAttribute('aria-label') === name && !(frame && frame.contains(x))) || null : null;
     const b = box(btn);
     const f = box(frame);
     const at = b ? document.elementFromPoint((b.left + b.right) / 2, (b.top + b.bottom) / 2) : null;
@@ -567,7 +573,9 @@ const readSoundOverCard = (page) =>
     }
     return {
       shell: d ? d.getAttribute('data-shell') : null,
+      variant: d ? d.getAttribute('data-variant') : null,
       state: d ? d.getAttribute('data-card-state') : null,
+      open: d !== null && d.open,
       button: b,
       frame: f,
       onTop: at !== null && btn !== null && btn.contains(at),
@@ -575,12 +583,36 @@ const readSoundOverCard = (page) =>
       overlapsFrame: b !== null && f !== null && meets(f),
       textUnder: under,
     };
-  }, SETTINGS.sound);
+  }, { name: SETTINGS.sound, sel });
 
-// (e) Opens the longest card with Large text (when large), answers it right and opens Go deeper, then reads the dialog's
-// Sound button against the card. On a phone it checks the button; elsewhere it only reports.
+// The checks on one reading: the button is inside the viewport, on top at its center, and its bottom edge is at or
+// above the frame's top edge (what is the frame: 'sheet' on a phone, 'card' or a sheet's name on wide).
+function checkSoundClear(ctx, label, r, what) {
+  const b = r.button;
+  const f = r.frame;
+  ctx.check(
+    `${label}: the dialog's Sound button is fully inside the viewport`,
+    b !== null && b.width > 0 && b.left >= -EDGE && b.top >= -EDGE && b.right <= r.win.width + EDGE && b.bottom <= r.win.height + EDGE,
+    say(b),
+  );
+  ctx.check(`${label}: the Sound button is on top at its center`, r.onTop === true);
+  ctx.check(`${label}: the Sound button is wholly above the ${what}'s top edge`, b !== null && f !== null && b.bottom <= f.top + EDGE, `button bottom ${b ? r1(b.bottom) : 'missing'}, ${what} top ${f ? r1(f.top) : 'missing'}${r.textUnder && r.textUnder.length ? `, text under it ${JSON.stringify(r.textUnder)}` : ''}`);
+}
+
+const soundEntry = (r) => ({
+  button: r.button && { top: r1(r.button.top), bottom: r1(r.button.bottom), left: r1(r.button.left), right: r1(r.button.right) },
+  top: r.frame && r1(r.frame.top),
+  gap: r.button && r.frame ? r1(r.frame.top - r.button.bottom) : null,
+  overlaps: r.overlapsFrame,
+  textUnder: r.textUnder,
+});
+
+// (e) Opens the longest card with Large text (when large), answers it right and opens Go deeper, then checks the
+// dialog's Sound button against the card: the phone sheet, or on wide the centered card in the pick state and with Go
+// deeper open, then (wide only) the centered Settings sheet and, in compact density, the Journal sheet after Continue.
 async function soundOverCard(ctx, game, preset, { large = true } = {}) {
   const phone = preset === 'phone' || preset === 'phoneSmall';
+  const compact = preset === 'phoneWide';
   const label = `${preset} longest card${large ? ' with Large text' : ''}`;
   const { page, context, errors } = await ctx.openPage(ctx, preset, { seed: game.code });
   try {
@@ -588,7 +620,7 @@ async function soundOverCard(ctx, game, preset, { large = true } = {}) {
     await startGame(page, { pilgrims: game.numP, quiz: game.quiz, large });
     await playSteps(page, game, mm);
     await settle(page);
-    const pick = await readSoundOverCard(page);
+    const pick = await readSoundOver(page);
     const right = mm.rightOption();
     await page.locator('dialog[open] [role="group"] button').nth(right).click();
     mm.answer(right);
@@ -596,31 +628,41 @@ async function soundOverCard(ctx, game, preset, { large = true } = {}) {
     await page.locator('dialog[open]').getByRole('button', { name: QUESTION_UI.goDeeper }).click();
     await page.locator('dialog[data-shell][data-card-state="deeper"]').waitFor({ state: 'attached', timeout: 5000 });
     await settle(page);
-    const r = await readSoundOverCard(page);
-    const b = r.button;
-    const f = r.frame;
-    const entry = {
-      preset,
-      large,
-      window: `${r.win.width}x${r.win.height}`,
-      button: b && { top: r1(b.top), bottom: r1(b.bottom), left: r1(b.left), right: r1(b.right) },
-      cardTop: f && r1(f.top),
-      gapAboveCard: b && f ? r1(f.top - b.bottom) : null,
-      overlapsCard: r.overlapsFrame,
-      textUnder: r.textUnder,
-      pick: { cardTop: pick.frame && r1(pick.frame.top), overlapsCard: pick.overlapsFrame, textUnder: pick.textUnder },
-    };
+    const r = await readSoundOver(page);
+    const entry = { preset, large, window: `${r.win.width}x${r.win.height}`, ...soundEntry(r), pick: soundEntry(pick), sheets: {} };
+    entry.cardTop = entry.top;
     if (phone) {
       ctx.check(`${label}: the card is open in the sheet shell with Go deeper expanded`, r.shell === 'sheet' && r.state === 'deeper', `data-shell ${r.shell}, data-card-state ${r.state}`);
-      ctx.check(
-        `${label}: the dialog's Sound button is fully inside the viewport`,
-        b !== null && b.width > 0 && b.left >= -EDGE && b.top >= -EDGE && b.right <= r.win.width + EDGE && b.bottom <= r.win.height + EDGE,
-        say(b),
-      );
-      ctx.check(`${label}: the Sound button is on top at its center`, r.onTop === true);
-      ctx.check(`${label}: the Sound button is wholly above the sheet's top edge`, b !== null && f !== null && b.bottom <= f.top + EDGE, `button bottom ${b ? r1(b.bottom) : 'missing'}, sheet top ${f ? r1(f.top) : 'missing'}`);
-      ctx.check(`${label}: no page error`, errors.length === 0, errors.join(' | '));
+      checkSoundClear(ctx, label, r, 'sheet');
+    } else {
+      ctx.check(`${label}: the card opened in the overlay shell in the pick state`, pick.shell === 'overlay' && pick.state === 'pick', `data-shell ${pick.shell}, data-card-state ${pick.state}`);
+      checkSoundClear(ctx, `${label} pick`, pick, 'card');
+      ctx.check(`${label}: the card is open in the overlay shell with Go deeper expanded`, r.shell === 'overlay' && r.state === 'deeper', `data-shell ${r.shell}, data-card-state ${r.state}`);
+      checkSoundClear(ctx, `${label} Go deeper`, r, 'card');
+      // Continue, then the centered sheets this layout has.
+      await continueCard(page);
+      mm.cont();
+      await page.locator('dialog[data-shell]').waitFor({ state: 'detached', timeout: 5000 }).catch(() => {});
+      await settle(page);
+      const playing = mm.state.phase === 'play' && mm.state.ts !== 'question';
+      ctx.check(`${label}: after Continue the play screen is back with no card open`, playing && (await page.locator('dialog[open]').count()) === 0, `phase ${mm.state.phase}, turn state ${mm.state.ts}`);
+      if (playing) {
+        for (const [name, opener] of compact ? [['journal', '#journal-row'], ['settings', '#settings-button']] : [['settings', '#settings-button']]) {
+          await page.locator(opener).click();
+          const shown = await page.waitForSelector(`dialog[data-sheet="${name}"][open]`, { timeout: 5000 }).then(() => true, () => false);
+          ctx.check(`${label} ${name} sheet: it opens`, shown);
+          if (!shown) continue;
+          await settle(page);
+          const s = await readSoundOver(page, sheetSel(name));
+          ctx.check(`${label} ${name} sheet: it is the centered panel`, s.variant === 'center', `data-variant ${s.variant}`);
+          checkSoundClear(ctx, `${label} ${name} sheet`, s, `${name} sheet`);
+          entry.sheets[name] = soundEntry(s);
+          await page.locator(`dialog[data-sheet="${name}"]`).getByRole('button', { name: PLAY.closeSheet, exact: true }).click();
+          await page.waitForSelector(`dialog[data-sheet="${name}"]`, { state: 'detached', timeout: 5000 }).catch(() => {});
+        }
+      }
     }
+    ctx.check(`${label}: no page error`, errors.length === 0, errors.join(' | '));
     return entry;
   } finally {
     await context.close();
@@ -659,8 +701,10 @@ export default async function overflow(ctx) {
   for (const preset of ['phoneSmall', 'phone', 'laptop', 'projector']) await longest(d, long, preset, { large: true });
   const e = part('e');
   const soundButton = [];
-  for (const preset of ['phoneSmall', 'phone', 'laptop', 'projector']) soundButton.push(await soundOverCard(e, long, preset));
-  soundButton.push(await soundOverCard(e, long, 'projector', { large: false }));
+  for (const preset of ['phoneSmall', 'phone']) soundButton.push(await soundOverCard(e, long, preset));
+  for (const preset of ['laptop', 'projector', 'phoneWide']) {
+    for (const large of [false, true]) soundButton.push(await soundOverCard(e, long, preset, { large }));
+  }
 
   const status = Object.fromEntries(Object.entries(parts).map(([k, v]) => [k, { ...v, result: v.failed === 0 && v.checks > 0 ? 'passed' : 'failed' }]));
   console.log(JSON.stringify({ overflow: { deck: trapped.code, longestMessage: longestMsg.text.length, parts: status, boardViewport: board, soundButton } }));
