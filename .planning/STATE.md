@@ -4,9 +4,9 @@ current_phase: 06
 current_phase_name: Phone and Projector Play
 status: verifying
 stopped_at: Completed 06-29-PLAN.md
-last_updated: "2026-12-08T01:28:40.701Z"
+last_updated: "2026-12-08T01:30:28.249Z"
 last_activity: "2026-12-08: Plan 06-29 completed: Phase 6 released with one push 6619b0d..7a0986d (user reply 'Push'); the deploy, first blocked by a GitHub billing lock, ran as attempt 2 of run 47792678330 after the user's 'redeploy' (smoke passed); the live update check passed 42/42 (no reload mid-game, offer on setup, seeded deck on B, phone and 1080p layout); WINDOWS 13 fixed"
-state_head: d7b725c338e50e7b6306b5f22d178ac553cb0141
+state_head: 63fdb1eef36363614a0c953d01323587f8140ba4
 progress:
   total_phases: 7
   completed_phases: 5
@@ -350,7 +350,6 @@ Recent decisions affecting current work:
 - [Phase 1]: "A failing test stops the deploy" is verified by step order only, not by a live failing run; 4 of 6 UAT checks were waived by the user at phase close (01-UAT.md).
 - [Phase 1]: `.planning/codebase/` map predates Phase 1 (drift gate advisory); refresh with `/gsd-map-codebase` before planning leans on it.
 - [Phase 2]: App start-flow wiring (disabled buttons, "Loading the new version...", unmount cancel) has no automated test (02-REVIEW IN-01); covered by the manual two-deploy check in docs/PWA.md. Review info items IN-02 to IN-05 remain optional.
-- [Phase 5]: Local `main` is ahead of `origin/main` (6619b0d) with the 05-28 focus fix; the live site keeps the G-05-2 focus drift until the user approves a release push.
 - [Phase 5]: 12 code review findings open in 05-REVIEW-DISPOSITION.md, including WR-01 (no committed test that `firstRef` reaches QuestionView), the "plain spaces" bonus wording and the stray closing quote in three BSB verse blocks.
 - [Phase 5]: Real iPhone Safari, the installed Home Screen app, NVDA/Narrator speech and the real-device update offer were dropped from UAT (Claude cannot test them), not passed.
 - [Phase 3]: WCF anchor for "T" in the TULIP summary (`src/content/copy.js:239`) says WCF 9.1; the inability article is 9.3. Off screen, but it is an unchecked citation (03-VERIFICATION WR-05).
