@@ -1,12 +1,14 @@
 // Builds the production bundle, serves it on 127.0.0.1, opens it in the installed Chrome (Edge as fallback)
 // and runs named check groups from e2e/checks/<group>.mjs.
 //
-//   node e2e/run.mjs <group> [<group> ...] [--expect-fail] [--browser chrome|msedge] [--out <dir>] [--no-build] [--push]
+//   node e2e/run.mjs <group> [<group> ...] [--expect-fail] [--browser chrome|msedge] [--out <dir>] [--no-build]
+//                    [--push] [--redeploy --run <id>]
 //
 // Prints one JSON line per group, then E2E OK or E2E FAIL. With --expect-fail the run exits 0 and prints
 // E2E EXPECTED-FAIL OK only when at least one check failed and no group threw (proof that a group can fail).
 // --no-build skips the default build and server (ctx.baseUrl is then null): for groups that build and serve their own
-// sites (two-deploy) or open the live site (live-update). --push is only read by live-update (ctx.args.push).
+// sites (two-deploy) or open the live site (live-update). --push, --redeploy and --run <id> are only read by
+// live-update (ctx.args.push, ctx.args.redeploy, ctx.args.run).
 import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -16,7 +18,7 @@ import { PRESETS, openPage, buildSite, serveSwitchable } from './lib/harness.mjs
 const HERE = fileURLToPath(new URL('.', import.meta.url));
 
 function parseArgs(argv) {
-  const args = { groups: [], expectFail: false, browser: null, out: null, noBuild: false, push: false };
+  const args = { groups: [], expectFail: false, browser: null, out: null, noBuild: false, push: false, redeploy: false, run: null };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--expect-fail') args.expectFail = true;
@@ -24,6 +26,8 @@ function parseArgs(argv) {
     else if (a === '--out') args.out = argv[++i];
     else if (a === '--no-build') args.noBuild = true;
     else if (a === '--push') args.push = true;
+    else if (a === '--redeploy') args.redeploy = true;
+    else if (a === '--run') args.run = argv[++i] ?? null;
     else if (a.startsWith('--')) throw new Error(`unknown flag: ${a}`);
     else args.groups.push(a);
   }
@@ -53,7 +57,7 @@ async function main() {
     return 1;
   }
   if (args.groups.length === 0) {
-    console.log('usage: node e2e/run.mjs <group> [<group> ...] [--expect-fail] [--browser chrome|msedge] [--out <dir>] [--no-build] [--push]');
+    console.log('usage: node e2e/run.mjs <group> [<group> ...] [--expect-fail] [--browser chrome|msedge] [--out <dir>] [--no-build] [--push] [--redeploy --run <id>]');
     console.log('E2E FAIL');
     return 1;
   }

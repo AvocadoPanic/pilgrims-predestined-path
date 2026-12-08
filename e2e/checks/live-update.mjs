@@ -2,6 +2,13 @@
 //
 //   node e2e/run.mjs live-update --no-build           dry run: holds the live build and stops at A-READY
 //   node e2e/run.mjs live-update --no-build --push    holds the live build, pushes once, checks the update on the host
+//   node e2e/run.mjs live-update --no-build --redeploy --run <id>
+//                                                     for a push that landed but whose deploy did not run: holds the
+//                                                     live build, reruns deploy run <id> once, checks the update
+//
+// Guards, before step b and before any page opens: --push with --redeploy is an error; --redeploy needs --run <id>
+// (digits); with --redeploy, origin/main (after git fetch) must equal RELEASED and run <id> must be a "Deploy to
+// GitHub Pages" run on RELEASED that has completed, so the rerun builds what the sign-off gated.
 //
 // a. Reads build A's SHA from the live setup footer (never assumed equal to origin/main: docs-only pushes do not
 //    deploy) and requires it to be an ancestor of origin/main, with local main ahead of origin/main.
@@ -9,8 +16,11 @@
 //    worker), page 3 waits on setup with ?seed=226K78 and 2 pilgrims chosen in its own context (its own worker, so
 //    page 2's Start does not reload it and it meets the update offer itself). Each page waits until a worker controls
 //    it. Prints A-READY only when every check so far passed.
-// c. Only with --push: runs `git push origin main` once, as a child process, and records its output. Without --push
-//    the run ends here with a passing dry-run line and nothing is pushed.
+// c. Only with --push: runs `git push origin main` once, as a child process, and records its output. Only with
+//    --redeploy: runs `gh run rerun <id>` once instead (no push), records its output, then watches that run's new
+//    attempt in the background (gh run view, every 15 s, up to 20 minutes) while d to h run; its URL, conclusion and
+//    the "Smoke check live PWA files" step go in the JSON line as deploy. Without either flag the run ends here with
+//    a passing dry-run line and nothing is pushed or rerun.
 // d. Polls the live index.html with a cache-buster every 15 s for up to 9 minutes until it names a different main
 //    script than A's; prints B-LIVE with the seconds waited.
 // e. Page 2 asks its registration for an update (up to 2 minutes for the offer), picks 3 pilgrims and presses Start:
@@ -21,9 +31,10 @@
 // h. Fresh phone and 1080p contexts on the live URL pass layoutChecks (two-deploy.mjs): no page scroll, the handoff on
 //    the phone and none at 1080p, the side panel order, the Large text switch, a wake-lock request, sound controls and
 //    the contrast walker on the play screen.
-// Prints one JSON line { ok, a7, b7, pushed, bLiveAfterSec, page1, page2, page3, phone, projector, errors } and fails
-// the group unless every check passed. If anything fails before step c, nothing is pushed.
-import { execFileSync, spawnSync } from 'node:child_process';
+// Prints one JSON line { ok, a7, b7, pushed, bLiveAfterSec, page1, page2, page3, phone, projector, errors } (plus
+// rerun and deploy { runId, url, attempt, conclusion, smoke } with --redeploy) and fails the group unless every check
+// passed. If anything fails before step c, nothing is pushed or rerun.
+import { execFile, execFileSync, spawnSync } from 'node:child_process';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { openPage, dismissHandoff } from '../lib/harness.mjs';
@@ -48,6 +59,11 @@ const ROOT = resolve(fileURLToPath(new URL('.', import.meta.url)), '..', '..');
 const POLL_MS = 15000;
 const LIVE_WAIT_MS = 9 * 60 * 1000;
 const OFFER_MS = 2 * 60 * 1000;
+// The commit the 06-29 release pushed (origin/main after the one push); --redeploy only reruns a deploy of this.
+const RELEASED = '7a0986d24af9871d040390826af8e1c91e3b5854';
+const DEPLOY_WORKFLOW = 'Deploy to GitHub Pages';
+const SMOKE_STEP = 'Smoke check live PWA files';
+const DEPLOY_WAIT_MS = 20 * 60 * 1000;
 
 const git = (...args) => execFileSync('git', args, { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 const isAncestor = (a, b) => spawnSync('git', ['merge-base', '--is-ancestor', a, b], { cwd: ROOT }).status === 0;
@@ -60,6 +76,57 @@ const pilgrimCount = (page) => page.evaluate((label) => {
   const ul = document.querySelector(`ul[aria-label="${label}"]`);
   return ul ? ul.children.length : null;
 }, PLAY.pilgrims);
+
+// Read-only: one deploy run's state from `gh run view` (null when gh fails or prints no JSON).
+const RUN_FIELDS = 'status,conclusion,attempt,url,headSha,workflowName,jobs';
+const runView = (id) => new Promise((ok) => {
+  execFile('gh', ['run', 'view', id, '--json', RUN_FIELDS], { cwd: ROOT, encoding: 'utf8' }, (err, stdout) => {
+    if (err) return ok(null);
+    try {
+      ok(JSON.parse(stdout));
+    } catch {
+      ok(null);
+    }
+  });
+});
+const runViewSync = (id) => {
+  const r = spawnSync('gh', ['run', 'view', id, '--json', RUN_FIELDS], { cwd: ROOT, encoding: 'utf8' });
+  if (r.status !== 0) return { error: (r.stderr || r.stdout || `exit ${r.status}`).trim() };
+  try {
+    return JSON.parse(r.stdout);
+  } catch {
+    return { error: 'gh run view printed no JSON' };
+  }
+};
+
+// The deploy record for one run state: the smoke step ran when it completed without being skipped.
+function deployRecord(runId, view) {
+  const steps = (view.jobs || []).flatMap((j) => j.steps || []);
+  const step = steps.find((s) => s.name === SMOKE_STEP);
+  const ran = !!step && step.status === 'completed' && step.conclusion !== 'skipped';
+  return {
+    runId,
+    url: view.url,
+    attempt: view.attempt,
+    status: view.status,
+    conclusion: view.conclusion || null,
+    smoke: { ran, passed: ran && step.conclusion === 'success', conclusion: step ? step.conclusion || null : null },
+  };
+}
+
+// Polls the run every 15 s until an attempt later than `before` has completed, or DEPLOY_WAIT_MS has passed.
+async function watchDeploy(runId, before, since) {
+  let last = null;
+  while (Date.now() - since < DEPLOY_WAIT_MS) {
+    const v = await runView(runId);
+    if (v) {
+      last = v;
+      if (v.attempt > before && v.status === 'completed') return { ...deployRecord(runId, v), afterSec: secs(Date.now() - since) };
+    }
+    await new Promise((ok) => setTimeout(ok, POLL_MS));
+  }
+  return { ...(last ? deployRecord(runId, last) : { runId, url: null, attempt: null, status: null, conclusion: null, smoke: { ran: false, passed: false, conclusion: null } }), timedOut: true };
+}
 
 async function liveScript() {
   const res = await fetch(`${LIVE}index.html?cb=${Date.now()}`, { cache: 'no-store' });
@@ -93,8 +160,12 @@ async function reloadedIntoPlay(page, loads) {
 }
 
 export default async function liveUpdate(ctx) {
-  const dryRun = ctx.args.push !== true;
+  const pushMode = ctx.args.push === true;
+  const redeploy = ctx.args.redeploy === true;
+  const runId = ctx.args.run === null || ctx.args.run === undefined ? null : String(ctx.args.run);
+  const dryRun = !pushMode && !redeploy;
   const report = { ok: false, dryRun, a7: null, b7: null, pushed: false, push: null, bLiveAfterSec: null, page1: {}, page2: {}, page3: {}, phone: null, projector: null, errors: [] };
+  if (redeploy) Object.assign(report, { rerun: null, deploy: null });
   const fail = [];
   const check = (name, ok, detail) => {
     if (ok !== true) fail.push(name);
@@ -102,12 +173,31 @@ export default async function liveUpdate(ctx) {
   };
   const site = { ...ctx, baseUrl: LIVE };
   const contexts = [];
+  let deployWatch = null;
   try {
+    // Guard 2 and the run id: decided from the flags alone, before git, GitHub or any page.
+    if (pushMode && redeploy) {
+      check('--push and --redeploy are not given together', false, 'pick one: --push releases local main, --redeploy reruns a deploy of what is already pushed');
+      return;
+    }
+    if (redeploy && (runId === null || !/^\d+$/.test(runId))) {
+      check('--redeploy names the deploy run to rerun with --run <id>', false, `--run ${runId}`);
+      return;
+    }
+
     // a. Build A on the live site.
     git('fetch', 'origin');
     const main = git('rev-parse', 'main');
     const origin = git('rev-parse', 'origin/main');
-    report.b7 = main.slice(0, 7);
+    report.b7 = (redeploy ? origin : main).slice(0, 7);
+    if (redeploy) {
+      // Guard 1: the deploy must build the released commit, and the run must be its completed Pages deploy.
+      check(`--redeploy: origin/main is the released commit ${RELEASED.slice(0, 7)}`, origin === RELEASED, `origin/main ${origin}`);
+      const v = runViewSync(runId);
+      report.deploy = v.error ? { runId, error: v.error } : deployRecord(runId, v);
+      check(`--redeploy: run ${runId} is a completed "${DEPLOY_WORKFLOW}" run on ${RELEASED.slice(0, 7)}`, !v.error && v.workflowName === DEPLOY_WORKFLOW && v.headSha === RELEASED && v.status === 'completed', v.error || `${v.workflowName}, ${v.headSha}, ${v.status}/${v.conclusion}, attempt ${v.attempt}`);
+      if (fail.length > 0) return;
+    }
     check('local main is ahead of origin/main (there is something to release)', main !== origin && isAncestor(origin, main), `main ${main.slice(0, 7)}, origin/main ${origin.slice(0, 7)}`);
     report.a7 = await readLiveSha(ctx, site);
     check('the live setup footer shows a 7-character SHA (build A)', typeof report.a7 === 'string', `footer ${report.a7}`);
@@ -155,17 +245,28 @@ export default async function liveUpdate(ctx) {
     }
     console.log(`A-READY ${report.a7}`);
 
-    // c. The one push, only with --push.
+    // c. The one push, only with --push; or the one rerun of a blocked deploy, only with --redeploy.
     if (dryRun) {
       ctx.check('dry run: stopped at A-READY without pushing', true);
       return;
     }
-    const push = spawnSync('git', ['push', 'origin', 'main'], { cwd: ROOT, encoding: 'utf8' });
-    report.push = { status: push.status, stdout: (push.stdout || '').trim(), stderr: (push.stderr || '').trim() };
-    report.pushed = push.status === 0;
-    console.log(`PUSH exit ${push.status}: ${report.push.stderr || report.push.stdout}`);
-    check('git push origin main succeeded', report.pushed, JSON.stringify(report.push));
-    if (!report.pushed) return;
+    if (redeploy) {
+      const attemptBefore = report.deploy.attempt;
+      const tRerun = Date.now();
+      const rerun = spawnSync('gh', ['run', 'rerun', runId], { cwd: ROOT, encoding: 'utf8' });
+      report.rerun = { status: rerun.status, stdout: (rerun.stdout || '').trim(), stderr: (rerun.stderr || '').trim() };
+      console.log(`RERUN exit ${rerun.status}: ${report.rerun.stderr || report.rerun.stdout}`);
+      check(`gh run rerun ${runId} succeeded`, rerun.status === 0, JSON.stringify(report.rerun));
+      if (rerun.status !== 0) return;
+      deployWatch = watchDeploy(runId, attemptBefore, tRerun);
+    } else {
+      const push = spawnSync('git', ['push', 'origin', 'main'], { cwd: ROOT, encoding: 'utf8' });
+      report.push = { status: push.status, stdout: (push.stdout || '').trim(), stderr: (push.stderr || '').trim() };
+      report.pushed = push.status === 0;
+      console.log(`PUSH exit ${push.status}: ${report.push.stderr || report.push.stdout}`);
+      check('git push origin main succeeded', report.pushed, JSON.stringify(report.push));
+      if (!report.pushed) return;
+    }
 
     // d. Wait for B on the host.
     const tPush = Date.now();
@@ -232,8 +333,14 @@ export default async function liveUpdate(ctx) {
     check('the live check ran to the end', false, String(e && e.message ? e.message.split('\n')[0] : e));
   } finally {
     for (const c of contexts) await c.close().catch(() => {});
+    if (deployWatch) {
+      report.deploy = await deployWatch;
+      const d = report.deploy;
+      console.log(`DEPLOY ${d.url} attempt ${d.attempt}: ${d.conclusion}${d.timedOut ? ' (timed out waiting)' : ''}; smoke ${d.smoke.conclusion}`);
+      check(`deploy run ${runId} concluded success with "${SMOKE_STEP}" run and passed`, !d.timedOut && d.conclusion === 'success' && d.smoke.passed, JSON.stringify(d));
+    }
     report.ok = fail.length === 0;
     const { dryRun: dr, push, ...line } = report;
-    console.log(JSON.stringify(dr ? { dryRun: true, ...line } : { ...line, push }));
+    console.log(JSON.stringify(dr ? { dryRun: true, ...line } : redeploy ? line : { ...line, push }));
   }
 }
