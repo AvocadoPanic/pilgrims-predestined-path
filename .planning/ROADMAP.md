@@ -18,7 +18,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [x] **Phase 3: Honest Copy on a Tested Engine** - Same race, pinned by tests and replayable from a seed, with rules and jokes that no longer teach fatalism (completed 2026-12-05)
 - [x] **Phase 4: Hard Questions on the Special Spaces** - The 18 named, trap, shortcut and landmark spaces each ask and answer a verified question (completed 2026-10-19)
 - [x] **Phase 5: A Question Every Third Draw** - New question spaces deal from a verified pool, with an optional quiz and a small bonus (completed 2026-12-05)
-- [ ] **Phase 6: Phone and Projector Play** - Readable on one phone passed around a table and on a screen across a room
+- [x] **Phase 6: Phone and Projector Play** - Readable on one phone passed around a table and on a screen across a room (completed 2026-12-07)
 - [ ] **Phase 7: Your Translation, Even Offline** - Choose BSB, ESV, KJV or NET with proper credit; play the whole game with no network
 
 ## Phase Details
@@ -362,7 +362,7 @@ Plans:
   3. A player can switch on Large text, and all text meets WCAG AA contrast (4.5:1 for normal text) against its background, checked by a test.
   4. After each turn the screen shows "Pass to [next pilgrim]", and on browsers that support Screen Wake Lock the screen stays awake for the whole game.
 
-**Plans:** 29/29 plans executed
+**Plans:** 29/29 plans complete
 
 Plans:
 - [x] 06-01-PLAN.md - Tracer: browser checks on the installed Chrome (nested e2e package behind a blocking package approval), device presets, seed helper, a page-shell check that fails today
@@ -459,5 +459,5 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7
 | 3. Honest Copy on a Tested Engine | 9/9 | Complete    | 2026-12-05 |
 | 4. Hard Questions on the Special Spaces | 15/15 | Complete    | 2026-10-19 |
 | 5. A Question Every Third Draw | 28/28 | Complete    | 2026-12-05 |
-| 6. Phone and Projector Play | 29/29 | In Progress | - |
+| 6. Phone and Projector Play | 29/29 | Complete    | 2026-12-07 |
 | 7. Your Translation, Even Offline | 0/TBD | Not started | - |
