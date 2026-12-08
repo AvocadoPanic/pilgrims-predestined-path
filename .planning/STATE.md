@@ -20,10 +20,10 @@ progress:
 
 ## Project Reference
 
-See: .planning/PROJECT.md (updated 2026-12-05)
+See: .planning/PROJECT.md (updated 2026-12-07)
 
 **Core value:** Every hard question the game raises gets an answer that is both funny and correct, with Scripture and confession citations anyone can check.
-**Current focus:** Phase 06 — Phone and Projector Play
+**Current focus:** Phase 7 — Your Translation, Even Offline
 
 ## Current Position
 
@@ -32,7 +32,7 @@ Plan: Not started
 Status: Ready to plan
 Last activity: 2026-12-07 — Phase 06 complete, transitioned to Phase 7
 
-Progress: [████████████████████] 64/64 plans ([█████████░] 86%)
+Progress: [████████████████████] 93/93 plans ([█████████░] 86%)
 
 ## Performance Metrics
 
@@ -354,6 +354,12 @@ Recent decisions affecting current work:
 - [Phase 5]: 12 code review findings open in 05-REVIEW-DISPOSITION.md, including WR-01 (no committed test that `firstRef` reaches QuestionView), the "plain spaces" bonus wording and the stray closing quote in three BSB verse blocks.
 - [Phase 5]: Real iPhone Safari, the installed Home Screen app, NVDA/Narrator speech and the real-device update offer were dropped from UAT (Claude cannot test them), not passed.
 - [Phase 3]: WCF anchor for "T" in the TULIP summary (`src/content/copy.js:239`) says WCF 9.1; the inability article is 9.3. Off screen, but it is an unchecked citation (03-VERIFICATION WR-05).
+- [Phase 6]: Code review warnings open in 06-REVIEW-DISPOSITION.md: WR-01 (keyboard focus drops to the page after Draw and after Pass to; `src/layout/CardView.jsx:35-47`) and WR-02 (sound never resumes after iOS reports an "interrupted" AudioContext; `src/ui/sound.js:227`, `:247`). 8 info items, including the stale tap-guard comment in `src/app.css:31-32`.
+- [Phase 6]: Security T-06-03 (low, open): `e2e/checks/two-deploy.mjs` closes its server outside the try/finally and never removes its two temp build folders (06-SECURITY.md).
+- [Phase 6]: Accepted at sign-off: wide 1920x1080 Large text with four pilgrims shows no journal lines until the side panel scrolls (Q16); the compact 844x390 handoff Sound button covers "Last turn" (WINDOWS 12, Q19). UI review 19/24 also lists 8 copy lines with em-dashes in `src/content/copy.js`.
+- [Phase 6]: Real iPhones, the installed Home Screen app, a physical projector, screen-reader speech and sound on a real device were dropped (Claude cannot test them), not passed.
+- [Phase 6]: Local main is ahead of origin/main (7a0986d) with docs and e2e commits only (cc6d090 onward); a later push of d7b725c triggers a deploy because e2e/*.mjs is not in the deploy skip filter. Phase 6 planning files (PLANs, RESEARCH, PATTERNS, COVERAGE) and the 06-CONTEXT.md D-22 amendment are still uncommitted.
+- [Phase 6]: Pending todo `2026-09-29-game-feel-ui-pass-with-fable-5-1.md` was folded into Phase 6 (look, motion, sound shipped) but has no `resolves_phase`, so it was not auto-closed.
 - [Phase 3]: Code review findings WR-01 and IN-01 to IN-03 still open (03-REVIEW-DISPOSITION.md); `docs/PWA.md:153` still says the progress-aware wait was never pushed, which is now false.
 - [Phase 3]: The phone and installed-app part of "Start with an update waiting" was dropped from UAT (Claude cannot test it), not passed.
 - [Phase 7]: ESV ships on our reading of Crossway's "commentary" clause; revisit if Crossway objects.

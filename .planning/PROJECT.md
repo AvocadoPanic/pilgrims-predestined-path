@@ -32,6 +32,7 @@ Every hard question the game raises gets an answer that is both funny and correc
 - ✓ About one draw in three lands a player on a question space: 22 marked question spaces join the 18 special spaces, and a seeded simulation holds the rate between 0.30 and 0.36 per draw (measured 0.324 to 0.329) (QST-01), Phase 5
 - ✓ New question spaces deal from a 40-card verified pool with no repeats in a game, core questions first and a rest stop if it runs out (0 of 4000 simulated 4-player games ran out) (QST-03, QST-04), Phase 5
 - ✓ Optional quiz mode, off by default at setup: pick one of 3 options or Pass, the reveal names each wrong option's misconception, and a right answer moves the pilgrim 2 plain spaces (capped at 132, never while trapped) (QUIZ-01 to QUIZ-05), Phase 5
+- ✓ Readable on one phone passed around a table and on a laptop or projector across a room: a camera board that follows the active pilgrim on phones, a side panel on wide screens, a Large text switch, AA contrast on every text pair, a "Pass to {name}" handoff between turns and a screen wake lock during play; plus the approved look, motion, celebrations and synthesized sound with a remembered mute (LAY-01 to LAY-06; look signed off by the user; live update check 42/42 after the release), Phase 6
 
 ### Active
 
@@ -39,7 +40,6 @@ Every hard question the game raises gets an answer that is both funny and correc
 
 **Get it running**
 - [ ] The game is fully playable offline after the first visit (Bible text and content bundled) (PWA-03, Phase 7; install and safe updates shipped in Phase 2)
-- [ ] Layout works on a phone in portrait (one device passed around) and on a laptop or projector (readable from across a room)
 
 **Hard questions**
 - [ ] Players can choose the Bible translation for quoted verses: BSB, ESV, KJV or NET, each shown with a link and the attribution its license requires
@@ -106,6 +106,9 @@ Every hard question the game raises gets an answer that is both funny and correc
 | Apply a waiting update only on the setup screen's Start press; nothing reloads mid-game (D-01, D-04) | An update must never end a game in progress | ✓ Phase 2; two-deploy live check and device UAT passed |
 | Kill switch is the plugin's self-destroying mode behind two keys (D-15) | One key alone must fail CI so an accidental flip cannot ship | ✓ Phase 2; rehearsed locally, documented in `docs/PWA.md` |
 | Docs-only pushes skip the deploy; deploys queue rather than cancel (D-17, D-18) | Avoid needless worker churn and half-finished deploys | ✓ Phase 2 |
+| Phase 6 executors on Opus instead of Fable 5.2 (D-22 amended) | User's choice during execution ("A Opus") | ✓ Phase 6, from 06-06 Task 3 on |
+| Look approved from a 40-screenshot sign-off sheet before release (D-24) | User reviews the finished look once; Claude does all other testing | ✓ Phase 6; reply "approve" 2026-12-07 |
+| One release push per phase, plus a deploy rerun (not a push) when the deploy is blocked | A GitHub billing lock stopped the Phase 6 deploy after the push; rerunning keeps D-25's single push | ✓ Phase 6; user said "Push", then "redeploy" after clearing billing |
 
 ## Evolution
 
@@ -125,4 +128,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-12-05 after Phase 3 (re-verified and marked complete after Phase 5)*
+*Last updated: 2026-12-07 after Phase 6*
