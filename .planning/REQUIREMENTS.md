@@ -28,12 +28,12 @@ Requirements for the initial release. Each maps to a roadmap phase.
 
 ### Layout
 
-- [ ] **LAY-01**: Player on a phone in portrait can read the board (the view follows the active pilgrim) and the question card (bottom sheet) without zooming
-- [ ] **LAY-02**: A group can read the board and question card from across a room on a laptop or projector in landscape
-- [ ] **LAY-03**: Player can switch on Large text
-- [ ] **LAY-04**: All text meets WCAG AA contrast (4.5:1 for normal text) against its background
-- [ ] **LAY-05**: After each turn the screen shows "Pass to [next pilgrim]"
-- [ ] **LAY-06**: The screen stays awake during a game on browsers that support Screen Wake Lock
+- [x] **LAY-01**: Player on a phone in portrait can read the board (the view follows the active pilgrim) and the question card (bottom sheet) without zooming
+- [x] **LAY-02**: A group can read the board and question card from across a room on a laptop or projector in landscape
+- [x] **LAY-03**: Player can switch on Large text
+- [x] **LAY-04**: All text meets WCAG AA contrast (4.5:1 for normal text) against its background
+- [x] **LAY-05**: After each turn the screen shows "Pass to [next pilgrim]"
+- [x] **LAY-06**: The screen stays awake during a game on browsers that support Screen Wake Lock
 
 ### Questions
 
@@ -115,12 +115,12 @@ Which phases cover which requirements. Updated during roadmap creation.
 | PWA-03 | Phase 7 | Pending |
 | PWA-04 | Phase 2 | Complete |
 | PWA-05 | Phase 7 | Pending |
-| LAY-01 | Phase 6 | Pending |
-| LAY-02 | Phase 6 | Pending |
-| LAY-03 | Phase 6 | Pending |
-| LAY-04 | Phase 6 | Pending |
-| LAY-05 | Phase 6 | Pending |
-| LAY-06 | Phase 6 | Pending |
+| LAY-01 | Phase 6 | Complete |
+| LAY-02 | Phase 6 | Complete |
+| LAY-03 | Phase 6 | Complete |
+| LAY-04 | Phase 6 | Complete |
+| LAY-05 | Phase 6 | Complete |
+| LAY-06 | Phase 6 | Complete |
 | QST-01 | Phase 5 | Complete |
 | QST-02 | Phase 4 | Complete |
 | QST-03 | Phase 5 | Complete |

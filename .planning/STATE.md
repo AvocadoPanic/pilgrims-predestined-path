@@ -2,18 +2,18 @@
 gsd_state_version: "1.0"
 current_phase: 06
 current_phase_name: Phone and Projector Play
-status: executing
-stopped_at: "06-29 halted after the push: deploy blocked by GitHub billing lock"
-last_updated: "2026-12-07T09:52:32.877Z"
-last_activity: "2026-12-07: Plan 06-28 completed: the signoff e2e group writes 40 screenshots (phone 390x844 and 1920x1080, normal and Large, plus the compact handoff), the gallery and 06-SIGNOFF.md from the production build; the user approved the look (reply 'approve', 2026-12-07, D-24); WINDOWS 12 waived; the card e2e check now expects the 1A card position"
-state_head: 7a0986d24af9871d040390826af8e1c91e3b5854
+status: verifying
+stopped_at: Completed 06-29-PLAN.md
+last_updated: "2026-12-08T01:28:40.701Z"
+last_activity: "2026-12-08: Plan 06-29 completed: Phase 6 released with one push 6619b0d..7a0986d (user reply 'Push'); the deploy, first blocked by a GitHub billing lock, ran as attempt 2 of run 47792678330 after the user's 'redeploy' (smoke passed); the live update check passed 42/42 (no reload mid-game, offer on setup, seeded deck on B, phone and 1080p layout); WINDOWS 13 fixed"
+state_head: d7b725c338e50e7b6306b5f22d178ac553cb0141
 progress:
   total_phases: 7
   completed_phases: 5
   total_plans: 93
   completed_plans: 93
   percent: 71
-last_activity_desc: "Plan 06-28 completed: the signoff e2e group writes 40 screenshots (phone 390x844 and 1920x1080, normal and Large, plus the compact handoff), the gallery and 06-SIGNOFF.md from the production build; the user approved the look (reply 'approve', 2026-12-07, D-24); WINDOWS 12 waived; the card e2e check now expects the 1A card position"
+last_activity_desc: "Plan 06-29 completed: Phase 6 released with one push 6619b0d..7a0986d (user reply 'Push'); the deploy, first blocked by a GitHub billing lock, ran as attempt 2 of run 47792678330 after the user's 'redeploy' (smoke passed); the live update check passed 42/42 (no reload mid-game, offer on setup, seeded deck on B, phone and 1080p layout); WINDOWS 13 fixed"
 ---
 
 # Project State
@@ -29,8 +29,8 @@ See: .planning/PROJECT.md (updated 2026-12-05)
 
 Phase: 06 (Phone and Projector Play) — EXECUTING
 Plan: 29 of 29
-Status: Ready to execute
-Last activity: 2026-12-07: Plan 06-28 completed: the signoff e2e group writes 40 screenshots (phone 390x844 and 1920x1080, normal and Large, plus the compact handoff), the gallery and 06-SIGNOFF.md from the production build; the user approved the look (reply 'approve', 2026-12-07, D-24); WINDOWS 12 waived; the card e2e check now expects the 1A card position
+Status: Phase complete — ready for verification
+Last activity: 2026-12-08: Plan 06-29 completed: Phase 6 released with one push 6619b0d..7a0986d (user reply 'Push'); the deploy, first blocked by a GitHub billing lock, ran as attempt 2 of run 47792678330 after the user's 'redeploy' (smoke passed); the live update check passed 42/42 (no reload mid-game, offer on setup, seeded deck on B, phone and 1080p layout); WINDOWS 13 fixed
 
 Progress: [████████████████████] 64/64 plans ([███████░░░] 71%)
 
@@ -155,6 +155,7 @@ Progress: [████████████████████] 64/64 p
 | Phase 06 P26 | 42 min | 2 tasks | 11 files |
 | Phase 06 P27 | 26min | 1 tasks | 3 files |
 | Phase 06 P28 | 81min | 3 tasks | 4 files |
+| Phase 06 P29 | 75 min plus billing hold | 3 tasks | 6 files |
 
 ## Accumulated Context
 
@@ -336,6 +337,8 @@ Recent decisions affecting current work:
 - [Phase 06]: 06-27: the sound e2e group decodes oscillators into cues by wave, pitch and offset and matches each tap exactly against cues derived from the mirror's events; a character card always opens its card, so the flight moment hears S1, S3 and S4
 - [Phase 06]: 06-28: the signoff e2e group (node e2e/run.mjs signoff --out <dir>) writes 40 screenshots, the gallery and 06-SIGNOFF.md from the production build; four-pilgrim decks 2224A4 and 222224
 - [Phase 06]: 06-28 D-24 sign-off: the user replied 'approve' (2026-12-07); every default stands, WINDOWS 12 (compact handoff text under its Sound button) waived as a known limit, screenshots stay committed
+- [Phase 06]: 06-29: the two-deploy update check is a script (e2e two-deploy on two local builds; live-update holds the live build and pushes once only with --push)
+- [Phase 06]: 06-29: released with one push 6619b0d..7a0986d (user reply 'Push'); the blocked first deploy was rerun as attempt 2 of run 47792678330 after the user's 'redeploy', with no second push
 
 ### Pending Todos
 
@@ -354,7 +357,6 @@ Recent decisions affecting current work:
 - [Phase 3]: Code review findings WR-01 and IN-01 to IN-03 still open (03-REVIEW-DISPOSITION.md); `docs/PWA.md:153` still says the progress-aware wait was never pushed, which is now false.
 - [Phase 3]: The phone and installed-app part of "Start with an update waiting" was dropped from UAT (Claude cannot test it), not passed.
 - [Phase 7]: ESV ships on our reading of Crossway's "commentary" clause; revisit if Crossway objects.
-- 06-29: pushed once (6619b0d..7a0986d, user reply 'Push') but deploy run 47792678330 was not started: GitHub account locked due to a billing issue. Live site still serves 6619b0d; live checks e-h unrun. Rerunning the deploy needs the user's go-ahead (D-25).
 
 ## Deferred Items
 
@@ -366,6 +368,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-07T09:52:28.587Z
-Stopped at: 06-29 halted after the push: deploy blocked by GitHub billing lock
-Resume file: .planning/phases/06-phone-and-projector-play/06-29-SUMMARY.md
+Last session: 2026-12-08T01:28:34.186Z
+Stopped at: Completed 06-29-PLAN.md
+Resume file: None
