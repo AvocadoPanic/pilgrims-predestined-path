@@ -3,6 +3,7 @@ created: 2026-09-29T23:42:51.481Z
 title: Game-feel UI pass with Fable 5.1
 area: ui
 severity: cosmetic
+resolves_phase: "06.1"
 files:
   - src/App.jsx:91-302 (SVGBoard, CardView; moved from pilgrims-predestined-path.jsx in Phase 1)
   - src/App.jsx:389-479 (setup, play and end screens)
