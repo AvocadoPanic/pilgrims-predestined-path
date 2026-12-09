@@ -1,19 +1,19 @@
 ---
 gsd_state_version: "1.0"
-current_phase: 7
-current_phase_name: Your Translation, Even Offline
+current_phase: "06.1"
+current_phase_name: The Cinematic Road
 status: planning
-stopped_at: Phase 06 complete, ready to plan Phase 7
-last_updated: "2026-12-08T02:15:39.666Z"
+stopped_at: Phase 06.1 context gathered
+last_updated: "2026-12-09T00:54:43.332Z"
 last_activity: "2026-12-08: Plan 06-29 completed: Phase 6 released with one push 6619b0d..7a0986d (user reply 'Push'); the deploy, first blocked by a GitHub billing lock, ran as attempt 2 of run 47792678330 after the user's 'redeploy' (smoke passed); the live update check passed 42/42 (no reload mid-game, offer on setup, seeded deck on B, phone and 1080p layout); WINDOWS 13 fixed"
 last_activity_desc: Phase 06 complete, transitioned to Phase 7
-state_head: b876f7fd647654ee78f261cfdeefbecf804daa92
+state_head: 6183d6235144a033b65d573b2751de140d2e0814
 progress:
-  total_phases: 7
+  total_phases: 8
   completed_phases: 6
   total_plans: 93
   completed_plans: 93
-  percent: 86
+  percent: 75
 ---
 
 # Project State
@@ -23,16 +23,16 @@ progress:
 See: .planning/PROJECT.md (updated 2026-12-07)
 
 **Core value:** Every hard question the game raises gets an answer that is both funny and correct, with Scripture and confession citations anyone can check.
-**Current focus:** Phase 7 — Your Translation, Even Offline
+**Current focus:** Phase 06.1 — The Cinematic Road
 
 ## Current Position
 
-Phase: 7 — Your Translation, Even Offline
+Phase: 06.1 — The Cinematic Road
 Plan: Not started
 Status: Ready to plan
 Last activity: 2026-12-07 — Phase 06 complete, transitioned to Phase 7
 
-Progress: [████████████████████] 93/93 plans ([█████████░] 86%)
+Progress: [████████████████████] 93/93 plans ([████████░░] 75%)
 
 ## Performance Metrics
 
@@ -364,6 +364,10 @@ Recent decisions affecting current work:
 - [Phase 3]: The phone and installed-app part of "Start with an update waiting" was dropped from UAT (Claude cannot test it), not passed.
 - [Phase 7]: ESV ships on our reading of Crossway's "commentary" clause; revisit if Crossway objects.
 
+### Roadmap Evolution
+
+- Phase 06.1 inserted after Phase 6: The Cinematic Road (URGENT)
+
 ## Deferred Items
 
 Items acknowledged and deferred at milestone close, most recent first:
@@ -374,6 +378,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-08T01:28:34.186Z
-Stopped at: Phase 06 complete, ready to plan Phase 7
-Resume file: None
+Last session: 2026-12-09T00:54:32.406Z
+Stopped at: Phase 06.1 context gathered
+Resume file: .planning/phases/06.1-the-cinematic-road/06.1-CONTEXT.md
