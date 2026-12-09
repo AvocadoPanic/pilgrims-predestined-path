@@ -3,11 +3,11 @@ gsd_state_version: "1.0"
 current_phase: "06.1"
 current_phase_name: The Cinematic Road
 status: planning
-stopped_at: Phase 06.1 context gathered
-last_updated: "2026-12-09T00:54:43.332Z"
+stopped_at: Phase 06.1 UI-SPEC approved
+last_updated: "2026-12-09T18:59:07.691Z"
 last_activity: "2026-12-08: Plan 06-29 completed: Phase 6 released with one push 6619b0d..7a0986d (user reply 'Push'); the deploy, first blocked by a GitHub billing lock, ran as attempt 2 of run 47792678330 after the user's 'redeploy' (smoke passed); the live update check passed 42/42 (no reload mid-game, offer on setup, seeded deck on B, phone and 1080p layout); WINDOWS 13 fixed"
 last_activity_desc: Phase 06 complete, transitioned to Phase 7
-state_head: 6183d6235144a033b65d573b2751de140d2e0814
+state_head: 0100637aebfabe506152ae76db60d6d98c51092d
 progress:
   total_phases: 8
   completed_phases: 6
@@ -378,6 +378,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-09T00:54:32.406Z
-Stopped at: Phase 06.1 context gathered
-Resume file: .planning/phases/06.1-the-cinematic-road/06.1-CONTEXT.md
+Last session: 2026-12-09T18:59:01.945Z
+Stopped at: Phase 06.1 UI-SPEC approved
+Resume file: .planning/phases/06.1-the-cinematic-road/06.1-UI-SPEC.md
