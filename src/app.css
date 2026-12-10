@@ -111,6 +111,11 @@ dialog[data-handoff][open] [data-disc] { animation: ppp-grow 300ms ease-out both
 [data-tier="high"][data-layout="wide"] [data-glass] { backdrop-filter: blur(10px) saturate(1.2); }
 [data-tier="high"][data-layout="wide"] [data-scrim] { backdrop-filter: blur(6px); }
 
+/* Plan 06.1-12, the standings bar (UI-SPEC "Deck, drawn card and controls"): a pilgrim's bar eases to its new width over 600ms,
+   the one transition longer than the sheet's 240ms because it is a slow, calm fill and not a response to a tap. The
+   reduced-motion block below sets it to none, so the bar jumps. */
+[data-progress] { transition: width 600ms ease-out; }
+
 /* With reduced motion the presenter draws still effects (a ring at its end size, rays at 0.5 opacity): no motion. */
 [data-still] { animation: none; }
 
@@ -124,4 +129,6 @@ dialog[data-handoff][open] [data-disc] { animation: ppp-grow 300ms ease-out both
   }
   /* The rain does not move at all (plan 06.1-05); it comes later than its own rule, so it wins on order. */
   [data-backdrop-rain] { animation: none; }
+  /* The standings bars do not ease at all (plan 06.1-12). */
+  [data-progress] { transition: none; }
 }

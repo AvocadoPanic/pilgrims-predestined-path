@@ -1,7 +1,8 @@
 import { Fragment, Suspense, lazy, useEffect, useRef, useState } from "react";
 import { PLAY, END, SETTINGS, QUIZ_UI, BOARD_LOADING } from "../content/copy.js";
 import { encodeSeed } from "../game/seedCode.js";
-import { BG, CHX, SIZE, t, u, RADIUS, SURFACE, SURFACE_LOW, SURFACE_HIGH, CARD, DIVIDER, EDGE_GOLD, EDGE_LIGHT, ELEV_1, GLOW_GOLD, GOLD_FILL, CTA_INK, MESSAGE, TEXT, TEXT_MUTED, ACCENT, VISUALLY_HIDDEN, journalStyle } from "../ui/tokens.js";
+import { BG, CHX, SIZE, t, u, RADIUS, FONT_DISPLAY, SURFACE, SURFACE_LOW, SURFACE_HIGH, CARD, DIVIDER, EDGE_GOLD, EDGE_LIGHT, ELEV_1, ELEV_2, GLOW_GOLD, GOLD_FILL, GOLD_BRIGHT, CTA_INK, PROGRESS_TRACK, PROGRESS_FILL, MESSAGE, TEXT, TEXT_MUTED, ACCENT, VISUALLY_HIDDEN, journalStyle } from "../ui/tokens.js";
+import { FINAL_IDX } from "../game/board.js";
 import { rootProps } from "./shell.js";
 import { VIEW_SPACES } from "./viewModel.js";
 import BoardViewport from "./BoardViewport.jsx";
@@ -68,12 +69,14 @@ const PRIMARY={width:"100%",boxSizing:"border-box",padding:`${u(8)} ${u(16)}`,bo
 /* The one turn message (the harness finds it by its color). On the end screen it stays for screen readers only. */
 const messageStyle=(game,margin)=>({color:MESSAGE,fontSize:SIZE.body,fontStyle:"italic",lineHeight:1.5,minHeight:t(54),margin,...(game.phase==="end"?VISUALLY_HIDDEN:{})});
 
-/* The end block: it takes the place of the action area (and on a phone of the message row too). */
+/* The end block: it takes the place of the action area (and on a phone of the message row too), a CARD glass panel with
+   a gold edge and the title in Cinzel Heading ACCENT (UI-SPEC "End block"). It sits inside the side panel or the bottom
+   bar, which are glass already, so it carries no data-glass of its own: a blur inside a blur costs and adds nothing. */
 function endBlock(game,actions){
   return(
-    <div style={{textAlign:"center",display:"flex",flexDirection:"column",alignItems:"center",gap:u(8)}}>
+    <div data-end-block="" style={{boxSizing:"border-box",padding:u(16),borderRadius:RADIUS.panel,background:CARD,border:`1px solid ${EDGE_GOLD}`,boxShadow:`${ELEV_2}, ${EDGE_LIGHT}`,textAlign:"center",display:"flex",flexDirection:"column",alignItems:"center",gap:u(8)}}>
       <div aria-hidden="true" style={{fontSize:SIZE.display,fontWeight:400,lineHeight:1,color:ACCENT}}>✦</div>
-      <p style={{color:ACCENT,fontSize:SIZE.heading,fontWeight:700,lineHeight:1.2,margin:0}}>{END.title}</p>
+      <p style={{fontFamily:FONT_DISPLAY,color:ACCENT,fontSize:SIZE.heading,fontWeight:700,lineHeight:1.2,letterSpacing:u(1),margin:0}}>{END.title}</p>
       <p style={{color:TEXT,fontSize:SIZE.body,lineHeight:1.5,margin:0}}>{END.winner(game.winner.name)}</p>
       <p style={{color:TEXT_MUTED,fontSize:SIZE.body,lineHeight:1.5,margin:0}}>{END.lines.map((l,i)=><Fragment key={i}>{i>0&&<br/>}{l}</Fragment>)}</p>
       <button data-press="" onClick={actions.onPlayAgain} style={{...PRIMARY,minHeight:u(48),marginTop:u(8)}}>{END.playAgain}</button>
@@ -82,22 +85,31 @@ function endBlock(game,actions){
   );
 }
 
+/* How far along the road a pilgrim is, as the width of the standings bar: position over the last space, held to 0 to 100
+   percent and to two decimals (66 of 133 is 49.62%). */
+const progressWidth=position=>`${Math.round(Math.max(0,Math.min(1,position/FINAL_IDX))*10000)/100}%`;
+
 /* The standings list, in pilgrim id order (turn order), never sorted by position: one row per pilgrim with the
-   token disc, the name, the position, and for a trapped pilgrim the trap dot and the trapped line. The wide panel
-   and the Journal sheet build it with this same code. */
+   token disc, the name, the position, and for a trapped pilgrim the trap dot and the trapped line, and under it a 4u
+   bar of how far the pilgrim has come (UI-SPEC "Deck, drawn card and controls"): a track and a fill, both hidden from
+   assistive technology because the position is already the row's text. app.css eases the fill's width over 600ms and
+   not at all under reduced motion. The wide panel and the Journal sheet build it with this same code. */
 function standings(game){
   return(
     <ul aria-label={PLAY.pilgrims} style={{listStyle:"none",margin:0,padding:0,display:"flex",flexDirection:"column",gap:u(4)}}>
       {game.players.map(p=>{
         const on=p.id===game.cur;
         return(
-          <li key={p.id} aria-current={on?"true":undefined} style={{borderRadius:u(8),background:on?SURFACE_HIGH:"transparent",boxShadow:on?`0 0 0 2px ${ACCENT}`:"none"}}>
+          <li key={p.id} aria-current={on?"true":undefined} style={{borderRadius:u(8),background:on?SURFACE_HIGH:"transparent",boxShadow:on?`0 0 0 2px ${GOLD_BRIGHT}`:"none"}}>
             <div key={p.id} style={{display:"grid",gridTemplateColumns:`${u(24)} minmax(0,1fr) auto`,columnGap:u(8),rowGap:u(2),alignItems:"center",minHeight:u(32),padding:`${u(4)} ${u(8)}`,boxSizing:"border-box"}}>
               <TokenDisc n={p.id+1} fill={p.color} ink={p.ink}/>
               <span style={{fontSize:SIZE.body,fontWeight:on?700:400,color:TEXT,lineHeight:1.5,minWidth:0}}>{p.name}</span>
               <span style={{fontSize:SIZE.label,fontWeight:700,color:on?TEXT:TEXT_MUTED,lineHeight:1.4,textAlign:"right"}}>{`#${p.position}`}</span>
               {p.trap&&<span style={{gridColumn:"1",gridRow:"2",justifySelf:"center",fontSize:SIZE.label,lineHeight:1.4,color:CHX[p.trap]}}>●</span>}
               {p.trap&&<span style={{gridColumn:"2 / 4",gridRow:"2",fontSize:SIZE.label,lineHeight:1.4,color:TEXT}}>{PLAY.trapped(p.trap)}</span>}
+            </div>
+            <div aria-hidden="true" data-progress-track="" style={{height:u(4),margin:`0 ${u(8)} ${u(4)}`,borderRadius:RADIUS.full,background:PROGRESS_TRACK,overflow:"hidden"}}>
+              <div data-progress="" style={{height:"100%",width:progressWidth(p.position),borderRadius:RADIUS.full,background:PROGRESS_FILL}}/>
             </div>
           </li>
         );
@@ -225,7 +237,7 @@ function chips(game,padY=u(4)){
       {game.players.map(p=>{
         const on=p.id===game.cur;
         return(
-          <li key={p.id} aria-label={PLAY.chipName(p.name,p.position,p.trap)} aria-current={on?"true":undefined} style={{boxSizing:"border-box",padding:u(4),borderRadius:RADIUS.full,border:`1px solid ${on?"transparent":DIVIDER}`,background:on?SURFACE_HIGH:"transparent",boxShadow:on?`0 0 0 2px ${ACCENT}, ${ELEV_1}`:"none"}}>
+          <li key={p.id} aria-label={PLAY.chipName(p.name,p.position,p.trap)} aria-current={on?"true":undefined} style={{boxSizing:"border-box",padding:u(4),borderRadius:RADIUS.full,border:`1px solid ${on?"transparent":EDGE_GOLD}`,background:on?SURFACE_HIGH:SURFACE,boxShadow:on?`0 0 0 2px ${GOLD_BRIGHT}, 0 0 ${u(16)} ${p.color}66, ${ELEV_1}`:ELEV_1}}>
             <div key={p.id} style={{display:"flex",alignItems:"center",gap:u(4)}}>
               <TokenDisc n={p.id+1} fill={p.color} ink={p.ink}/>
               <span style={{fontSize:SIZE.label,fontWeight:700,color:on?TEXT:TEXT_MUTED,lineHeight:1.4,paddingRight:u(4)}}>{`#${p.position}`}</span>

@@ -4,7 +4,7 @@ import { reducer, initialState } from '../game/engine.js';
 import { POOL, POOL_CORE } from '../content/questions.js';
 import { PLAY, END, PLAYER_NAMES, SETTINGS, QUIZ_UI, GRAPHICS, BOARD_LOADING } from '../content/copy.js';
 import { encodeSeed } from '../game/seedCode.js';
-import { CHX, FONT_SIZES, MESSAGE, TEXT_COLORS, journalStyle } from '../ui/tokens.js';
+import { ACCENT, CARD, CHX, EDGE_GOLD, FONT_DISPLAY, FONT_SIZES, GOLD_BRIGHT, MESSAGE, PROGRESS_FILL, PROGRESS_TRACK, SURFACE, SURFACE_HIGH, SURFACE_LOW, TEXT, TEXT_COLORS, journalStyle } from '../ui/tokens.js';
 import { viewModel } from './viewModel.js';
 import { playScreen } from './playScreen.jsx';
 
@@ -514,6 +514,191 @@ describe('the board area while the 3D chunk loads', () => {
       expect(html).toContain('data-camera-target');
       expect(html).not.toContain('data-board-loading');
     }
+  });
+});
+
+// ─── Plan 06.1-12, D-07: the play chrome in cinematic glass ───
+
+// The attribute string of the first element whose open tag holds `needle`.
+const openTag = (html, needle) => {
+  const at = html.indexOf(needle);
+  if (at < 0) return null;
+  const open = html.lastIndexOf('<', at);
+  return html.slice(open, html.indexOf('>', at) + 1);
+};
+const styleOf = (tag) => (tag.match(/style="([^"]*)"/) || [null, ''])[1];
+const PANEL_R = `calc(16 * var(--u)) 0 0 calc(16 * var(--u))`;
+
+describe('the glass chrome (plan 06.1-12, D-07)', () => {
+  it('draws the wide side panel as SURFACE glass with a 1px gold left edge, left corners 16u round, data-glass and no hatch', () => {
+    for (const layout of ['wide-full', 'wide-compact']) {
+      const html = decoded(render(afterDraw, layout).html);
+      const aside = openTag(html, '<aside');
+      expect(aside).toContain('data-glass=""');
+      const st = styleOf(aside);
+      expect(prop(st, 'background')).toBe(SURFACE);
+      expect(prop(st, 'border-left')).toBe(`1px solid ${EDGE_GOLD}`);
+      expect(prop(st, 'border-radius')).toBe(PANEL_R);
+      expect(html).not.toContain('repeating-linear-gradient');
+    }
+  });
+
+  it('draws the phone strip and bottom bar as LOW glass with a 1px gold edge and data-glass', () => {
+    const html = decoded(render(afterDraw, 'phone').html);
+    const strip = openTag(html, 'data-strip');
+    const bar = openTag(html, 'data-bar');
+    expect(strip).toContain('data-glass=""');
+    expect(bar).toContain('data-glass=""');
+    expect(prop(styleOf(strip), 'background')).toBe(SURFACE_LOW);
+    expect(prop(styleOf(strip), 'border-bottom')).toBe(`1px solid ${EDGE_GOLD}`);
+    expect(prop(styleOf(bar), 'background')).toBe(SURFACE_LOW);
+    expect(prop(styleOf(bar), 'border-top')).toBe(`1px solid ${EDGE_GOLD}`);
+    expect(prop(styleOf(bar), 'box-shadow')).toContain('rgba(0,0,0,0.5)');
+    expect(html).not.toContain('repeating-linear-gradient');
+  });
+
+  it('holds no hatch overlay on any play or end screen in any layout', () => {
+    for (const layout of LAYOUTS) {
+      for (const g of [fresh2, afterDraw, withQuestion, ended]) expect(render(g, layout).html, `${layout} ${g.phase}`).not.toContain('repeating-linear-gradient');
+    }
+  });
+
+  it('puts the data-glass hook on the strip, the bar and the panel, and on the two icon buttons, and nowhere else outside a dialog', () => {
+    const count1 = (html) => count(html.replace(/<dialog[\s\S]*?<\/dialog>/g, ''), 'data-glass=""');
+    expect(count1(decoded(render(afterDraw, 'wide-full').html))).toBe(2);
+    expect(count1(decoded(render(afterDraw, 'wide-full', { sound: 'on' }).html))).toBe(3);
+    expect(count1(decoded(render(afterDraw, 'wide-compact', { sound: 'on' }).html))).toBe(3);
+    expect(count1(decoded(render(afterDraw, 'phone', { sound: 'on' }).html))).toBe(4);
+  });
+
+  it('makes the icon buttons 44u round LOW glass with a 1px gold edge and the icon stroked in TEXT', () => {
+    const html = decoded(render(afterDraw, 'wide-full', { sound: 'on' }).html);
+    for (const needle of ['id="settings-button"', 'id="sound-button"']) {
+      const st = styleOf(openTag(html, needle));
+      expect(prop(st, 'width')).toBe('calc(44 * var(--u))');
+      expect(prop(st, 'height')).toBe('calc(44 * var(--u))');
+      expect(prop(st, 'border-radius')).toBe('50%');
+      expect(prop(st, 'background')).toBe(SURFACE_LOW);
+      expect(prop(st, 'border')).toBe(`1px solid ${EDGE_GOLD}`);
+      expect(prop(st, 'color')).toBe(TEXT);
+    }
+  });
+
+  it('sits the sticky journal header on CARD glass so scrolled lines do not show through', () => {
+    const html = decoded(render(afterDraw).html);
+    const header = openTag(html, `>${PLAY.logTitle}<`);
+    expect(prop(styleOf(header), 'background')).toBe(CARD);
+    expect(prop(styleOf(header), 'position')).toBe('sticky');
+  });
+
+  it('keeps exactly one gold-filled control on the play screen, and it is the Pass-to button', () => {
+    for (const layout of LAYOUTS) {
+      const gold = [...decoded(render(afterDraw, layout).html).matchAll(/<button[^>]*style="[^"]*background:linear-gradient\(180deg,#f3dca0[^"]*"[^>]*>([^<]*)</g)].map((m) => m[1]);
+      expect(gold, layout).toEqual([PLAY.passTo(viewModel(afterDraw).next.name)]);
+    }
+    const end = [...decoded(render(ended).html).matchAll(/<button[^>]*style="[^"]*background:linear-gradient\(180deg,#f3dca0[^"]*"[^>]*>([^<]*)</g)].map((m) => m[1]);
+    expect(end).toEqual([END.playAgain]);
+  });
+});
+
+describe('the chips (plan 06.1-12, D-07)', () => {
+  it('are glass pills, the active one HIGH glass with a 2px GOLD_BRIGHT ring and a soft glow in its pilgrim color', () => {
+    for (const g of [fresh2, four]) {
+      const { html, game } = render(g, 'phone');
+      const items = [...decoded(html).matchAll(/<li aria-label="([^"]*)"([^>]*)>/g)];
+      expect(items).toHaveLength(game.players.length);
+      items.forEach((m, i) => {
+        const st = styleOf(m[0]);
+        const on = i === g.cur;
+        expect(prop(st, 'border-radius')).toBe('9999px');
+        expect(prop(st, 'background')).toBe(on ? SURFACE_HIGH : SURFACE);
+        const shadow = prop(st, 'box-shadow');
+        if (on) {
+          expect(shadow).toContain(`0 0 0 2px ${GOLD_BRIGHT}`);
+          expect(shadow).toContain(`0 0 calc(16 * var(--u)) ${game.players[i].color}66`);
+        } else {
+          expect(shadow).not.toContain(GOLD_BRIGHT);
+          expect(prop(st, 'border')).toBe(`1px solid ${EDGE_GOLD}`);
+        }
+      });
+    }
+  });
+
+  it('keep their accessible names and the position text', () => {
+    const { html, game } = render(afterDraw, 'phone');
+    const names = [...decoded(html).matchAll(/<li aria-label="([^"]*)"/g)].map((m) => m[1]);
+    expect(names).toEqual(game.players.map((p) => PLAY.chipName(p.name, p.position, p.trap)));
+  });
+});
+
+describe('the standings progress bars (plan 06.1-12, D-07)', () => {
+  // A reducer state with the two pilgrims at the given positions.
+  const at = (positions) => ({ ...fresh2, players: fresh2.players.map((p, i) => ({ ...p, position: positions[i] })) });
+  const bars = (html) => [...decoded(html).matchAll(/<div aria-hidden="true" data-progress-track="" style="([^"]*)"><div data-progress="" style="([^"]*)"><\/div><\/div>/g)].map((m) => ({ track: m[1], fill: m[2] }));
+
+  it('puts one 4u bar under each standings row, hidden from assistive technology, with the track and the fill tokens', () => {
+    for (const g of [fresh2, fresh3, four]) {
+      const found = bars(render(g).html);
+      expect(found).toHaveLength(g.players.length);
+      for (const b of found) {
+        expect(prop(b.track, 'height')).toBe('calc(4 * var(--u))');
+        expect(prop(b.track, 'background')).toBe(PROGRESS_TRACK);
+        expect(prop(b.track, 'border-radius')).toBe('9999px');
+        expect(prop(b.fill, 'background')).toBe(PROGRESS_FILL);
+        expect(prop(b.fill, 'border-radius')).toBe('9999px');
+      }
+    }
+  });
+
+  it('sets each width to position over 133: 0%, about 49.6% and 100% for positions 0, 66 and 133', () => {
+    const widths = (positions) => bars(render(at(positions)).html).map((b) => prop(b.fill, 'width'));
+    expect(widths([0, 66])).toEqual(['0%', '49.62%']);
+    expect(widths([133, 1])).toEqual(['100%', '0.75%']);
+    expect(Number.parseFloat(widths([0, 66])[1])).toBeCloseTo(49.6, 0);
+  });
+
+  it('is a decoration: a bar holds no text and adds no standings row to the list', () => {
+    const { html, game } = render(four);
+    expect(rows(html)).toHaveLength(game.players.length);
+    for (const row of rows(html)) expect(row.replace(/<[^>]*>/g, '')).not.toMatch(/%/);
+  });
+
+  it('is in the Journal sheet too, built by the same code', () => {
+    const text = decoded(render(afterDraw, 'phone', { sheet: 'journal' }).html);
+    expect(count(text.slice(text.indexOf('data-sheet="journal"')), 'data-progress=""')).toBe(2);
+  });
+
+  it('lets the width transition by the stylesheet alone: no inline transition on the fill', () => {
+    for (const b of bars(render(afterDraw).html)) expect(b.fill).not.toContain('transition');
+  });
+});
+
+describe('the end block (plan 06.1-12, D-07)', () => {
+  it('is a CARD glass panel 16u round with a 1px gold edge, in the panel on wide and in the bar on a phone', () => {
+    for (const layout of LAYOUTS) {
+      const html = decoded(render(ended, layout).html);
+      const block = openTag(html, 'data-end-block');
+      const st = styleOf(block);
+      expect(prop(st, 'background')).toBe(CARD);
+      expect(prop(st, 'border-radius')).toBe('calc(16 * var(--u))');
+      expect(prop(st, 'border')).toBe(`1px solid ${EDGE_GOLD}`);
+      expect(html.indexOf('data-end-block')).toBeGreaterThan(html.indexOf(layout === 'phone' ? 'data-bar' : '<aside'));
+    }
+  });
+
+  it('sets the title in Cinzel Heading ACCENT and keeps every other line of the block', () => {
+    const { html, game } = render(ended);
+    const text = decoded(html);
+    const title = openTag(text, `>${END.title}<`);
+    const st = styleOf(title);
+    expect(prop(st, 'font-family')).toBe(FONT_DISPLAY);
+    expect(prop(st, 'font-size')).toBe('calc(24 * var(--t))');
+    expect(prop(st, 'font-weight')).toBe('700');
+    expect(prop(st, 'color')).toBe(ACCENT);
+    expect(text).toContain(`>${END.winner(game.winner.name)}<`);
+    expect(text).toContain(`>${END.playAgain}</button>`);
+    expect(text).toContain(`>${END.deck(encodeSeed(ended.seed))}<`);
+    expectTypeRules(html);
   });
 });
 

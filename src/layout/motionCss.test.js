@@ -71,8 +71,11 @@ const SELECTORS = [
   '[data-flip="in"]',
   '[data-breathe]',
   '[data-backdrop-rain]',
+  '[data-progress]',
   ...Object.keys(EFFECT_RULES),
 ];
+
+const PROGRESS_TRANSITION = 'width 600ms ease-out';
 
 // The rule (selector list split on commas) that a selector belongs to, as its declaration text.
 function ruleFor(selector) {
@@ -157,7 +160,9 @@ describe('src/app.css motion (D-19, plans 06-23 and 06-24)', () => {
       // A loop (or an alternating one) shows one change per duration: at least 500ms each, so at most two a second.
       if (/\binfinite\b/.test(v)) expect(d, v).toBeGreaterThanOrEqual(500);
     }
-    for (const v of values('transition')) {
+    // The standings bar's width transition (plan 06.1-12) is the one slower than 240ms, named here so a second one is a visible diff.
+    expect(values('transition').filter((v) => v === PROGRESS_TRANSITION)).toHaveLength(1);
+    for (const v of values('transition').filter((x) => x !== PROGRESS_TRANSITION && x !== 'none')) {
       const t = v.match(/(\d+(?:\.\d+)?)(ms|s)\b/);
       expect(t, v).not.toBeNull();
       expect(ms(t[1], t[2]), v).toBeLessThanOrEqual(240);
@@ -251,6 +256,40 @@ describe('the setup storm and the focus ring (plan 06.1-05)', () => {
     expect(block).toMatch(/\[data-backdrop-rain\]\s*\{\s*animation:\s*none;?\s*\}/);
     // The still rule comes after the rain's own rule, so it wins on order.
     expect(css.indexOf('[data-backdrop-rain] { animation: ppp-rain')).toBeLessThan(at);
+  });
+});
+
+describe('glass blur and the standings bar (plan 06.1-12)', () => {
+  const GLASS_RULE = '[data-tier="high"][data-layout="wide"] [data-glass]';
+  const SCRIM_RULE = '[data-tier="high"][data-layout="wide"] [data-scrim]';
+  const REDUCED_AT = css.indexOf('@media (prefers-reduced-motion: reduce)');
+
+  it('blurs glass 10px with saturate 1.2, and scrims 6px, only under data-tier high and data-layout wide', () => {
+    expect(css.indexOf(GLASS_RULE)).toBeGreaterThan(-1);
+    expect(ruleFor(GLASS_RULE)).toMatch(/backdrop-filter:\s*blur\(10px\) saturate\(1\.2\)/);
+    expect(ruleFor(SCRIM_RULE)).toMatch(/backdrop-filter:\s*blur\(6px\)/);
+    // No other rule blurs anything: every backdrop-filter in the file sits in one of the two gated rules.
+    const blurred = [...css.matchAll(/([^{};]+)\{([^{}]*backdrop-filter[^{}]*)\}/g)].map((m) => m[1].trim());
+    expect(blurred.sort()).toEqual([GLASS_RULE, SCRIM_RULE].sort());
+  });
+
+  it('writes the unprefixed property, so the build keeps it (a prefixed-only rule leaves Chrome with no blur)', () => {
+    expect(/-webkit-backdrop-filter/.test(raw)).toBe(false);
+    expect(values('backdrop-filter')).toHaveLength(2);
+  });
+
+  it('puts the blur rules before the reduced-motion block, which stays last', () => {
+    expect(css.indexOf(GLASS_RULE)).toBeLessThan(REDUCED_AT);
+    expect(css.indexOf(SCRIM_RULE)).toBeLessThan(REDUCED_AT);
+    const [, end] = blockAt(REDUCED_AT);
+    expect(css.slice(end).trim()).toBe('');
+  });
+
+  it('eases a standings bar over 600ms ease-out and sets it to none under reduced motion, after its own rule', () => {
+    expect(ruleFor('[data-progress]')).toContain(`transition: ${PROGRESS_TRANSITION}`);
+    const [, end] = blockAt(REDUCED_AT);
+    expect(css.slice(REDUCED_AT, end)).toMatch(/\[data-progress\]\s*\{\s*transition:\s*none;?\s*\}/);
+    expect(css.indexOf('[data-progress] { transition: width')).toBeLessThan(REDUCED_AT);
   });
 });
 
