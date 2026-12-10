@@ -14,6 +14,9 @@
 // Step-down (D-02, D-03): with Graphics high and every animation frame made slow, the root's data-tier reads high, then
 // low, then classic, while the turn message and the pilgrim chips stay the same and the stored choice still reads high.
 // The wrapper carries data-frame-ms, the rolling median frame time.
+//
+// Fallbacks (D-01): with the 3D chunk request aborted, and with the board's WebGL context lost for good, the session
+// ends on the Classic board with no message, no error but the one network line, and the same game state.
 import { startGame, samplePixels } from '../lib/harness.mjs';
 import { findScenario, mirror } from '../seeds.mjs';
 import { tap } from './camera.mjs';
@@ -242,6 +245,56 @@ async function stepDownCase(ctx, preset, game) {
   }
 }
 
+// The one console line a blocked request leaves: the browser's own "Failed to load resource" for the aborted URL.
+const NETWORK_LINE = /^Failed to load resource/;
+
+// The 3D chunk request is aborted: Start still plays, the board is the Classic one, and nothing but that network line
+// reaches the console.
+async function chunkAborted(ctx, preset, game) {
+  const lines = [];
+  const { page, context, errors, m, draws } = await play(ctx, preset, game, 'high', {}, async (p) => {
+    p.on('console', (msg) => {
+      if (msg.type() === 'error') lines.push({ text: msg.text(), url: msg.location().url });
+    });
+    await p.route(/Board3D/, (route) => route.abort());
+  });
+  try {
+    const reached = await reachesTier(page, 'classic', 10000);
+    const b = await readBoard(page);
+    const root = await readRoot(page);
+    ctx.check(`${preset} chunk aborted: data-tier ends classic, the board is an svg with no canvas, and the stored choice is untouched`, reached && b !== null && b.svgs > 0 && b.canvas === null && root !== null && root.graphics === 'high', JSON.stringify({ root, b }));
+    ctx.check(`${preset} chunk aborted: the game played on, centered on the active pilgrim's space`, draws === DRAWS && b !== null && b.target === String(m.state.players[m.state.cur].position), `${draws} draw(s), ${b === null ? 'no board' : b.target}`);
+    const network = lines.filter((l) => NETWORK_LINE.test(l.text) && l.url.includes('Board3D'));
+    const other = lines.filter((l) => !(NETWORK_LINE.test(l.text) && l.url.includes('Board3D')));
+    ctx.check(`${preset} chunk aborted: no console error other than the one network line for the aborted URL`, other.length === 0 && network.length <= 1 && errors.every((e) => e.startsWith('console: Failed to load resource')), JSON.stringify({ network: network.length, other, errors }));
+  } finally {
+    await context.close();
+  }
+}
+
+// The board's WebGL context is lost and never restored: within 5 s the session is on the Classic board, with the same
+// turn message and chips, and no error.
+async function contextLost(ctx, preset, game) {
+  const { page, context, errors, m, draws } = await play(ctx, preset, game, 'high');
+  try {
+    const facts = await readFacts(page);
+    const before = await readBoard(page);
+    ctx.check(`${preset} context lost: the 3D board is up before the loss`, before !== null && before.tier === 'high' && before.canvas !== null && draws === DRAWS, JSON.stringify(before));
+    await page.evaluate((sel) => {
+      const gl = document.querySelector(sel).getContext('webgl2');
+      gl.getExtension('WEBGL_lose_context').loseContext();
+    }, `${WRAPPER} > canvas`);
+    const reached = await reachesTier(page, 'classic', 5000);
+    const b = await readBoard(page);
+    const after = await readFacts(page);
+    ctx.check(`${preset} context lost: within 5 s data-tier is classic and the board is an svg`, reached && b !== null && b.svgs > 0 && b.canvas === null, JSON.stringify(b));
+    ctx.check(`${preset} context lost: the game state is unchanged (message, chips and the centered space)`, JSON.stringify(after) === JSON.stringify(facts) && b !== null && b.target === String(m.state.players[m.state.cur].position), JSON.stringify({ facts, after }));
+    ctx.check(`${preset} context lost: no page or console error`, errors.length === 0, errors.join(' | '));
+  } finally {
+    await context.close();
+  }
+}
+
 export default async function cinematic(ctx) {
   const game = findScenario('firstQuestion');
   ctx.check('a seeded game that reaches a question was found', game !== null);
@@ -254,11 +307,15 @@ export default async function cinematic(ctx) {
   await auto(ctx, 'projector', game);
   await noWebGL(ctx, 'phone', game, 'auto');
   await noWebGL(ctx, 'projector', game, 'high');
-  // The step-down case judges frame times, so it is skipped on software GL, where the forced high board is too slow to be
-  // a fair subject (the run says so rather than passing silently).
+  await chunkAborted(ctx, 'phone', game);
+  await chunkAborted(ctx, 'projector', game);
+  // The last two cases need a running 3D road and judge frame times, so they are skipped on software GL, where the forced
+  // high board is too slow to be a fair subject (the run says so rather than passing silently).
   if (ctx.args.gl === 'swiftshader') {
-    ctx.detail['step-down case'] = 'skipped on software GL';
+    ctx.detail['context and step-down cases'] = 'skipped on software GL';
     return;
   }
+  await contextLost(ctx, 'phone', game);
+  await contextLost(ctx, 'projector', game);
   await stepDownCase(ctx, 'phone', game);
 }
