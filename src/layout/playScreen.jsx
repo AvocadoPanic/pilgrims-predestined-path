@@ -1,13 +1,14 @@
-import { Fragment, Suspense, lazy, useEffect, useRef } from "react";
-import { PLAY, END, SETTINGS, QUIZ_UI } from "../content/copy.js";
+import { Fragment, Suspense, lazy, useEffect, useRef, useState } from "react";
+import { PLAY, END, SETTINGS, QUIZ_UI, BOARD_LOADING } from "../content/copy.js";
 import { encodeSeed } from "../game/seedCode.js";
-import { BG, CHX, SIZE, t, u, RADIUS, SURFACE, SURFACE_LOW, SURFACE_HIGH, HATCH, DIVIDER, EDGE_LIGHT, ELEV_1, GLOW_GOLD, GOLD_FILL, CTA_INK, MESSAGE, TEXT, TEXT_MUTED, ACCENT, VISUALLY_HIDDEN, journalStyle } from "../ui/tokens.js";
+import { BG, CHX, SIZE, t, u, RADIUS, SURFACE, SURFACE_LOW, SURFACE_HIGH, HATCH, DIVIDER, EDGE_GOLD, EDGE_LIGHT, ELEV_1, GLOW_GOLD, GOLD_FILL, CTA_INK, MESSAGE, TEXT, TEXT_MUTED, ACCENT, VISUALLY_HIDDEN, journalStyle } from "../ui/tokens.js";
 import { rootProps } from "./shell.js";
 import { VIEW_SPACES } from "./viewModel.js";
 import BoardViewport from "./BoardViewport.jsx";
 import SVGBoard, { BOARD_POINTS } from "./SVGBoard.jsx";
 import CardView from "./CardView.jsx";
 import Sheet from "./Sheet.jsx";
+import SetupBackdrop from "./SetupBackdrop.jsx";
 import Handoff from "./Handoff.jsx";
 import { GearIcon } from "./icons.jsx";
 import SoundButton, { ICON_BUTTON } from "./SoundButton.jsx";
@@ -24,6 +25,22 @@ const Board3D=lazy(()=>import("../board3d/Board3D.jsx").catch(()=>({default:Lost
 function LostBoard({onLost}){
   useEffect(()=>{if(onLost)onLost();},[onLost]);
   return null;
+}
+
+/* What the board area shows while the 3D chunk loads (UI-SPEC "Loading and failure"): the storm backdrop of the setup
+   screen, never the SVG board, so nothing flashes. After 800ms of waiting a plate with the loading line shows over it as
+   a polite status; a chunk that arrives sooner never shows it. Start never waits for any of this. A component, because
+   it holds a timer. The plate is LOW glass with a gold edge, centered, kept inside the area (max-width 100% of the
+   padded host) and given no height of its own, so its one fixed line wraps and the plate grows. */
+function BoardLoading({style}){
+  const[plate,setPlate]=useState(false);
+  useEffect(()=>{const id=setTimeout(()=>setPlate(true),800);return()=>clearTimeout(id);},[]);
+  return(
+    <div data-board-loading="" style={{...style,position:"relative",isolation:"isolate",display:"flex",alignItems:"center",justifyContent:"center",boxSizing:"border-box",padding:u(16),overflow:"hidden",background:BG}}>
+      <SetupBackdrop/>
+      {plate&&<div role="status" style={{position:"relative",boxSizing:"border-box",maxWidth:"100%",padding:`${u(8)} ${u(16)}`,borderRadius:RADIUS.card,background:SURFACE_LOW,border:`1px solid ${EDGE_GOLD}`,boxShadow:`${EDGE_LIGHT}, ${ELEV_1}`,fontSize:SIZE.label,fontWeight:400,lineHeight:1.4,color:TEXT,textAlign:"center",overflowWrap:"break-word"}}>{BOARD_LOADING}</div>}
+    </div>
+  );
 }
 
 /* ═══════════════════ SMALL PARTS ═══════════════════ */
@@ -130,12 +147,12 @@ function board(game,ui,actions,style){
   const grow={flex:"1 1 auto",minWidth:0,minHeight:0};
   /* High and Low draw the 3D road with the same values the Classic board gets; every other tier, and a caller that
      passes none (the render tests, renderToString in Node), draws the Phase 6 board unchanged (D-13). While the chunk
-     loads the area is a plain dark field (plan 06.1-09 puts the storm backdrop there). */
+     loads the area shows BoardLoading: the storm backdrop and, after 800ms, a plate. */
   const road=ui.tier==="high"||ui.tier==="low";
   return(
     <div style={{position:"relative",display:"flex",...style}}>
       {road?(
-        <Suspense fallback={<div data-board-loading="" style={{...grow,background:BG}}/>}>
+        <Suspense fallback={<BoardLoading style={grow}/>}>
           <Board3D tier={ui.tier} layout={ui.layout} large={ui.large===true} reduced={ui.reduced===true} onSlow={actions.onSlowBoard} onLost={actions.onLostBoard} players={game.players} cur={cur} shownPositions={shown} tokenMs={mo.tokenMs} lift={mo.lift} ride={mo.ride} focus={moving?mo.focus:null} pulse={waiting} effects={mo.effects} snapKey={ui.snapKey} glide={glide} targetIndex={target} label={PLAY.boardLabel} style={grow}/>
         </Suspense>
       ):(

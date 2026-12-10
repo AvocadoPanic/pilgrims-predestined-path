@@ -8,7 +8,7 @@ This file is the standing reference for the installable game. Every phase that s
 - `manifest.webmanifest` with id `/pilgrims-predestined-path/`, name "The Pilgrim's Predestined Path" and short_name "Pilgrim's Path".
 - Four icon PNGs in `public/` (`pwa-192x192.png`, `pwa-512x512.png`, `maskable-icon-512x512.png`, `apple-touch-icon-180x180.png`), all generated once from `public/favicon.svg`.
 - The code lives in `src/pwa/updates.js` (waiting-update controller), `src/pwa/startWithUpdate.js` (the Start flow that applies a waiting update and waits for the reload), `src/pwa/install.js` (install row logic), `src/pwa/startHandoff.js` (carries the pilgrim count, an optional deck seed and the Quiz mode and Large text switches across an update reload) and `src/pwa/store.js` (the two singletons). `src/main.jsx` is the only file that imports the plugin's registration module, so no test loads it.
-- The game's sound is `src/ui/sound.js` (every cue synthesized with Web Audio oscillators, no audio files) and the one stored preference, the mute, is `src/ui/settingsStore.js` (see "Sound preference").
+- The game's sound is `src/ui/sound.js` (every cue synthesized with Web Audio oscillators, no audio files) and the mute is stored by `src/ui/settingsStore.js` (see "Sound preference"). The Graphics choice is the second stored preference, `src/ui/graphicsStore.js` (see "Graphics preference").
 
 ## Standing rules
 
@@ -56,6 +56,24 @@ Every code that has ever been shared deals the deck the code was made from. Neve
 - the canonical deck order in `src/game/engine.js` and `NAMED_IDX` in `src/game/board.js`.
 
 The known-answer tests in `src/game/engine.test.js` and `src/game/seedCode.test.js` fail first if one of them moves. If a deck change is ever truly needed, introduce a new, differently shaped code and keep the old one working.
+
+## Graphics preference
+
+The game keeps a second preference between visits: how much of the 3D road this device draws (`src/ui/graphicsStore.js`).
+
+- It lives in localStorage under the key `ppp:graphics`, with one of the values `auto`, `high`, `low` or `classic`. It is written only when the player picks one of the four buttons of the Graphics control, on the setup screen or in the Settings sheet. Nothing is stored before the first pick; Auto is the default.
+- It is read strictly: only the four exact strings mean anything, and every other value (`HIGH`, `3d`, `0`, `{"tier":"high"}`, an empty string or one another project wrote) reads as Auto. Every project on avocadopanic.github.io shares the origin (standing rule 2), so the stored value is untrusted; it is never parsed or shown. Only the four values are ever written.
+- An automatic step-down is never saved. When the frame meter lowers the tier during a game (High to Low to Classic), or the 3D road cannot run and the game falls back to Classic, only the tier of that session changes. The stored choice stays what the player picked, and the next Start picks the tier again from it.
+- If storage is missing, blocked or full, the choice is kept in memory and lasts for the visit. No storage call can throw into the game.
+- A pick applies at once. On the setup screen it sets what the next Start draws; in a game it switches the board in the same tap with the game state untouched, and the status line under the control names the tier the session is drawing now ("Now showing: High, Low or Classic").
+- The service worker and the kill switch clear Cache Storage only and do not touch this key. A player who chose Classic stays on Classic after an update or after the kill switch.
+
+### The lazy board chunk and the precache
+
+- The 3D road (three.js and `src/board3d/`) is one lazily loaded chunk, `assets/Board3D-<hash>.js`, fetched only when the session's tier is High or Low. Nothing outside `src/board3d` imports it statically (a source scan holds this), and the Classic tier never downloads it.
+- It is in the precache: the workbox glob `**/*.{js,css,html,woff2}` already takes every built `.js` file, so the chunk comes down with the rest of the build and the 3D road works offline once the game is installed. Standing rule 3 is unchanged.
+- The self-hosted woff2 files (Alegreya Sans, Cinzel and EB Garamond) are in the precache by the same glob.
+- Start never waits for the chunk. While the setup screen is up and a Start would draw the 3D road (the choice is High or Low, or Auto with a WebGL2 context the probe accepts), the page requests the chunk once when the browser is idle (`requestIdleCallback`, or a 2 s timer where it is missing). It does not do this when the browser reports Save-Data (`navigator.connection.saveData`). A game that starts before the chunk is there shows the storm backdrop in the board area, and after 800 ms a plate with "Laying the road..." as a polite status, until the chunk arrives. A chunk that cannot be fetched at all (offline with no precache, blocked, a stale cache) leaves the session on the Classic board with no message.
 
 ## Deploy policy
 

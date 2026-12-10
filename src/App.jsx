@@ -43,7 +43,7 @@ export default function App(){
   const[quiz,setQuiz]=useState(true);
   /* Big type (LAY-03, D-15, D-16): view state outside the reducer, so switching it never touches the game. */
   const[large,setLarge]=useState(false);
-  /* Graphics (D-02, D-03): graphics is the stored choice, read once and never written by the game. tier is what this
+  /* Graphics (D-02, D-03): graphics is the stored choice, read once and written only when the player picks one (setGraphics), never by the game. tier is what this
      session draws: picked on each Start (pickSessionTier), lowered one step at a time by the board when frames stay slow
      (onSlowBoard) or to Classic when the 3D road cannot run (onLostBoard), and never raised inside a game. Before the
      first Start, and in Node, it is Classic. */
@@ -54,6 +54,21 @@ export default function App(){
   const setupTier=useMemo(()=>pickSessionTier(graphics),[graphics]);
   const onSlowBoard=useCallback(()=>setTier(v=>stepDown(v)),[]);
   const onLostBoard=useCallback(()=>setTier("classic"),[]);
+  /* The idle prefetch (D-02): while the setup screen is up and a Start would draw the 3D road (setupTier high or low, which
+     already means the choice and a WebGL2 probe agree), the lazy chunk is fetched once when the browser is idle, so it is
+     usually there by the time a game starts. Never under Save-Data, never twice, and a failure is ignored: the play path
+     handles a chunk that cannot load by drawing Classic. Start never waits for it. */
+  const prefetched=useRef(false);
+  useEffect(()=>{
+    if(phase!=="setup"||prefetched.current||(setupTier!=="high"&&setupTier!=="low"))return;
+    const nav=globalThis.navigator;
+    if(nav&&nav.connection&&nav.connection.saveData===true)return;
+    const load=()=>{prefetched.current=true;import("./board3d/Board3D.jsx").catch(()=>{});};
+    const idle=globalThis.requestIdleCallback;
+    if(typeof idle==="function"){const id=idle.call(globalThis,load,{timeout:5000});return()=>{if(typeof globalThis.cancelIdleCallback==="function")globalThis.cancelIdleCallback(id);};}
+    const id=setTimeout(load,2000);
+    return()=>clearTimeout(id);
+  },[phase,setupTier]);
   const[replaySeed,setReplaySeed]=useState(()=>readSeedParam(globalThis.location?.search));
   /* Everything the play and end screens show, derived from the reducer state alone. */
   const game=useMemo(()=>viewModel(g),[g]);

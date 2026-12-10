@@ -97,7 +97,9 @@ export const PRESETS = {
 // the existing groups assert the SVG board and the Phase 6 camera; a group that wants the 3D road passes 'high' or
 // 'low', and 'auto' removes the key. The value is written once per page (the page's own sessionStorage remembers that
 // it was), so a reload inside the same page keeps whatever the app stored since.
-export async function openPage(ctx, presetName, { seed, motion = false, query = '', init, serviceWorkers = 'block', graphics = 'classic' } = {}) {
+// beforeGoto: an async function (page, context) run after the page is made and before the first navigation, for routes and
+// request listeners that must exist before the app's own first requests (the idle prefetch of the 3D chunk starts at load).
+export async function openPage(ctx, presetName, { seed, motion = false, query = '', init, serviceWorkers = 'block', graphics = 'classic', beforeGoto } = {}) {
   const preset = PRESETS[presetName];
   if (!preset) throw new Error(`unknown preset: ${presetName}`);
   if (serviceWorkers !== 'block' && serviceWorkers !== 'allow') throw new Error(`serviceWorkers must be 'block' or 'allow': ${serviceWorkers}`);
@@ -135,6 +137,7 @@ export async function openPage(ctx, presetName, { seed, motion = false, query = 
       errors.push('safe-area override unavailable');
     }
   }
+  if (beforeGoto !== undefined) await beforeGoto(page, context);
   const url = ctx.baseUrl + (seed ? `?seed=${seed}` : '') + query;
   await page.goto(url, { waitUntil: 'load' });
   return { page, context, cdp, errors };

@@ -16,7 +16,7 @@
 // The wrapper carries data-frame-ms, the rolling median frame time.
 //
 // Fallbacks (D-01): with the 3D chunk request aborted, and with the board's WebGL context lost for good, the session
-// ends on the Classic board with no message, no error but the one network line, and the same game state.
+// ends on the Classic board with no message, no error but the network lines of the aborted URL, and the same game state.
 import { startGame, samplePixels } from '../lib/harness.mjs';
 import { findScenario, mirror } from '../seeds.mjs';
 import { tap } from './camera.mjs';
@@ -248,15 +248,19 @@ async function stepDownCase(ctx, preset, game) {
 // The one console line a blocked request leaves: the browser's own "Failed to load resource" for the aborted URL.
 const NETWORK_LINE = /^Failed to load resource/;
 
-// The 3D chunk request is aborted: Start still plays, the board is the Classic one, and nothing but that network line
-// reaches the console.
+// The 3D chunk request is aborted: Start still plays, the board is the Classic one, and nothing but the network lines of the
+// aborted URL (the idle prefetch on setup, then the board's own request) reaches the console.
 async function chunkAborted(ctx, preset, game) {
   const lines = [];
-  const { page, context, errors, m, draws } = await play(ctx, preset, game, 'high', {}, async (p) => {
-    p.on('console', (msg) => {
-      if (msg.type() === 'error') lines.push({ text: msg.text(), url: msg.location().url });
-    });
-    await p.route(/Board3D/, (route) => route.abort());
+  // The route and the console listener are set before the page loads: the setup screen prefetches the chunk when idle
+  // (plan 06.1-09), so a route added after load would come too late to stop the first request.
+  const { page, context, errors, m, draws } = await play(ctx, preset, game, 'high', {
+    beforeGoto: async (p) => {
+      p.on('console', (msg) => {
+        if (msg.type() === 'error') lines.push({ text: msg.text(), url: msg.location().url });
+      });
+      await p.route(/Board3D/, (route) => route.abort());
+    },
   });
   try {
     const reached = await reachesTier(page, 'classic', 10000);
@@ -266,7 +270,8 @@ async function chunkAborted(ctx, preset, game) {
     ctx.check(`${preset} chunk aborted: the game played on, centered on the active pilgrim's space`, draws === DRAWS && b !== null && b.target === String(m.state.players[m.state.cur].position), `${draws} draw(s), ${b === null ? 'no board' : b.target}`);
     const network = lines.filter((l) => NETWORK_LINE.test(l.text) && l.url.includes('Board3D'));
     const other = lines.filter((l) => !(NETWORK_LINE.test(l.text) && l.url.includes('Board3D')));
-    ctx.check(`${preset} chunk aborted: no console error other than the one network line for the aborted URL`, other.length === 0 && network.length <= 1 && errors.every((e) => e.startsWith('console: Failed to load resource')), JSON.stringify({ network: network.length, other, errors }));
+    // One line for the setup screen's idle prefetch and one for the board's own request: the browser logs each aborted fetch.
+    ctx.check(`${preset} chunk aborted: no console error other than the network lines (at most two: the prefetch and the board) for the aborted URL`, other.length === 0 && network.length <= 2 && errors.every((e) => e.startsWith('console: Failed to load resource')), JSON.stringify({ network: network.length, other, errors }));
   } finally {
     await context.close();
   }

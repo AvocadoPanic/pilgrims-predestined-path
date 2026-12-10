@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { renderToString } from 'react-dom/server';
 import { reducer, initialState } from '../game/engine.js';
 import { POOL, POOL_CORE } from '../content/questions.js';
-import { PLAY, END, PLAYER_NAMES, SETTINGS, QUIZ_UI, GRAPHICS } from '../content/copy.js';
+import { PLAY, END, PLAYER_NAMES, SETTINGS, QUIZ_UI, GRAPHICS, BOARD_LOADING } from '../content/copy.js';
 import { encodeSeed } from '../game/seedCode.js';
 import { CHX, FONT_SIZES, MESSAGE, TEXT_COLORS, journalStyle } from '../ui/tokens.js';
 import { viewModel } from './viewModel.js';
@@ -487,6 +487,32 @@ describe('Large text on the play screen', () => {
       const off = decoded(render(fresh2, layout).html);
       expect(off).toContain('data-large-text="off"');
       expect(off).toContain('--t:var(--u)');
+    }
+  });
+});
+
+// Plan 06.1-09, D-02 and D-07: while the 3D chunk loads (the first render of a High or Low tier, before the chunk is there) the
+// board area is the storm backdrop and not the svg board; the plate waits 800ms, so it is not in the first render.
+describe('the board area while the 3D chunk loads', () => {
+  it('shows the storm backdrop and no svg board or plate on the first render of a 3D tier', () => {
+    for (const layout of LAYOUTS) {
+      for (const tier of ['high', 'low']) {
+        const html = decoded(render(fresh2, layout, { tier }).html);
+        expect(html).toContain('data-board-loading=""');
+        expect(count(html, 'data-setup-backdrop=""')).toBe(1);
+        expect(count(html, 'data-backdrop-layer')).toBe(5);
+        expect(html).not.toContain('data-camera-target');
+        expect(html).not.toContain(BOARD_LOADING);
+        expect(html).not.toContain('role="status"');
+      }
+    }
+  });
+
+  it('keeps the Classic board, and no loading area, for the classic tier and for a caller that passes none', () => {
+    for (const more of [{ tier: 'classic' }, {}]) {
+      const html = decoded(render(fresh2, 'wide-full', more).html);
+      expect(html).toContain('data-camera-target');
+      expect(html).not.toContain('data-board-loading');
     }
   });
 });
