@@ -5,7 +5,7 @@ import { renderToString } from 'react-dom/server';
 import QuestionCard, { QuestionView, cardState, continueTurn, openCard, quizReady } from './QuestionCard.jsx';
 import { QUESTIONS, CITES, citeLabel } from './content/questions.js';
 import { QUESTION_UI, QUIZ_UI, WAYSIDE, SPACE_TEXT } from './content/copy.js';
-import { ACCENT, FONT_SIZES, TEXT_COLORS, TEXT_MUTED, RETIRED_TEXT_COLORS, RIGHT_ROW_BORDER, RIGHT_ROW_TINT, PICKED_BORDER, PICKED_ROW_TINT } from './ui/tokens.js';
+import { ACCENT, FONT_SIZES, TEXT_COLORS, TEXT_MUTED, RETIRED_TEXT_COLORS, RIGHT_ROW_BORDER, RIGHT_ROW_TINT, PICKED_BORDER, PICKED_ROW_TINT, TAG } from './ui/tokens.js';
 
 // The quiz options every test-local record in this file carries: authored index 0 is right, then an error named
 // 'Fatalism' and a position the Arminians hold. They are test data, not content.
@@ -719,6 +719,169 @@ describe('quiz views (QUIZ-02, QUIZ-03)', () => {
     const html = view(Q);
     expect(html).not.toContain('disabled');
     expect(count(html, 'type="button"')).toBe(4);
+  });
+});
+
+// ─── Phase 6.1: the answer tags on the reveal (D-15, D-16) ───
+
+describe('the answer tags on the reveal (D-15, D-16, ACC-06, ACC-08)', () => {
+  // One option of each kind, as test data. The Named heresy and its citation are the real ones (Pelagianism, Canons of
+  // Dort III/IV.10); the Named error cites a real record whose quote holds its name.
+  const RIGHT = { text: 'The right option text.' };
+  const HERESY = { text: 'Heresy option text.', kind: 'error', label: 'No grace needed', tag: 'heresy', name: 'Pelagianism', nameIn: 'Pelagius', cite: 'dort-III/IV.10-pelagius', note: ['Heresy note.'] };
+  const NAMED_ERROR = { text: 'Sourced error option text.', kind: 'error', label: 'Means not needed', tag: 'error', name: 'Hyper-Calvinism', cite: 'wcf-5.3', note: ['Named error note.'] };
+  const COMMON = { text: 'Common option text.', kind: 'error', label: 'Fatalism', note: ['Common note.'] };
+  const COMMON_BARE = { text: 'Bare option text.', kind: 'error', note: ['Bare note.'] };
+  const TRADITION = { text: 'Tradition option text.', kind: 'tradition', tradition: 'catholic', note: ['Tradition note.'] };
+  const ID = [0, 1, 2];
+  const card = (...options) => quizCard({ quiz: { options } });
+  const reveal = (c, over = {}) => decoded(view({ card: c, quiz: true, order: ID, pick: 0, result: 'correct', ...over }));
+  // The rows of a reveal, each as { tag, chip, line, block }: the row's data-tag, its chip's data-tag-chip, the plain text
+  // of its tag line, and the whole row.
+  const rows = (html) =>
+    html
+      .split('<li')
+      .slice(1)
+      .map((block) => {
+        const line = block.match(/<div[^>]*><span data-tag-chip=[\s\S]*?<\/div>/);
+        return { tag: (block.match(/data-tag="([^"]*)"/) || [])[1], chip: (block.match(/data-tag-chip="([^"]*)"/) || [])[1], line: line ? plain(line[0]) : null, block };
+      });
+  const pelagian = '(' + citeLabel(HERESY.cite) + ')';
+
+  it('reveals each of the five tag kinds with its own data-tag, chip label and shape', () => {
+    const seen = [
+      ...rows(reveal(card(RIGHT, HERESY, NAMED_ERROR))),
+      ...rows(reveal(card(RIGHT, COMMON, TRADITION))),
+    ];
+    expect(new Set(seen.map((r) => r.tag))).toEqual(new Set(['answer', 'heresy', 'error', 'common', 'tradition']));
+    for (const r of seen) {
+      expect(r.chip, r.tag).toBe(r.tag);
+      expect(r.line.startsWith(QUIZ_UI.tags[r.tag]), r.tag).toBe(true);
+      expect(count(r.block, '<svg aria-hidden="true"'), r.tag).toBe(1);
+    }
+    // Five distinct shapes: a check (polyline), a diamond and a triangle (polygons), a circle and a square.
+    const shape = (tag) => seen.find((r) => r.tag === tag).block.match(/<(polyline|polygon|circle|rect) [^>]*>/)[0];
+    expect(shape('answer')).toMatch(/^<polyline /);
+    expect(shape('heresy')).toContain('points="8,1 15,8 8,15 1,8"');
+    expect(shape('error')).toContain('points="8,2 15,14 1,14"');
+    expect(shape('common')).toMatch(/^<circle /);
+    expect(shape('tradition')).toMatch(/^<rect /);
+  });
+
+  it('labels the right option The answer, with no name and no citation', () => {
+    const [r] = rows(reveal(card(RIGHT, COMMON, TRADITION), { pick: 0, result: 'correct' }));
+    expect(r.tag).toBe('answer');
+    expect(r.line).toBe(QUIZ_UI.tags.answer + QUIZ_UI.yourPick);
+    expect(rows(reveal(card(RIGHT, COMMON, TRADITION), { pick: 1, result: 'wrong' }))[0].line).toBe(QUIZ_UI.tags.answer);
+    expect(r.block).toContain('data-correct="true"');
+  });
+
+  it('shows a Named heresy with its name and its citation in parentheses', () => {
+    const [, r] = rows(reveal(card(RIGHT, HERESY, NAMED_ERROR)));
+    expect(r.tag).toBe('heresy');
+    expect(r.line).toBe(QUIZ_UI.tags.heresy + 'Pelagianism' + pelagian);
+    expect(pelagian).toBe('(Canons of Dort III/IV.10)');
+    expect(r.block).not.toContain('Pelagius');
+  });
+
+  it('shows a Named error with its name and its citation', () => {
+    const [, , r] = rows(reveal(card(RIGHT, HERESY, NAMED_ERROR)));
+    expect(r.tag).toBe('error');
+    expect(r.line).toBe(QUIZ_UI.tags.error + 'Hyper-Calvinism' + '(' + citeLabel(NAMED_ERROR.cite) + ')');
+  });
+
+  it('shows a Common error with its short label only when it has one, and never a citation on the tag line', () => {
+    const [, withLabel, bare] = rows(reveal(card(RIGHT, COMMON, COMMON_BARE)));
+    expect(withLabel.tag).toBe('common');
+    expect(withLabel.line).toBe(QUIZ_UI.tags.common + 'Fatalism');
+    expect(bare.tag).toBe('common');
+    expect(bare.line).toBe(QUIZ_UI.tags.common);
+  });
+
+  it('shows Another tradition with the tradition name, and never the word heresy or error on that row chip or name', () => {
+    for (const tradition of ['arminian', 'catholic', 'lutheran']) {
+      const [, r] = rows(reveal(card(RIGHT, { ...TRADITION, tradition }, COMMON)));
+      expect(r.tag).toBe('tradition');
+      expect(r.line).toBe(QUIZ_UI.tags.tradition + QUIZ_UI.traditionName[tradition]);
+      expect(r.line).not.toMatch(/heresy|error/i);
+    }
+    expect(QUIZ_UI.tags.tradition).not.toMatch(/heresy|error/i);
+  });
+
+  it('reads a tradition option as Another tradition even when its record carries a heresy tag', () => {
+    const sneaky = { ...TRADITION, tradition: 'arminian', tag: 'heresy', name: 'Arminianism', cite: 'dort-III/IV.10-pelagius' };
+    const [, r] = rows(reveal(card(RIGHT, sneaky, COMMON)));
+    expect(r.tag).toBe('tradition');
+    expect(r.line).toBe(QUIZ_UI.tags.tradition + 'Arminian');
+    expect(r.block).not.toContain('Arminianism');
+  });
+
+  it('reads an error option that carries a tag but no cite as a Common error with its label', () => {
+    const { cite, ...noCite } = HERESY;
+    const [, r] = rows(reveal(card(RIGHT, noCite, COMMON)));
+    expect(r.tag).toBe('common');
+    expect(r.line).toBe(QUIZ_UI.tags.common + 'No grace needed');
+    expect(r.block).not.toContain('Pelagianism');
+  });
+
+  it('shows a Named heresy without its citation, and does not crash, when the cite record is missing', () => {
+    const [, r] = rows(reveal(card(RIGHT, { ...HERESY, cite: 'no-such-cite' }, COMMON)));
+    expect(r.tag).toBe('heresy');
+    expect(r.line).toBe(QUIZ_UI.tags.heresy + 'Pelagianism');
+  });
+
+  it('puts Your pick beside the tag chip on the picked row only, and none after Pass', () => {
+    const c = card(RIGHT, HERESY, TRADITION);
+    const picked = rows(reveal(c, { pick: 1, result: 'wrong' }));
+    expect(picked.map((r) => r.line.includes(QUIZ_UI.yourPick))).toEqual([false, true, false]);
+    expect(picked[1].line).toBe(QUIZ_UI.tags.heresy + QUIZ_UI.yourPick + 'Pelagianism' + pelagian);
+    expect(count(reveal(c, { pick: 'pass', result: 'pass' }), QUIZ_UI.yourPick)).toBe(0);
+    expect(rows(reveal(c, { pick: 'pass', result: 'pass' })).map((r) => r.tag)).toEqual(['answer', 'heresy', 'tradition']);
+  });
+
+  it('shows no chip, name, citation or tag before a pick or a Pass', () => {
+    const html = decoded(view({ card: card(RIGHT, HERESY, NAMED_ERROR), quiz: true, order: ID }));
+    expect(html).toContain('data-card-state="pick"');
+    expect(html).not.toContain('data-tag');
+    expect(html).not.toContain('<svg');
+    for (const s of [...Object.values(QUIZ_UI.tags), 'Pelagianism', 'Hyper-Calvinism', 'No grace needed', pelagian]) expect(plain(html), s).not.toContain(s);
+  });
+
+  it('keeps the right row green and the picked wrong row neutral, and uses red on the Named heresy chip only', () => {
+    const html = reveal(card(RIGHT, HERESY, TRADITION), { pick: 2, result: 'wrong' });
+    const [right, heresy, tradition] = rows(html);
+    expect(right.block).toContain(`border:2px solid ${RIGHT_ROW_BORDER}`);
+    expect(tradition.block).toContain(`border:1px solid ${PICKED_BORDER}`);
+    expect(heresy.block).not.toContain(PICKED_BORDER);
+    // No row border is red, and the heresy chip's own red border and fill are the only red in the markup.
+    for (const r of [right, heresy, tradition]) expect(r.block.slice(0, r.block.indexOf('>'))).not.toMatch(/border:[^;]*rgba?\((2\d\d|1[5-9]\d),\s*\d{1,2},/);
+    expect(heresy.block).toContain(`border:1px solid ${TAG.heresy.border}`);
+    for (const r of [right, tradition]) expect(r.block).not.toContain(TAG.heresy.border);
+  });
+
+  it('reads the chip label from the copy module and the chip colors from the tokens', () => {
+    const [, r] = rows(reveal(card(RIGHT, HERESY, NAMED_ERROR)));
+    expect(r.block).toContain(`color:${TAG.heresy.text}`);
+    expect(r.block).toContain(`background:${TAG.heresy.fill}`);
+    expect(r.block).toContain(`border:1px solid ${TAG.heresy.border}`);
+  });
+
+  it('retires the two old headings from every reveal state', () => {
+    const c = card(RIGHT, HERESY, TRADITION);
+    for (const over of [{ pick: 0, result: 'correct' }, { pick: 1, result: 'wrong' }, { pick: 2, result: 'wrong' }, { pick: 'pass', result: 'pass' }, { pick: 1, result: 'wrong', deeperOpen: true }]) {
+      const text = plain(view({ card: c, quiz: true, order: ID, ...over }));
+      expect(text, JSON.stringify(over)).not.toContain(QUIZ_UI.correct);
+      expect(text, JSON.stringify(over)).not.toContain(QUIZ_UI.notReformed);
+    }
+  });
+
+  it('draws the real Brother Adam card with Pelagianism as the Named heresy', () => {
+    const adam = QUESTIONS[8];
+    const html = decoded(view({ at: 8, card: adam, quiz: true, order: ID, pick: 2, result: 'wrong' }));
+    const [right, tradition, heresy] = rows(html);
+    expect([right.tag, tradition.tag, heresy.tag]).toEqual(['answer', 'tradition', 'heresy']);
+    expect(heresy.line).toBe(QUIZ_UI.tags.heresy + QUIZ_UI.yourPick + 'Pelagianism' + '(Canons of Dort III/IV.10)');
+    expect(tradition.line).toBe(QUIZ_UI.tags.tradition + 'Arminian');
   });
 });
 

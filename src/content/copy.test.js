@@ -5,7 +5,9 @@ import { COLORS, NAMED_IDX, DOT_IDX, SHORTCUT_IDX, LANDMARK_IDX, QUESTION_IDX, S
 import * as copy from './copy.js';
 import { PLAYER_NAMES, SPACE_TEXT, FLAVORS, CARD, BOARD, SETUP, UPDATE, INSTALL, PLAY, SETTINGS, END, QUESTION_UI, QUIZ_UI, WAYSIDE, ANCHORS, narrate, cardLabel } from './copy.js';
 import { QUESTIONS } from './questions.js';
+import { TAGS } from './tags.js';
 import { BANNED_PHRASES, OLD_PLAYER_NAMES, STATUS_WORDS, normalize } from '../test-utils/bannedPhrases.js';
+import { gradeRounded, READABILITY_MAX } from '../test-utils/readability.js';
 
 const read = (rel) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');
 
@@ -722,6 +724,42 @@ describe('QUIZ_UI holds the UI-SPEC wording', () => {
   it('is part of what the copy-wide scan reads', () => {
     expect(flattenCopy()).toContain(QUIZ_UI.prompt);
     expect(flattenCopy()).toContain(QUIZ_UI.trapped[98]);
+  });
+});
+
+describe('the answer tag wording (Phase 6.1, D-15, ACC-06 to ACC-08)', () => {
+  it('has the five labels exactly, in the order of the tag words', () => {
+    expect(QUIZ_UI.tags).toEqual({ answer: 'The answer', heresy: 'Named heresy', error: 'Named error', common: 'Common error', tradition: 'Another tradition' });
+    expect(Object.keys(QUIZ_UI.tags)).toEqual(TAGS);
+  });
+
+  it('never calls another tradition a heresy or an error, in its label or in the tradition names', () => {
+    expect(QUIZ_UI.tags.tradition).not.toMatch(/heresy|error/i);
+    expect(QUIZ_UI.traditionName).toEqual({ arminian: 'Arminian', catholic: 'Roman Catholic', lutheran: 'Lutheran' });
+    for (const name of Object.values(QUIZ_UI.traditionName)) expect(name).not.toMatch(/heresy|error/i);
+    expect(Object.keys(QUIZ_UI.traditionName).sort()).toEqual(Object.keys(QUESTION_UI.tradition).sort());
+  });
+
+  it('names every label and the tradition rule in the legend, and says a tradition is never called a heresy', () => {
+    const legend = QUIZ_UI.tagLegend;
+    for (const label of [QUIZ_UI.tags.heresy, QUIZ_UI.tags.error, QUIZ_UI.tags.common, QUIZ_UI.tags.tradition]) expect(legend, label).toContain(label);
+    expect(legend).toContain('a church council or synod condemned it');
+    expect(legend).toContain('never called a heresy');
+  });
+
+  it('holds the legend and every tag string to the reading level, the typography rules and the status-word rule', () => {
+    const strings = [...Object.values(QUIZ_UI.tags), ...Object.values(QUIZ_UI.traditionName), QUIZ_UI.tagLegend];
+    expect(gradeRounded(QUIZ_UI.tagLegend)).toBeLessThanOrEqual(READABILITY_MAX);
+    expect(strings.filter((s) => /[—–‘’“”!]/.test(s))).toEqual([]);
+    expect(strings.filter((s) => STATUS_WORDS.test(s))).toEqual([]);
+    expect(offenders(strings)).toEqual([]);
+  });
+
+  it('is part of what the copy-wide scan reads', () => {
+    const all = flattenCopy();
+    expect(all).toContain(QUIZ_UI.tags.heresy);
+    expect(all).toContain(QUIZ_UI.traditionName.catholic);
+    expect(all).toContain(QUIZ_UI.tagLegend);
   });
 });
 
