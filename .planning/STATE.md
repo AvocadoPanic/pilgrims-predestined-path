@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: "06.1"
 current_phase_name: The Cinematic Road
 status: executing
-stopped_at: Completed 06.1-14-PLAN.md
-last_updated: "2026-12-10T17:05:21.405Z"
+stopped_at: Completed 06.1-15-PLAN.md
+last_updated: "2026-12-10T18:16:09.708Z"
 last_activity: 2026-12-10
 last_activity_desc: Phase 06.1 execution started
-state_head: 274307212d14a5b6379b7da46c8186ca036a26e2
+state_head: 0a326cf1e5e17b2db164d58d49076e8bdd8e5de4
 progress:
   total_phases: 8
   completed_phases: 6
   total_plans: 119
-  completed_plans: 109
+  completed_plans: 110
   percent: 75
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-12-07)
 ## Current Position
 
 Phase: 06.1 (The Cinematic Road) — EXECUTING
-Plan: 18 of 26
+Plan: 19 of 26
 Status: Ready to execute
 Last activity: 2026-12-10 — Phase 06.1 execution started
 
@@ -173,6 +173,7 @@ Progress: [████████████████████] 93/93 p
 | Phase 06.1 P12 | 1h30m | 2 tasks | 12 files |
 | Phase 06.1 P13 | 40min | 2 tasks | 10 files |
 | Phase 06.1 P14 | 55min | 2 tasks | 8 files |
+| Phase 06.1 P15 | 3h | 2 tasks | 11 files |
 
 ## Accumulated Context
 
@@ -382,6 +383,7 @@ Recent decisions affecting current work:
 - [Phase 06.1]: Plan 06.1-13: the light leader is the high-water mark of shown (else true) positions; daylight 1 only on reaching space 133
 - [Phase 06.1]: 06.1-14: the world has no timeline of its own; it starts a move when a pilgrim's shown space changes and an effect when its id first appears, so a tap that settles the presenter snaps everything
 - [Phase 06.1]: 06.1-14: rays are fanned at the city gate (not the keep) because the follow shot looks down; the floater is data-floater rise or fade so app.css keeps one animation rule per keyframe
+- [Phase 06.1]: 06.1-15: textures are typed arrays wrapped in DataTextures (Node-testable) instead of canvas drawings; landmark footprints are real circles kept CORRIDOR clear of the road and each other; grass is one triangle per blade in quarter cells drawn only near the focus, High 22000 blades
 
 ### Pending Todos
 
@@ -420,6 +422,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-10T17:05:14.974Z
-Stopped at: Completed 06.1-14-PLAN.md
+Last session: 2026-12-10T18:16:03.446Z
+Stopped at: Completed 06.1-15-PLAN.md
 Resume file: None
