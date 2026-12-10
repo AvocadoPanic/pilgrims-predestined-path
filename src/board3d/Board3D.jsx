@@ -82,8 +82,12 @@ function panBy(world, panRef, dx, dy) {
    2 spaces ahead, ArrowDown and ArrowLeft 2 back and Home returns to the active pilgrim. The view returns to the active
    pilgrim whenever the target or snapKey changes (the next Draw tap, the turn passing, the handoff dismissed) and at once
    on a resize or a rotation.
-   It takes the same inputs the Classic board gets (plus the viewport ones: layout, large, reduced); the ones the world
-   does not draw yet (token timing, flights, rides, pulses and effects) are accepted and left for the plans that add them.
+   It takes the same inputs the Classic board gets (plus the viewport ones: layout, large, reduced), and the world plays all
+   of them (plan 06.1-14): shown positions with tokenMs walk the figurines, lift flies one, ride carries one along the
+   shortcut's ribbon, pulse rings the waiting pilgrim, and effects draw the celebrations (the floater's "+n" is DOM, in
+   PlateLayer). The wrapper says data-moving (a figurine is mid-move), data-at (the space each figurine is on or walking to,
+   "id:space" words) and data-fx (what the world is drawing, "kind@space" words and "wait"); they are for tests and say
+   nothing a player needs.
    onSlow and onLost tell the session the world cannot keep up or cannot run (plan 06.1-06): the session steps the tier
    down, which gives this component a new tier and so a new world. data-frame-ms is the median recent frame time.
    The light follows the leader (plan 06.1-13, D-05): the highest space any pilgrim has reached this game (a high-water
@@ -149,6 +153,8 @@ export default function Board3D({ tier, layout, large, reduced, players, cur, sh
     wrap.removeAttribute('data-frame-ms');
     wrap.removeAttribute('data-view-focus');
     wrap.setAttribute('data-moving', 'false');
+    wrap.setAttribute('data-fx', '');
+    wrap.setAttribute('data-at', '');
     wrap.removeAttribute('data-city-visible');
     wrap.removeAttribute('data-city-in-frame');
     worldRef.current = world;
@@ -272,8 +278,13 @@ export default function Board3D({ tier, layout, large, reduced, players, cur, sh
       lift,
       ride,
       focus,
+      pulse: pulse === true,
+      effects: Array.isArray(effects) ? effects : [],
     });
-  }, [tier, players, cur, shownPositions, tokenMs, lift, ride, focus]);
+    /* What the world draws and where the figurines are, in words, for the tests (data-fx, data-at). */
+    wrapRef.current.setAttribute('data-fx', worldRef.current.effectsNow());
+    wrapRef.current.setAttribute('data-at', worldRef.current.figureSpaces());
+  }, [tier, players, cur, shownPositions, tokenMs, lift, ride, focus, pulse, effects]);
 
   /* The light follows the leader. A game where every pilgrim stands on the start is a new game: the mark starts over. */
   useEffect(() => {
@@ -321,7 +332,7 @@ export default function Board3D({ tier, layout, large, reduced, players, cur, sh
           willChange: 'transform',
         }}
       />
-      <PlateLayer frameRef={frameRef} players={players} active={cur} shown={shownPositions} reduced={reduced === true} />
+      <PlateLayer frameRef={frameRef} players={players} active={cur} shown={shownPositions} reduced={reduced === true} effects={effects} />
     </div>
   );
 }

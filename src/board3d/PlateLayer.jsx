@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { SPACES, QUESTION_IDX } from '../game/board.js';
-import { WAYSIDE } from '../content/copy.js';
-import { EDGE_GOLD, ELEV_1, FONT, FONT_DISPLAY, GOLD_BRIGHT, PILGRIMS, RING_DARK, SIZE, SURFACE_LOW, VISUALLY_HIDDEN, u } from '../ui/tokens.js';
+import { PLAY, WAYSIDE } from '../content/copy.js';
+import { ACCENT, EDGE_GOLD, ELEV_1, FONT, FONT_DISPLAY, GOLD_BRIGHT, PILGRIMS, RING_DARK, SIZE, SURFACE_LOW, VISUALLY_HIDDEN, u } from '../ui/tokens.js';
 import { PLATE_SPACES, choosePlates, liftClear, plateText } from './plates.js';
 
 /* The words and numbers over the 3D road (GFX-05). No text is drawn on the canvas: space names are DOM plates and pilgrim
@@ -12,7 +12,11 @@ import { PLATE_SPACES, choosePlates, liftClear, plateText } from './plates.js';
    200 ms. Markers: one numbered disc per pilgrim above its figurine's head, the active pilgrim's ringed in gold; a pilgrim
    whose head is off the board rectangle has its marker faded out until it is back. Both are aria-hidden and take no
    pointer events: the chips, the standings and the live message say who is where for assistive technology, and the hidden
-   list below says which spaces are question spaces, in the Classic board's words (WAYSIDE.markerLabel). */
+   list below says which spaces are question spaces, in the Classic board's words (WAYSIDE.markerLabel).
+   Floaters (plan 06.1-14, C3): the presenter's floater effects are drawn here too, as [data-floater] elements, the "+n" of a
+   quiz bonus in ACCENT on a LOW plate above the marker of the pilgrim it names, rising 16u and fading over 900 ms (fading
+   only, with no rise, under reduced motion). Each follows its pilgrim's marker through the same frame callback, is aria-hidden
+   and takes no pointer events; it is put on the page when its effect starts and removed when the presenter removes it. */
 
 const FADE_MS = 200;
 const MAX_PLATES = 4;
@@ -78,6 +82,38 @@ const markerStyle = (id, active, slot) => ({
   willChange: 'transform',
 });
 
+/* A floater is two boxes: the outer one a point that the frame callback moves to just above the pilgrim's marker, the inner one
+   the plate, centered on that point and standing on it, which the stylesheet moves over 900 ms: [data-floater="rise"] runs
+   ppp-float-3d (a rise of 16u and a fade) and [data-floater="fade"], used under reduced motion, ppp-float-fade-3d (a fade only). */
+const floaterBox = {
+  position: 'absolute',
+  left: 0,
+  top: 0,
+  width: 0,
+  height: 0,
+  pointerEvents: 'none',
+  visibility: 'hidden',
+  willChange: 'transform',
+};
+const floaterStyle = {
+  position: 'absolute',
+  left: 0,
+  bottom: 0,
+  translate: '-50% 0',
+  boxSizing: 'border-box',
+  padding: `${u(2)} ${u(8)}`,
+  backgroundColor: SURFACE_LOW,
+  border: `1px solid ${EDGE_GOLD}`,
+  borderRadius: u(8),
+  color: ACCENT,
+  fontFamily: FONT,
+  fontSize: SIZE.label,
+  fontWeight: 700,
+  lineHeight: 1.25,
+  whiteSpace: 'nowrap',
+  pointerEvents: 'none',
+};
+
 /* Shows or hides an element with a fade (none when reduced). Hidden elements also leave the visibility tree once the
    fade has run, so nothing invisible is left for a text walk to find. */
 function fade(el, on, reduced) {
@@ -91,10 +127,12 @@ const headOf = (heads, id) => {
   return null;
 };
 
-export default function PlateLayer({ frameRef, players, active, shown, reduced }) {
+export default function PlateLayer({ frameRef, players, active, shown, reduced, effects }) {
   const layerRef = useRef(null);
   const plateEls = useRef({});
   const markerEls = useRef({});
+  const floaterEls = useRef({});
+  const floaters = Array.isArray(effects) ? effects.filter((fx) => fx.kind === 'floater' && typeof fx.player === 'number') : [];
 
   /* What a frame needs from the props: who stands with whom (the spaces a playing move shows, else the true ones), the
      active pilgrim's space, and the motion setting. Assigned in render so a frame always reads the latest. */
@@ -108,7 +146,7 @@ export default function PlateLayer({ frameRef, players, active, shown, reduced }
   });
   const activeK = players.findIndex((p) => p.id === active);
   const live = useRef(null);
-  live.current = { ids: players.map((p) => p.id), slots, activeAt: activeK >= 0 ? where[activeK] : null, reduced: reduced === true };
+  live.current = { ids: players.map((p) => p.id), slots, activeAt: activeK >= 0 ? where[activeK] : null, reduced: reduced === true, floaters: floaters.map((fx) => ({ id: fx.id, player: fx.player })) };
 
   /* Measurements and per-element state, kept between frames: the layer's box in the viewport, the size of each plate and
      of a marker, and what each element is showing. */
@@ -185,6 +223,22 @@ export default function PlateLayer({ frameRef, players, active, shown, reduced }
         if (on !== rec.on) {
           rec.on = on;
           fade(el, on, reducedNow);
+        }
+      }
+
+      /* Floaters: each rides just above its pilgrim's marker, and shows only while that marker does. */
+      for (const fl of lv.floaters) {
+        const el = floaterEls.current[fl.id];
+        if (!el) continue;
+        const head = headOf(data.heads, fl.player);
+        const mk = s.marker[fl.player];
+        if (head && head.visible && mk && mk.on) {
+          const step = (lv.slots[fl.player] || 0) * STACK_U * unit;
+          const tx = `translate(${Math.round(head.x - s.left + step)}px,${Math.round(head.y - s.top - gap - s.markerH - step - gap)}px)`;
+          if (el.style.transform !== tx) el.style.transform = tx;
+          el.style.visibility = 'visible';
+        } else {
+          el.style.visibility = 'hidden';
         }
       }
 
@@ -265,6 +319,21 @@ export default function PlateLayer({ frameRef, players, active, shown, reduced }
             style={plateStyle(p.color)}
           >
             {p.icon ? `${p.icon} ${p.text}` : p.text}
+          </div>
+        ))}
+        {floaters.map((fx) => (
+          <div
+            key={fx.id}
+            ref={(el) => {
+              if (el) floaterEls.current[fx.id] = el;
+              else delete floaterEls.current[fx.id];
+            }}
+            data-floater={reduced === true ? 'fade' : 'rise'}
+            data-floater-id={fx.id}
+            data-player={fx.player}
+            style={floaterBox}
+          >
+            <div style={floaterStyle}>{PLAY.floater(fx.n)}</div>
           </div>
         ))}
         {players.map((p) => (

@@ -116,6 +116,14 @@ dialog[data-handoff][open] [data-disc] { animation: ppp-grow 300ms ease-out both
    reduced-motion block below sets it to none, so the bar jumps. */
 [data-progress] { transition: width 600ms ease-out; }
 
+/* Plan 06.1-14, the "+n" floater of the 3D board (PlateLayer.jsx): it rises 16u and fades over 900ms like the Classic board's,
+   or only fades when motion is reduced (no transform animation at all). The frame callback moves its outer box
+   ([data-floater] is "rise" or "fade"); these move the plate inside it. */
+@keyframes ppp-float-3d { from { transform: translateY(0); opacity: 1; } to { transform: translateY(calc(-16 * var(--u))); opacity: 0; } }
+@keyframes ppp-float-fade-3d { from { opacity: 1; } to { opacity: 0; } }
+[data-floater="rise"] > div { animation: ppp-float-3d 900ms ease-out both; }
+[data-floater="fade"] > div { animation: ppp-float-fade-3d 900ms ease-out both; }
+
 /* With reduced motion the presenter draws still effects (a ring at its end size, rays at 0.5 opacity): no motion. */
 [data-still] { animation: none; }
 

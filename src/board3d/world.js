@@ -21,12 +21,16 @@ import {
   HemisphereLight,
   InstancedMesh,
   Mesh,
+  MeshBasicMaterial,
   MeshStandardMaterial,
   Object3D,
   OctahedronGeometry,
   PerspectiveCamera,
   PlaneGeometry,
   PMREMGenerator,
+  Points,
+  PointsMaterial,
+  RingGeometry,
   Scene,
   ShaderMaterial,
   SphereGeometry,
@@ -36,9 +40,10 @@ import {
 } from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { SPACES, SHORTCUT_IDX } from '../game/board.js';
-import { ACCENT, BG, CHX, PILGRIMS } from '../ui/tokens.js';
+import { ACCENT, BG, CHX, MOTION, PILGRIMS } from '../ui/tokens.js';
+import { EFFECT_MS as FX_MS } from '../ui/presenter.js';
 import { makeRng, SEEDS } from './prng.js';
-import { figurinePose, ribbonPath, walkPath } from './beats.js';
+import { effectProgress, figurinePose, hopOffset, ribbonPath, walkPath } from './beats.js';
 import { spaceXZ, tangentAt, cityXZ, cityPoint, WORLD_SCALE } from './roadMap.js';
 import { CAMERA, CITY_BIAS, followPose, roadDirection, viewOffset, easeGlide, glideMs, cityMark } from './cameraRig.js';
 import { PLATE_SPACES } from './plates.js';
@@ -136,7 +141,11 @@ function ribbonGeometry(points, half, y) {
    keeps no timeline of its own (plan 06.1-14): a pilgrim whose shown space changes walks stone to stone over tokenMs
    (the last step onto `focus` eases out), flies if `lift` names that pilgrim's id, rides the gold ribbon if `ride` names
    the shortcut it stands on, and every state with shown null (a tap that settled the motion, a new game) or with
-   reduced motion places the figurines at once. onMoving(flag) is told when any figurine starts or stops moving. The camera is not part of the state: setView({ viewport, large, reduced, inset,
+   reduced motion places the figurines at once. onMoving(flag) is told when any figurine starts or stops moving.
+   The same state carries pulse (the deck is waiting: a ring under the active figurine, the M9 pulse, named waitRing here
+   so it is never taken for the trap pulse) and effects, the presenter's celebrations (see the block of effect pools): the
+   world draws each where its `at` names, from the moment its id first appears until it leaves the list. effectsNow() and
+   figureSpaces() say in words what is being drawn and where the figurines stand, for the wrapper's data-fx and data-at. The camera is not part of the state: setView({ viewport, large, reduced, inset,
    focus, glideMs }) frames the follow shot (cameraRig.js) on the board rectangle inset ({ left, top, width, height } in
    CSS px inside the canvas, which fills the whole screen) and moves the view's focus along the road. A focus is a
    (fractional) space index; it glides there over glideMs (a number of ms, 0 to cut, or absent to take the time from the
@@ -394,7 +403,7 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
     /* at is the space the figurine is on (or walking to), rx and rz where it stands on it, ry how it faces there, and anim
        the move it is playing: { active, kind, from, to, path, ease, start, ms } plus the offsets between where it stood and
        where it will stand (ox0, oz0, ox1, oz1). One record per figurine for the whole game: nothing is made per frame. */
-    return { group, cloak, lantern, id, placed: false, at: -1, rx: 0, rz: 0, ry: 0, anim: { active: false, kind: 'steps', from: 0, to: 0, path: null, ease: 'linear', start: 0, ms: 0, ox0: 0, oz0: 0, ox1: 0, oz1: 0 } };
+    return { group, cloak, lantern, id, placed: false, at: -1, rx: 0, rz: 0, ry: 0, hopStart: 0, hopMs: 0, anim: { active: false, kind: 'steps', from: 0, to: 0, path: null, ease: 'linear', start: 0, ms: 0, ox0: 0, oz0: 0, ox1: 0, oz1: 0 } };
   };
 
   /* The gold ribbon of each shortcut (48 to 60 and 85 to 97): a strip laid across the ground, dim at rest and full while
@@ -651,6 +660,223 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
     return len > 1e-6 ? { x: dx / len, y: dy / len, pxPerSpace: len } : { x: 0, y: -1, pxPerSpace: 60 };
   };
 
+  /* The celebrations (plan 06.1-14, D-01, UI-SPEC "Motion"). The presenter's effects arrive in state.effects as plain data
+     ({ id, kind, at, player?, n?, still? }); an effect starts when its id first appears and is released when it leaves the
+     list. Each is drawn where `at` names (a space, never a figurine's place) on its EFFECT_MS schedule from pools built
+     here once, so nothing is made while a frame draws. The floater is DOM (PlateLayer.jsx), so it is not drawn here.
+     Under reduced motion only still rings and still rays are drawn, static; nothing flies, hops or pulses. */
+  const RING_SLOTS = 10;
+  const TRAP_SLOTS = 2;
+  const BURST_SLOTS = 3;
+  const SPARKS = 24;
+  const SPARK_GRAVITY = 9;
+  const SPARK_AIR_S = 0.5;
+  const RING_Y = 0.3;
+  const sparkRng = makeRng(SEEDS.sparks);
+  const flatRing = geo(new RingGeometry(0.46, 0.56, 48).rotateX(-Math.PI / 2));
+  const wideRing = geo(new RingGeometry(0.6, 0.74, 48).rotateX(-Math.PI / 2));
+  const glowMaterial = (color) => mat(new MeshBasicMaterial({ color, transparent: true, opacity: 0, depthWrite: false, blending: AdditiveBlending, side: DoubleSide, fog: false }));
+  const ringSlot = (g, color) => {
+    const mesh = new Mesh(g, glowMaterial(color));
+    mesh.visible = false;
+    scene.add(mesh);
+    return { mesh, busy: false };
+  };
+  const pools = {
+    ring: Array.from({ length: RING_SLOTS }, () => ringSlot(flatRing, ACCENT)),
+    /* The trap pulse (C5) has a pool of its own: a white ring that is never drawn in red. */
+    trapPulse: Array.from({ length: TRAP_SLOTS }, () => ringSlot(wideRing, '#ffffff')),
+    burst: Array.from({ length: BURST_SLOTS }, () => {
+      const positions = new Float32Array(SPARKS * 3);
+      const g = geo(new BufferGeometry());
+      g.setAttribute('position', new BufferAttribute(positions, 3));
+      const points = new Points(g, mat(new PointsMaterial({ color: '#fff0c4', size: 0.14, sizeAttenuation: true, transparent: true, opacity: 0, depthWrite: false, blending: AdditiveBlending, fog: false })));
+      points.frustumCulled = false;
+      points.visible = false;
+      scene.add(points);
+      return { points, positions, velocity: new Float32Array(SPARKS * 3), ox: 0, oy: 0, oz: 0, busy: false };
+    }),
+  };
+  /* The rays of Glorification (C6): twelve thin gold wedges fanned about the city's gate in a plane that faces the road,
+     brightest at the gate and fading outward, turning a little over their 2400 ms. The follow shot looks down at the road,
+     so a fan at the gate shows its sideways and upward shafts over the city's foot; one at the keep would be above the picture. */
+  const rays = (() => {
+    const WEDGES = 12;
+    const LEN = 90;
+    const HALF = (3 * Math.PI) / 180;
+    const pos = new Float32Array(WEDGES * 9);
+    const col = new Float32Array(WEDGES * 9);
+    const gold = new Color(CITY_GOLD);
+    for (let k = 0; k < WEDGES; k++) {
+      const a = (k / WEDGES) * Math.PI * 2;
+      const o = k * 9;
+      pos.set([0, 0, 0, Math.cos(a - HALF) * LEN, Math.sin(a - HALF) * LEN, 0, Math.cos(a + HALF) * LEN, Math.sin(a + HALF) * LEN, 0], o);
+      col.set([gold.r, gold.g, gold.b, 0, 0, 0, 0, 0, 0], o);
+    }
+    const g = geo(new BufferGeometry());
+    g.setAttribute('position', new BufferAttribute(pos, 3));
+    g.setAttribute('color', new BufferAttribute(col, 3));
+    const material = mat(new MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0, depthWrite: false, blending: AdditiveBlending, side: DoubleSide, fog: false }));
+    const mesh = new Mesh(g, material);
+    mesh.position.set(0, 3.2, 7.6);
+    mesh.visible = false;
+    city.add(mesh);
+    return { mesh, material, busy: false };
+  })();
+  /* The ring under the waiting pilgrim (M9): the Phase 6 deck-waiting pulse, drawn as a gold ring that swells and fades
+     over MOTION.pulse while the prop is true, and still under reduced motion. */
+  const waitRing = ringSlot(flatRing, ACCENT);
+  let waitOn = false;
+  let waitActive = -1;
+  /* Every effect the world has started and not yet released, and by id so an update finds it. */
+  const fxLive = new Map();
+  const fxActive = [];
+  const easeOut = (t) => 1 - (1 - t) * (1 - t);
+  const TAU = Math.PI * 2;
+
+  const free = (pool) => pool.find((s) => !s.busy) || null;
+  const startEffect = (e, now) => {
+    if (!Number.isFinite(e.at) || e.at < 0 || e.at > LAST || e.kind === 'floater') return null;
+    const still = e.still === true;
+    if (view.reduced && !still) return null;
+    const rec = { id: e.id, kind: e.kind, at: e.at, player: e.player, still, start: now, ms: 0, slot: null };
+    const where = ROAD[e.at];
+    if (e.kind === 'ring' || e.kind === 'ring-small') {
+      rec.slot = free(pools.ring);
+      rec.ms = still ? FX_MS.still : e.kind === 'ring' ? FX_MS.ring : FX_MS.ringSmall;
+      if (rec.slot === null) return null;
+      rec.slot.mesh.position.set(where.x, RING_Y, where.z);
+    } else if (e.kind === 'pulse') {
+      rec.slot = free(pools.trapPulse);
+      rec.ms = FX_MS.pulse;
+      if (rec.slot === null) return null;
+      rec.slot.mesh.position.set(where.x, RING_Y + 0.02, where.z);
+    } else if (e.kind === 'burst') {
+      rec.slot = free(pools.burst);
+      rec.ms = FX_MS.burst;
+      if (rec.slot === null) return null;
+      const s = rec.slot;
+      s.ox = where.x;
+      s.oy = 0.45;
+      s.oz = where.z;
+      for (let k = 0; k < SPARKS; k++) {
+        const a = sparkRng() * TAU;
+        const out = 0.8 + sparkRng() * 1.6;
+        s.velocity[k * 3] = Math.cos(a) * out;
+        s.velocity[k * 3 + 1] = 1.6 + sparkRng() * 2.2;
+        s.velocity[k * 3 + 2] = Math.sin(a) * out;
+      }
+    } else if (e.kind === 'hop') {
+      const f = figures.find((x) => x.id === e.player);
+      if (!f) return null;
+      f.hopStart = now;
+      f.hopMs = FX_MS.hop;
+      rec.ms = FX_MS.hop;
+    } else if (e.kind === 'rays') {
+      if (rays.busy) return null;
+      rays.busy = true;
+      rec.slot = rays;
+      rec.ms = still ? 0 : FX_MS.rays;
+    } else {
+      return null;
+    }
+    if (rec.slot !== null) rec.slot.busy = true;
+    return rec;
+  };
+  const releaseEffect = (rec) => {
+    if (rec.slot !== null) {
+      rec.slot.busy = false;
+      if (rec.slot.mesh) rec.slot.mesh.visible = false;
+      if (rec.slot.points) rec.slot.points.visible = false;
+    }
+    const k = fxActive.indexOf(rec);
+    if (k >= 0) fxActive.splice(k, 1);
+  };
+  /* Starts the effects that have just appeared in the list and releases the ones that left it. */
+  const syncEffects = (list, now) => {
+    const ids = new Set();
+    for (const e of list) {
+      ids.add(e.id);
+      if (fxLive.has(e.id)) continue;
+      const rec = startEffect(e, now);
+      fxLive.set(e.id, rec);
+      if (rec !== null) fxActive.push(rec);
+    }
+    for (const [id, rec] of fxLive) {
+      if (ids.has(id)) continue;
+      fxLive.delete(id);
+      if (rec !== null) releaseEffect(rec);
+    }
+  };
+
+  /* One step of every running effect before a frame is drawn. */
+  const stepEffects = (now) => {
+    for (const r of fxActive) {
+      const t = effectProgress(now, r.start, r.ms);
+      if (r.kind === 'ring' || r.kind === 'ring-small') {
+        const m = r.slot.mesh;
+        const small = r.kind === 'ring-small';
+        const k = r.still ? 1.6 : small ? 0.4 + 0.8 * easeOut(t) : 1 + 1.8 * easeOut(t);
+        m.scale.set(k, 1, k);
+        m.material.opacity = r.still ? 0.8 : t >= 1 ? 0 : 0.8 * (1 - t);
+        m.visible = r.still || t < 1;
+      } else if (r.kind === 'pulse') {
+        const m = r.slot.mesh;
+        m.material.opacity = t >= 1 ? 0 : 0.15 + 0.75 * (0.5 - 0.5 * Math.cos(2 * TAU * t));
+        m.visible = t < 1;
+      } else if (r.kind === 'burst') {
+        const s = r.slot;
+        if (t >= 1) {
+          s.points.visible = false;
+          continue;
+        }
+        const tt = t * SPARK_AIR_S;
+        for (let k = 0; k < SPARKS; k++) {
+          s.positions[k * 3] = s.ox + s.velocity[k * 3] * tt;
+          s.positions[k * 3 + 1] = Math.max(0.05, s.oy + s.velocity[k * 3 + 1] * tt - 0.5 * SPARK_GRAVITY * tt * tt);
+          s.positions[k * 3 + 2] = s.oz + s.velocity[k * 3 + 2] * tt;
+        }
+        s.points.geometry.attributes.position.needsUpdate = true;
+        s.points.material.opacity = 1 - t * t;
+        s.points.visible = true;
+      } else if (r.kind === 'rays') {
+        const s = r.slot;
+        if (r.still) {
+          s.mesh.rotation.z = 0;
+          s.material.opacity = 0.35;
+          s.mesh.visible = true;
+        } else if (t >= 1) {
+          s.mesh.visible = false;
+        } else {
+          s.mesh.rotation.z = -0.2 + 0.4 * t;
+          s.material.opacity = 0.45 * Math.min(1, t / 0.15) * (1 - Math.max(0, (t - 0.7) / 0.3));
+          s.mesh.visible = true;
+        }
+      }
+    }
+    if (waitOn) {
+      const f = figures[waitActive];
+      if (f && f.group.visible) {
+        const m = waitRing.mesh;
+        m.position.set(f.group.position.x, 0.26, f.group.position.z);
+        if (view.reduced) {
+          m.scale.set(1.2, 1, 1.2);
+          m.material.opacity = 0.6;
+        } else {
+          const p = (now % MOTION.pulse) / MOTION.pulse;
+          const k = 0.9 + 0.55 * p;
+          m.scale.set(k, 1, k);
+          m.material.opacity = 0.8 * (1 - p);
+        }
+        m.visible = true;
+      } else {
+        waitRing.mesh.visible = false;
+      }
+    } else if (waitRing.mesh.visible) {
+      waitRing.mesh.visible = false;
+    }
+  };
+
   /* Puts a figurine on the spot it rests at: standing on its stone. */
   const placeRest = (f) => {
     f.group.position.set(f.rx, 0.01, f.rz);
@@ -672,7 +898,21 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
     let playing = false;
     for (const f of figures) {
       const a = f.anim;
-      if (!a.active) continue;
+      /* A hop (C4) lifts the figurine by HOP_HEIGHT and back over its 300 ms, on whatever it is doing. */
+      let up = 0;
+      if (f.hopMs > 0) {
+        const h = effectProgress(now, f.hopStart, f.hopMs);
+        if (h >= 1) {
+          f.hopMs = 0;
+          if (!a.active) f.group.position.y = 0.01;
+        } else {
+          up = hopOffset(h);
+        }
+      }
+      if (!a.active) {
+        if (up > 0) f.group.position.y = 0.01 + up;
+        continue;
+      }
       const t = (now - a.start) / a.ms;
       if (t >= 1) {
         a.active = false;
@@ -682,7 +922,7 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
       playing = true;
       const s = t > 0 ? t : 0;
       figurinePose(a, s, poseOut);
-      f.group.position.set(poseOut.x + a.ox0 + (a.ox1 - a.ox0) * s, 0.01 + poseOut.y, poseOut.z + a.oz0 + (a.oz1 - a.oz0) * s);
+      f.group.position.set(poseOut.x + a.ox0 + (a.ox1 - a.ox0) * s, 0.01 + poseOut.y + up, poseOut.z + a.oz0 + (a.oz1 - a.oz0) * s);
       f.group.rotation.y = poseOut.facing;
     }
     setMoving(playing);
@@ -771,6 +1011,9 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
       figures[k].placed = false;
     }
     setMoving(figures.some((f) => f.anim.active));
+    syncEffects(Array.isArray(state.effects) ? state.effects : [], now);
+    waitOn = state.pulse === true;
+    waitActive = typeof state.active === 'number' ? state.active : -1;
     const ridden = typeof state.ride === 'number' ? state.ride : -1;
     for (const r of ribbons) {
       r.target = r.from === ridden && moving ? 1 : 0;
@@ -894,6 +1137,7 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
     try {
       stepLight(now);
       stepMotion(now);
+      stepEffects(now);
       stepView(now);
       renderer.render(scene, camera);
     } catch {
@@ -961,6 +1205,15 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
   const cityVisible = () => cityOut.shown;
   const cityInFrame = () => cityOut.inFrame;
   const currentFocus = () => shownFocus;
+  /* What the world is drawing, as words for the page to read (a test hook, data-fx on the wrapper): "kind@space" for each
+     effect started and not yet released, and "wait" for the ring under the waiting pilgrim. */
+  const effectsNow = () => {
+    const words = fxActive.map((r) => `${r.kind}@${r.at}`);
+    if (waitOn && figures[waitActive] && figures[waitActive].group.visible) words.push('wait');
+    return words.join(' ');
+  };
+  /* Where every figurine stands or is walking to, as "id:space" words (data-at on the wrapper). */
+  const figureSpaces = () => figures.filter((f) => f.group.visible).map((f) => `${f.id}:${f.at}`).join(' ');
 
-  return { update, resize, setView, setLight, rainDensity, cityVisible, cityInFrame, currentFocus, screenTangent, setResolution, setBusy, dispose };
+  return { update, resize, setView, setLight, rainDensity, cityVisible, cityInFrame, currentFocus, screenTangent, setResolution, setBusy, effectsNow, figureSpaces, dispose };
 }

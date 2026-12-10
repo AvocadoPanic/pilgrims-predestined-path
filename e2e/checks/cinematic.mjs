@@ -47,12 +47,22 @@
 // (data-view-focus equals data-camera-target), the canvas is not a flat color and the page raises no error; at Low the view
 // centers on the same space as the Classic board, as it does at High.
 //
+// Celebrations (plan 06.1-14, D-01): at High with motion on, each presenter effect is drawn where the presenter puts it. A
+// shortcut ride ends with a ring on the destination stone (the canvas about it brightens while the world says ring@to), a
+// right quiz answer's bonus shows one [data-floater] reading the bonus, in ACCENT on glass of alpha 0.92 above the pilgrim's
+// marker, rising 16u and fading within 3 s with a ring on each stone, arriving on a trap pulses that trap space (pulse@space,
+// the canvas about it brightens within 800 ms, no other effect), Glorification draws rays and rings at space 133, the deck
+// waiting draws a ring under the active pilgrim that goes at the draw, a Pass-to tap 120 ms into a walk leaves no figurine
+// moving and no effect two frames later with the walker on its destination (data-at), and with reduced motion a walk is
+// placed at once (the marker takes one new place, never data-moving), a bonus draws one still ring and no floater.
+//
 // Fallbacks (D-01): with the 3D chunk request aborted, and with the board's WebGL context lost for good, the session
 // ends on the Classic board with no message, no error but the network lines of the aborted URL, and the same game state.
-import { startGame, samplePixels, unitPx } from '../lib/harness.mjs';
+import { startGame, samplePixels, unitPx, dismissHandoff } from '../lib/harness.mjs';
 import { findScenario, mirror } from '../seeds.mjs';
 import { tap } from './camera.mjs';
-import { PLAY, WAYSIDE } from '../../src/content/copy.js';
+import { playSteps } from './motion.mjs';
+import { PLAY, QUESTION_UI, WAYSIDE } from '../../src/content/copy.js';
 import { TEXT, TEXT_MUTED, ACCENT, SETBACK } from '../../src/ui/tokens.js';
 import { SPACES, QUESTION_IDX } from '../../src/game/board.js';
 import { plateText } from '../../src/board3d/plates.js';
@@ -957,6 +967,444 @@ export async function city(ctx, preset, game) {
   }
 }
 
+// ─── Celebrations in the world (plan 06.1-14, task 2) ───
+
+// Turns motion on (or off) and waits two frames, so the motion store has heard the change before the next tap.
+async function setMotion(page, on) {
+  await page.emulateMedia({ reducedMotion: on ? 'no-preference' : 'reduce' });
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+}
+
+// Opens a High page for a scenario, starts its game and replays its steps with reduced motion (fast), mirrored in mm.
+async function openAtHigh(ctx, preset, game, steps = game.steps, motion = false) {
+  const opened = await ctx.openPage(ctx, preset, { seed: game.code, graphics: 'high', motion });
+  const mm = mirror({ code: game.code, numP: game.numP, quiz: game.quiz === true });
+  await startGame(opened.page, { pilgrims: game.numP, quiz: game.quiz === true });
+  await playSteps(opened.page, { ...game, steps }, mm);
+  await settledView(opened.page, 4000);
+  return { ...opened, mm };
+}
+
+const continueBtn = (page) => page.locator('dialog[open]').getByRole('button', { name: QUESTION_UI.continue });
+
+// Where the world point (space, y) lies in CSS px on the page when the camera is on integer focus `focus`: through the same
+// pure camera functions the world uses (the follow shot with its lean toward the city), on the board rectangle `board`.
+function screenOf(board, preset, focus, space, y = 0.3) {
+  const CHORD = 3;
+  const last = 133;
+  const f = spaceXZ(focus);
+  const behind = roadDirection(spaceXZ(focus - CHORD), f, { x: 0, z: -1 });
+  const tangent = roadDirection(f, spaceXZ(Math.min(last, focus + CHORD)), behind);
+  const pose = followPose({ focus: f, tangent, viewport: preset === 'phone' ? 'phone' : 'wide', large: false, cityBias: CITY_BIAS, cityDir: roadDirection(f, cityPoint(), tangent) });
+  const p = spaceXZ(space);
+  const q = projectPoint(pose, board.width / board.height, { x: p.x, y, z: p.z });
+  return { x: board.x + ((q.x + 1) / 2) * board.width, y: board.y + ((1 - q.y) / 2) * board.height };
+}
+
+// Reads the world's own canvas every animation frame, right after the world has drawn it (the world's frame callback is
+// registered before this one, so it runs first in each frame): the mean brightness of a square of canvas about the CSS point
+// pt, with the wrapper's data-fx and data-view-focus of that frame, in window.__luma. The canvas is read, not the page, so no
+// panel, scrim or label over it counts, and there is no screenshot delay.
+const WATCH_LUMA = ({ sel, pt, half, grid }) => {
+  const wrap = document.querySelector(sel);
+  const canvas = wrap.querySelector(':scope > canvas');
+  const k = canvas.width / canvas.clientWidth;
+  const probe = document.createElement('canvas');
+  probe.width = grid;
+  probe.height = grid;
+  const g = probe.getContext('2d', { willReadFrequently: true });
+  const rec = { frames: [], stop: false };
+  window.__luma = rec;
+  const t0 = performance.now();
+  const tick = (now) => {
+    g.drawImage(canvas, Math.max(0, (pt.x - half) * k), Math.max(0, (pt.y - half) * k), 2 * half * k, 2 * half * k, 0, 0, grid, grid);
+    const d = g.getImageData(0, 0, grid, grid).data;
+    let sum = 0;
+    for (let i = 0; i < d.length; i += 4) sum += (0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]) / 255;
+    rec.frames.push({ t: Math.round(now - t0), fx: wrap.getAttribute('data-fx'), focus: wrap.getAttribute('data-view-focus'), luma: sum / (d.length / 4) });
+    if (!rec.stop && now - t0 < 8000) requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+};
+
+// The effects the world says it is drawing (data-fx: "kind@space" words, and "wait" for the waiting ring), as a list.
+const readFx = (page) => page.evaluate((sel) => (document.querySelector(sel)?.getAttribute('data-fx') ?? '').split(' ').filter(Boolean), WRAPPER);
+const waitFx = (page, word, ms) =>
+  page
+    .waitForFunction(([sel, w]) => (document.querySelector(sel)?.getAttribute('data-fx') ?? '').split(' ').includes(w), [WRAPPER, word], { timeout: ms, polling: 20 })
+    .then(() => true, () => false);
+
+// Records every word data-fx takes from now on (and the most that stood at once), in window.__fxSeen.
+const WATCH_FX = (sel) => {
+  const el = document.querySelector(sel);
+  const rec = { words: {}, most: 0 };
+  window.__fxSeen = rec;
+  const read = () => {
+    const words = (el.getAttribute('data-fx') ?? '').split(' ').filter(Boolean);
+    rec.most = Math.max(rec.most, words.length);
+    const count = {};
+    for (const w of words) count[w] = (count[w] ?? 0) + 1;
+    for (const [w, n] of Object.entries(count)) rec.words[w] = Math.max(rec.words[w] ?? 0, n);
+  };
+  read();
+  new MutationObserver(read).observe(el, { attributes: true, attributeFilter: ['data-fx'] });
+};
+
+// Starts the canvas reader about the stone `space` as the camera shows it from integer focus `focus`, then runs act (the tap
+// that plays the moment).
+async function lumaWhile(page, preset, focus, space, act) {
+  const v = await readView(page);
+  const pt = screenOf(v.wrapper, preset, focus, space);
+  await page.evaluate(WATCH_LUMA, { sel: WRAPPER, pt, half: 70, grid: 24 });
+  await act();
+  return pt;
+}
+
+// The world draws `word` and, in the frames it is drawn, the canvas about its stone is brighter than in the frames just
+// before it appeared (the camera already on the stone then), judged from the canvas readings of every frame.
+async function brightens(ctx, page, label, word, focus) {
+  const seen = await waitFx(page, word, 8000);
+  ctx.check(`${label}: the world draws ${word}`, seen, (await readFx(page)).join(' '));
+  await page.waitForFunction(([sel, w]) => !(document.querySelector(sel)?.getAttribute('data-fx') ?? '').split(' ').includes(w), [WRAPPER, word], { timeout: 4000 }).catch(() => {});
+  await page.waitForTimeout(200);
+  const frames = await page.evaluate(() => {
+    window.__luma.stop = true;
+    return window.__luma.frames;
+  });
+  const has = (f) => (f.fx ?? '').split(' ').includes(word);
+  const first = frames.findIndex(has);
+  let last = -1;
+  frames.forEach((f, i) => {
+    if (has(f)) last = i;
+  });
+  if (first < 0) {
+    ctx.check(`${label}: the canvas readings caught ${word}`, false, `${frames.length} frames`);
+    return;
+  }
+  const before = frames.slice(Math.max(0, first - 6), first);
+  const drawn = frames.slice(first, last + 1);
+  const base = before.reduce((n, f) => n + f.luma, 0) / Math.max(1, before.length);
+  const peak = Math.max(...drawn.map((f) => f.luma));
+  ctx.detail[`${label} ${word}`] = `${peak.toFixed(4)} drawn (${drawn.length} frames), ${base.toFixed(4)} before (${before.length} frames, focus ${before.map((f) => f.focus).join('/')})`;
+  ctx.check(`${label}: the canvas about the stone is brighter while ${word} is drawn than just before (${peak.toFixed(4)} against ${base.toFixed(4)})`, before.length >= 2 && peak > base * 1.05 && peak > base + 0.002, JSON.stringify({ peak, base, before: before.length, drawn: drawn.length, focus: before.map((f) => f.focus) }));
+  ctx.check(`${label}: ${word} is gone from the world within 4 s`, !(await readFx(page)).includes(word));
+}
+
+// Records each [data-floater] from now: its text, color, glass, place against its marker, how far its plate rises, its
+// opacity at the first and last sight, and its animation names.
+const WATCH_FLOATERS = () => {
+  const rec = { floaters: [], done: false, gone: null };
+  window.__fl = rec;
+  const t0 = performance.now();
+  const seen = new Map();
+  const tick = (now) => {
+    for (const el of document.querySelectorAll('[data-floater]')) {
+      const id = el.getAttribute('data-floater-id');
+      const inner = el.firstElementChild;
+      const cs = getComputedStyle(inner);
+      let r = seen.get(id);
+      if (!r) {
+        r = {
+          id,
+          text: el.textContent,
+          first: Math.round(now - t0),
+          color: cs.color,
+          background: cs.backgroundColor,
+          hidden: el.closest('[aria-hidden="true"]') !== null,
+          pointer: getComputedStyle(el).pointerEvents,
+          rise: 0,
+          opacities: [],
+          anims: [],
+          box: null,
+          marker: null,
+          fit: null,
+        };
+        seen.set(id, r);
+        rec.floaters.push(r);
+      }
+      const ty = new DOMMatrix(cs.transform).f;
+      r.rise = Math.min(r.rise, ty);
+      r.opacities.push(Number(cs.opacity));
+      r.anims = inner.getAnimations().map((a) => a.animationName);
+      const m = document.querySelector(`[data-marker="${el.getAttribute('data-player')}"]`);
+      const mb = m ? m.getBoundingClientRect() : null;
+      const b = inner.getBoundingClientRect();
+      if (mb && r.box === null && getComputedStyle(el).visibility === 'visible') {
+        r.box = { x: b.x + b.width / 2, bottom: b.bottom - ty };
+        r.marker = { x: mb.x + mb.width / 2, top: mb.top };
+      }
+    }
+    if (rec.gone === null && seen.size > 0 && document.querySelectorAll('[data-floater]').length === 0) rec.gone = Math.round(now - t0);
+    if (now - t0 >= 3000) rec.done = true;
+    else requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+};
+
+// Where pilgrim `who` stands once every step of a scenario is played (the trap's own space, for the trap scenario).
+function endSpace(game, who) {
+  const p = mirror({ code: game.code, numP: game.numP });
+  for (const st of game.steps) (st.a === 'answer' ? p.answer(st.i) : p[st.a]());
+  return p.state.players[who].position;
+}
+
+// A Draw that is let play and then skipped by a tap inside the page: the walk starts, 120 ms later the Pass-to button is
+// pressed, and two animation frames after it the world must have no figurine moving.
+const SKIP_DURING_WALK = ({ sel, pass }) =>
+  new Promise((resolve) => {
+    const wrap = document.querySelector(sel);
+    const frames = (n) =>
+      new Promise((r) => {
+        const f = () => (--n <= 0 ? r() : requestAnimationFrame(f));
+        requestAnimationFrame(f);
+      });
+    (async () => {
+      document.querySelector('#draw-card').click();
+      const t0 = performance.now();
+      while (wrap.getAttribute('data-moving') !== 'true' && performance.now() - t0 < 2000) await frames(1);
+      await new Promise((r) => setTimeout(r, 120));
+      const during = wrap.getAttribute('data-moving');
+      const btn = [...document.querySelectorAll('button')].find((b) => b.textContent.trim().startsWith(pass) && b.offsetParent !== null);
+      if (!btn) return resolve({ during, error: 'no pass button' });
+      btn.click();
+      await frames(2);
+      resolve({ during, after: wrap.getAttribute('data-moving'), at: wrap.getAttribute('data-at'), fx: wrap.getAttribute('data-fx') });
+    })();
+  });
+
+// The history of taps so far as a fresh mirror, so a draw can be looked at before it is made.
+function replayed(game, history) {
+  const p = mirror({ code: game.code, numP: game.numP, quiz: game.quiz });
+  for (const h of history) {
+    if (h === 'draw') p.draw();
+    else if (h === 'Continue') p.cont();
+    else p.pass();
+  }
+  return p;
+}
+
+// Plays taps until the next draw would walk `least` or more plain spaces and end with no question card; returns what that
+// draw is, with the page still before it.
+async function toWalkingDraw(page, game, m, least) {
+  const history = [];
+  for (let n = 0; n < 80 && m.state.phase === 'play'; n++) {
+    if (m.state.ts === 'draw') {
+      const who = m.state.cur;
+      const from = m.state.players[who].position;
+      const p = replayed(game, history);
+      const before = p.state.events.length;
+      p.draw();
+      const ev = p.state.events.slice(before);
+      const step = ev.find((e) => e.type === 'move' && e.player === who);
+      if (step && step.to - from >= least && p.state.ts !== 'question' && !ev.some((e) => ['jump', 'shortcut', 'trap', 'win', 'freed', 'stillTrapped', 'wayside'].includes(e.type))) return { who, from, to: step.to };
+    }
+    history.push(await tap(page, m));
+  }
+  return null;
+}
+
+// Reduced motion: the same walk is placed at once, nothing is marked moving and no celebration moves.
+async function reducedWalk(ctx, preset, game) {
+  const label = `${preset} reduced`;
+  const { page, context, errors } = await ctx.openPage(ctx, preset, { seed: game.code, graphics: 'high', motion: false });
+  const m = mirror({ code: game.code, numP: game.numP, quiz: game.quiz });
+  try {
+    await startGame(page, { pilgrims: game.numP, quiz: game.quiz });
+    await settledView(page, 4000);
+    const next = await toWalkingDraw(page, game, m, 3);
+    ctx.check(`${label}: a draw that walks 3 or more spaces was found`, next !== null);
+    if (next === null) return;
+    await page.evaluate(WATCH_WALK, { marker: next.who, sel: WRAPPER });
+    await page.evaluate(WATCH_FX, WRAPPER);
+    await tap(page, m);
+    await page.waitForTimeout(1500);
+    const rec = await page.evaluate(() => window.__walk);
+    const fx = await page.evaluate(() => window.__fxSeen);
+    await page.evaluate(() => {
+      window.__walk.stop = true;
+    });
+    ctx.check(`${label}: the figurine is placed at once (the wrapper never says data-moving true)`, rec.moving === false, JSON.stringify(rec));
+    ctx.check(`${label}: the walker's marker takes one new place and no other (${rec.seen.length} seen)`, rec.seen.length <= 2, JSON.stringify(rec.seen));
+    ctx.check(`${label}: no effect is drawn for a plain walk`, Object.keys(fx.words).filter((w) => !w.startsWith('wait')).length === 0, JSON.stringify(fx));
+    ctx.check(`${label}: no [data-floater] runs a transform animation`, (await page.evaluate(() => [...document.querySelectorAll('[data-floater]')].every((el) => el.firstElementChild.getAnimations().every((a) => a.animationName !== 'ppp-float-3d')))) === true);
+    ctx.check(`${label}: no page or console error`, errors.length === 0, errors.join(' | '));
+  } finally {
+    await context.close();
+  }
+}
+
+// A tap while a walk plays: the figurines are placed at once.
+async function skipWalk(ctx, preset, game) {
+  const label = `${preset} skip`;
+  const { page, context, errors } = await ctx.openPage(ctx, preset, { seed: game.code, graphics: 'high', motion: true });
+  const m = mirror({ code: game.code, numP: game.numP, quiz: game.quiz });
+  try {
+    await startGame(page, { pilgrims: game.numP, quiz: game.quiz });
+    await settledView(page, 4000);
+    const next = await toWalkingDraw(page, game, m, 4);
+    ctx.check(`${label}: a draw that walks 4 or more spaces was found`, next !== null);
+    if (next === null) return;
+    const r = await page.evaluate(SKIP_DURING_WALK, { sel: WRAPPER, pass: PLAY.passTo('') });
+    m.draw();
+    m.pass();
+    ctx.check(`${label}: the walk was playing when the Pass-to tap came (data-moving ${r.during})`, r.during === 'true', JSON.stringify(r));
+    ctx.check(`${label}: two frames after the tap no figurine is moving and no effect is drawn (only the next pilgrim's waiting ring)`, r.after === 'false' && (r.fx ?? '').split(' ').filter((w) => w !== '' && w !== 'wait').length === 0, JSON.stringify(r));
+    const want = `${next.who}:${next.to}`;
+    ctx.check(`${label}: the walker stands on its destination ${next.to} (data-at ${r.at})`, typeof r.at === 'string' && r.at.split(' ').includes(want), JSON.stringify({ r, want }));
+    await dismissHandoff(page);
+    ctx.check(`${label}: no page or console error`, errors.length === 0, errors.join(' | '));
+  } finally {
+    await context.close();
+  }
+}
+
+export async function celebrate(ctx, preset) {
+  const label = `${preset} celebrate`;
+  const shortcut = findScenario('shortcut');
+  const bonus = findScenario('quizBonus');
+  const trap = findScenario('trap');
+  const win = findScenario('shortGame');
+  const first = findScenario('firstQuestion');
+  ctx.check('the shortcut, quizBonus, trap, shortGame and firstQuestion scenarios were found', [shortcut, bonus, trap, win, first].every((g) => g !== null));
+  if ([shortcut, bonus, trap, win, first].some((g) => g === null)) return;
+
+  // C1: a ride ends with a ring on the destination stone, the ribbon bright during it.
+  {
+    const { page, context, errors, mm } = await openAtHigh(ctx, preset, shortcut);
+    try {
+      const to = mm.state.question.to;
+      await setMotion(page, true);
+      await page.evaluate(WATCH_FX, WRAPPER);
+      await lumaWhile(page, preset, to, to, async () => {
+        await continueBtn(page).click();
+        mm.cont();
+      });
+      await brightens(ctx, page, `${label} shortcut`, `ring@${to}`, to);
+      ctx.check(`${label} shortcut: no page or console error`, errors.length === 0, errors.join(' | '));
+    } finally {
+      await context.close();
+    }
+  }
+
+  // C3: a right quiz answer's bonus shows a "+n" floater in ACCENT on a LOW plate above the marker, rising and fading.
+  {
+    const { page, context, errors, mm } = await openAtHigh(ctx, preset, bonus);
+    try {
+      const i = mm.rightOption();
+      await page.locator('dialog[open] [role="group"] button').nth(i).click();
+      mm.answer(i);
+      await continueBtn(page).waitFor({ state: 'visible', timeout: 5000 });
+      const steps = mm.state.question.bonus ? mm.state.question.bonus.steps : null;
+      await setMotion(page, true);
+      await page.evaluate(WATCH_FX, WRAPPER);
+      await page.evaluate(WATCH_FLOATERS);
+      await continueBtn(page).click();
+      mm.cont();
+      await page.waitForFunction(() => window.__fl && window.__fl.done === true, null, { timeout: 15000 });
+      const rec = await page.evaluate(() => window.__fl);
+      const fx = await page.evaluate(() => window.__fxSeen);
+      const u = await unitPx(page, 'u');
+      const f = rec.floaters[0];
+      ctx.check(`${label} floater: the right answer gave a bonus of ${steps} spaces`, typeof steps === 'number' && steps > 0, String(steps));
+      ctx.check(`${label} floater: exactly one [data-floater] shows, reading ${PLAY.floater(steps)}`, rec.floaters.length === 1 && f.text === PLAY.floater(steps), JSON.stringify(rec.floaters.map((x) => x.text)));
+      if (f !== undefined) {
+        ctx.check(`${label} floater: its text is ACCENT on glass of alpha 0.92`, f.color === rgbOf(ACCENT) && alphaOf(f.background) >= 0.9, JSON.stringify({ color: f.color, background: f.background }));
+        ctx.check(`${label} floater: it is aria-hidden and takes no pointer events`, f.hidden && f.pointer === 'none', JSON.stringify(f));
+        ctx.check(`${label} floater: it stands above its pilgrim's marker`, f.box !== null && f.marker !== null && f.box.bottom <= f.marker.top + 1 && Math.abs(f.box.x - f.marker.x) <= 4 * u * 3, JSON.stringify({ box: f.box, marker: f.marker }));
+        ctx.check(`${label} floater: it rises 16u (${(-f.rise / u).toFixed(1)}u seen) and fades out (opacity ${f.opacities[0]} to ${f.opacities[f.opacities.length - 1]})`, -f.rise >= 12 * u && -f.rise <= 17 * u && f.opacities[f.opacities.length - 1] < 0.5 && f.opacities[0] > 0.8, JSON.stringify({ rise: f.rise, u, opacities: f.opacities.slice(0, 3) }));
+        ctx.check(`${label} floater: it runs the rise (ppp-float-3d) and is gone within 3 s`, f.anims.includes('ppp-float-3d') && rec.gone !== null, JSON.stringify({ anims: f.anims, gone: rec.gone }));
+      }
+      const small = Object.keys(fx.words).filter((w) => w.startsWith('ring-small@'));
+      ctx.check(`${label} floater: a ring is drawn on each bonus step (${small.length} stones, ${steps} steps)`, small.length >= 1 && small.length <= steps, JSON.stringify(fx.words));
+      ctx.check(`${label} floater: no page or console error`, errors.length === 0, errors.join(' | '));
+    } finally {
+      await context.close();
+    }
+  }
+
+  // C5: arriving on a trap pulses the trap space's ring (white, never red) at the trap space.
+  {
+    const { page, context, errors, mm } = await openAtHigh(ctx, preset, trap, trap.steps.slice(0, -1));
+    try {
+      const who = mm.state.cur;
+      await setMotion(page, true);
+      await page.evaluate(WATCH_FX, WRAPPER);
+      const at = endSpace(trap, who);
+      await lumaWhile(page, preset, at, at, async () => {
+        await page.locator('#draw-card').click();
+        mm.draw();
+      });
+      await brightens(ctx, page, `${label} trap`, `pulse@${at}`, at);
+      const fx = await page.evaluate(() => window.__fxSeen);
+      const drawn = Object.keys(fx.words).filter((w) => w !== 'wait');
+      ctx.check(`${label} trap: the only effect drawn is one pulse at the trap space ${at}`, drawn.length === 1 && fx.words[`pulse@${at}`] === 1, JSON.stringify(fx.words));
+      ctx.check(`${label} trap: no page or console error`, errors.length === 0, errors.join(' | '));
+    } finally {
+      await context.close();
+    }
+  }
+
+  // C6: Glorification draws rays from the city and three rings at the last space.
+  {
+    const { page, context, errors, mm } = await openAtHigh(ctx, preset, win, win.steps.slice(0, -1));
+    try {
+      await setMotion(page, true);
+      await page.evaluate(WATCH_FX, WRAPPER);
+      await page.locator('#draw-card').click();
+      mm.draw();
+      await page.waitForTimeout(4500);
+      const fx = await page.evaluate(() => window.__fxSeen);
+      ctx.check(`${label} win: the draw ended the game`, mm.state.phase === 'end', mm.state.phase);
+      ctx.check(`${label} win: rays are drawn from the city`, fx.words['rays@133'] === 1, JSON.stringify(fx.words));
+      ctx.check(`${label} win: three rings are drawn at the last space, one after another`, Object.entries(fx.words).some(([w, n]) => w === 'ring@133' && n >= 1) && (await readFx(page)).length === 0, JSON.stringify(fx.words));
+      ctx.check(`${label} win: no page or console error`, errors.length === 0, errors.join(' | '));
+    } finally {
+      await context.close();
+    }
+  }
+
+  // The waiting pulse under the active pilgrim while the deck waits.
+  {
+    const { page, context, errors } = await ctx.openPage(ctx, preset, { seed: first.code, graphics: 'high', motion: true });
+    try {
+      await startGame(page, { pilgrims: first.numP, quiz: first.quiz });
+      await settledView(page, 4000);
+      ctx.check(`${label} waiting: the world draws a ring under the waiting pilgrim`, await waitFx(page, 'wait', 4000), (await readFx(page)).join(' '));
+      await page.locator('#draw-card').click();
+      const gone = await page.waitForFunction((sel) => !(document.querySelector(sel)?.getAttribute('data-fx') ?? '').split(' ').includes('wait'), WRAPPER, { timeout: 2000 }).then(() => true, () => false);
+      ctx.check(`${label} waiting: the ring goes when the draw starts`, gone);
+      ctx.check(`${label} waiting: no page or console error`, errors.length === 0, errors.join(' | '));
+    } finally {
+      await context.close();
+    }
+  }
+
+  await skipWalk(ctx, preset, first);
+  await reducedWalk(ctx, preset, first);
+
+  // Reduced: a quiz bonus draws one still ring at its last space and no floater.
+  {
+    const { page, context, errors, mm } = await openAtHigh(ctx, preset, bonus);
+    try {
+      const i = mm.rightOption();
+      await page.locator('dialog[open] [role="group"] button').nth(i).click();
+      mm.answer(i);
+      await continueBtn(page).waitFor({ state: 'visible', timeout: 5000 });
+      await page.evaluate(WATCH_FX, WRAPPER);
+      await page.evaluate(WATCH_FLOATERS);
+      await continueBtn(page).click();
+      mm.cont();
+      await page.waitForTimeout(1000);
+      const fx = await page.evaluate(() => window.__fxSeen);
+      const rec = await page.evaluate(() => window.__fl);
+      ctx.check(`${label} reduced bonus: one still ring is drawn and no floater appears`, Object.keys(fx.words).filter((w) => w.startsWith('ring@')).length === 1 && rec.floaters.length === 0, JSON.stringify({ fx: fx.words, floaters: rec.floaters.length }));
+      ctx.check(`${label} reduced bonus: no page or console error`, errors.length === 0, errors.join(' | '));
+    } finally {
+      await context.close();
+    }
+  }
+}
+
 export default async function cinematic(ctx) {
   const game = findScenario('firstQuestion');
   ctx.check('a seeded game that reaches a question was found', game !== null);
@@ -978,6 +1426,7 @@ export default async function cinematic(ctx) {
     await framing(ctx, preset, game);
     if (lateGame !== null) await sky(ctx, preset, lateGame);
     await city(ctx, preset, game);
+    await celebrate(ctx, preset);
   }
   await pan(ctx, 'projector', game, true);
   await labels(ctx, 'phone', game, false, false);
