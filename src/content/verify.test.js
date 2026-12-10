@@ -537,13 +537,13 @@ describe('negative controls: every check fails on the mistake it exists to catch
 
   it('V7 counts an option cite as a use, so the tag record is never an orphan', () => {
     expect(segmentOffenders(ctx)).toEqual([]);
-    // sh-antinomianism is used by exactly one option (the plan 06.1-08 table), so removing that cite orphans it.
+    // sh-antinomianism-law is used by exactly one option (the plan 06.1-08 table), so removing that cite orphans it.
     const c = doctor((x) => {
       for (const card of [...Object.values(x.questions), ...x.pool]) {
-        for (const o of card.quiz?.options ?? []) if (o.cite === 'sh-antinomianism') delete o.cite;
+        for (const o of card.quiz?.options ?? []) if (o.cite === 'sh-antinomianism-law') delete o.cite;
       }
     });
-    expect(names(segmentOffenders(c), 'V7 sh-antinomianism: orphan cite')).toBe(true);
+    expect(names(segmentOffenders(c), 'V7 sh-antinomianism-law: orphan cite')).toBe(true);
   });
 
   it('every check fails on empty input (Edge ACC-01 empty)', () => {

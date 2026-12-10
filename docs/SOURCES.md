@@ -38,8 +38,28 @@ The checks live in `src/test-utils/verify.js` and run from `src/content/verify.t
 | V8 | A quotation stays short (a full verse block is exempt) |
 | V9 | No saying that is often credited to a real person without a source appears on a card |
 | V10 | The setup-screen epigraph matches the Institutes III.24.5 record in `CITES` and its attribution names the source |
+| V11 | Every doctrinal anchor in the setup and reveal copy names a section that is stored under `sources/extracts` |
+| V12 | A Named heresy cites a council or synod record; a Named error cites a quote that uses the name it shows; every tag has a name and a quote-backed cite; tags never sit on a tradition or right option |
 
 The shape of each card record (its layers, sentence counts and line lengths) is checked separately by `src/content/questions.test.js`.
+
+## Answer tags
+
+After a pick, each wrong quiz option shows one of four tags (Phase 6.1, D-15 and D-16). The tag is data on the option in `src/content/questions.js`, and `tagOf` in `src/content/tags.js` reads it.
+
+- **Named heresy:** only where a church council or synod condemned the view. The cite must point to a quote from a record of that council or synod, and the source must carry `assembly: 'council'` or `assembly: 'synod'` in `SOURCES` (Dort, Trent and Carthage do).
+- **Named error:** a well-known name for the error that no council condemned. The cite must point to a quote from a reputable public-domain reference that uses the name, and the name (or `nameIn`, the word the source uses) must appear in that quote.
+- **Common error:** every other wrong option. This is the default and needs no source.
+- **Another tradition:** every option with `kind: 'tradition'`. These are never called heresies or errors and never carry the tag fields.
+
+To add a tag:
+
+1. Find the quoted words in a pinned public-domain source. If the source is new, add it as described above (a `SOURCES` entry, a `SOURCE_SPECS` entry and an extractor in `scripts/fetch-sources.mjs`, a `KNOWN` run, and its rights line in `sources/README.md`).
+2. Add a `CITES` record with the exact `quote`, kept under 40 words.
+3. On the option, set `tag` (`'heresy'` or `'error'`), `name` (the name shown), `nameIn` (only when the source spells the name differently) and `cite` (the `CITES` id).
+4. Run `npm run sources:refresh`, then `npm test`. V3 proves the quote and V12 proves the tag.
+
+A wrong option with no checkable source stays Common error. Do not weaken a name to make it fit: if the quote does not state or name the view, leave the option untagged. A label shows no date, canon number or council name unless the pinned text prints it, and where editions disagree (for example the date of the Synod of Carthage, or the numbering of its canons) the label leaves the date out.
 
 ## Refreshing
 

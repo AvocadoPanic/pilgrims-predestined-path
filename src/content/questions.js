@@ -748,8 +748,8 @@ export const CITES = {
   'trent-6-canon-i': { src: 'trent', loc: 'Session VI, canon I', quote: 'justified before God by his own works, whether done through the teaching of human nature, or that of the law, without the grace of God through Jesus Christ; let him be anathema' },
   // Author of sin: the Westminster Confession uses the name and denies it.
   'wcf-3.1-author': { src: 'wcf', loc: '3.1', quote: 'neither is God the author of sin, nor is violence offered to the will of the creatures' },
-  // Antinomianism: the encyclopedia article that names it, and its list of what seventeenth-century antinomians taught.
-  'sh-antinomianism': { src: 'sh-encyc', loc: 'Antinomianism I.1', quote: 'The name antinomianism is a comparatively modern designation of several types of ethical thought in which hostility to the Mosaic law (including the decalogue) and to the principles therein embodied has led to immoral teaching and practise.' },
+  // Antinomianism: the encyclopedia article names it and lists what seventeenth-century antinomians taught. The article's
+  // opening definition is not quoted: a quote that opens a stored section would put the section head in the bundle.
   'sh-antinomianism-law': { src: 'sh-encyc', loc: 'Antinomianism I.5', quote: 'seventeenth-century Antinomians ... That the Moral Law is of no use at all to a believer, nor a rule for him to walk in' },
   'sh-antinomianism-grace': { src: 'sh-encyc', loc: 'Antinomianism I.5', quote: 'seventeenth-century Antinomians ... if a man know himself to be in a state of grace, though he be drunk, or commit murder, God sees no sin in him' },
   // Hyper-Calvinism: the encyclopedia uses the name for the view that disowns human agency in spreading the gospel.
@@ -1983,7 +1983,8 @@ export const QUESTIONS = {
           label: 'Works do not matter',
           tag: 'error',
           name: 'Antinomianism',
-          cite: 'sh-antinomianism',
+          nameIn: 'Antinomian',
+          cite: 'sh-antinomianism-grace',
           note: [
             'Good works matter as the fruit of faith. The Confession calls them ',
             { quote: 'wcf-16.2-fruits' },
