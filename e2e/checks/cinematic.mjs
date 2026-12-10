@@ -6,6 +6,10 @@
 // shows for the same state, holds a canvas hidden from assistive technology that is at least 200 by 200 CSS px and not a
 // flat color, and the page raises no error; with Graphics classic the board holds an svg and no canvas. The WebGL
 // renderer string of each page goes into the group's JSON detail (run with --gl swiftshader for software GL).
+//
+// Automatic tier (plan 06.1-06, D-02): with Graphics auto the root's data-tier is high or low on a hardware GPU (classic
+// on software GL, which the probe refuses) and the board wrapper says the same; with WebGL switched off in the page the
+// tier is classic, the board is an svg, and the page raises no error.
 import { startGame, samplePixels } from '../lib/harness.mjs';
 import { findScenario, mirror } from '../seeds.mjs';
 import { tap } from './camera.mjs';
@@ -18,8 +22,8 @@ const MIN_CANVAS_PX = 200;
 const VARIANCE_FLOOR = 0.0005;
 
 // Plays the first DRAWS draws of the game and returns the page state the checks read.
-async function play(ctx, preset, game, graphics) {
-  const { page, context, errors } = await ctx.openPage(ctx, preset, { seed: game.code, graphics });
+async function play(ctx, preset, game, graphics, extra = {}) {
+  const { page, context, errors, cdp } = await ctx.openPage(ctx, preset, { seed: game.code, graphics, ...extra });
   const m = mirror({ code: game.code, numP: game.numP, quiz: game.quiz });
   await startGame(page, { pilgrims: game.numP, quiz: game.quiz });
   let draws = 0;
@@ -28,8 +32,16 @@ async function play(ctx, preset, game, graphics) {
   }
   // The world draws its first frames after the chunk loads; give it a moment to settle on the final state.
   await page.waitForTimeout(600);
-  return { page, context, errors, m, draws };
+  return { page, context, errors, cdp, m, draws };
 }
+
+// The attributes the app root carries for the tier (rootProps): data-tier is what the session draws, data-graphics the
+// stored choice. null before the app has rendered.
+const readRoot = (page) =>
+  page.evaluate(() => {
+    const root = document.querySelector('[data-screen]');
+    return root ? { tier: root.getAttribute('data-tier'), graphics: root.getAttribute('data-graphics') } : null;
+  });
 
 const readBoard = (page) =>
   page.evaluate((sel) => {
@@ -102,6 +114,51 @@ async function classic(ctx, preset, game) {
   }
 }
 
+// Graphics auto picks the tier from the device before the chunk loads. On a hardware GPU that is high or low, and the
+// wrapper agrees with the root; on software GL (--gl swiftshader) the probe refuses the context and the tier is classic.
+async function auto(ctx, preset, game) {
+  const { page, context, errors } = await play(ctx, preset, game, 'auto');
+  try {
+    const root = await readRoot(page);
+    const b = await readBoard(page);
+    const software = ctx.args.gl === 'swiftshader';
+    const wanted = software ? ['classic'] : ['high', 'low'];
+    ctx.check(`${preset} auto: the root says data-graphics auto`, root !== null && root.graphics === 'auto', JSON.stringify(root));
+    ctx.check(`${preset} auto: the root's data-tier is ${wanted.join(' or ')} on ${software ? 'software' : 'hardware'} GL`, root !== null && wanted.includes(root.tier), JSON.stringify(root));
+    if (root !== null) ctx.detail[`auto tier ${preset}`] = root.tier;
+    if (b === null) {
+      ctx.check(`${preset} auto: the board is on the page`, false);
+      return;
+    }
+    ctx.check(`${preset} auto: the board wrapper says the same tier as the root and holds ${software ? 'an svg' : 'a canvas'}`, root !== null && b.tier === root.tier && (software ? b.svgs > 0 && b.canvas === null : b.canvas !== null && b.failed === null), JSON.stringify(b));
+    ctx.check(`${preset} auto: no page or console error`, errors.length === 0, errors.join(' | '));
+  } finally {
+    await context.close();
+  }
+}
+
+// With getContext answering null for webgl2 and webgl, every setting (even a forced high) ends on the Classic board with
+// no error and the same game state.
+const NO_WEBGL = () => {
+  const real = HTMLCanvasElement.prototype.getContext;
+  HTMLCanvasElement.prototype.getContext = function (type, ...rest) {
+    if (typeof type === 'string' && /webgl/i.test(type)) return null;
+    return real.call(this, type, ...rest);
+  };
+};
+
+async function noWebGL(ctx, preset, game, graphics) {
+  const { page, context, errors, m, draws } = await play(ctx, preset, game, graphics, { init: NO_WEBGL });
+  try {
+    const root = await readRoot(page);
+    const b = await readBoard(page);
+    ctx.check(`${preset} no WebGL, graphics ${graphics}: data-tier is classic and the board is an svg with no canvas`, root !== null && root.tier === 'classic' && b !== null && b.svgs > 0 && b.canvas === null && (b.tier === null || b.tier === 'classic'), JSON.stringify({ root, b }));
+    ctx.check(`${preset} no WebGL, graphics ${graphics}: the game played on (${draws} draws) and the page raised no error`, draws === DRAWS && m.state.phase === 'play' && errors.length === 0, `${errors.join(' | ')} (${draws} draw(s))`);
+  } finally {
+    await context.close();
+  }
+}
+
 export default async function cinematic(ctx) {
   const game = findScenario('firstQuestion');
   ctx.check('a seeded game that reaches a question was found', game !== null);
@@ -110,4 +167,8 @@ export default async function cinematic(ctx) {
     const classicTarget = await classic(ctx, preset, game);
     await high(ctx, preset, game, classicTarget);
   }
+  await auto(ctx, 'phone', game);
+  await auto(ctx, 'projector', game);
+  await noWebGL(ctx, 'phone', game, 'auto');
+  await noWebGL(ctx, 'projector', game, 'high');
 }

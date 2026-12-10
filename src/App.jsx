@@ -12,11 +12,27 @@ import { createStartWithUpdate } from "./pwa/startWithUpdate.js";
 import { reducer, initialState } from "./game/engine.js";
 import { POOL, POOL_CORE } from "./content/questions.js";
 import { freshSeed, decodeSeed, readSeedParam, withoutSeedParam } from "./game/seedCode.js";
+import { pickTier, probeWebGL2, stepDown } from "./board3d/tier.js";
 
 /* Motion never blocks play (D-19, UI-SPEC "Motion" rule 4): every action handler first ends the presenter's timeline
    and finishes every finite CSS animation and transition, then acts at once. With no document (Node, the hook
    harness) only the presenter is settled. */
 const settleMotion=()=>{presenter.skipAll();finishAnimations(typeof document!=="undefined"?document:undefined);};
+
+/* The tier a new game draws on (D-02): the stored Graphics choice, a WebGL2 probe and the device signals, read only where
+   a window and a document exist (Node and the hook harness always get Classic). A forced High or Low probes without the
+   performance caveat, because the player asked for it; Auto probes with it, so a software renderer reads as no context.
+   Runs on Start, before the 3D chunk is requested, and never throws. */
+const pickSessionTier=(choice)=>{
+  if(choice==="classic"||typeof window==="undefined"||typeof document==="undefined")return "classic";
+  try{
+    const probe=probeWebGL2({createCanvas:()=>document.createElement("canvas"),caveat:choice!=="high"&&choice!=="low"});
+    const nav=globalThis.navigator||{};
+    let coarse;
+    try{coarse=typeof window.matchMedia==="function"?window.matchMedia("(pointer: coarse)").matches===true:undefined;}catch{coarse=undefined;}
+    return pickTier({choice,probe,signals:{cores:nav.hardwareConcurrency,memory:nav.deviceMemory,coarse}});
+  }catch{return "classic";}
+};
 
 /* ═══════════════════ MAIN GAME ═══════════════════ */
 export default function App(){
@@ -27,10 +43,14 @@ export default function App(){
   const[quiz,setQuiz]=useState(true);
   /* Big type (LAY-03, D-15, D-16): view state outside the reducer, so switching it never touches the game. */
   const[large,setLarge]=useState(false);
-  /* Graphics (D-02): the stored choice, read once. The tier the board draws is the choice when it is High or Low and
-     Classic otherwise; detection for Auto arrives with the tier module (plan 06.1-06). In Node the choice reads auto. */
+  /* Graphics (D-02, D-03): graphics is the stored choice, read once and never written by the game. tier is what this
+     session draws: picked on each Start (pickSessionTier), lowered one step at a time by the board when frames stay slow
+     (onSlowBoard) or to Classic when the 3D road cannot run (onLostBoard), and never raised inside a game. Before the
+     first Start, and in Node, it is Classic. */
   const[graphics]=useState(()=>graphicsStore.readGraphics());
-  const tier=graphics==="high"||graphics==="low"?graphics:"classic";
+  const[tier,setTier]=useState("classic");
+  const onSlowBoard=useCallback(()=>setTier(v=>stepDown(v)),[]);
+  const onLostBoard=useCallback(()=>setTier("classic"),[]);
   const[replaySeed,setReplaySeed]=useState(()=>readSeedParam(globalThis.location?.search));
   /* Everything the play and end screens show, derived from the reducer state alone. */
   const game=useMemo(()=>viewModel(g),[g]);
@@ -60,7 +80,7 @@ export default function App(){
     for(let i=Math.min(pres.done,g.events.length)-1;i>=0&&mover===null;i--)if(g.events[i].type==="turn")mover=g.events[i].player;
     if(mover===null)mover=0;
   }
-  const ui={layout,large,sound,graphics,tier,motion:{holding,shown,focus:holding?pres.focus:null,tokenMs:pres.tokenMs,lift:pres.lift,ride:pres.ride,flip:pres.flip,effects:pres.effects,endHold:pres.endHold,active:mover}};
+  const ui={layout,large,sound,graphics,tier,reduced:motion!=="full",motion:{holding,shown,focus:holding?pres.focus:null,tokenMs:pres.tokenMs,lift:pres.lift,ride:pres.ride,flip:pres.flip,effects:pres.effects,endHold:pres.endHold,active:mover}};
   /* The open sheet on the play and end screens: null or "journal". The Journal sheet belongs to the phone and the
      short wide layouts, so a window that becomes wide at full density closes it. */
   const[sheet,setSheet]=useState(null);
@@ -73,7 +93,7 @@ export default function App(){
   const[startFlow]=useState(()=>createStartWithUpdate({updates,save:saveStartHandoff,clear:clearStartHandoff,onApplyingChange:setApplying}));
   useEffect(()=>()=>startFlow.cancel(),[startFlow]);
 
-  const begin=(n,code=replaySeed,q=quiz)=>{const s=decodeSeed(code);setDismissedKey(0);presenter.reset();seen.current=null;dispatch({type:"START",numP:n,seed:s===null?freshSeed():s,quiz:q===true,pool:{size:POOL.length,core:Math.min(POOL_CORE,POOL.length)}});};
+  const begin=(n,code=replaySeed,q=quiz)=>{const s=decodeSeed(code);setTier(pickSessionTier(graphics));setDismissedKey(0);presenter.reset();seen.current=null;dispatch({type:"START",numP:n,seed:s===null?freshSeed():s,quiz:q===true,pool:{size:POOL.length,core:Math.min(POOL_CORE,POOL.length)}});};
   const playAgain=()=>{
     settleMotion();
     setReplaySeed(null);
@@ -139,5 +159,5 @@ export default function App(){
   if(phase==="setup")return setupScreen({ui,setup:{numP,quiz,large,applying,updateWaiting,installMode,replaySeed},actions:{setNumP,toggleQuiz,toggleLarge,toggleSound,onStart,promptInstall:installs.promptInstall}});
 
   /* ─── PLAY/END ─── */
-  return playScreen({game,ui:{...ui,quiz,snapKey:snap+":"+cur,sheet,handoff},actions:{onDraw,onToggleQuiz:toggleQuiz,onNext:next,onContinue:settle,onAnswer:answer,onPlayAgain:playAgain,onOpenSheet:openSheet,onCloseSheet:closeSheet,onDismissHandoff:dismissHandoff,onToggleLarge:toggleLarge,onToggleSound:toggleSound},refs:{journal:lr}});
+  return playScreen({game,ui:{...ui,quiz,snapKey:snap+":"+cur,sheet,handoff},actions:{onDraw,onToggleQuiz:toggleQuiz,onNext:next,onContinue:settle,onAnswer:answer,onPlayAgain:playAgain,onOpenSheet:openSheet,onCloseSheet:closeSheet,onDismissHandoff:dismissHandoff,onToggleLarge:toggleLarge,onToggleSound:toggleSound,onSlowBoard,onLostBoard},refs:{journal:lr}});
 }

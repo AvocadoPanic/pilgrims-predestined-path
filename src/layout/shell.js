@@ -7,8 +7,9 @@ import { rootScaleStyle, PAGE_GRADIENT, FONT, TEXT } from '../ui/tokens.js';
    written in; dialogs inherit them through the DOM. It does not scroll by itself: a screen that may be taller
    than the viewport adds overflowY to the style it spreads from here.
    data-density is present for a wide layout only. data-sound reports the sound store's snapshot ('on', 'off', or
-   'none' when the browser has no Web Audio) and is present only when ui.sound is defined. Each call returns a fresh
-   style object. */
+   'none' when the browser has no Web Audio) and is present only when ui.sound is defined. data-tier is the graphics tier
+   this session draws ('high', 'low' or 'classic') and data-graphics the stored Graphics choice ('auto', 'high', 'low'
+   or 'classic'); each is present only when ui.tier or ui.graphics is defined. Each call returns a fresh style object. */
 export function rootProps(screen, ui) {
   const wide = ui.layout !== 'phone';
   return {
@@ -17,6 +18,8 @@ export function rootProps(screen, ui) {
     ...(wide ? { 'data-density': ui.layout === 'wide-compact' ? 'compact' : 'full' } : {}),
     'data-large-text': ui.large ? 'on' : 'off',
     ...(ui.sound !== undefined ? { 'data-sound': ui.sound } : {}),
+    ...(ui.tier !== undefined ? { 'data-tier': ui.tier } : {}),
+    ...(ui.graphics !== undefined ? { 'data-graphics': ui.graphics } : {}),
     style: {
       ...rootScaleStyle(ui.layout, ui.large),
       position: 'fixed',

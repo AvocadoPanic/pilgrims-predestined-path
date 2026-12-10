@@ -43,6 +43,19 @@ describe('rootProps (UI-SPEC "Verification Hooks", D-06, D-08)', () => {
     expect(Object.keys(rootProps('play', { layout: 'wide-full', large: false })).sort()).toEqual(['data-density', 'data-large-text', 'data-layout', 'data-screen', 'style']);
   });
 
+  it('data-tier and data-graphics are present when ui carries them and absent otherwise', () => {
+    const on = rootProps('play', { layout: 'phone', large: false, tier: 'low', graphics: 'high' });
+    expect(on['data-tier']).toBe('low');
+    expect(on['data-graphics']).toBe('high');
+    expect(Object.keys(on).sort()).toEqual(['data-graphics', 'data-large-text', 'data-layout', 'data-screen', 'data-tier', 'style']);
+    const off = rootProps('play', { layout: 'phone', large: false });
+    expect('data-tier' in off).toBe(false);
+    expect('data-graphics' in off).toBe(false);
+    const html = renderToString(<div {...rootProps('play', { layout: 'phone', large: false, tier: 'classic', graphics: 'auto' })} />);
+    expect(html).toContain('data-tier="classic"');
+    expect(html).toContain('data-graphics="auto"');
+  });
+
   it('the root style is fixed, full height and never scrolls on its own', () => {
     expect(rootProps('play', { layout: 'phone', large: false }).style).toEqual({
       '--u': SCALE.phone,

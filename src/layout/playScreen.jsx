@@ -17,7 +17,14 @@ import QuestionCard from "../QuestionCard.jsx";
 /* The 3D road (GFX-01, D-04): its own lazily loaded chunk, so three.js is fetched only when the tier is High or Low.
    Nothing under src/layout, src/ui or App.jsx imports three or board3d/world.js statically; this dynamic import is
    the only way in. */
-const Board3D=lazy(()=>import("../board3d/Board3D.jsx"));
+const Board3D=lazy(()=>import("../board3d/Board3D.jsx").catch(()=>({default:LostBoard})));
+
+/* What the lazy import resolves to when the chunk cannot be fetched (offline, blocked, a stale cache): a board that
+   draws nothing and tells the session so, so App switches to Classic. Nothing is thrown and nothing is logged by us. */
+function LostBoard({onLost}){
+  useEffect(()=>{if(onLost)onLost();},[onLost]);
+  return null;
+}
 
 /* ═══════════════════ SMALL PARTS ═══════════════════ */
 /* The numbered token disc at the start of a standings row: the pilgrim's board color with the number in its ink.
@@ -129,7 +136,7 @@ function board(game,ui,actions,style){
     <div style={{position:"relative",display:"flex",...style}}>
       {road?(
         <Suspense fallback={<div data-board-loading="" style={{...grow,background:BG}}/>}>
-          <Board3D tier={ui.tier} players={game.players} cur={cur} shownPositions={shown} tokenMs={mo.tokenMs} lift={mo.lift} ride={mo.ride} focus={moving?mo.focus:null} pulse={waiting} effects={mo.effects} snapKey={ui.snapKey} glide={glide} targetIndex={target} label={PLAY.boardLabel} style={grow}/>
+          <Board3D tier={ui.tier} layout={ui.layout} large={ui.large===true} reduced={ui.reduced===true} onSlow={actions.onSlowBoard} onLost={actions.onLostBoard} players={game.players} cur={cur} shownPositions={shown} tokenMs={mo.tokenMs} lift={mo.lift} ride={mo.ride} focus={moving?mo.focus:null} pulse={waiting} effects={mo.effects} snapKey={ui.snapKey} glide={glide} targetIndex={target} label={PLAY.boardLabel} style={grow}/>
         </Suspense>
       ):(
         <BoardViewport target={BOARD_POINTS[target]} targetIndex={target} snapKey={ui.snapKey} glide={glide} label={PLAY.boardLabel} style={grow}>
