@@ -28,7 +28,8 @@
 // most 4 plates (each a token text color, on glass of alpha 0.88 or more, wrapping with no ellipsis, aria-hidden, taking no
 // pointer, wholly inside the board rectangle), one numbered marker per pilgrim (the active one ringed), and a hidden list with
 // one item per question space in the Classic board's words; under reduced motion nothing fades. Three pilgrims on the start
-// stack in 4u steps without covering each other.
+// stack in 4u steps without covering each other, and after each of six draws (and after a drag and one more draw) the active
+// pilgrim's marker is in the central 40 percent across and between 35 and 75 percent down the board rectangle.
 //
 // Fallbacks (D-01): with the 3D chunk request aborted, and with the board's WebGL context lost for good, the session
 // ends on the Classic board with no message, no error but the network lines of the aborted URL, and the same game state.
@@ -641,7 +642,81 @@ async function stacked(ctx, preset, game) {
   }
 }
 
-export { labels, stacked };
+// Where the active pilgrim's marker is in the board rectangle, as shares of its width and height (null when it is not shown).
+const markerShare = (L) => {
+  const m = L && L.markers.find((k) => k.active && shown(k));
+  if (!m) return null;
+  return { x: (m.box.x + m.box.width / 2 - L.board.x) / L.board.width, y: (m.box.y + m.box.height / 2 - L.board.y) / L.board.height };
+};
+const framed = (s) => s !== null && Math.abs(s.x - 0.5) <= 0.2 && s.y >= 0.35 && s.y <= 0.75;
+
+// Reads the layer once the view is at rest on the expected space and the active marker is fully shown and has not moved for
+// 200 ms (the view glides and the marker fades while a move plays, so a read right after a draw would catch it in motion).
+// Returns the last read at the limit if that never happens, and the checks then fail on it.
+async function restingLayer(page, expected, ms = 8000) {
+  const end = Date.now() + ms;
+  let prev = null;
+  let L = null;
+  while (Date.now() < end) {
+    const v = await readView(page);
+    L = await readLayer(page);
+    const a = L === null ? null : L.markers.find((k) => k.active);
+    const ok = v !== null && v.focus !== null && v.focus === v.target && (expected === null || v.target === expected) && a !== undefined && a !== null && a.visibility === 'visible' && a.opacity === 1;
+    const now = ok ? JSON.stringify(a.box) : null;
+    if (now !== null && now === prev) return L;
+    prev = now;
+    await page.waitForTimeout(200);
+  }
+  return L;
+}
+
+// After each settled draw and turn change the active pilgrim's marker is in the middle of the board rectangle.
+async function framing(ctx, preset, game) {
+  const label = `${preset} marker framing`;
+  const { page, context, errors } = await ctx.openPage(ctx, preset, { seed: game.code, graphics: 'high', motion: true });
+  const m = mirror({ code: game.code, numP: game.numP, quiz: game.quiz });
+  try {
+    await startGame(page, { pilgrims: game.numP, quiz: game.quiz });
+    let draws = 0;
+    let turns = 0;
+    let lastCur = m.state.cur;
+    const seen = [];
+    const here = () => m.state.players[m.state.cur].position;
+    const settle = () => restingLayer(page, here());
+    const first = await settle();
+    seen.push(markerShare(first));
+    ctx.check(`${label}: at the start the active marker is framed`, framed(seen[0]), JSON.stringify(seen[0]));
+    for (let n = 0; n < 60 && m.state.phase === 'play' && draws < 6; n++) {
+      const kind = await tap(page, m);
+      if (m.state.cur !== lastCur) {
+        turns += 1;
+        lastCur = m.state.cur;
+      }
+      if (kind !== 'draw') continue;
+      draws += 1;
+      const L = await settle();
+      const s = markerShare(L);
+      seen.push(s);
+      ctx.check(`${label}: after draw ${draws} the active marker is within the central 40 percent across and 35 to 75 percent down (${s === null ? 'not shown' : `${(s.x * 100).toFixed(0)} across, ${(s.y * 100).toFixed(0)} down`})`, framed(s), JSON.stringify({ s, board: L && L.board, markers: L && L.markers.map((k) => [k.id, k.active, k.visibility, k.opacity, k.box]) }));
+    }
+    ctx.check(`${label}: six draws were played and the turn changed at least three times (${draws} draws, ${turns} changes)`, draws === 6 && turns >= 3, `${draws} draw(s), ${turns} change(s), phase ${m.state.phase}`);
+    // A drag moves the view off the pilgrim, so no marker claim holds then; the next draw snaps back and the claim holds again.
+    for (let n = 0; n < 40 && m.state.phase === 'play' && m.state.ts !== 'draw'; n++) await tap(page, m);
+    if (m.state.phase === 'play' && m.state.ts === 'draw') {
+      const v = await readView(page);
+      const c = centerOf(v);
+      await dragBy(page, c.x, v.wrapper.y + 24, 0, Math.min(v.wrapper.height - 48, 400));
+      await tap(page, m);
+      const L = await settle();
+      const s = markerShare(L);
+      ctx.check(`${label}: after a drag and the next draw the active marker is framed again (${s === null ? 'not shown' : `${(s.x * 100).toFixed(0)} across, ${(s.y * 100).toFixed(0)} down`})`, framed(s), JSON.stringify({ s, board: L && L.board }));
+    }
+    ctx.detail[`marker framing ${preset}`] = seen.map((s) => (s === null ? 'none' : `${(s.x * 100).toFixed(0)}/${(s.y * 100).toFixed(0)}`)).join(' ');
+    ctx.check(`${label}: no page or console error`, errors.length === 0, errors.join(' | '));
+  } finally {
+    await context.close();
+  }
+}
 
 export default async function cinematic(ctx) {
   const game = findScenario('firstQuestion');
@@ -656,6 +731,7 @@ export default async function cinematic(ctx) {
     await labels(ctx, preset, game, false, true);
     await labels(ctx, preset, game, true, true);
     await stacked(ctx, preset, game);
+    await framing(ctx, preset, game);
   }
   await pan(ctx, 'projector', game, true);
   await labels(ctx, 'phone', game, false, false);
