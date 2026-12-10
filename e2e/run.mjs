@@ -2,13 +2,15 @@
 // and runs named check groups from e2e/checks/<group>.mjs.
 //
 //   node e2e/run.mjs <group> [<group> ...] [--expect-fail] [--browser chrome|msedge] [--out <dir>] [--no-build]
-//                    [--push] [--redeploy --run <id>]
+//                    [--push] [--redeploy --run <id>] [--gl swiftshader]
 //
 // Prints one JSON line per group, then E2E OK or E2E FAIL. With --expect-fail the run exits 0 and prints
 // E2E EXPECTED-FAIL OK only when at least one check failed and no group threw (proof that a group can fail).
 // --no-build skips the default build and server (ctx.baseUrl is then null): for groups that build and serve their own
 // sites (two-deploy) or open the live site (live-update). --push, --redeploy and --run <id> are only read by
 // live-update (ctx.args.push, ctx.args.redeploy, ctx.args.run).
+// --gl swiftshader launches Chrome with software GL (--use-angle=swiftshader --enable-unsafe-swiftshader) for a
+// rendering that does not depend on this machine's GPU (ctx.args.gl); without it Chrome uses the hardware GL.
 import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -18,12 +20,15 @@ import { PRESETS, openPage, buildSite, serveSwitchable } from './lib/harness.mjs
 const HERE = fileURLToPath(new URL('.', import.meta.url));
 
 function parseArgs(argv) {
-  const args = { groups: [], expectFail: false, browser: null, out: null, noBuild: false, push: false, redeploy: false, run: null };
+  const args = { groups: [], expectFail: false, browser: null, out: null, noBuild: false, push: false, redeploy: false, run: null, gl: null };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--expect-fail') args.expectFail = true;
     else if (a === '--browser') args.browser = argv[++i];
-    else if (a === '--out') args.out = argv[++i];
+    else if (a === '--gl') {
+      args.gl = argv[++i];
+      if (args.gl !== 'swiftshader') throw new Error(`unknown --gl value: ${args.gl} (only swiftshader)`);
+    } else if (a === '--out') args.out = argv[++i];
     else if (a === '--no-build') args.noBuild = true;
     else if (a === '--push') args.push = true;
     else if (a === '--redeploy') args.redeploy = true;
@@ -34,12 +39,14 @@ function parseArgs(argv) {
   return args;
 }
 
-async function launch(chromium, wanted) {
+const SOFTWARE_GL = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'];
+
+async function launch(chromium, wanted, gl) {
   const channels = wanted ? [wanted] : ['chrome', 'msedge'];
   const notes = [];
   for (const channel of channels) {
     try {
-      return await chromium.launch({ channel });
+      return await chromium.launch({ channel, ...(gl === 'swiftshader' ? { args: SOFTWARE_GL } : {}) });
     } catch (e) {
       notes.push(`${channel}: ${String(e.message).split('\n')[0]}`);
     }
@@ -57,7 +64,7 @@ async function main() {
     return 1;
   }
   if (args.groups.length === 0) {
-    console.log('usage: node e2e/run.mjs <group> [<group> ...] [--expect-fail] [--browser chrome|msedge] [--out <dir>] [--no-build] [--push] [--redeploy --run <id>]');
+    console.log('usage: node e2e/run.mjs <group> [<group> ...] [--expect-fail] [--browser chrome|msedge] [--out <dir>] [--no-build] [--push] [--redeploy --run <id>] [--gl swiftshader]');
     console.log('E2E FAIL');
     return 1;
   }
@@ -86,7 +93,7 @@ async function main() {
       server = await serveSwitchable(dist);
       baseUrl = server.baseUrl;
     }
-    browser = await launch(chromium, args.browser);
+    browser = await launch(chromium, args.browser, args.gl);
     const out = args.out ? resolve(args.out) : join(tmp, 'out');
     mkdirSync(out, { recursive: true });
 
@@ -95,10 +102,13 @@ async function main() {
       const check = (checkName, ok, detail) => {
         results.push({ name: checkName, ok: ok === true, detail: detail === undefined ? '' : String(detail) });
       };
+      // A group may record facts about the run here (the cinematic group names the WebGL renderer); they are printed
+      // on its JSON line as detail.
+      const detail = {};
       let threw = null;
       try {
         const mod = await import(pathToFileURL(join(HERE, 'checks', `${name}.mjs`)).href);
-        await mod.default({ browser, baseUrl, PRESETS, openPage, check, out, args });
+        await mod.default({ browser, baseUrl, PRESETS, openPage, check, out, args, detail });
       } catch (e) {
         threw = String(e && e.stack ? e.stack.split('\n').slice(0, 3).join(' | ') : e);
       }
@@ -107,6 +117,7 @@ async function main() {
       if (!ok) anyFailed = true;
       if (threw !== null) anyThrew = true;
       const line = { group: name, ok, checks: results.length, failed };
+      if (Object.keys(detail).length > 0) line.detail = detail;
       if (threw !== null) line.threw = threw;
       console.log(JSON.stringify(line));
     }

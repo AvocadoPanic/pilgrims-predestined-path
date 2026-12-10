@@ -159,10 +159,12 @@ describe('PWA build output', () => {
 
 // D-04, D-07, T-06.1-03, T-06.1-04: the type is self-hosted, the precache holds it and every chunk, and no built file
 // names a host the page could ask for anything. The URLs below are the only ones the bundle carries today: four XML
-// namespace identifiers React compares strings against (never fetched), the prefix of React's error message link, and
-// the documentation link inside one of Workbox's error messages (text in a thrown error, never requested).
+// namespace identifiers React compares strings against (never fetched), the XHTML namespace identifier three.js hands to
+// createElementNS (a name, never fetched), the prefix of React's error message link, and the documentation link inside
+// one of Workbox's error messages (text in a thrown error, never requested).
 const ALLOWED_URL_TEXT = [
   'http://www.w3.org/1998/Math/MathML',
+  'http://www.w3.org/1999/xhtml',
   'http://www.w3.org/1999/xlink',
   'http://www.w3.org/2000/svg',
   'http://www.w3.org/XML/1998/namespace',
@@ -206,6 +208,44 @@ describe('self-hosted type and the precache', () => {
       for (const m of t.matchAll(/https?:\/\/[A-Za-z0-9._~:/?#@!$&*+,;=%-]+/g)) {
         if (!ALLOWED_URL_TEXT.some((a) => m[0].startsWith(a))) hits.push(`${m[0]} in ${f.slice(out.length)}`);
       }
+    }
+    expect(hits).toEqual([]);
+  });
+});
+
+// D-04, T-06.1-08: three.js is bundled into its own lazily loaded chunk and never fetched from a CDN. The entry chunk
+// (the script index.html loads) must hold no renderer, so a Classic-only device and the setup screen never pay for it.
+describe('the 3D road is a lazy chunk (D-04)', () => {
+  const assetScripts = () => walk(join(out, 'assets')).filter((f) => f.endsWith('.js'));
+  const entryScript = () => {
+    const url = htmlUrls().find((u) => /\/assets\/index-[A-Za-z0-9_-]+\.js$/.test(u));
+    return join(out, url.slice(BASE.length));
+  };
+
+  it('splits the scripts into at least two content-hashed assets/*.js files', () => {
+    const scripts = assetScripts();
+    expect(scripts.length).toBeGreaterThanOrEqual(2);
+    for (const f of scripts) expect(/-[A-Za-z0-9_-]{8}\.js$/.test(f), f).toBe(true);
+  });
+
+  it('exactly one script holds the WebGLRenderer, and it is not the one index.html loads', () => {
+    const holders = assetScripts().filter((f) => readFileSync(f, 'utf8').includes('WebGLRenderer'));
+    expect(holders.length).toBe(1);
+    expect(holders[0]).not.toBe(entryScript());
+    expect(readFileSync(entryScript(), 'utf8').includes('WebGLRenderer')).toBe(false);
+  });
+
+  it('index.html does not preload the renderer chunk', () => {
+    const html = readFileSync(join(out, 'index.html'), 'utf8');
+    const lazy = assetScripts().filter((f) => readFileSync(f, 'utf8').includes('WebGLRenderer'));
+    for (const f of lazy) expect(html.includes(f.slice(f.lastIndexOf('assets')).replaceAll('\\', '/')), f).toBe(false);
+  });
+
+  it('no file in the build output names cdn.jsdelivr or unpkg', () => {
+    const hits = [];
+    for (const f of walk(out)) {
+      const t = readFileSync(f).toString('latin1');
+      for (const host of ['cdn.jsdelivr', 'unpkg']) if (t.includes(host)) hits.push(`${host} in ${f.slice(out.length)}`);
     }
     expect(hits).toEqual([]);
   });

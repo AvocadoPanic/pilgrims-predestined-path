@@ -4,9 +4,9 @@
 // Parts: on the phone and the projector with Graphics high, a seeded two-pilgrim game plays two draws and the board
 // wrapper says data-tier high, keeps its group role, name and tab stop, centers on the same space as the Classic board
 // shows for the same state, holds a canvas hidden from assistive technology that is at least 200 by 200 CSS px and not a
-// flat color, and the page raises no error; with Graphics classic the board holds an svg and no canvas.
-import { startGame } from '../lib/harness.mjs';
-import { samplePixels } from '../lib/harness.mjs';
+// flat color, and the page raises no error; with Graphics classic the board holds an svg and no canvas. The WebGL
+// renderer string of each page goes into the group's JSON detail (run with --gl swiftshader for software GL).
+import { startGame, samplePixels } from '../lib/harness.mjs';
 import { findScenario, mirror } from '../seeds.mjs';
 import { tap } from './camera.mjs';
 import { PLAY } from '../../src/content/copy.js';
@@ -51,9 +51,22 @@ const readBoard = (page) =>
     };
   }, WRAPPER);
 
+// The GPU the page's WebGL runs on, through the debug renderer extension (hardware: an ANGLE Direct3D11 string on this
+// machine; --gl swiftshader: a SwiftShader Vulkan string).
+const readRenderer = (page) =>
+  page.evaluate(() => {
+    const gl = document.createElement('canvas').getContext('webgl2');
+    if (!gl) return null;
+    const info = gl.getExtension('WEBGL_debug_renderer_info');
+    return info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
+  });
+
 async function high(ctx, preset, game, classicTarget) {
   const { page, context, errors, m, draws } = await play(ctx, preset, game, 'high');
   try {
+    const renderer = await readRenderer(page);
+    ctx.detail[`renderer ${preset}`] = renderer;
+    ctx.check(`${preset} high: the page has a WebGL2 renderer`, typeof renderer === 'string' && renderer.length > 0, String(renderer));
     ctx.check(`${preset} high: ${DRAWS} draws were played`, draws === DRAWS, `${draws} draw(s), phase ${m.state.phase}`);
     const b = await readBoard(page);
     ctx.check(`${preset} high: the board wrapper says data-tier high and holds a canvas`, b !== null && b.tier === 'high' && b.canvas !== null && b.failed === null, JSON.stringify(b));
