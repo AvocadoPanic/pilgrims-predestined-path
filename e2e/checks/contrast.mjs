@@ -26,8 +26,16 @@
 // the pilgrim tokens) carries the dark halo in its computed style, not only in the markup: stroke HALO, 2.5 wide,
 // painted first (paint-order: stroke).
 //
+// Lightning (plan 06.1-19, task 2): at High with motion on, a seeded first turn (daylight 0.08, where bolts strike) is watched
+// until two pulses have fired. In every animation frame within 700 ms of a pulse, after the world has drawn it, the real canvas
+// pixels behind each visible plate and each glass panel (the element's box plus a 16 px margin) are read, and the brightest
+// one is kept. The text over that backing is then judged against that pixel with the unit gate's own flatten and ratio, and
+// must reach 4.5:1 and at least the floor the walker's rule gives it (white or black behind it, whichever is worse), which
+// shows the rule is conservative.
+//
 // CONTRAST_NOTES=1 prints the lowest ratio of every screen.
 import { dismissHandoff, unitPx, startGame, setQuizMode } from '../lib/harness.mjs';
+import { flatten, ratio, worstCase } from '../../src/ui/contrast.js';
 import { findScenario, mirror } from '../seeds.mjs';
 import { SETUP, PLAY, QUESTION_UI } from '../../src/content/copy.js';
 import { ORNAMENTS, BG, HALO } from '../../src/ui/tokens.js';
@@ -519,6 +527,204 @@ async function floater(ctx, game, preset, tally) {
   }
 }
 
+// ─── Lightning frames (plan 06.1-19, task 2) ───
+
+const WRAPPER = '[data-camera-target]';
+// How long after a pulse the frames are read, in ms: the envelope rises in 60 ms and falls with a 380 ms time constant.
+const FLASH_WINDOW_MS = 700;
+const LIGHTNING_PULSES = 2;
+const LIGHTNING_WAIT_MS = 45000;
+
+// Runs in the page, from a requestAnimationFrame callback registered after the world's own, so each read is of the frame the
+// world just drew. For each visible [data-plate] and [data-glass] element it keeps the brightest canvas pixel seen within
+// FLASH_WINDOW_MS of a pulse (window.__lightning.peaks[key]) with the words that sit on that backing: their ink and the
+// translucent layers from the word up to the element. A word with an opaque layer or an image between it and the element is
+// not over the canvas, so it is not listed.
+const LIGHTNING_PROBE = ({ sel, windowMs, pulses }) => {
+  const wrap = document.querySelector(sel);
+  const canvas = wrap.querySelector(':scope > canvas');
+  const probe = document.createElement('canvas');
+  const g = probe.getContext('2d', { willReadFrequently: true });
+  const lut = new Float64Array(256);
+  for (let v = 0; v < 256; v++) {
+    const c = v / 255;
+    lut[v] = c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  }
+  const parse = (str) => {
+    const m = /^rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)(?:\s*[,/]\s*([\d.]+%?))?\s*\)$/.exec(String(str).trim());
+    if (!m) return null;
+    const a = m[4] === undefined ? 1 : m[4].endsWith('%') ? parseFloat(m[4]) / 100 : parseFloat(m[4]);
+    return { r: Number(m[1]), g: Number(m[2]), b: Number(m[3]), a };
+  };
+  const wordsOn = (T) => {
+    const words = [];
+    for (const el of [T, ...T.querySelectorAll('*')]) {
+      if (el instanceof SVGElement) continue;
+      const text = [...el.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join('').trim();
+      if (text === '') continue;
+      const cs = getComputedStyle(el);
+      const fg = parse(cs.color);
+      if (fg === null || cs.visibility !== 'visible' || el.getBoundingClientRect().width < 2) continue;
+      let opacity = 1;
+      for (let a = el; a; a = a.parentElement) opacity *= parseFloat(getComputedStyle(a).opacity);
+      const layers = [];
+      let over = true;
+      for (let a = el; a; a = a.parentElement) {
+        const s = getComputedStyle(a);
+        const bc = parse(s.backgroundColor);
+        if ((s.backgroundImage && s.backgroundImage !== 'none') || bc === null || bc.a === 1) {
+          over = false;
+          break;
+        }
+        if (bc.a > 0) layers.push(bc);
+        if (a === T) break;
+      }
+      if (over) words.push({ text: text.slice(0, 30), ink: { ...fg, a: fg.a * opacity }, layers });
+    }
+    return words;
+  };
+  const rec = { stop: false, done: false, pulses: 0, frames: 0, peaks: {}, skippedBlank: 0 };
+  window.__lightning = rec;
+  let last = Number(wrap.getAttribute('data-flash-count') ?? '0');
+  let flashAt = null;
+  const tick = (now) => {
+    if (rec.stop) return;
+    requestAnimationFrame(tick);
+    const n = Number(wrap.getAttribute('data-flash-count') ?? '0');
+    if (n > last) {
+      rec.pulses += n - last;
+      last = n;
+      flashAt = now;
+    }
+    if (flashAt === null) return;
+    if (now - flashAt > windowMs) {
+      if (rec.pulses >= pulses) rec.done = true;
+      return;
+    }
+    rec.frames += 1;
+    const c = canvas.getBoundingClientRect();
+    const kx = canvas.width / c.width;
+    const ky = canvas.height / c.height;
+    let glass = 0;
+    for (const T of document.querySelectorAll('[data-plate], [data-glass]')) {
+      const isPlate = T.hasAttribute('data-plate');
+      const key = isPlate ? `plate ${T.getAttribute('data-plate')}` : `glass ${glass++} ${T.tagName.toLowerCase()}`;
+      const cs = getComputedStyle(T);
+      const r = T.getBoundingClientRect();
+      if (cs.visibility !== 'visible' || parseFloat(cs.opacity) < 0.98 || r.width < 2 || r.height < 2) continue;
+      const x0 = Math.max(c.left, r.left - 16);
+      const y0 = Math.max(c.top, r.top - 16);
+      const x1 = Math.min(c.right, r.right + 16);
+      const y1 = Math.min(c.bottom, r.bottom + 16);
+      if (x1 <= x0 || y1 <= y0) continue;
+      const sx = Math.floor((x0 - c.left) * kx);
+      const sy = Math.floor((y0 - c.top) * ky);
+      const sw = Math.max(1, Math.min(canvas.width - sx, Math.ceil((x1 - x0) * kx)));
+      const sh = Math.max(1, Math.min(canvas.height - sy, Math.ceil((y1 - y0) * ky)));
+      const f = Math.min(1, Math.sqrt(1.2e6 / (sw * sh)));
+      probe.width = Math.max(1, Math.round(sw * f));
+      probe.height = Math.max(1, Math.round(sh * f));
+      g.drawImage(canvas, sx, sy, sw, sh, 0, 0, probe.width, probe.height);
+      const d = g.getImageData(0, 0, probe.width, probe.height).data;
+      let best = -1;
+      let at = 0;
+      let any = 0;
+      for (let i = 0; i < d.length; i += 4) {
+        any += d[i] + d[i + 1] + d[i + 2];
+        const l = 0.2126 * lut[d[i]] + 0.7152 * lut[d[i + 1]] + 0.0722 * lut[d[i + 2]];
+        if (l > best) {
+          best = l;
+          at = i;
+        }
+      }
+      if (any === 0) {
+        rec.skippedBlank += 1;
+        continue;
+      }
+      const old = rec.peaks[key];
+      if (old === undefined) rec.peaks[key] = { key, kind: isPlate ? 'plate' : 'glass', lum: best, pixel: { r: d[at], g: d[at + 1], b: d[at + 2], a: 1 }, words: wordsOn(T), frames: 1 };
+      else {
+        old.frames += 1;
+        if (best > old.lum) {
+          old.lum = best;
+          old.pixel = { r: d[at], g: d[at + 1], b: d[at + 2], a: 1 };
+        }
+      }
+    }
+  };
+  requestAnimationFrame(tick);
+};
+
+const hex2 = (c) => '#' + [c.r, c.g, c.b].map((v) => Math.round(v).toString(16).padStart(2, '0')).join('');
+
+// The ratio of one word against the sampled pixel, and its floor: the worst of a white and a black pixel behind the same
+// layers (the rule the walker applies). Both go through src/ui/contrast.js.
+function judgeWord(word, pixel) {
+  let bg = pixel;
+  for (let i = word.layers.length - 1; i >= 0; i--) bg = flatten(word.layers[i], bg);
+  const sampled = ratio(flatten(word.ink, bg), bg);
+  let floorBack = 'scene';
+  for (let i = word.layers.length - 1; i >= 0; i--) floorBack = { color: hex2(word.layers[i]), alpha: word.layers[i].a, over: floorBack };
+  const floor =
+    word.layers.length > 0
+      ? worstCase(word.ink, floorBack, word.text)
+      : Math.min(...[{ r: 255, g: 255, b: 255, a: 1 }, { r: 0, g: 0, b: 0, a: 1 }].map((p) => ratio(flatten(word.ink, p), p)));
+  return { sampled, floor };
+}
+
+async function lightning(ctx, preset, game, tally) {
+  const label = `high ${preset} lightning`;
+  const { page, context, errors } = await ctx.openPage(ctx, preset, { seed: game.code, graphics: 'high', motion: true });
+  try {
+    await startGame(page, { pilgrims: game.numP, quiz: game.quiz });
+    await worldUp(page);
+    await page.waitForFunction(() => document.querySelector('[data-camera-target]')?.getAttribute('data-shot') === 'none', null, { timeout: 10000 }).catch(() => {});
+    await page.waitForTimeout(1500);
+    const daylight = await page.evaluate((sel) => Number(document.querySelector(sel)?.getAttribute('data-daylight')), WRAPPER);
+    await page.evaluate(LIGHTNING_PROBE, { sel: WRAPPER, windowMs: FLASH_WINDOW_MS, pulses: LIGHTNING_PULSES });
+    await page.waitForFunction(() => window.__lightning.done === true, null, { timeout: LIGHTNING_WAIT_MS }).catch(() => {});
+    const rec = await page.evaluate(() => {
+      window.__lightning.stop = true;
+      return window.__lightning;
+    });
+    const rows = [];
+    let lowest = null;
+    let lowestFloor = null;
+    for (const peak of Object.values(rec.peaks)) {
+      for (const word of peak.words) {
+        const { sampled, floor } = judgeWord(word, peak.pixel);
+        rows.push({ key: peak.key, text: word.text, pixel: hex2(peak.pixel), sampled: Number(sampled.toFixed(2)), floor: Number(floor.toFixed(2)) });
+        if (lowest === null || sampled < lowest.sampled) lowest = rows[rows.length - 1];
+        if (lowestFloor === null || floor < lowestFloor) lowestFloor = floor;
+      }
+    }
+    const peaks = Object.values(rec.peaks);
+    const brightest = peaks.length ? Math.max(...peaks.map((p) => p.lum)) : 0;
+    const below = rows.filter((r) => r.sampled < MIN);
+    const underFloor = rows.filter((r) => r.sampled < r.floor - 0.01);
+    ctx.detail[`lightning ${preset}`] = {
+      daylight,
+      pulses: rec.pulses,
+      frames: rec.frames,
+      backings: peaks.length,
+      words: rows.length,
+      brightestPixelLuminance: Number(brightest.toFixed(3)),
+      lowestSampled: lowest,
+      lowestFloor: lowestFloor === null ? null : Number(lowestFloor.toFixed(2)),
+    };
+    tally.lightning[preset] = ctx.detail[`lightning ${preset}`];
+    ctx.check(`${label}: the page is at daylight 0.08 on the first turn (${daylight})`, daylight <= 0.4, String(daylight));
+    ctx.check(`${label}: at least one lightning frame was sampled (${rec.pulses} pulse(s), ${rec.frames} frame(s) read, ${rec.skippedBlank} blank)`, rec.pulses >= 1 && rec.frames >= 1, JSON.stringify(ctx.detail[`lightning ${preset}`]));
+    ctx.check(`${label}: plates and panels were sampled (${peaks.filter((p) => p.kind === 'plate').length} plate(s), ${peaks.filter((p) => p.kind === 'glass').length} panel(s)) with ${rows.length} word(s) on them`, peaks.some((p) => p.kind === 'plate') && peaks.some((p) => p.kind === 'glass' && p.words.length > 0) && rows.length >= 3, JSON.stringify(ctx.detail[`lightning ${preset}`]));
+    ctx.check(`${label}: every word behind the brightest lightning pixel reaches ${MIN}:1 (lowest ${lowest ? lowest.sampled : 'none'})`, rows.length > 0 && below.length === 0, JSON.stringify(below.slice(0, 5)));
+    ctx.check(`${label}: no sampled ratio is under the worst-case floor the walker used (lowest floor ${lowestFloor === null ? 'none' : lowestFloor.toFixed(2)})`, underFloor.length === 0, JSON.stringify(underFloor.slice(0, 5)));
+    ctx.check(`${label}: no page or console error`, errors.length === 0, errors.join(' | '));
+    if (process.env.CONTRAST_NOTES) console.log(JSON.stringify({ lightningRows: { preset, rows } }));
+  } finally {
+    await context.close();
+  }
+}
+
 // The board labels SVGBoard draws are more than this many; fewer means the selector missed them.
 const LEAST_LABELS = 25;
 
@@ -560,7 +766,7 @@ export default async function contrast(ctx) {
   const trap = findScenario('trap');
   const bonus = findScenario('quizBonus');
   if (!short || !trap || !bonus) throw new Error('a scenario was not found');
-  const tally = { screens: 0, elements: 0, scene: 0, plates: 0, markers: 0, floaters: 0, tagChips: 0, loading: 0, failures: [], lows: [] };
+  const tally = { screens: 0, elements: 0, scene: 0, plates: 0, markers: 0, floaters: 0, tagChips: 0, loading: 0, failures: [], lows: [], lightning: {} };
   for (const tier of ['classic', 'high']) {
     for (const preset of ['phone', 'projector']) {
       for (const large of [false, true]) {
@@ -573,6 +779,7 @@ export default async function contrast(ctx) {
   for (const preset of ['phone', 'projector']) {
     for (const large of [false, true]) await loadingPlate(ctx, preset, large, tally);
     await floater(ctx, bonus, preset, tally);
+    await lightning(ctx, preset, short, tally);
   }
   ctx.check(`the walk covered at least ${LEAST_SCREENS} screens`, tally.screens >= LEAST_SCREENS, `${tally.screens} screens`);
   ctx.check(`the walk measured at least ${LEAST_ELEMENTS} text elements`, tally.elements >= LEAST_ELEMENTS, `${tally.elements} elements`);
@@ -580,6 +787,6 @@ export default async function contrast(ctx) {
   ctx.check(`the walk measured space plates, pilgrim markers, a floater and the loading plate`, tally.plates > 0 && tally.markers > 0 && tally.floaters > 0 && tally.loading > 0, `${tally.plates} plate, ${tally.markers} marker, ${tally.floaters} floater, ${tally.loading} loading element(s)`);
   const lowest = tally.lows.filter((l) => l.lowest !== null).sort((a, b) => a.lowest.ratio - b.lowest.ratio)[0] || null;
   const lowestScene = tally.lows.filter((l) => l.lowestScene !== null).sort((a, b) => a.lowestScene.ratio - b.lowestScene.ratio)[0] || null;
-  console.log(JSON.stringify({ contrast: { tiers: ['classic', 'high'], screens: tally.screens, elements: tally.elements, overScene: tally.scene, plates: tally.plates, markers: tally.markers, floaters: tally.floaters, tagChips: tally.tagChips, loading: tally.loading, min: MIN, failed: tally.failures.length, lowest, lowestScene, failures: tally.failures } }));
+  console.log(JSON.stringify({ contrast: { tiers: ['classic', 'high'], screens: tally.screens, elements: tally.elements, overScene: tally.scene, plates: tally.plates, markers: tally.markers, floaters: tally.floaters, tagChips: tally.tagChips, loading: tally.loading, min: MIN, failed: tally.failures.length, lowest, lowestScene, lightning: tally.lightning, failures: tally.failures } }));
   if (process.env.CONTRAST_NOTES) console.log(JSON.stringify({ notes: tally.lows }));
 }
