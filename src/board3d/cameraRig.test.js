@@ -1,9 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import { PerspectiveCamera, Vector3 } from 'three';
-import { CAMERA, followPose, roadDirection, easeGlide, viewOffset, panByDrag, panByKey } from './cameraRig.js';
+import { CAMERA, CITY_BIAS, followPose, roadDirection, easeGlide, viewOffset, panByDrag, panByKey, projectPoint, cityMark } from './cameraRig.js';
 import { glideMs, isTap } from '../ui/camera.js';
 import { MOTION } from '../ui/tokens.js';
-import { spaceXZ, tangentAt } from './roadMap.js';
+import { spaceXZ, tangentAt, cityPoint } from './roadMap.js';
 
 /* The camera rig is pure, so its tests run in Node. Three is imported here only to project a pose the way the browser
    will, with the same PerspectiveCamera the world builds. */
@@ -354,5 +354,174 @@ describe('panByKey (D-10)', () => {
     for (const key of ['a', 'Enter', ' ', 'Tab', 'End', 'PageUp', 'PageDown', 'Escape', 'Shift', '+', '-']) {
       expect(panByKey(50, key, 50), key).toBeNull();
     }
+  });
+});
+
+/* The camera as the world builds it: the follow shot with the yaw leaning toward the Celestial City (plan 06.1-13). */
+const cityPoseAt = (index, viewport, large = false) => {
+  const focus = spaceXZ(index);
+  const tangent = dirAt(index);
+  const city = cityPoint();
+  return followPose({ focus, tangent, viewport, large, cityBias: CITY_BIAS, cityDir: roadDirection(focus, city, tangent) });
+};
+const aspectOf = (viewport) => FRAMES[viewport].inset.width / FRAMES[viewport].inset.height;
+const CITY_INDICES = [0, 20, 40, 60, 80, 100, 120, 133];
+
+/* The horizontal direction a pose faces, as an angle in degrees from the +x axis toward +z. */
+const yawOf = (pose) => (Math.atan2(pose.lookAt.z - pose.position.z, pose.lookAt.x - pose.position.x) * 180) / Math.PI;
+const wrap = (deg) => ((((deg + 180) % 360) + 360) % 360) - 180;
+
+describe('the yaw leans toward the city by at most 35% (D-05, UI-SPEC Camera)', () => {
+  it('holds 0.35 as the bias', () => {
+    expect(CITY_BIAS).toBe(0.35);
+  });
+
+  it('turns the facing by exactly the bias times the angle to the city, for every angle', () => {
+    const focus = { x: 0, z: 0 };
+    const tangent = { x: 0, z: -1 };
+    const base = yawOf(followPose({ focus, tangent, viewport: 'wide' }));
+    for (let deg = -170; deg <= 170; deg += 10) {
+      const r = (deg * Math.PI) / 180;
+      // the city lies deg degrees from the tangent
+      const cityDir = { x: Math.sin(r), z: -Math.cos(r) };
+      const cityAngle = wrap((Math.atan2(cityDir.z, cityDir.x) * 180) / Math.PI - base);
+      const turned = wrap(yawOf(followPose({ focus, tangent, viewport: 'wide', cityBias: CITY_BIAS, cityDir })) - base);
+      expect(Math.abs(turned), `city ${cityAngle} degrees off`).toBeLessThanOrEqual(0.35 * Math.abs(cityAngle) + 1e-9);
+      expect(turned, `city ${cityAngle} degrees off`).toBeCloseTo(0.35 * cityAngle, 8);
+    }
+  });
+
+  it('yaws a city 90 degrees off the tangent by 31.5 degrees and keeps the pitch within 45 to 55', () => {
+    const focus = { x: 0, z: 0 };
+    const tangent = { x: 0, z: -1 };
+    for (const viewport of VIEWPORTS) {
+      const plain = followPose({ focus, tangent, viewport });
+      const turned = followPose({ focus, tangent, viewport, cityBias: 0.35, cityDir: { x: 1, z: 0 } });
+      expect(Math.abs(wrap(yawOf(turned) - yawOf(plain)))).toBeCloseTo(31.5, 8);
+      expect(turned.pitchDeg).toBeGreaterThanOrEqual(45);
+      expect(turned.pitchDeg).toBeLessThanOrEqual(55);
+      expect(turned.distance).toBe(plain.distance);
+    }
+  });
+
+  it('keeps the pilgrim on the view axis, so the framing contract holds with the lean', () => {
+    for (const viewport of VIEWPORTS) {
+      for (const i of CITY_INDICES) {
+        const at = projectInRect(cityPoseAt(i, viewport), FRAMES[viewport], pilgrimAt(i, 0.45));
+        expect(at.front).toBe(true);
+        expect(at.x, `${viewport} ${i}`).toBeGreaterThanOrEqual(0.3);
+        expect(at.x, `${viewport} ${i}`).toBeLessThanOrEqual(0.7);
+        expect(at.y, `${viewport} ${i}`).toBeGreaterThanOrEqual(0.35);
+        expect(at.y, `${viewport} ${i}`).toBeLessThanOrEqual(0.75);
+      }
+    }
+  });
+
+  it('never turns the camera away from the city', () => {
+    for (const viewport of VIEWPORTS) {
+      for (const i of CITY_INDICES) {
+        const focus = spaceXZ(i);
+        const toCity = roadDirection(focus, cityPoint(), dirAt(i));
+        const toCityDeg = (Math.atan2(toCity.z, toCity.x) * 180) / Math.PI;
+        const plain = poseAt(i, viewport);
+        const leaned = cityPoseAt(i, viewport);
+        expect(Math.abs(wrap(toCityDeg - yawOf(leaned))), `${viewport} ${i}`).toBeLessThanOrEqual(Math.abs(wrap(toCityDeg - yawOf(plain))) + 1e-9);
+      }
+    }
+  });
+});
+
+describe('projectPoint', () => {
+  it('lands where three projects the same point, in front of the camera', () => {
+    for (const viewport of VIEWPORTS) {
+      const frame = FRAMES[viewport];
+      for (const i of [0, 60, 133]) {
+        const pose = poseAt(i, viewport);
+        for (const point of [pilgrimAt(i, 0.45), { x: 1, y: 2, z: -3 }, { x: -4, y: 0, z: 5 }]) {
+          const mine = projectPoint(pose, aspectOf(viewport), point);
+          const theirs = projectInRect(pose, frame, point);
+          expect(mine.front).toBe(theirs.front);
+          if (!theirs.front) continue;
+          expect((mine.x + 1) / 2).toBeCloseTo(theirs.x, 8);
+          expect((1 - mine.y) / 2).toBeCloseTo(theirs.y, 8);
+        }
+      }
+    }
+  });
+
+  it('says a point behind the camera is not in front', () => {
+    const pose = poseAt(60, 'wide');
+    const behind = { x: pose.position.x * 2 - pose.lookAt.x, y: 1, z: pose.position.z * 2 - pose.lookAt.z };
+    expect(projectPoint(pose, 1.5, behind).front).toBe(false);
+  });
+});
+
+describe('cityMark: the Celestial City is always marked in the picture (UI-SPEC data-city-visible)', () => {
+  for (const viewport of VIEWPORTS) {
+    it(`${viewport}: at focus ${CITY_INDICES.join(', ')} the city, or its glow at the picture's edge, is inside the board rectangle`, () => {
+      for (const i of CITY_INDICES) {
+        const mark = cityMark({ pose: cityPoseAt(i, viewport), aspect: aspectOf(viewport), point: cityPoint() });
+        const say = `${viewport} focus ${i}: ${mark.x.toFixed(3)}, ${mark.y.toFixed(3)}`;
+        expect(Math.abs(mark.x), say).toBeLessThanOrEqual(1);
+        expect(Math.abs(mark.y), say).toBeLessThanOrEqual(1);
+        expect(mark.shown, say).toBe(true);
+      }
+    });
+
+    it(`${viewport}: the city itself is in the picture and in front of the camera from the last stretch of the road`, () => {
+      for (const i of [133]) {
+        const pose = cityPoseAt(i, viewport);
+        const mark = cityMark({ pose, aspect: aspectOf(viewport), point: cityPoint() });
+        const real = projectInRect(pose, FRAMES[viewport], cityPoint());
+        expect(mark.inFrame, `${viewport} focus ${i}`).toBe(true);
+        expect(real.front && real.x >= 0 && real.x <= 1 && real.y >= 0 && real.y <= 1, `${viewport} focus ${i}`).toBe(true);
+      }
+    });
+
+    it(`${viewport}: from the start the city is beyond the top of the picture (the follow shot never sees the horizon), so its glow marks the edge`, () => {
+      const pose = cityPoseAt(0, viewport);
+      const mark = cityMark({ pose, aspect: aspectOf(viewport), point: cityPoint() });
+      const real = projectInRect(pose, FRAMES[viewport], cityPoint());
+      expect(mark.inFrame).toBe(false);
+      expect(real.front && real.x >= 0 && real.x <= 1 && real.y >= 0 && real.y <= 1).toBe(false);
+      // the road runs away from the camera, so the city lies above the middle of the picture
+      expect(mark.y).toBeGreaterThan(0);
+    });
+  }
+
+  it('agrees with three about whether the city is inside the rectangle, at every checked focus', () => {
+    for (const viewport of VIEWPORTS) {
+      for (const i of CITY_INDICES) {
+        const pose = cityPoseAt(i, viewport);
+        const mark = cityMark({ pose, aspect: aspectOf(viewport), point: cityPoint() });
+        const real = projectInRect(pose, FRAMES[viewport], cityPoint());
+        const inside = real.front && real.x >= 0 && real.x <= 1 && real.y >= 0 && real.y <= 1;
+        expect(mark.inFrame, `${viewport} focus ${i}`).toBe(inside);
+      }
+    }
+  });
+
+  it('puts the glow on the side of the picture the city lies toward', () => {
+    const pose = poseAt(60, 'wide');
+    const fwd = { x: pose.lookAt.x - pose.position.x, z: pose.lookAt.z - pose.position.z };
+    const len = Math.hypot(fwd.x, fwd.z);
+    // a point far ahead and well to the right of the view, and one to the left
+    const right = { x: -fwd.z / len, z: fwd.x / len };
+    const ahead = { x: pose.position.x + (fwd.x / len) * 80, z: pose.position.z + (fwd.z / len) * 80 };
+    const toRight = cityMark({ pose, aspect: 1.5, point: { x: ahead.x + right.x * 60, y: 1, z: ahead.z + right.z * 60 } });
+    const toLeft = cityMark({ pose, aspect: 1.5, point: { x: ahead.x - right.x * 60, y: 1, z: ahead.z - right.z * 60 } });
+    expect(toRight.inFrame).toBe(false);
+    expect(toLeft.inFrame).toBe(false);
+    expect(toRight.x).toBeGreaterThan(0);
+    expect(toLeft.x).toBeLessThan(0);
+  });
+
+  it('marks a city behind the camera at the edge too', () => {
+    const pose = poseAt(60, 'wide');
+    const behind = { x: pose.position.x * 2 - pose.lookAt.x, y: 1, z: pose.position.z * 2 - pose.lookAt.z };
+    const mark = cityMark({ pose, aspect: 1.5, point: behind });
+    expect(mark.inFrame).toBe(false);
+    expect(mark.shown).toBe(true);
+    expect(Math.max(Math.abs(mark.x), Math.abs(mark.y))).toBeLessThanOrEqual(1);
   });
 });

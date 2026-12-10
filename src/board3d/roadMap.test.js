@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { BOARD_POINTS } from '../layout/boardPoints.js';
-import { WORLD_SCALE, toWorld, spaceXZ, tangentAt } from './roadMap.js';
+import { WORLD_SCALE, toWorld, spaceXZ, tangentAt, CITY_GAP, cityXZ, cityPoint } from './roadMap.js';
 
 const LAST = BOARD_POINTS.length - 1;
 
@@ -65,5 +65,33 @@ describe('road map: the 134 spaces in the 3D world (GFX-01)', () => {
     expect(spaceXZ(-5)).toEqual(spaceXZ(0));
     expect(spaceXZ(500)).toEqual(spaceXZ(LAST));
     expect(tangentAt(500)).toEqual(tangentAt(LAST));
+  });
+});
+
+describe('the Celestial City stands beyond Glorification along the final tangent (GFX-01)', () => {
+  it('is CITY_GAP world units past space 133 in the direction the road arrived by', () => {
+    const end = spaceXZ(LAST);
+    const t = tangentAt(LAST);
+    const c = cityXZ();
+    expect(CITY_GAP).toBeGreaterThan(0);
+    expect(c.x).toBeCloseTo(end.x + t.x * CITY_GAP, 10);
+    expect(c.z).toBeCloseTo(end.z + t.z * CITY_GAP, 10);
+    expect(Math.hypot(c.x - end.x, c.z - end.z)).toBeCloseTo(CITY_GAP, 10);
+  });
+
+  it('is farther from the start than Glorification is, so the road runs toward it', () => {
+    const s = spaceXZ(0);
+    const end = spaceXZ(LAST);
+    const c = cityXZ();
+    expect(Math.hypot(c.x - s.x, c.z - s.z)).toBeGreaterThan(Math.hypot(end.x - s.x, end.z - s.z));
+  });
+
+  it('gives the pillar base as a point on the ground at the city', () => {
+    const c = cityXZ();
+    const p = cityPoint();
+    expect(p.x).toBe(c.x);
+    expect(p.z).toBe(c.z);
+    expect(p.y).toBeGreaterThanOrEqual(0);
+    expect(p.y).toBeLessThan(2);
   });
 });
