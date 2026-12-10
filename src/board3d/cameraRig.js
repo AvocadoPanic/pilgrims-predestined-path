@@ -29,14 +29,23 @@ const DEG = Math.PI / 180;
 
 const clampFocus = (f) => (f < 0 ? 0 : f > LAST ? LAST : f);
 
-/* The horizontal direction the camera faces: the road tangent, turned toward cityDir by bias (0 to 1) when both are
-   given. A zero bias, no cityDir or a blend that cancels leaves the tangent. */
+/* How far the yaw leans toward the Celestial City: this share of the angle from the road tangent to the city (UI-SPEC,
+   up to 35%). */
+export const CITY_BIAS = 0.35;
+
+/* The horizontal direction the camera faces: the road tangent, turned toward cityDir by bias (0 to 1) of the angle
+   between them when both are given. A zero bias, no cityDir or a city exactly behind (no side to lean to) leaves the
+   tangent. */
 function facing(tangent, cityDir, bias) {
   if (!(bias > 0) || !cityDir) return tangent;
-  const x = tangent.x * (1 - bias) + cityDir.x * bias;
-  const z = tangent.z * (1 - bias) + cityDir.z * bias;
-  const len = Math.hypot(x, z);
-  return len > 1e-9 ? { x: x / len, z: z / len } : tangent;
+  const cross = tangent.x * cityDir.z - tangent.z * cityDir.x;
+  const dot = tangent.x * cityDir.x + tangent.z * cityDir.z;
+  const angle = Math.atan2(cross, dot);
+  if (!Number.isFinite(angle) || Math.abs(angle) > Math.PI - 1e-6) return tangent;
+  const turn = angle * Math.min(1, bias);
+  const c = Math.cos(turn);
+  const s = Math.sin(turn);
+  return { x: tangent.x * c - tangent.z * s, z: tangent.x * s + tangent.z * c };
 }
 
 /* The unit direction from one point to another, { x, z } in world units, or fallback when they are closer than
@@ -146,4 +155,71 @@ export function panByKey(focus, key, active) {
     default:
       return null;
   }
+}
+
+/* Where a world point lands in the picture of a pose: x and y in normalized device coordinates (x to the right, y up, the
+   picture is -1 to 1 on both), front true when the point is in front of the camera, and cx and cy the point's offset in
+   the camera's own right and up directions measured in picture-half-widths and picture-half-heights per unit of depth
+   (what the point's direction on screen is, even when it is behind the camera and x, y are meaningless). aspect is the
+   picture's width over its height. out is reused when given. */
+export function projectPoint(pose, aspect, point, out = {}) {
+  let fx = pose.lookAt.x - pose.position.x;
+  let fy = pose.lookAt.y - pose.position.y;
+  let fz = pose.lookAt.z - pose.position.z;
+  const fl = Math.hypot(fx, fy, fz) || 1;
+  fx /= fl;
+  fy /= fl;
+  fz /= fl;
+  // right = forward x world-up, normalized (the pose is never straight down, so this is never zero)
+  let rx = -fz;
+  let rz = fx;
+  const rl = Math.hypot(rx, rz) || 1;
+  rx /= rl;
+  rz /= rl;
+  // up = right x forward
+  const ux = -rz * fy;
+  const uy = rz * fx - rx * fz;
+  const uz = rx * fy;
+  const vx = point.x - pose.position.x;
+  const vy = point.y - pose.position.y;
+  const vz = point.z - pose.position.z;
+  const depth = vx * fx + vy * fy + vz * fz;
+  const tanV = Math.tan((pose.fov * DEG) / 2);
+  const tanH = tanV * aspect;
+  out.cx = (vx * rx + vz * rz) / tanH;
+  out.cy = (vx * ux + vy * uy + vz * uz) / tanV;
+  out.front = depth > 0.01;
+  out.x = out.front ? out.cx / depth : 0;
+  out.y = out.front ? out.cy / depth : 0;
+  return out;
+}
+
+/* The share of the picture's half-size the glow of an out-of-frame city sits inside. */
+const BEACON_EDGE = 0.9;
+
+/* Where the Celestial City is in the picture of a pose, for the DOM glow that keeps it on screen. The follow shot looks
+   steeply down, so the city, a long way off along the road's far end, is beyond the top of the picture from most of the
+   road (the horizon never comes into view). When the city's point is in the picture, inFrame is true and x, y are its
+   place. Otherwise x, y are the glow's place: on the line from the middle of the picture toward the city's direction,
+   at the picture's edge (inside BEACON_EDGE), so the glow shows which way the city lies. shown is true whenever the
+   mark has a place (always, once the pose is real). x and y are normalized device coordinates (y up). */
+export function cityMark({ pose, aspect, point, out = {} }) {
+  projectPoint(pose, aspect, point, out);
+  out.inFrame = out.front && Math.abs(out.x) <= 1 && Math.abs(out.y) <= 1;
+  out.shown = true;
+  if (out.inFrame) return out;
+  let dx = out.cx;
+  let dy = out.cy;
+  const len = Math.hypot(dx, dy);
+  if (!(len > 1e-9)) {
+    dx = 0;
+    dy = 1;
+  } else {
+    dx /= len;
+    dy /= len;
+  }
+  const k = BEACON_EDGE / Math.max(Math.abs(dx), Math.abs(dy));
+  out.x = dx * k;
+  out.y = dy * k;
+  return out;
 }

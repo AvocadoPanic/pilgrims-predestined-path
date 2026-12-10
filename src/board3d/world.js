@@ -6,7 +6,9 @@
    the lazy import of Board3D.jsx, so the entry chunk never holds the renderer (D-04). */
 import {
   ACESFilmicToneMapping,
+  AdditiveBlending,
   BufferAttribute,
+  BoxGeometry,
   BufferGeometry,
   CatmullRomCurve3,
   Color,
@@ -26,6 +28,7 @@ import {
   PlaneGeometry,
   PMREMGenerator,
   Scene,
+  ShaderMaterial,
   SphereGeometry,
   SRGBColorSpace,
   Vector3,
@@ -35,8 +38,8 @@ import { Sky } from 'three/addons/objects/Sky.js';
 import { SPACES } from '../game/board.js';
 import { BG, CHX, PILGRIMS } from '../ui/tokens.js';
 import { makeRng, SEEDS } from './prng.js';
-import { spaceXZ, tangentAt, WORLD_SCALE } from './roadMap.js';
-import { CAMERA, followPose, roadDirection, viewOffset, easeGlide, glideMs } from './cameraRig.js';
+import { spaceXZ, tangentAt, cityXZ, cityPoint, WORLD_SCALE } from './roadMap.js';
+import { CAMERA, CITY_BIAS, followPose, roadDirection, viewOffset, easeGlide, glideMs, cityMark } from './cameraRig.js';
 import { PLATE_SPACES } from './plates.js';
 import { createMeterState, meterStep, rollingMedian, RESOLUTION_STEPS, OUTLIER_MS } from './tier.js';
 import { lightState, DAYLIGHT_MIN, DAYLIGHT_SPAN, EASE_MS } from './lightCurve.js';
@@ -56,6 +59,13 @@ const ENV_SKY_SCALE = 200;
    rebuilt. */
 const ENV_INTENSITY = 0.55;
 const ENV_STEP = 0.02;
+/* The Celestial City: a color of its stone, its roofs and its lit windows, the seed its tower heights are drawn from (a
+   stream of its own, never the scenery's or the deck's), and the light pillar's height and color. */
+const CITY_STONE = '#8d8270';
+const CITY_ROOF = '#b8923f';
+const CITY_GOLD = '#ffd98a';
+const CITY_SEED = 0xc17e5a1d;
+const PILLAR_HEIGHT = 160;
 const LANTERN = '#ffcf80';
 /* The camera is the pure rig of cameraRig.js; the world only feeds it the view's focus and applies its pose. The road's
    direction at the focus is the chord to the space this many spaces ahead (steadier than one stone's tangent). */
@@ -110,7 +120,8 @@ function ribbonGeometry(points, half, y) {
 }
 
 /* createWorld(canvas, { tier, onSlow, onLost, onReady, onFrameMs }) returns { update(state), resize(width, height),
-   setResolution(scale), setBusy(flag), dispose() }, or null when the world cannot be made (the renderer or the scene
+   setView(view), setLight(daylight, { reduced }), cityVisible(), cityInFrame(), rainDensity(), currentFocus(),
+   screenTangent(focus), setResolution(scale), setBusy(flag), dispose() }, or null when the world cannot be made (the renderer or the scene
    throws): onLost is called in that case and nothing is thrown, so the session can fall back to the Classic board.
    state = { tier, players: [{ id, position, color }], active, shown }: shown is null or the spaces the pilgrims stand on
    while a move plays, in pilgrim order. The camera is not part of the state: setView({ viewport, large, reduced, inset,
@@ -122,7 +133,12 @@ function ribbonGeometry(points, half, y) {
    onFocus(index) is told the rounded focus whenever it changes. onFrame({ spaces: { [i]: { x, y, visible } }, heads: [{ id,
    x, y, visible }] }) is called after every drawn frame with where the plate anchors of PLATE_SPACES and the heads of the
    standing figurines landed, in CSS px from the top left of the viewport (the canvas is fixed there); visible is false for
-   a point behind the camera or outside the canvas. The object is reused between calls, so a caller reads it and keeps
+   a point behind the camera or outside the canvas. The same object carries city: { visible, inFrame, x, y }, where the
+   Celestial City is in the board rectangle (x, y in CSS px from its top left) when inFrame, and otherwise where its glow
+   belongs on the picture's edge, toward the city (the follow shot looks steeply down, so from most of the road the city
+   itself is beyond the top of the picture). The camera's yaw leans toward the city by up to 35% of the angle to it.
+   setLight(daylight) eases the sky, light, fog and exposure to that daylight (lightCurve.js) over 2 s, or at once when
+   reduced is set or no frame has been drawn; rainDensity() is the storm's rain density for the light now. The object is reused between calls, so a caller reads it and keeps
    nothing. dispose is idempotent (StrictMode mounts effects twice
    in development).
    The loop feeds every frame interval to the frame meter (tier.js): on 'resolution' it lowers the pixel ratio, on 'tier'
@@ -366,6 +382,94 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
     return { group, cloak, lantern, id };
   };
 
+  /* The Celestial City (GFX-01): procedural walls, a gate toward the road, a ring of towers with lit windows and a keep,
+     beyond Glorification along the final tangent, with a gold pillar of light above it. Heights come from a stream of
+     their own, so two renders of the same game are identical. The pillar is additive, writes no depth and ignores the fog,
+     so it shows through the mist from the first turn. */
+  const cityAt = cityXZ();
+  const city = new Group();
+  city.position.set(cityAt.x, 0, cityAt.z);
+  scene.add(city);
+  {
+    const rng = makeRng((SEEDS.scenery ^ CITY_SEED) >>> 0);
+    const stone = mat(new MeshStandardMaterial({ color: CITY_STONE, roughness: 0.9 }));
+    const roof = mat(new MeshStandardMaterial({ color: CITY_ROOF, emissive: CITY_ROOF, emissiveIntensity: 0.5, roughness: 0.5, metalness: 0.2 }));
+    const windows = mat(new MeshStandardMaterial({ color: '#2a2012', emissive: CITY_GOLD, emissiveIntensity: 2.4, roughness: 0.6, side: DoubleSide }));
+    const wallMat = mat(new MeshStandardMaterial({ color: CITY_STONE, roughness: 0.9, side: DoubleSide }));
+    const tube = geo(new CylinderGeometry(1, 1, 1, 24));
+    const openTube = geo(new CylinderGeometry(1, 1, 1, 24, 1, true));
+    const cone = geo(new ConeGeometry(1, 1, 24));
+    const box = geo(new BoxGeometry(1, 1, 1));
+    const put = (g, m, x, y, z, sx, sy, sz) => {
+      const o = new Mesh(g, m);
+      o.position.set(x, y, z);
+      o.scale.set(sx, sy, sz);
+      city.add(o);
+      return o;
+    };
+    // the hill the city stands on, the wall, and the lit band along the wall's foot
+    put(tube, stone, 0, 0.6, 0, 8.2, 1.2, 8.2);
+    put(openTube, wallMat, 0, 2.7, 0, 6.4, 3, 6.4);
+    put(openTube, windows, 0, 3.55, 0, 6.43, 0.22, 6.43);
+    // the gate faces the road (the road arrives from +z), with its door lit
+    put(box, stone, 0, 2.6, 6.4, 2.6, 2.8, 1.0);
+    put(box, windows, 0, 2.2, 6.95, 1.3, 2.0, 0.2);
+    put(cone, roof, 0, 4.6, 6.4, 1.6, 1.2, 1.6);
+    // a ring of towers around the wall, none in the gate's arc
+    const TOWERS = 9;
+    for (let k = 0; k < TOWERS; k++) {
+      const a = (k / TOWERS) * Math.PI * 2 + 0.35;
+      const x = Math.cos(a) * 6.4;
+      const z = Math.sin(a) * 6.4;
+      if (Math.abs(Math.atan2(z, x) - Math.PI / 2) < 0.45) continue;
+      const h = 4 + rng() * 3.2;
+      const r = 0.55 + rng() * 0.25;
+      put(tube, stone, x, 1.2 + h / 2, z, r, h, r);
+      put(openTube, windows, x, 1.2 + h * 0.72, z, r * 1.04, 0.28, r * 1.04);
+      put(cone, roof, x, 1.2 + h + 0.8, z, r * 1.45, 1.6, r * 1.45);
+    }
+    // the keep at the middle, taller than anything else, with a few turrets about it
+    put(tube, stone, 0, 1.2 + 5.2, 0, 1.7, 10.4, 1.7);
+    put(openTube, windows, 0, 1.2 + 7.4, 0, 1.76, 0.5, 1.76);
+    put(cone, roof, 0, 1.2 + 10.4 + 1.6, 0, 2.3, 3.2, 2.3);
+    for (let k = 0; k < 4; k++) {
+      const a = (k / 4) * Math.PI * 2 + 0.8;
+      const h = 6 + rng() * 2;
+      put(tube, stone, Math.cos(a) * 3.1, 1.2 + h / 2, Math.sin(a) * 3.1, 0.7, h, 0.7);
+      put(cone, roof, Math.cos(a) * 3.1, 1.2 + h + 0.8, Math.sin(a) * 3.1, 1.0, 1.6, 1.0);
+    }
+    // the pillar of light, brightest at its foot and thinning upward, softest at its rim
+    const pillarMat = mat(
+      new ShaderMaterial({
+        uniforms: { glow: { value: new Color(CITY_GOLD) } },
+        vertexShader: `varying vec2 vUv; varying vec3 vNormal; varying vec3 vToEye;
+          void main() {
+            vUv = uv;
+            vNormal = normalize(normalMatrix * normal);
+            vec4 mv = modelViewMatrix * vec4(position, 1.0);
+            vToEye = -mv.xyz;
+            gl_Position = projectionMatrix * mv;
+          }`,
+        fragmentShader: `uniform vec3 glow; varying vec2 vUv; varying vec3 vNormal; varying vec3 vToEye;
+          void main() {
+            float rim = abs(dot(normalize(vNormal), normalize(vToEye)));
+            float fall = pow(clamp(1.0 - vUv.y, 0.0, 1.0), 1.3);
+            gl_FragColor = vec4(glow, 0.55 * fall * pow(rim, 1.6));
+            #include <tonemapping_fragment>
+            #include <colorspace_fragment>
+          }`,
+        transparent: true,
+        depthWrite: false,
+        blending: AdditiveBlending,
+        side: DoubleSide,
+        fog: false,
+      }),
+    );
+    const pillar = new Mesh(geo(new CylinderGeometry(1.5, 2.8, PILLAR_HEIGHT, 36, 1, true)), pillarMat);
+    pillar.position.set(0, PILLAR_HEIGHT / 2 + 0.6, 0);
+    city.add(pillar);
+  }
+
   /* The view: the class of screen and Large text the shot is framed for, the board rectangle inside the canvas, and where
      the camera looks. The focus is a fractional space index; shownFocus is where the camera is this frame. A move glides
      from glideFrom to glideTo over glideDur ms from glideStart (performance.now, the clock requestAnimationFrame uses). */
@@ -402,11 +506,17 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
     const behind = roadAt(f - CHORD_SPACES, pC);
     return roadDirection(here, ahead, roadDirection(behind, here, { x: 0, z: -1 }));
   };
+  /* The follow shot at a focus: the camera's yaw leans toward the Celestial City by CITY_BIAS of the angle from the
+     road's direction, so the pilgrim stays on the view axis and the city is never far from the picture. */
+  const cityPt = cityPoint();
   const poseAtFocus = (f) => {
     const tangent = roadDir(f);
-    return followPose({ focus: roadAt(f, pA), tangent, viewport: view.viewport, large: view.large });
+    const focus = roadAt(f, pA);
+    return followPose({ focus, tangent, viewport: view.viewport, large: view.large, cityBias: CITY_BIAS, cityDir: roadDirection(focus, cityPt, tangent) });
   };
   const boardRect = () => view.inset || { left: 0, top: 0, width, height };
+  /* Where the city is in the picture this frame (cameraRig.cityMark; set whenever the camera is placed). */
+  const cityOut = { inFrame: false, shown: false, x: 0, y: 0, front: false, cx: 0, cy: 0 };
 
   /* Puts the camera where the follow shot for shownFocus stands, with the principal point in the board rectangle. */
   const applyPose = () => {
@@ -418,6 +528,7 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
     camera.setViewOffset(o.fullWidth, o.fullHeight, o.x, o.y, o.width, o.height);
     camera.position.set(pose.position.x, pose.position.y, pose.position.z);
     camera.lookAt(pose.lookAt.x, pose.lookAt.y, pose.lookAt.z);
+    cityMark({ pose, aspect: camera.aspect, point: cityPt, out: cityOut });
   };
 
   /* One step of the view, before a frame is drawn: advance a glide, and if anything changed place the camera and tell the
@@ -542,7 +653,10 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
 
   /* Where the DOM labels go (plates.js, PlateLayer.jsx): the plate anchors and the figurine heads, projected through the
      camera that drew the frame. Everything is reused, so a frame allocates nothing here. */
-  const frameOut = { spaces: {}, heads: [] };
+  /* The city's mark for the DOM layer: in CSS px from the top left of the board rectangle, and whether it is the city itself
+     (inFrame) or its glow at the picture's edge. */
+  const cityFrame = { visible: false, inFrame: false, x: 0, y: 0 };
+  const frameOut = { spaces: {}, heads: [], city: cityFrame };
   const plateAnchors = PLATE_SPACES.map((i) => {
     const p = spaceXZ(i);
     frameOut.spaces[i] = { x: 0, y: 0, visible: false };
@@ -575,6 +689,12 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
     }
     frameOut.heads.length = n;
     for (let k = 0; k < n; k++) frameOut.heads[k] = headOut[k];
+    cityFrame.visible = cityOut.shown;
+    cityFrame.inFrame = cityOut.inFrame;
+    const rw = view.inset ? view.inset.width : width;
+    const rh = view.inset ? view.inset.height : height;
+    cityFrame.x = ((cityOut.x + 1) / 2) * rw;
+    cityFrame.y = ((1 - cityOut.y) / 2) * rh;
     onFrame(frameOut);
   };
 
@@ -704,7 +824,12 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
   };
 
   const rainDensity = () => light.rain;
+  /* True when the Celestial City is marked in the picture: the city itself when it stands in the board rectangle, else
+     its glow at the picture's edge toward it. cityInFrame is true only for the city itself (the pillar's foot inside the
+     rectangle and in front of the camera). */
+  const cityVisible = () => cityOut.shown;
+  const cityInFrame = () => cityOut.inFrame;
   const currentFocus = () => shownFocus;
 
-  return { update, resize, setView, setLight, rainDensity, currentFocus, screenTangent, setResolution, setBusy, dispose };
+  return { update, resize, setView, setLight, rainDensity, cityVisible, cityInFrame, currentFocus, screenTangent, setResolution, setBusy, dispose };
 }

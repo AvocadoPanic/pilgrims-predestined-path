@@ -35,6 +35,12 @@
 // reads 0.08, in a seeded game where a pilgrim lands past space 100 it reaches at least 0.44 and never decreases over the
 // draws that follow, and the top fifth of the board rectangle is brighter in that late game than on the first turn.
 //
+// Celestial City (plan 06.1-13, GFX-01): the camera leans toward the city, and at view focus 0, 20, 40, 60, 80, 100, 120 and
+// 133 (reached with Home and then the arrow keys, 2 spaces a press: a keyboard pan is the method) on the phone and the
+// projector the wrapper says data-city-visible true. The follow shot looks steeply down, so the city itself comes into the
+// picture only on the last stretch of the road; elsewhere its gold glow sits at the picture's edge, which the group checks
+// (data-city-in-frame says which it is, the glow's box is inside the board rectangle and shown only when the city is not).
+//
 // Fallbacks (D-01): with the 3D chunk request aborted, and with the board's WebGL context lost for good, the session
 // ends on the Classic board with no message, no error but the network lines of the aborted URL, and the same game state.
 import { startGame, samplePixels, unitPx } from '../lib/harness.mjs';
@@ -44,6 +50,8 @@ import { PLAY, WAYSIDE } from '../../src/content/copy.js';
 import { TEXT, TEXT_MUTED, ACCENT, SETBACK } from '../../src/ui/tokens.js';
 import { SPACES, QUESTION_IDX } from '../../src/game/board.js';
 import { plateText } from '../../src/board3d/plates.js';
+import { followPose, projectPoint, roadDirection, CITY_BIAS } from '../../src/board3d/cameraRig.js';
+import { spaceXZ, tangentAt, cityPoint } from '../../src/board3d/roadMap.js';
 
 const WRAPPER = '[data-camera-target]';
 const DRAWS = 2;
@@ -428,7 +436,31 @@ async function viewNow(page) {
   return readView(page);
 }
 
-async function pan(ctx, preset, game, motion) {
+// The unit direction the road runs on the board rectangle at an integer focus, in CSS px with y down, as the world's own
+// screenTangent gives it: the follow shot (with its lean toward the city) projected through the pure camera functions.
+// The camera leans toward the city (plan 06.1-13), so the road does not run straight up the picture and "across the road"
+// is no longer a horizontal drag.
+function roadScreenDir(board, preset, focus) {
+  const CHORD = 3;
+  const last = 133;
+  const f = spaceXZ(focus);
+  const behind = roadDirection(spaceXZ(focus - CHORD), f, { x: 0, z: -1 });
+  const tangent = roadDirection(f, spaceXZ(Math.min(last, focus + CHORD)), behind);
+  const pose = followPose({ focus: f, tangent, viewport: preset === 'phone' ? 'phone' : 'wide', large: false, cityBias: CITY_BIAS, cityDir: roadDirection(f, cityPoint(), tangent) });
+  const aspect = board.width / board.height;
+  const base = Math.min(focus, last - 1);
+  const shot = (i) => {
+    const p = spaceXZ(i);
+    const q = projectPoint(pose, aspect, { x: p.x, y: 0, z: p.z });
+    return { x: ((q.x + 1) / 2) * board.width, y: ((1 - q.y) / 2) * board.height };
+  };
+  const a = shot(base);
+  const b = shot(base + 1);
+  const len = Math.hypot(b.x - a.x, b.y - a.y);
+  return { x: (b.x - a.x) / len, y: (b.y - a.y) / len };
+}
+
+export async function pan(ctx, preset, game, motion) {
   const mode = motion ? 'motion' : 'reduced';
   const label = `${preset} pan (${mode})`;
   const { page, context, errors } = await ctx.openPage(ctx, preset, { seed: game.code, graphics: 'high', motion });
@@ -455,10 +487,19 @@ async function pan(ctx, preset, game, motion) {
     const dragged = await viewNow(page);
     ctx.check(`${label}: a 200 px drag along the road moves the view ahead, inside 0 to 133 (view ${dragged.focus}, active ${start})`, dragged.focus > start && dragged.focus <= 133 && dragged.target === start, JSON.stringify(dragged));
 
-    // a drag across the road: nothing
-    await dragBy(page, x - 100, y, 200, 0);
+    // a drag across the road: nothing. From an integer focus (Home, then two arrow presses) the drag runs perpendicular to
+    // the road as the picture shows it, which the camera's pure functions give exactly.
+    await page.locator(WRAPPER).focus();
+    await page.keyboard.press('Home');
+    await page.keyboard.press('ArrowUp');
+    await page.keyboard.press('ArrowUp');
+    await page.waitForFunction(([sel, want]) => document.querySelector(sel)?.getAttribute('data-view-focus') === String(want), [WRAPPER, start + 4], { timeout: 4000 }).catch(() => {});
+    const before = await viewNow(page);
+    const road = roadScreenDir(before.wrapper, preset, start + 4);
+    const mid = centerOf(before);
+    await dragBy(page, mid.x + road.y * 100, mid.y - road.x * 100, -road.y * 200, road.x * 200);
     const across = await viewNow(page);
-    ctx.check(`${label}: a 200 px drag across the road moves nothing (view ${across.focus}, was ${dragged.focus})`, across.focus === dragged.focus, JSON.stringify(across));
+    ctx.check(`${label}: a 200 px drag across the road (perpendicular to it on the picture) moves nothing (view ${across.focus}, was ${before.focus})`, before.focus === start + 4 && across.focus === before.focus, JSON.stringify({ before, across, road }));
 
     // a long drag the other way stops at the start of the road; a long one ahead stops at its end
     for (let k = 0; k < 8; k++) await dragBy(page, x, y + 150, 0, -300);
@@ -780,6 +821,62 @@ export async function sky(ctx, preset, game) {
   }
 }
 
+const CITY_FOCI = [0, 20, 40, 60, 80, 100, 120, 133];
+
+// What the board says about the city now: the wrapper's attributes and the glow's box against the board rectangle.
+const readCity = (page) =>
+  page.evaluate((sel) => {
+    const el = document.querySelector(sel);
+    if (!el) return null;
+    const b = el.querySelector('[data-city-beacon]');
+    const w = el.getBoundingClientRect();
+    const g = b ? b.getBoundingClientRect() : null;
+    return {
+      visible: el.getAttribute('data-city-visible'),
+      inFrame: el.getAttribute('data-city-in-frame'),
+      focus: el.getAttribute('data-view-focus'),
+      beacon: b ? { opacity: Number(getComputedStyle(b).opacity), hidden: b.closest('[aria-hidden="true"]') !== null, pointer: getComputedStyle(b).pointerEvents, cx: g.x + g.width / 2, cy: g.y + g.height / 2 } : null,
+      board: { x: w.x, y: w.y, width: w.width, height: w.height },
+    };
+  }, WRAPPER);
+
+export async function city(ctx, preset, game) {
+  const label = `${preset} city`;
+  const { page, context, errors } = await ctx.openPage(ctx, preset, { seed: game.code, graphics: 'high', motion: false });
+  try {
+    await startGame(page, { pilgrims: game.numP, quiz: game.quiz });
+    const v0 = await settledView(page, 4000);
+    if (v0 === null || v0.focus === null) {
+      ctx.check(`${label}: the 3D board is up`, false, JSON.stringify(v0));
+      return;
+    }
+    await page.locator(WRAPPER).focus();
+    await page.keyboard.press('Home');
+    let at = v0.target;
+    const where = [];
+    for (const idx of CITY_FOCI) {
+      while (at < idx) {
+        await page.keyboard.press('ArrowUp');
+        at = Math.min(133, at + 2);
+      }
+      await page.waitForFunction(([sel, want]) => document.querySelector(sel)?.getAttribute('data-view-focus') === String(want), [WRAPPER, at], { timeout: 4000 }).catch(() => {});
+      await page.waitForTimeout(500);
+      const c = await readCity(page);
+      const say = JSON.stringify(c);
+      ctx.check(`${label}: at view focus ${idx} (read at ${at}) data-city-visible is true`, c !== null && c.visible === 'true' && c.focus === String(at), say);
+      if (c === null || c.beacon === null) continue;
+      where.push(`${idx}:${c.inFrame === 'true' ? 'city' : 'glow'}`);
+      const rect = c.board;
+      const inside = c.beacon.cx >= rect.x - 1 && c.beacon.cx <= rect.x + rect.width + 1 && c.beacon.cy >= rect.y - 1 && c.beacon.cy <= rect.y + rect.height + 1;
+      ctx.check(`${label}: at view focus ${idx} the city's glow shows inside the board rectangle exactly when the city itself is not in the picture`, inside && c.beacon.opacity === (c.inFrame === 'true' ? 0 : 1) && c.beacon.hidden && c.beacon.pointer === 'none', say);
+    }
+    ctx.detail[`city ${preset}`] = where.join(' ');
+    ctx.check(`${label}: no page or console error`, errors.length === 0, errors.join(' | '));
+  } finally {
+    await context.close();
+  }
+}
+
 export default async function cinematic(ctx) {
   const game = findScenario('firstQuestion');
   ctx.check('a seeded game that reaches a question was found', game !== null);
@@ -797,6 +894,7 @@ export default async function cinematic(ctx) {
     await stacked(ctx, preset, game);
     await framing(ctx, preset, game);
     if (lateGame !== null) await sky(ctx, preset, lateGame);
+    await city(ctx, preset, game);
   }
   await pan(ctx, 'projector', game, true);
   await labels(ctx, 'phone', game, false, false);

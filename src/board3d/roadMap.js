@@ -40,3 +40,21 @@ export function tangentAt(i) {
   const len = Math.hypot(dx, dz) || 1;
   return { x: dx / len, z: dz / len };
 }
+
+/* The Celestial City stands this far (world units) beyond Glorification, in the direction the road arrived by (plan
+   06.1-13). Near enough that the last stretch of the road brings its walls into the picture, far enough to leave room
+   for its walls and the gate between. */
+export const CITY_GAP = 12;
+
+/* The city's center on the ground, { x, z }. */
+export function cityXZ() {
+  const end = spaceXZ(LAST);
+  const t = tangentAt(LAST);
+  return { x: end.x + t.x * CITY_GAP, z: end.z + t.z * CITY_GAP };
+}
+
+/* The point the camera checks for the city, { x, y, z }: the foot of its light pillar, just above the ground. */
+export function cityPoint() {
+  const c = cityXZ();
+  return { x: c.x, y: 0.6, z: c.z };
+}

@@ -4,11 +4,17 @@ import { createWorld } from './world.js';
 import { daylight } from './lightCurve.js';
 import { FINAL_IDX } from '../game/board.js';
 import PlateLayer from './PlateLayer.jsx';
+import { ACCENT, GOLD_BRIGHT, u } from '../ui/tokens.js';
 
 /* A wheel in lines counts this many CSS px (the Classic board's value). */
 const LINE_PX = 16;
 /* The world fades in over this long on its first frame (instant when reduced). */
 const WORLD_FADE_MS = 400;
+
+/* How often the wrapper's data-city-visible is refreshed, in ms. */
+const CITY_ATTR_MS = 250;
+/* The city's glow at the picture's edge, a soft gold disc this big (in u), centered on the point the world gives. */
+const BEACON_U = 72;
 
 /* The highest space any pilgrim stands on, taken from the spaces a move is showing while one plays (so the light never
    runs ahead of the walk) and else from the true positions. */
@@ -19,6 +25,28 @@ function highest(players, shown) {
     if (at > top) top = at;
   });
   return top;
+}
+
+/* Puts the Celestial City's mark on the board rectangle (plan 06.1-13): when the city itself is in the picture the glow
+   hides, and when it is not (the follow shot looks steeply down, so from most of the road the city lies beyond the top)
+   the glow sits at the edge of the picture, toward the city. The wrapper says data-city-visible (the city or its glow is
+   on the picture, refreshed every CITY_ATTR_MS) and data-city-in-frame (the city itself is). Writes a style only when
+   something changed. */
+function showCity(wrap, beacon, last, city) {
+  if (!city || !beacon) return;
+  if (city.x !== last.x || city.y !== last.y || city.inFrame !== last.inFrame) {
+    last.x = city.x;
+    last.y = city.y;
+    last.inFrame = city.inFrame;
+    beacon.style.transform = `translate(${city.x}px, ${city.y}px)`;
+    beacon.style.opacity = city.inFrame ? '0' : '1';
+  }
+  const now = globalThis.performance.now();
+  if (now - last.at >= CITY_ATTR_MS) {
+    last.at = now;
+    wrap.setAttribute('data-city-visible', city.visible ? 'true' : 'false');
+    wrap.setAttribute('data-city-in-frame', city.inFrame ? 'true' : 'false');
+  }
 }
 
 /* Moves the view by a drag of dx, dy CSS px along the road (D-10): the part of the drag along the road's screen direction
@@ -62,7 +90,9 @@ function panBy(world, panRef, dx, dy) {
    mark, so a card that sends someone back never darkens the sky; it starts at 0 on mount and when a new game puts every
    pilgrim on the start) gives the daylight of lightCurve.js, which the world eases in over 2 s (at once when reduced).
    Reaching Glorification is the win and the full light. The wrapper says the daylight it asked for in data-daylight (2
-   decimals). */
+   decimals).
+   The Celestial City (plan 06.1-13): the camera leans toward it, and the wrapper says data-city-visible and
+   data-city-in-frame (see showCity). */
 export default function Board3D({ tier, layout, large, reduced, players, cur, shownPositions, targetIndex, snapKey, glide, label, style, onSlow, onLost }) {
   const wrapRef = useRef(null);
   const canvasRef = useRef(null);
@@ -78,6 +108,8 @@ export default function Board3D({ tier, layout, large, reduced, players, cur, sh
   const live = useRef(null);
   const frameRef = useRef(null);
   const leaderRef = useRef(0);
+  const beaconRef = useRef(null);
+  const cityRef = useRef({ at: 0, x: Number.NaN, y: Number.NaN, inFrame: null });
   const daylightRef = useRef(daylight(0));
   live.current = { viewport, large: large === true, reduced: reduced === true, targetIndex, glide };
 
@@ -101,6 +133,7 @@ export default function Board3D({ tier, layout, large, reduced, players, cur, sh
       onFocus: (index) => wrap.setAttribute('data-view-focus', String(index)),
       onFrame: (data) => {
         if (frameRef.current !== null) frameRef.current(data);
+        showCity(wrap, beaconRef.current, cityRef.current, data.city);
       },
       onReady: () => {
         canvas.style.transition = live.current.reduced ? 'none' : `opacity ${WORLD_FADE_MS}ms ease-out`;
@@ -114,6 +147,8 @@ export default function Board3D({ tier, layout, large, reduced, players, cur, sh
     wrap.removeAttribute('data-world');
     wrap.removeAttribute('data-frame-ms');
     wrap.removeAttribute('data-view-focus');
+    wrap.removeAttribute('data-city-visible');
+    wrap.removeAttribute('data-city-in-frame');
     worldRef.current = world;
     /* A new world (the first, or one for a lower tier) starts on the light the game has now, at once. */
     world.setLight(daylightRef.current, { reduced: true });
@@ -259,6 +294,25 @@ export default function Board3D({ tier, layout, large, reduced, players, cur, sh
       style={{ position: 'relative', overflow: 'hidden', touchAction: 'pinch-zoom', userSelect: 'none', WebkitUserSelect: 'none', ...style }}
     >
       <canvas key={tier} ref={canvasRef} aria-hidden="true" style={{ position: 'fixed', inset: 0, zIndex: -1, width: '100%', height: '100%', display: 'block', pointerEvents: 'none', opacity: 0 }} />
+      <div
+        ref={beaconRef}
+        data-city-beacon=""
+        aria-hidden="true"
+        style={{
+          position: 'absolute',
+          left: 0,
+          top: 0,
+          width: u(BEACON_U),
+          height: u(BEACON_U),
+          marginLeft: u(-BEACON_U / 2),
+          marginTop: u(-BEACON_U / 2),
+          borderRadius: '50%',
+          background: `radial-gradient(circle, ${GOLD_BRIGHT} 0%, color-mix(in srgb, ${ACCENT} 50%, transparent) 24%, transparent 68%)`,
+          pointerEvents: 'none',
+          opacity: 0,
+          willChange: 'transform',
+        }}
+      />
       <PlateLayer frameRef={frameRef} players={players} active={cur} shown={shownPositions} reduced={reduced === true} />
     </div>
   );
