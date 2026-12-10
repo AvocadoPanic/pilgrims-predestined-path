@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: "06.1"
 current_phase_name: The Cinematic Road
 status: executing
-stopped_at: Completed 06.1-26-PLAN.md
-last_updated: "2026-12-10T09:30:03.555Z"
+stopped_at: Completed 06.1-05-PLAN.md
+last_updated: "2026-12-10T10:14:10.856Z"
 last_activity: 2026-12-10
 last_activity_desc: Phase 06.1 execution started
-state_head: 9d8afadb415e54021794c4dd23c474887ecd4108
+state_head: 5ab2100886845590fc53d8dcc381093747f1e9f6
 progress:
   total_phases: 8
   completed_phases: 6
   total_plans: 119
-  completed_plans: 98
+  completed_plans: 99
   percent: 75
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-12-07)
 ## Current Position
 
 Phase: 06.1 (The Cinematic Road) — EXECUTING
-Plan: 6 of 26
+Plan: 7 of 26
 Status: Ready to execute
 Last activity: 2026-12-10 — Phase 06.1 execution started
 
@@ -162,6 +162,7 @@ Progress: [████████████████████] 93/93 p
 | Phase 06.1 P03 | 50min | 2 tasks | 18 files |
 | Phase 06.1 P04 | 47min | 2 tasks | 14 files |
 | Phase 06.1 P26 | 6 min | 2 tasks | 2 files |
+| Phase 06.1 P05 | 25min | 2 tasks | 7 files |
 
 ## Accumulated Context
 
@@ -353,6 +354,8 @@ Recent decisions affecting current work:
 - [Phase 06.1]: Tier is the stored Graphics choice when high or low, else classic, until plan 06.1-06 adds detection
 - [Phase 06.1]: WORLD_SCALE is measured as 1 over the mean adjacent chord of BOARD_POINTS (0.03636); jewels are one instanced mesh per color so each material color is exactly CHX
 - [Phase 06.1]: Camera in plan 04 is a snap-to-pose with a 1.5 wu look-ahead; the full rig (glide, drag, shots, framing) is plan 06.1-10
+- [Phase 06.1]: 06.1-05: the setup rain is a 98 degree repeating gradient slid one 12px period over 900ms linear, so it loops seamlessly with no luminance change and stands still under reduced motion
+- [Phase 06.1]: 06.1-05: the focus-ring box-shadow is !important because controls carry inline shadows; the tab-stop selector excludes tabindex -1 so code-focused result lines get no halo
 
 ### Pending Todos
 
@@ -391,6 +394,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-10T09:29:50.350Z
-Stopped at: Completed 06.1-26-PLAN.md
+Last session: 2026-12-10T10:14:02.123Z
+Stopped at: Completed 06.1-05-PLAN.md
 Resume file: None

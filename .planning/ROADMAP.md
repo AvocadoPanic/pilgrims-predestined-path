@@ -430,7 +430,7 @@ Plans:
 **Goal:** As a player, I want the road to look and feel like a cinematic game, dark with trial until the light of Glorification, and to answer each card as multiple choice, so that the game is exciting to play and the wrong answers teach something.
 **Requirements**: GFX-01, GFX-02, GFX-03, GFX-04, GFX-05, GFX-06, GFX-07, QUIZ-06, QUIZ-07 (QUIZ-01 amended; IDs recorded in REQUIREMENTS.md by plan 06.1-26)
 **Depends on:** Phase 6
-**Plans:** 5/26 plans executed
+**Plans:** 6/26 plans executed
 
 Plans:
 
@@ -447,7 +447,7 @@ Plans:
 
 **Wave 3** *(blocked on Wave 2)*
 
-- [ ] 06.1-05-PLAN.md - Tracer: setup on a CSS storm backdrop, glass blocks, tag legend, focus ring
+- [x] 06.1-05-PLAN.md - Tracer: setup on a CSS storm backdrop, glass blocks, tag legend, focus ring
 - [ ] 06.1-06-PLAN.md - Tracer: automatic tier on Start, step-down on slow frames, silent Classic fallback
 - [ ] 06.1-08-PLAN.md - Tracer: all 116 wrong options classified; every verifiable named tag shipped with a pinned source; V12 and answer tags in docs/SOURCES.md
 - [ ] 06.1-25-PLAN.md - Graphics store, seeded generator and road map pinned by tests; source scan for the three.js and deck RNG boundaries (split from 06.1-04)
