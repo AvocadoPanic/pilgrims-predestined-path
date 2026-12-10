@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: "06.1"
 current_phase_name: The Cinematic Road
 status: executing
-stopped_at: Completed 06.1-02-PLAN.md
-last_updated: "2026-12-10T07:25:13.651Z"
+stopped_at: Completed 06.1-03-PLAN.md
+last_updated: "2026-12-10T08:24:48.922Z"
 last_activity: 2026-12-10
 last_activity_desc: Phase 06.1 execution started
-state_head: 62698b5932aafe14c2d3740c552a50bc3fa7311a
+state_head: ae44b215d5cb8e1e2b6c41587571bb2ae8acee56
 progress:
   total_phases: 8
   completed_phases: 6
   total_plans: 119
-  completed_plans: 95
+  completed_plans: 96
   percent: 75
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-12-07)
 ## Current Position
 
 Phase: 06.1 (The Cinematic Road) — EXECUTING
-Plan: 3 of 26
+Plan: 4 of 26
 Status: Ready to execute
 Last activity: 2026-12-10 — Phase 06.1 execution started
 
@@ -159,6 +159,7 @@ Progress: [████████████████████] 93/93 p
 | Phase 06 P29 | 75 min plus billing hold | 3 tasks | 6 files |
 | Phase 06.1 P01 | 38 min | 2 tasks | 20 files |
 | Phase 06.1 P02 | 60 min | 3 tasks | 18 files |
+| Phase 06.1 P03 | 50min | 2 tasks | 18 files |
 
 ## Accumulated Context
 
@@ -344,6 +345,9 @@ Recent decisions affecting current work:
 - [Phase 06]: 06-29: released with one push 6619b0d..7a0986d (user reply 'Push'); the blocked first deploy was rerun as attempt 2 of run 47792678330 after the user's 'redeploy', with no second push
 - [Phase 06.1]: Quiz mode defaults on; handoff carries explicit boolean quiz read as on unless exactly false; SET_QUIZ reducer action (no event, no RNG read) drives the Settings Quiz switch
 - [Phase 06.1]: 06.1-02: pair ids over glass end in -scene; fonts Cinzel and Alegreya Sans pinned 5.3.1 after the user's Approve at the blocking legitimacy gate; GOLD_FILL uses the three stops the contrast table names; answer-tag pairs stay with plan 06.1-03
+- [Phase 06.1]: Picked wrong row fill is the warm neutral rgba(243,235,221,0.08), never red — The UI-SPEC rule (never red, ACC-06, ACC-08) outranks its printed picked-row ratios, which only fit a red tint; the neutral fill computes within 0.2 of them and stays above 4.5
+- [Phase 06.1]: QUIZ_UI.tagLegend is four short sentences so it holds grade 8 — The one-sentence UI-SPEC form scores about grade 14 under the project's own fkGrade; every claim is kept, and D-18 can restore the original
+- [Phase 06.1]: A named tag ships only with a CITES record whose quote V3 verifies; V12 enforces it and the default is Common error — T-06.1-05: a Named heresy or error with no checkable source is an accuracy failure (Core Value)
 
 ### Pending Todos
 
@@ -382,6 +386,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-10T07:25:03.138Z
-Stopped at: Completed 06.1-02-PLAN.md
+Last session: 2026-12-10T08:24:34.283Z
+Stopped at: Completed 06.1-03-PLAN.md
 Resume file: None
