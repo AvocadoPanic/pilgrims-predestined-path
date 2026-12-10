@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: "06.1"
 current_phase_name: The Cinematic Road
 status: executing
-stopped_at: Completed 06.1-10-PLAN.md
-last_updated: "2026-12-10T13:52:29.696Z"
+stopped_at: Completed 06.1-11-PLAN.md
+last_updated: "2026-12-10T14:44:04.612Z"
 last_activity: 2026-12-10
 last_activity_desc: Phase 06.1 execution started
-state_head: ab103a214115ad89b1c5db9d0114b78e182639b1
+state_head: 1a70625cf5b047f582d237f37f26b35d3a0a9607
 progress:
   total_phases: 8
   completed_phases: 6
   total_plans: 119
-  completed_plans: 105
+  completed_plans: 106
   percent: 75
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-12-07)
 ## Current Position
 
 Phase: 06.1 (The Cinematic Road) — EXECUTING
-Plan: 14 of 26
+Plan: 15 of 26
 Status: Ready to execute
 Last activity: 2026-12-10 — Phase 06.1 execution started
 
@@ -169,6 +169,7 @@ Progress: [████████████████████] 93/93 p
 | Phase 06.1 P07 | 40min | 2 tasks | 10 files |
 | Phase 06.1 P09 | 50min | 3 tasks | 15 files |
 | Phase 06.1 P10 | 50min | 2 tasks | 5 files |
+| Phase 06.1 P11 | 105min | 2 tasks | 6 files |
 
 ## Accumulated Context
 
@@ -371,6 +372,7 @@ Recent decisions affecting current work:
 - [Phase 06.1]: 06.1-09: the Board3D chunk is idle-prefetched from setup only when a Start would draw High or Low, once, never under Save-Data; a chunk aborted in e2e now logs two network lines (prefetch and board)
 - [Phase 06.1]: 06.1-10: camera pitch and distance are the eye's elevation and distance from the pilgrim while the aim is 3 ahead (tiltDeg reports the axis); the rig faces the chord to the space 3 ahead; Large text scales the aim with the distance
 - [Phase 06.1]: 06.1-10: drag follows the finger (dragging down looks ahead); drag and wheel cut, arrow keys and Home glide; the canvas is fixed behind the root content and the view is framed on the board rectangle with setViewOffset
+- [Phase 06.1]: 06.1-11: plates are a fixed pool of 20 DOM elements with data-plate only on the chosen (max 4); a plate is lifted above any marker and its head so it never hides a figurine; a marker fades out when its head leaves the board rectangle (no edge clamping)
 
 ### Pending Todos
 
@@ -409,6 +411,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-10T13:52:22.669Z
-Stopped at: Completed 06.1-10-PLAN.md
+Last session: 2026-12-10T14:43:56.461Z
+Stopped at: Completed 06.1-11-PLAN.md
 Resume file: None

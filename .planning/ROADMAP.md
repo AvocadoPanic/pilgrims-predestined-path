@@ -430,7 +430,7 @@ Plans:
 **Goal:** As a player, I want the road to look and feel like a cinematic game, dark with trial until the light of Glorification, and to answer each card as multiple choice, so that the game is exciting to play and the wrong answers teach something.
 **Requirements**: GFX-01, GFX-02, GFX-03, GFX-04, GFX-05, GFX-06, GFX-07, QUIZ-06, QUIZ-07 (QUIZ-01 amended; IDs recorded in REQUIREMENTS.md by plan 06.1-26)
 **Depends on:** Phase 6
-**Plans:** 12/26 plans executed
+**Plans:** 13/26 plans executed
 
 Plans:
 
@@ -460,7 +460,7 @@ Plans:
 
 **Wave 5** *(blocked on Wave 4)*
 
-- [ ] 06.1-11-PLAN.md - Tracer: DOM plates and pilgrim markers over the road, hidden question list
+- [x] 06.1-11-PLAN.md - Tracer: DOM plates and pilgrim markers over the road, hidden question list
 - [ ] 06.1-12-PLAN.md - Tracer: play chrome in glass, deck and drawn card, progress bars, end block
 
 **Waves 6 to 10** *(each blocked on the one before)*
