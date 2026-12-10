@@ -5,7 +5,7 @@ import { renderToString } from 'react-dom/server';
 import QuestionCard, { QuestionView, cardState, continueTurn, openCard, quizReady } from './QuestionCard.jsx';
 import { QUESTIONS, CITES, citeLabel } from './content/questions.js';
 import { QUESTION_UI, QUIZ_UI, WAYSIDE, SPACE_TEXT } from './content/copy.js';
-import { FONT_SIZES, TEXT_COLORS, RETIRED_TEXT_COLORS } from './ui/tokens.js';
+import { ACCENT, FONT_SIZES, TEXT_COLORS, TEXT_MUTED, RETIRED_TEXT_COLORS } from './ui/tokens.js';
 
 // The quiz options every test-local record in this file carries: authored index 0 is right, then an error named
 // 'Fatalism' and a position the Arminians hold. They are test data, not content.
@@ -532,8 +532,8 @@ describe('quiz views (QUIZ-02, QUIZ-03)', () => {
     expect(at(html, QUIZ_UI.yourPick)).toBeLessThan(at(html, QCARD.quip));
     expect(at(html, QCARD.quip)).toBeLessThan(at(html, OPT[1].text));
     expect(count(html, QCARD.quip)).toBe(1);
-    expect(html).toContain('border:2px solid #daa520');
-    expect(count(html, 'border:2px solid #daa520')).toBe(1);
+    expect(html).toContain(`border:2px solid ${ACCENT}`);
+    expect(count(html, `border:2px solid ${ACCENT}`)).toBe(1);
     expect(html).toContain(QCARD.answer);
     expect(html).toContain('>' + QUESTION_UI.goDeeper + '<');
     expect(html).toContain('>' + QUESTION_UI.continue + '<');
@@ -814,7 +814,7 @@ describe('the bonus note in the footer (QUIZ-04, D-13 to D-16)', () => {
     const note = html.slice(html.lastIndexOf('<p', at(html, QUIZ_UI.bonusNote(2, 64))), at(html, QUIZ_UI.bonusNote(2, 64)));
     expect(note).toContain('overflow-wrap:break-word');
     expect(note).toContain('font-size:calc(14 * var(--t))');
-    expect(note).toContain('color:#9a8a7a');
+    expect(note).toContain(`color:${TEXT_MUTED}`);
     expect(note).toContain('margin-bottom:calc(8 * var(--u))');
     expect(/text-overflow|line-clamp|ellipsis|white-space:nowrap|max-height|overflow:hidden/i.test(note)).toBe(false);
   });
@@ -848,7 +848,7 @@ describe('pool card header (D-06)', () => {
     expect(html).toContain('data-question-kind="pool"');
     expect(html).toMatch(/<h2[^>]*id="q-title-103"[^>]*>A Wayside Question<\/h2>/);
     expect(html).toContain(WAYSIDE.name);
-    expect(html).toMatch(/<span aria-hidden="true"[^>]*color:#daa520[^>]*>\?<\/span>/);
+    expect(html).toMatch(new RegExp(`<span aria-hidden="true"[^>]*color:${ACCENT}[^>]*>\\?</span>`));
     expect(html).not.toContain(SPACE_TEXT.landmark[103].icon);
     expect(html).not.toContain('Sea of Providence');
     expect(html).toContain(QUESTION_UI.frame);

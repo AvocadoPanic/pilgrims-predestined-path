@@ -67,9 +67,9 @@ describe('board labels (D-17)', () => {
 
   it('draws START in SETBACK and GLORIFICATION in gold with no opacity', () => {
     const [start] = byText(BOARD.start);
-    expect(start.a.fill).toBe('#e07a6e');
+    expect(start.a.fill).toBe(SETBACK);
     const [title] = byText(BOARD.glorification);
-    expect(title.a.fill).toBe('#daa520');
+    expect(title.a.fill).toBe(ACCENT);
     expect(title.a.opacity).toBeUndefined();
     expect(title.a['letter-spacing']).toBe('3');
     expect(labels.filter((t) => t.a.opacity !== undefined)).toEqual([]);

@@ -11,6 +11,7 @@
 // Prints one extra JSON line, {"look": ...}, with the measured frame gaps; LOOK_NOTES=1 also prints the card sizes.
 import { startGame, unitPx } from '../lib/harness.mjs';
 import { PLAY } from '../../src/content/copy.js';
+import { ACCENT, GLOW_GOLD } from '../../src/ui/tokens.js';
 import { findScenario, mirror } from '../seeds.mjs';
 import { install, settle, tap, activeSpace, findLongJump, recordGlide, THROTTLE, GAP_LIMIT_MS } from './camera.mjs';
 
@@ -135,9 +136,14 @@ async function board(ctx, preset, game) {
   }
 }
 
+// The palette gold as the browser reports it: ACCENT is the middle stop of the gold fill, and the deck's glow is the
+// rgba() inside GLOW_GOLD with a space after each comma.
+const GOLD_RGB = `rgb(${[1, 3, 5].map((i) => parseInt(ACCENT.slice(i, i + 2), 16)).join(', ')})`;
+const GLOW_RGBA = GLOW_GOLD.match(/rgba\([^)]*\)/)[0].replace(/,\s*/g, ', ');
+
 // The deck, or the drawn card, and the action row or area that holds it (tagged data-look-area on the first read).
 const readCards = (page) =>
-  page.evaluate(() => {
+  page.evaluate((GOLD) => {
     const face = document.querySelector('#draw-card') || document.querySelector('[data-drawn]');
     if (!face) return null;
     let area = document.querySelector('[data-look-area]');
@@ -149,7 +155,6 @@ const readCards = (page) =>
       const r = el.getBoundingClientRect();
       return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden' && !el.closest('dialog:not([open])');
     };
-    const GOLD = 'rgb(218, 165, 32)';
     const gold = [...document.querySelectorAll('button, a[href], [role="button"], [role="switch"]')]
       .filter((el) => visible(el))
       .filter((el) => {
@@ -165,7 +170,7 @@ const readCards = (page) =>
       shadow: getComputedStyle(face).boxShadow,
       gold,
     };
-  });
+  }, GOLD_RGB);
 
 async function cards(ctx, preset, game) {
   const { page, context, errors } = await ctx.openPage(ctx, preset, { seed: game.code });
@@ -179,7 +184,7 @@ async function cards(ctx, preset, game) {
 
     const deck = await readCards(page);
     ctx.check(`${preset}: the deck is at least 96 layout units high`, deck !== null && deck.deck && deck.faceH >= least, deck === null ? 'no deck' : `deck ${deck.faceH.toFixed(1)}px, 96u is ${(96 * unit).toFixed(1)}px`);
-    ctx.check(`${preset}: the waiting deck glows gold`, deck !== null && deck.shadow.includes('rgba(218, 165, 32, 0.35)'), deck === null ? 'no deck' : deck.shadow);
+    ctx.check(`${preset}: the waiting deck glows gold`, deck !== null && deck.shadow.includes(GLOW_RGBA), deck === null ? 'no deck' : deck.shadow);
 
     // Draw, and Continue past a question card, until a drawn card waits beside Pass to.
     for (let n = 0; n < 4 && m.state.phase === 'play' && m.state.ts !== 'next'; n++) await tap(page, m);

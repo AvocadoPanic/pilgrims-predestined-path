@@ -1,9 +1,10 @@
 import { describe, it, expect } from 'vitest';
-import { parseColor, flatten, luminance, ratio, pairRatio, failingPairs } from './contrast.js';
-import { CONTRAST_PAIRS, FORBIDDEN_PAIRS } from './tokens.js';
+import { parseColor, flatten, luminance, ratio, pairRatio, failingPairs, worstCase } from './contrast.js';
+import { CONTRAST_PAIRS, FORBIDDEN_PAIRS, GLASS, TEXT, TEXT_MUTED, MESSAGE, ACCENT } from './tokens.js';
 
-// The LAY-04 math gate: every text color and its backdrop in the design contract is data in the tokens
-// module, and this file fails the build when a pair computes under its minimum (D-17).
+// The LAY-04 and GFX-05 math gate: every text color and its backdrop in the design contract is data in the tokens
+// module, and this file fails the build when a pair computes under its minimum (D-17). A pair whose backdrop is glass
+// over the scene is marked over: 'scene' and judged as the lower of its ratio over a white and over a black pixel.
 const round2 = (n) => Math.round(n * 100) / 100;
 const pair = (id) => {
   const p = CONTRAST_PAIRS.find((x) => x.id === id);
@@ -11,31 +12,39 @@ const pair = (id) => {
   return p;
 };
 
-// The ratios as the UI-SPEC "Contrast contract" table prints them, one per pair id. A pair added to the
+// The ratios as the 06.1 UI-SPEC "Contrast contract" table prints them, one per pair id. A pair added to the
 // tokens module needs a row here, and a row here needs a pair, so the table and the data cannot drift apart.
-// Four rows are not in the UI-SPEC table: the trapped line and the trap dot on the deck back (plan 06-16).
+// Rows not in the UI-SPEC table: the trap dots on the deck back (plan 06-16, recomputed on the new deck stop).
+// The answer-tag rows of the table belong to plan 06.1-03, which adds their pairs and their rows here.
 const PRINTED = {
-  'text-on-bg': 16.27, 'text-on-surface': 15.17, 'text-on-low': 15.7, 'text-on-high': 14.2,
-  'muted-on-bg': 6.03, 'muted-on-surface': 5.62, 'muted-on-low': 5.82, 'muted-on-high': 5.26,
-  'accent-on-bg': 9, 'accent-on-surface': 8.39, 'accent-on-low': 8.68, 'accent-on-high': 7.85,
-  'message-on-surface': 8.13, 'message-on-low': 8.42, 'message-on-high': 7.61,
-  'muted-on-deck-back': 4.92, 'muted-on-correct-tint': 5.01, 'text-on-deck-back': 13.26,
-  'accent-on-deck-back': 7.33, 'accent-on-selected-surface': 5.9, 'accent-on-selected-high': 5.41,
-  'setback-on-surface': 6.42, 'setback-on-low': 6.64, 'setback-on-high': 6.01, 'setback-on-halo': 6.89,
-  'stuck-on-surface': 7.99, 'stuck-on-low': 8.27, 'stuck-on-high': 7.48,
-  'pilgrim-0-tint-on-high': 5.1, 'pilgrim-1-tint-on-high': 5, 'pilgrim-2-tint-on-high': 5.05, 'pilgrim-3-tint-on-high': 6.12,
-  'cta-ink-on-gold-light': 8.6, 'cta-ink-on-gold-dark': 7.02,
-  'text-on-card-face': 8.96,
-  'text-on-pilgrim-0-field': 5.53, 'text-on-pilgrim-1-field': 5.55, 'text-on-pilgrim-2-field': 5.51, 'text-on-pilgrim-3-field': 5.59,
+  'text-on-surface-scene': 12.47, 'text-on-low-scene': 14.62, 'text-on-high-scene': 11.06, 'text-on-card-scene': 14.73,
+  'muted-on-surface-scene': 7.52, 'muted-on-low-scene': 8.82, 'muted-on-high-scene': 6.67, 'muted-on-card-scene': 8.88,
+  'accent-on-surface-scene': 7.51, 'accent-on-low-scene': 8.81, 'accent-on-high-scene': 6.66, 'accent-on-card-scene': 8.87,
+  'message-on-surface-scene': 6.39, 'message-on-low-scene': 7.5, 'message-on-high-scene': 5.67, 'message-on-card-scene': 7.55,
+  'setback-on-surface-scene': 7.22, 'setback-on-low-scene': 8.47, 'setback-on-high-scene': 6.4, 'setback-on-card-scene': 8.53,
+  'stuck-on-surface-scene': 6.28, 'stuck-on-low-scene': 7.36, 'stuck-on-high-scene': 5.57, 'stuck-on-card-scene': 7.42,
+  'pilgrim-0-tint-on-high-scene': 5.04, 'pilgrim-1-tint-on-high-scene': 5.66, 'pilgrim-2-tint-on-high-scene': 5.93, 'pilgrim-3-tint-on-high-scene': 6.27,
+  'accent-on-selected-surface-scene': 5.59, 'accent-on-selected-high-scene': 5, 'accent-on-selected-card-scene': 6.7,
+  'muted-on-correct-tint-scene': 6.43,
+  'text-on-bg': 17.06, 'muted-on-bg': 10.29, 'accent-on-bg': 10.28, 'setback-on-bg': 9.88, 'message-on-bg': 8.75, 'stuck-on-bg': 8.59,
+  'text-on-halo': 17.02, 'muted-on-halo': 10.26, 'accent-on-halo': 10.25, 'setback-on-halo': 9.85,
+  'text-on-deck-back': 13.82, 'muted-on-deck-back': 8.33, 'accent-on-deck-back': 8.33,
+  'text-on-deck-ray': 10.02, 'accent-on-deck-ray': 6.04, 'muted-on-deck-ray': 6.04,
+  'text-on-card-face-scene': 6.97,
+  'text-on-pilgrim-0-field': 5.79, 'text-on-pilgrim-1-field': 5.8, 'text-on-pilgrim-2-field': 5.76, 'text-on-pilgrim-3-field': 5.84,
   'pilgrim-0-ink-on-fill': 5.44, 'pilgrim-1-ink-on-fill': 5.07, 'pilgrim-2-ink-on-fill': 4.72, 'pilgrim-3-ink-on-fill': 6.7,
-  'text-on-halo': 16.27, 'muted-on-halo': 6.03, 'accent-on-halo': 9,
-  'dot-orange-on-high': 5.77, 'dot-blue-on-high': 5.26, 'dot-green-on-high': 5.65,
-  'dot-orange-on-deck-back': 5.39, 'dot-blue-on-deck-back': 4.91, 'dot-green-on-deck-back': 5.27,
+  'cta-ink-on-gold-light': 13.83, 'cta-ink-on-gold-mid': 9.5, 'cta-ink-on-gold-dark': 6.42,
+  'dot-orange-on-high-scene': 4.3, 'dot-blue-on-high-scene': 3.92, 'dot-green-on-high-scene': 4.21,
+  'dot-orange-on-deck-back': 5.37, 'dot-blue-on-deck-back': 4.89, 'dot-green-on-deck-back': 5.26,
+  'focus-ring-on-ring-dark': 14.97, 'switch-on-high-scene': 6.67,
 };
 
-// The only pairs allowed a 3:1 minimum: the trap dot, a non-text mark, in its three board colors, on the active
-// standings row and on the deck back.
-const NON_TEXT_MARKS = ['dot-blue-on-deck-back', 'dot-blue-on-high', 'dot-green-on-deck-back', 'dot-green-on-high', 'dot-orange-on-deck-back', 'dot-orange-on-high'];
+// The only pairs allowed a 3:1 minimum: the trap dot, a non-text mark, in its three board colors on the active
+// standings row and on the deck back, the focus ring against its dark flank, and the switch border and knob.
+const NON_TEXT_MARKS = [
+  'dot-blue-on-deck-back', 'dot-blue-on-high-scene', 'dot-green-on-deck-back', 'dot-green-on-high-scene',
+  'dot-orange-on-deck-back', 'dot-orange-on-high-scene', 'focus-ring-on-ring-dark', 'switch-on-high-scene',
+];
 
 describe('contrast contract (LAY-04)', () => {
   it('has at least 40 pairs with unique ids (Edge LAY-04 empty)', () => {
@@ -51,16 +60,24 @@ describe('contrast contract (LAY-04)', () => {
   it('holds text at 4.5 and only the listed non-text marks at 3', () => {
     const below = CONTRAST_PAIRS.filter((p) => p.min !== 4.5);
     expect(below.map((p) => p.id).sort()).toEqual(NON_TEXT_MARKS);
-    expect(below.map((p) => p.min)).toEqual([3, 3, 3, 3, 3, 3]);
+    expect(below.map((p) => p.min)).toEqual(NON_TEXT_MARKS.map(() => 3));
   });
 
-  it('reproduces the six ratios the plan names to two decimals', () => {
-    expect(round2(pairRatio(pair('text-on-surface')))).toBe(15.17);
-    expect(round2(pairRatio(pair('muted-on-high')))).toBe(5.26);
-    expect(round2(pairRatio(pair('accent-on-selected-high')))).toBe(5.41);
-    expect(round2(pairRatio(pair('pilgrim-2-tint-on-high')))).toBe(5.05);
-    expect(round2(pairRatio(pair('text-on-pilgrim-2-field')))).toBe(5.51);
+  it('reproduces six ratios named by id to two decimals', () => {
+    expect(round2(pairRatio(pair('text-on-surface-scene')))).toBe(12.47);
+    expect(round2(pairRatio(pair('muted-on-high-scene')))).toBe(6.67);
+    expect(round2(pairRatio(pair('accent-on-selected-high-scene')))).toBe(5);
+    expect(round2(pairRatio(pair('pilgrim-2-tint-on-high-scene')))).toBe(5.93);
+    expect(round2(pairRatio(pair('text-on-pilgrim-2-field')))).toBe(5.76);
     expect(round2(pairRatio(pair('pilgrim-2-ink-on-fill')))).toBe(4.72);
+  });
+
+  it('marks every pair over a translucent backdrop with over: scene, and no opaque pair with it', () => {
+    const scene = (b) => b !== null && typeof b === 'object' && 'over' in b && (b.over === 'scene' || scene(b.over));
+    const marked = CONTRAST_PAIRS.filter((p) => scene(p.bg)).map((p) => p.id);
+    expect(marked.length).toBeGreaterThanOrEqual(30);
+    for (const id of marked) expect(id, id).toMatch(/-scene$/);
+    for (const p of CONTRAST_PAIRS.filter((x) => /-scene$/.test(x.id))) expect(marked, p.id).toContain(p.id);
   });
 
   it('reproduces every ratio the contract table prints', () => {
@@ -71,6 +88,50 @@ describe('contrast contract (LAY-04)', () => {
   it('keeps the ruled-out pairs under 4.5', () => {
     expect(FORBIDDEN_PAIRS.map((p) => p.id).sort()).toEqual(['accent-on-pilgrim-0-field', 'muted-on-card-face', 'muted-on-pilgrim-0-field']);
     for (const p of FORBIDDEN_PAIRS) expect(pairRatio(p), p.id).toBeLessThan(4.5);
+  });
+});
+
+describe('worst case over the scene (GFX-05)', () => {
+  const glass = (alpha) => ({ color: 'rgb(12,10,16)', alpha, over: 'scene' });
+  const over = (bg, pixel) => flatten({ ...parseColor(bg.color), a: bg.alpha }, pixel);
+
+  it('rounds the UI-SPEC examples: TEXT on SURFACE, TEXT_MUTED on LOW and MESSAGE on HIGH', () => {
+    expect(round2(worstCase(TEXT, GLASS.surface))).toBe(12.47);
+    expect(round2(worstCase(TEXT_MUTED, GLASS.low))).toBe(8.82);
+    expect(round2(worstCase(MESSAGE, GLASS.high))).toBe(5.67);
+  });
+
+  it('is the lower of the ratio over a white pixel and over a black pixel, and pairRatio agrees', () => {
+    const bg = GLASS.high;
+    const onWhite = ratio(flatten(TEXT_MUTED, over(bg, '#ffffff')), over(bg, '#ffffff'));
+    const onBlack = ratio(flatten(TEXT_MUTED, over(bg, '#000000')), over(bg, '#000000'));
+    expect(onWhite).toBeLessThan(onBlack);
+    expect(worstCase(TEXT_MUTED, bg)).toBe(onWhite);
+    expect(pairRatio({ fg: TEXT_MUTED, bg })).toBe(onWhite);
+    // Dark text on a light glass is the other way round: black behind the backing is the worse pixel.
+    const light = { color: 'rgb(243,235,221)', alpha: 0.6, over: 'scene' };
+    const lw = ratio(flatten('#16120a', over(light, '#ffffff')), over(light, '#ffffff'));
+    const lb = ratio(flatten('#16120a', over(light, '#000000')), over(light, '#000000'));
+    expect(lb).toBeLessThan(lw);
+    expect(worstCase('#16120a', light)).toBe(lb);
+  });
+
+  it('fails a TEXT_MUTED pair on 0.62 glass, the alpha of the sketch, and passes the same pair at 0.88', () => {
+    const at = (alpha) => ({ id: 'muted-on-glass-' + alpha, fg: TEXT_MUTED, bg: glass(alpha), min: 4.5 });
+    expect(worstCase(TEXT_MUTED, glass(0.62))).toBeLessThan(4.5);
+    expect(failingPairs([at(0.62)]).map((f) => f.id)).toEqual(['muted-on-glass-0.62']);
+    expect(failingPairs([at(0.88)])).toEqual([]);
+  });
+
+  it('flattens a nested tint from the inside out: ACCENT on gold 0.14 over SURFACE glass is 5.59', () => {
+    const selected = { color: ACCENT, alpha: 0.14, over: GLASS.surface };
+    expect(round2(worstCase(ACCENT, selected))).toBe(5.59);
+  });
+
+  it('keeps an opaque backdrop judged as one pixel and refuses a translucent one with no scene', () => {
+    expect(worstCase('#ffffff', '#000000')).toBe(ratio('#ffffff', '#000000'));
+    expect(() => worstCase('#ffffff', 'rgba(0,0,0,0.5)')).toThrow('contrast: backdrop must be opaque');
+    expect(() => worstCase('#ffffff', { color: '#000000', alpha: 1.5, over: 'scene' })).toThrow('contrast: tint alpha must be 0 to 1');
   });
 });
 

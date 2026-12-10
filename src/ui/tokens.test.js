@@ -5,8 +5,8 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import {
   FONT, FONT_DISPLAY, t, u, SCALE, rootScaleStyle, SIZE, FONT_SIZES, FONT_WEIGHTS, SPACE, RADIUS, CAMERA_ZOOM, VISUALLY_HIDDEN,
-  BG, SURFACE, SURFACE_LOW, SURFACE_HIGH, PAGE_GRADIENT, SCRIM_BG, HATCH, GOLD_FILL, DECK_BACK,
-  TEXT, TEXT_MUTED, ACCENT, MESSAGE, SETBACK, STUCK, CTA_INK, DIVIDER, HALO,
+  BG, SURFACE, SURFACE_LOW, SURFACE_HIGH, CARD, GLASS, PAGE_GRADIENT, SCRIM_BG, HATCH, GOLD_FILL, DECK_BACK, PROGRESS_TRACK, PROGRESS_FILL, FOCUS_RING,
+  TEXT, TEXT_MUTED, ACCENT, GOLD_BRIGHT, MESSAGE, SETBACK, STUCK, CTA_INK, DIVIDER, EDGE_GOLD, HALO, RING_DARK,
   ELEV_1, ELEV_2, GLOW_GOLD, EDGE_LIGHT, PILGRIMS, CHX, CDK, MOTION,
   CONTRAST_PAIRS, ORNAMENTS, TEXT_COLORS, RETIRED_TEXT_COLORS, journalStyle,
 } from './tokens.js';
@@ -50,49 +50,70 @@ describe('scale units (D-08, D-16)', () => {
 
   it('pins the spacing scale, the radii and the camera zoom', () => {
     expect(SPACE).toEqual({ xs: u(4), sm: u(8), md: u(16), lg: u(24), xl: u(32), xxl: u(48), xxxl: u(64) });
-    expect(RADIUS).toEqual({ tag: u(4), button: u(8), card: u(12), full: '9999px' });
+    expect(RADIUS).toEqual({ tag: u(4), button: u(8), card: u(12), panel: u(16), full: '9999px' });
     expect(CAMERA_ZOOM).toBe(1.75);
     expect(VISUALLY_HIDDEN).toEqual({ position: 'absolute', width: '1px', height: '1px', overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap' });
   });
 });
 
 describe('palette (D-19)', () => {
-  it('pins the surfaces and the text colors', () => {
-    expect({ BG, SURFACE, SURFACE_LOW, SURFACE_HIGH }).toEqual({ BG: '#0a0608', SURFACE: '#1a0e16', SURFACE_LOW: '#140a10', SURFACE_HIGH: '#24141f' });
-    expect({ TEXT, TEXT_MUTED, ACCENT, MESSAGE, SETBACK, STUCK, CTA_INK, HALO }).toEqual({
-      TEXT: '#f0e6d3', TEXT_MUTED: '#9a8a7a', ACCENT: '#daa520', MESSAGE: '#c4a85a', SETBACK: '#e07a6e', STUCK: '#c9a27a', CTA_INK: '#1a0a0a', HALO: '#0a0608',
+  it('pins the cinematic surfaces and the text colors (06.1-UI-SPEC "Color")', () => {
+    expect({ BG, SURFACE, SURFACE_LOW, SURFACE_HIGH, CARD }).toEqual({
+      BG: '#07060a', SURFACE: 'rgba(12,10,16,0.88)', SURFACE_LOW: 'rgba(7,6,10,0.92)', SURFACE_HIGH: 'rgba(34,28,44,0.92)', CARD: 'rgba(12,10,16,0.94)',
     });
-    expect(DIVIDER).toBe('rgba(240,230,211,0.15)');
+    expect({ TEXT, TEXT_MUTED, ACCENT, GOLD_BRIGHT, MESSAGE, SETBACK, STUCK, CTA_INK, HALO }).toEqual({
+      TEXT: '#f3ebdd', TEXT_MUTED: '#c3b8a2', ACCENT: '#d9b46a', GOLD_BRIGHT: '#f3dca0', MESSAGE: '#c4a85a', SETBACK: '#ff9a8f', STUCK: '#c9a27a', CTA_INK: '#16120a', HALO: '#0a0608',
+    });
+    expect({ DIVIDER, EDGE_GOLD, RING_DARK }).toEqual({ DIVIDER: 'rgba(243,235,221,0.15)', EDGE_GOLD: 'rgba(217,180,106,0.35)', RING_DARK: 'rgba(7,6,10,0.9)' });
+  });
+
+  it('gives each glass value its pair form, with the same color and alpha, marked over the scene', () => {
+    const css = { surface: SURFACE, low: SURFACE_LOW, high: SURFACE_HIGH, card: CARD };
+    expect(Object.keys(GLASS)).toEqual(['surface', 'low', 'high', 'card']);
+    for (const [name, g] of Object.entries(GLASS)) {
+      expect(g.over, name).toBe('scene');
+      expect(g.alpha, name).toBeGreaterThanOrEqual(0.88);
+      const [r, gr, b] = g.color.match(/\d+/g);
+      expect(css[name], name).toBe(`rgba(${r},${gr},${b},${g.alpha})`);
+    }
   });
 
   it('pins the gradients, the scrim and the hatch', () => {
-    expect(PAGE_GRADIENT).toBe('linear-gradient(170deg,#0a0608,#1a0e16,#0a0a12)');
-    expect(SCRIM_BG).toBe('rgba(10,6,8,0.72)');
-    expect(GOLD_FILL).toBe('linear-gradient(135deg,#daa520,#c49520)');
-    expect(DECK_BACK).toBe('linear-gradient(135deg,#1a0a1a,#2a1a2a)');
+    expect(PAGE_GRADIENT).toBe('linear-gradient(170deg,#07060a,#0d0b14,#07060a)');
+    expect(SCRIM_BG).toBe('rgba(4,3,8,0.72)');
+    expect(GOLD_FILL).toBe('linear-gradient(180deg,#f3dca0,#d9b46a,#b8923f)');
+    expect(DECK_BACK).toBe('linear-gradient(160deg,#1c1730,#0b0a14)');
+    expect(PROGRESS_TRACK).toBe('rgba(243,235,221,0.12)');
+    expect(PROGRESS_FILL).toBe('linear-gradient(90deg,#7f6a3d,#f3dca0)');
     expect(HATCH).toBe('repeating-linear-gradient(45deg,transparent,transparent 8px,rgba(218,165,32,0.3) 8px,rgba(218,165,32,0.3) 9px)');
   });
 
   it('pins the depth tokens with their u() offsets', () => {
     expect(ELEV_1).toBe('0 calc(2 * var(--u)) calc(8 * var(--u)) rgba(0,0,0,0.45)');
     expect(ELEV_2).toBe('0 calc(8 * var(--u)) calc(32 * var(--u)) rgba(0,0,0,0.6)');
-    expect(GLOW_GOLD).toBe('0 0 calc(24 * var(--u)) rgba(218,165,32,0.35)');
+    expect(GLOW_GOLD).toBe('0 0 calc(24 * var(--u)) rgba(217,180,106,0.35)');
+    expect(FOCUS_RING).toEqual({ outline: '2px solid #f3dca0', outlineOffset: '2px', boxShadow: '0 0 0 6px rgba(7,6,10,0.9)' });
     expect(EDGE_LIGHT).toBe('inset 0 1px 0 rgba(240,230,211,0.10)');
   });
 
   it('pins the pilgrim palette in pilgrim id order', () => {
     expect(PILGRIMS.map((p) => p.fill)).toEqual(['#c0392b', '#2874a6', '#1e8449', '#b7950b']);
     expect(PILGRIMS).toEqual([
-      { fill: '#c0392b', ink: '#ffffff', field: '#a53125', tint: '#cf6f5f' },
-      { fill: '#2874a6', ink: '#ffffff', field: '#215f88', tint: '#588fb1' },
-      { fill: '#1e8449', ink: '#ffffff', field: '#18683a', tint: '#4a9966' },
-      { fill: '#b7950b', ink: '#1a0a0a', field: '#6c5806', tint: '#b7950b' },
+      { fill: '#c0392b', ink: '#ffffff', field: '#a53125', tint: '#e08a7a' },
+      { fill: '#2874a6', ink: '#ffffff', field: '#215f88', tint: '#7fb0d6' },
+      { fill: '#1e8449', ink: '#ffffff', field: '#18683a', tint: '#6fbf8c' },
+      { fill: '#b7950b', ink: '#1a0a0a', field: '#6c5806', tint: '#d4b030' },
     ]);
   });
 
-  it('leaves the board space colors as they are (T-06-05)', () => {
-    expect(CHX).toEqual({ red: '#D94F4F', green: '#3EA55E', blue: '#4A90D9', yellow: '#E8C840', orange: '#E07830', purple: '#9055C8', pink: '#D98AAA' });
-    expect(CDK).toEqual({ red: '#A03030', green: '#2A7A3A', blue: '#2A5A9A', yellow: '#AA8A10', orange: '#A05010', purple: '#6030A0' });
+  // The Phase 6 objects, held here as literal expected values: the board space colors never change (T-06-05, D-19).
+  it('leaves the board space colors byte for byte as Phase 6 had them (T-06-05)', () => {
+    const PHASE6_CHX = { red: '#D94F4F', green: '#3EA55E', blue: '#4A90D9', yellow: '#E8C840', orange: '#E07830', purple: '#9055C8', pink: '#D98AAA' };
+    const PHASE6_CDK = { red: '#A03030', green: '#2A7A3A', blue: '#2A5A9A', yellow: '#AA8A10', orange: '#A05010', purple: '#6030A0' };
+    expect(CHX).toEqual(PHASE6_CHX);
+    expect(CDK).toEqual(PHASE6_CDK);
+    expect(JSON.stringify(CHX)).toBe(JSON.stringify(PHASE6_CHX));
+    expect(JSON.stringify(CDK)).toBe(JSON.stringify(PHASE6_CDK));
   });
 });
 
@@ -120,7 +141,7 @@ describe('motion (UI-SPEC motion table)', () => {
 describe('text color allowlists (D-17)', () => {
   it('lists every text color once, and no retired one', () => {
     expect(lower(TEXT_COLORS).sort()).toEqual(lower([
-      TEXT, TEXT_MUTED, ACCENT, MESSAGE, SETBACK, STUCK, CTA_INK, '#cf6f5f', '#588fb1', '#4a9966', '#b7950b', '#ffffff',
+      TEXT, TEXT_MUTED, ACCENT, MESSAGE, SETBACK, STUCK, CTA_INK, '#e08a7a', '#7fb0d6', '#6fbf8c', '#d4b030', '#ffffff', '#1a0a0a',
     ]).sort());
     expect(new Set(lower(TEXT_COLORS)).size).toBe(TEXT_COLORS.length);
     expect(lower(TEXT_COLORS).filter((c) => lower(RETIRED_TEXT_COLORS).includes(c))).toEqual([]);
@@ -154,9 +175,9 @@ describe('journalStyle', () => {
   });
 
   it('gives any other line with a pilgrim id that pilgrim\'s tint', () => {
-    expect(journalStyle({ type: 'advance', player: 0 })).toEqual(normal('#cf6f5f'));
-    expect(journalStyle({ type: 'advance', player: 2 })).toEqual(normal('#4a9966'));
-    expect(journalStyle({ player: 3 })).toEqual(normal('#b7950b'));
+    expect(journalStyle({ type: 'advance', player: 0 })).toEqual(normal('#e08a7a'));
+    expect(journalStyle({ type: 'advance', player: 2 })).toEqual(normal('#6fbf8c'));
+    expect(journalStyle({ player: 3 })).toEqual(normal('#d4b030'));
   });
 
   it('falls back to muted for everything else', () => {
@@ -175,6 +196,6 @@ describe('module rules', () => {
   });
 
   it('keeps TEXT_MUTED on its own line in the form the mutation check rewrites', () => {
-    expect(source('tokens.js')).toContain("export const TEXT_MUTED = '#9a8a7a';");
+    expect(source('tokens.js')).toContain("export const TEXT_MUTED = '#c3b8a2';");
   });
 });

@@ -9,6 +9,7 @@
 // LARGE_NOTES=1 prints the measured sizes as one JSON line before the group line.
 import { startGame, draw, passTurn, continueCard, dismissHandoff, unitPx } from '../lib/harness.mjs';
 import { mirror } from '../seeds.mjs';
+import { TEXT_MUTED } from '../../src/ui/tokens.js';
 import { encodeSeed } from '../../src/game/seedCode.js';
 import { SETUP, QUIZ_UI, SETTINGS, PLAY, QUESTION_UI, FLAVORS, CARD, cardLabel } from '../../src/content/copy.js';
 import { viewModel } from '../../src/layout/viewModel.js';
@@ -49,12 +50,12 @@ const readSetup = (page) =>
 
 // The play screen: the turn message's size, the board stage, the smallest board labels and the active token.
 const readPlay = (page) =>
-  page.evaluate(() => {
+  page.evaluate((muted) => {
     const root = document.querySelector('[data-screen]');
     const view = document.querySelector('[data-camera-target]');
     const stage = view ? view.firstElementChild : null;
     const message = root ? root.querySelector('p[aria-live="polite"]') : null;
-    const labels = view ? [...view.querySelectorAll('svg text[font-size="7"][fill="#9a8a7a"]')].map((t) => t.getBoundingClientRect().height) : [];
+    const labels = view ? [...view.querySelectorAll(`svg text[font-size="7"][fill="${muted}"]`)].map((t) => t.getBoundingClientRect().height) : [];
     const disc = view ? view.querySelector('[data-token][data-active="true"] circle') : null;
     const v = view ? view.getBoundingClientRect() : null;
     const s = stage ? stage.getBoundingClientRect() : null;
@@ -71,7 +72,7 @@ const readPlay = (page) =>
         ? { w: view.clientWidth, h: view.clientHeight, x: s.left - left, y: s.top - top, sw: s.width, sh: s.height, token: d ? { x: d.left + d.width / 2 - left, y: d.top + d.height / 2 - top } : null }
         : null,
     };
-  });
+  }, TEXT_MUTED);
 
 // One axis: the token is near the middle of the view, or the stage is centered (smaller than the view), or the view
 // is at a board edge on the token's side.
@@ -231,7 +232,7 @@ function plainFirst() {
 // the bar, or on a wide screen the active standings name in the panel; one fixed 7-unit board label; the pilgrims'
 // positions, the active pilgrim, the message and the drawn card's text.
 const readMid = (page, pilgrims) =>
-  page.evaluate((pilgrimsLabel) => {
+  page.evaluate(([pilgrimsLabel, muted]) => {
     const root = document.querySelector('[data-screen]');
     const px = (el) => (el ? parseFloat(getComputedStyle(el).fontSize) : null);
     const message = root.querySelector('p[aria-live="polite"]');
@@ -241,7 +242,7 @@ const readMid = (page, pilgrims) =>
     const row = root.querySelector('#journal-row');
     // On a wide screen: the name in the active standings row (its grid's second child).
     const name = activeRow && activeRow.firstElementChild ? activeRow.firstElementChild.children[1] : null;
-    const labels = [...document.querySelectorAll('[data-camera-target] svg text[font-size="7"][fill="#9a8a7a"]')];
+    const labels = [...document.querySelectorAll(`[data-camera-target] svg text[font-size="7"][fill="${muted}"]`)];
     // The drawn card: in the phone and compact action row it is inside the row's first cell; in the wide panel it is
     // the first child of the block that holds it and the Pass-to button.
     const actionRow = root.querySelector('[data-action-row]');
@@ -265,7 +266,7 @@ const readMid = (page, pilgrims) =>
       sheetTitlePx: px(sheetTitle),
       focus: document.activeElement ? { id: document.activeElement.id, role: document.activeElement.getAttribute('role'), inSheet: sheet !== null && sheet.contains(document.activeElement) } : null,
     };
-  }, pilgrims);
+  }, [pilgrims, TEXT_MUTED]);
 
 // The open question card's heading and Body sizes.
 const readCardType = (page) =>

@@ -3,7 +3,7 @@ import { renderToString } from 'react-dom/server';
 import CardView from './CardView.jsx';
 import { textRuns } from '../test-utils/hookHarness.js';
 import { CARD, FLAVORS, SPACE_TEXT, cardLabel } from '../content/copy.js';
-import { FONT_SIZES, TEXT } from '../ui/tokens.js';
+import { ACCENT, DECK_BACK, FONT_SIZES, TEXT } from '../ui/tokens.js';
 
 // The deck as a card back and the drawn card as a card face (plan 06-18, UI-SPEC "Controls" Deck and Drawn card).
 // The recorded games compare CardView's text runs one by one (src/test-utils/trace.js cardText), so the runs and
@@ -22,7 +22,7 @@ const SINGLE = { type: 'single', color: 'green' };
 const DOUBLE = { type: 'double', color: 'purple' };
 const LOCATION = { type: 'location', target: NAMED, name: SPACE_TEXT.named[NAMED].name, icon: SPACE_TEXT.named[NAMED].icon };
 const onDraw = () => {};
-const GLOW = 'rgba(218,165,32,0.35)';
+const GLOW = 'rgba(217,180,106,0.35)';
 const MIN_H = 'min-height:calc(96 * var(--u))';
 
 describe('the deck (a card back)', () => {
@@ -52,14 +52,14 @@ describe('the deck (a card back)', () => {
     expect(style).toContain('border:2px solid rgba(218,165,32,0.7)');
     expect(style).toContain('border-radius:calc(12 * var(--u))');
     expect(style).toContain('flex-direction:row');
-    expect(style).toContain('linear-gradient(135deg,#1a0a1a,#2a1a2a)');
+    expect(style).toContain(DECK_BACK);
     expect(s).toMatch(/<div aria-hidden="true" style="[^"]*opacity:0.05/);
   });
 
   it('sets the cross in Display gold, hidden from assistive technology', () => {
     const cross = textStyles(html({ drawn: false, onDraw })).find((t) => t.text === '✠');
     expect(cross.style).toContain('font-size:calc(32 * var(--t))');
-    expect(cross.style).toContain('color:#daa520');
+    expect(cross.style).toContain(`color:${ACCENT}`);
     expect(html({ drawn: false, onDraw })).toMatch(/<span aria-hidden="true" style="[^"]*">✠<\/span>/);
   });
 });

@@ -206,10 +206,10 @@ describe('the rules bite (Edge LAY-04)', () => {
   });
 
   it('flags a board label without its halo, a dimmed label and a token number in the wrong ink', () => {
-    expect(one('<svg><text fill="#f0e6d3">Knox</text></svg>')).toHaveLength(1);
-    expect(one('<svg><text fill="#f0e6d3" stroke="#0a0608" stroke-width="2.5" paint-order="normal">Knox</text></svg>')).toHaveLength(1);
-    expect(one('<svg><text fill="#f0e6d3" stroke="#0a0608" stroke-width="2.5" paint-order="stroke">Knox</text></svg>')).toEqual([]);
-    expect(one('<svg><g opacity="0.7"><text fill="#daa520" stroke="#0a0608" stroke-width="2.5" paint-order="stroke">GLORY</text></g></svg>')).toHaveLength(1);
+    expect(one('<svg><text fill="#f3ebdd">Knox</text></svg>')).toHaveLength(1);
+    expect(one('<svg><text fill="#f3ebdd" stroke="#0a0608" stroke-width="2.5" paint-order="normal">Knox</text></svg>')).toHaveLength(1);
+    expect(one('<svg><text fill="#f3ebdd" stroke="#0a0608" stroke-width="2.5" paint-order="stroke">Knox</text></svg>')).toEqual([]);
+    expect(one('<svg><g opacity="0.7"><text fill="#d9b46a" stroke="#0a0608" stroke-width="2.5" paint-order="stroke">GLORY</text></g></svg>')).toHaveLength(1);
     expect(one('<svg><g data-token="3"><text fill="#ffffff">4</text></g></svg>')).toHaveLength(1);
     expect(one('<svg><g data-token="3"><text fill="#1a0a0a">4</text></g></svg>')).toEqual([]);
     expect(one('<svg><text fill="#c0392b" stroke="#0a0608" stroke-width="2.5" paint-order="stroke">START</text></svg>')).toHaveLength(2);

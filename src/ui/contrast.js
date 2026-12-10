@@ -1,4 +1,4 @@
-/* WCAG 2 contrast math for the LAY-04 gate (Phase 6, D-17). This module depends on no other module.
+/* WCAG 2 contrast math for the LAY-04 and GFX-05 gate (Phase 6, D-17; Phase 6.1, worst case over the scene). This module depends on no other module.
    Colors are '#rgb', '#rrggbb', 'rgb(r,g,b)' or 'rgba(r,g,b,a)' strings, or objects already parsed by parseColor.
    Anything else throws: a color the gate cannot read must fail the test, never pass it. */
 
@@ -69,20 +69,46 @@ export function ratio(a, b) {
   return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
 }
 
-/* One contract entry -> its ratio. bg is a color, or { color, alpha, over } for a tint painted over a backdrop.
-   An alpha foreground is flattened over the resolved backdrop before the ratio is taken. */
+/* The two pixels the 3D scene can show behind a glass backing: a white lightning frame and black night. Light text is
+   weakest over white and dark text over black, so a pair is judged as the lower ratio of the two (GFX-05). */
+const SCENE_PIXELS = ['#ffffff', '#000000'];
+
+/* A backdrop is a color (it must be opaque), or a tint { color, alpha, over } painted over another backdrop. over is
+   a color, another tint (flattened from the inside out), or the string 'scene' for glass over whatever the scene shows. */
+const isTint = (b) => b !== null && typeof b === 'object' && 'over' in b;
+
+function overScene(b) {
+  return isTint(b) && (b.over === 'scene' || overScene(b.over));
+}
+
+/* The opaque pixel a viewer sees for a backdrop, given the scene pixel behind any glass. Each tint is flattened over
+   what lies under it with the 8-bit rounding of flatten(). */
+function resolveBackdrop(b, pixel, id) {
+  if (!isTint(b)) return opaque(b, 'backdrop');
+  if (typeof b.alpha !== 'number' || !(b.alpha >= 0 && b.alpha <= 1)) fail('tint alpha must be 0 to 1 in', id);
+  const tint = toColor(b.color);
+  const under = b.over === 'scene' ? opaque(pixel, 'scene pixel') : resolveBackdrop(b.over, pixel, id);
+  return flatten({ ...tint, a: tint.a * b.alpha }, under);
+}
+
+/* The ratio of a foreground on a backdrop. A backdrop with no scene under it is one pixel, as always. A backdrop over
+   the scene is judged over a white pixel and over a black pixel, and the lower ratio is the answer. An alpha foreground
+   is flattened over each resolved backdrop before the ratio is taken. */
+export function worstCase(fg, bg, id = 'pair') {
+  const pixels = overScene(bg) ? SCENE_PIXELS : [null];
+  let lowest = Infinity;
+  for (const pixel of pixels) {
+    const backdrop = resolveBackdrop(bg, pixel, id);
+    lowest = Math.min(lowest, ratio(flatten(fg, backdrop), backdrop));
+  }
+  return lowest;
+}
+
+/* One contract entry -> its ratio. bg is a color, or { color, alpha, over } for a tint painted over a backdrop, and
+   over: 'scene' marks glass over the 3D scene, judged by worstCase. */
 export function pairRatio(pair) {
   if (!pair || typeof pair !== 'object') fail('not a contrast pair', pair);
-  const b = pair.bg;
-  let backdrop;
-  if (b && typeof b === 'object' && 'over' in b) {
-    if (typeof b.alpha !== 'number' || !(b.alpha >= 0 && b.alpha <= 1)) fail('tint alpha must be 0 to 1 in', pair.id);
-    const tint = toColor(b.color);
-    backdrop = flatten({ ...tint, a: tint.a * b.alpha }, b.over);
-  } else {
-    backdrop = opaque(b, 'backdrop');
-  }
-  return ratio(flatten(pair.fg, backdrop), backdrop);
+  return worstCase(pair.fg, pair.bg, pair.id);
 }
 
 /* The entries below their minimum, sorted by id so the report is stable. Ratios are compared unrounded.

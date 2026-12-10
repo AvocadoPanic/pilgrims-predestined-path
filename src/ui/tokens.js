@@ -1,4 +1,4 @@
-/* Design tokens for Phase 6 (UI-SPEC). This module depends on no other module.
+/* Design tokens for Phase 6 (UI-SPEC) with the Phase 6.1 cinematic palette (06.1-UI-SPEC "Color"). This module depends on no other module.
    It is the one place a screen reads a size, a color, a shadow or a duration from. Every text color and the
    backdrop it sits on is one entry of CONTRAST_PAIRS, and src/ui/contrast.test.js fails the build when an entry
    falls under its minimum (LAY-04, D-17). */
@@ -34,7 +34,7 @@ export const FONT_WEIGHTS = [400, 700];
 
 /* ═══════════════════ SPACING ═══════════════════ */
 export const SPACE = { xs: u(4), sm: u(8), md: u(16), lg: u(24), xl: u(32), xxl: u(48), xxxl: u(64) };
-export const RADIUS = { tag: u(4), button: u(8), card: u(12), full: '9999px' };
+export const RADIUS = { tag: u(4), button: u(8), card: u(12), panel: u(16), full: '9999px' };
 
 /* Text units per board unit: the camera zoom, so board labels grow with the room and with the large-text setting. */
 export const CAMERA_ZOOM = 1.75;
@@ -43,49 +43,71 @@ export const CAMERA_ZOOM = 1.75;
 export const VISUALLY_HIDDEN = { position: 'absolute', width: '1px', height: '1px', overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap' };
 
 /* ═══════════════════ SURFACES ═══════════════════ */
-export const BG = '#0a0608';
-export const SURFACE = '#1a0e16';
-export const SURFACE_LOW = '#140a10';
-export const SURFACE_HIGH = '#24141f';
+/* UI-SPEC "Color", Dominant and Secondary tables. BG sits behind everything. The four glass values paint over the 3D
+   scene, so each is a CSS string for a style and a pair form for the contrast gate; every alpha is at or above the 0.88
+   floor below which a muted word fails over a white lightning frame. */
+export const BG = '#07060a';
+export const SURFACE = 'rgba(12,10,16,0.88)';
+export const SURFACE_LOW = 'rgba(7,6,10,0.92)';
+export const SURFACE_HIGH = 'rgba(34,28,44,0.92)';
+export const CARD = 'rgba(12,10,16,0.94)';
+export const GLASS = {
+  surface: { color: 'rgb(12,10,16)', alpha: 0.88, over: 'scene' },
+  low: { color: 'rgb(7,6,10)', alpha: 0.92, over: 'scene' },
+  high: { color: 'rgb(34,28,44)', alpha: 0.92, over: 'scene' },
+  card: { color: 'rgb(12,10,16)', alpha: 0.94, over: 'scene' },
+};
 
 /* ═══════════════════ TEXT ═══════════════════ */
-/* The darkness of the look is carried by backgrounds; no text is dim (D-17). */
-export const TEXT = '#f0e6d3';
-export const TEXT_MUTED = '#9a8a7a';
-export const ACCENT = '#daa520';
+/* UI-SPEC "Color", Text and line colors. The darkness of the look is carried by backgrounds; no text is dim (D-17).
+   MESSAGE keeps its value: the trace harness finds the turn message by that exact color. HALO is the outline behind
+   Classic board labels and keeps its value. */
+export const TEXT = '#f3ebdd';
+export const TEXT_MUTED = '#c3b8a2';
+export const ACCENT = '#d9b46a';
+export const GOLD_BRIGHT = '#f3dca0';
 export const MESSAGE = '#c4a85a';
-export const SETBACK = '#e07a6e';
+export const SETBACK = '#ff9a8f';
 export const STUCK = '#c9a27a';
-export const CTA_INK = '#1a0a0a';
+export const CTA_INK = '#16120a';
 export const HALO = '#0a0608';
-export const DIVIDER = 'rgba(240,230,211,0.15)';
+export const DIVIDER = 'rgba(243,235,221,0.15)';
+export const EDGE_GOLD = 'rgba(217,180,106,0.35)';
+export const RING_DARK = 'rgba(7,6,10,0.9)';
 
 /* ═══════════════════ FILLS ═══════════════════ */
-const PAGE_END = '#0a0a12';
-const GOLD_DEEP = '#c49520';
-const DECK_DARK = '#1a0a1a';
-const DECK_LIGHT = '#2a1a2a';
-export const PAGE_GRADIENT = `linear-gradient(170deg,${BG},${SURFACE},${PAGE_END})`;
-export const SCRIM_BG = 'rgba(10,6,8,0.72)';
+/* UI-SPEC "Color" (the page gradient, the scrim), "Layout and restyle" (the gold button, the deck back, the standings
+   bar). DECK_LIGHT is the lightest stop the contrast contract judges the deck text against; it is a little lighter than
+   the stop DECK_BACK paints, so the table is conservative. GOLD_FILL runs through the three stops the contract names. */
+const GOLD_DEEP = '#b8923f';
+const DECK_LIGHT = '#221c34';
+export const PAGE_GRADIENT = `linear-gradient(170deg,${BG},#0d0b14,${BG})`;
+export const SCRIM_BG = 'rgba(4,3,8,0.72)';
 export const HATCH = 'repeating-linear-gradient(45deg,transparent,transparent 8px,rgba(218,165,32,0.3) 8px,rgba(218,165,32,0.3) 9px)';
-export const GOLD_FILL = `linear-gradient(135deg,${ACCENT},${GOLD_DEEP})`;
-export const DECK_BACK = `linear-gradient(135deg,${DECK_DARK},${DECK_LIGHT})`;
+export const GOLD_FILL = `linear-gradient(180deg,${GOLD_BRIGHT},${ACCENT},${GOLD_DEEP})`;
+export const DECK_BACK = 'linear-gradient(160deg,#1c1730,#0b0a14)';
+export const PROGRESS_TRACK = 'rgba(243,235,221,0.12)';
+export const PROGRESS_FILL = 'linear-gradient(90deg,#7f6a3d,#f3dca0)';
+
+/* The keyboard focus ring: a 2px GOLD_BRIGHT outline, 2px off the control, flanked on both sides by a 6px RING_DARK
+   spread so the gold is read against dark over any scene (the ring pair in CONTRAST_PAIRS). */
+export const FOCUS_RING = { outline: `2px solid ${GOLD_BRIGHT}`, outlineOffset: '2px', boxShadow: `0 0 0 6px ${RING_DARK}` };
 
 /* ═══════════════════ DEPTH ═══════════════════ */
 export const ELEV_1 = `0 ${u(2)} ${u(8)} rgba(0,0,0,0.45)`;
 export const ELEV_2 = `0 ${u(8)} ${u(32)} rgba(0,0,0,0.6)`;
-export const GLOW_GOLD = `0 0 ${u(24)} rgba(218,165,32,0.35)`;
+export const GLOW_GOLD = `0 0 ${u(24)} rgba(217,180,106,0.35)`;
 export const EDGE_LIGHT = 'inset 0 1px 0 rgba(240,230,211,0.10)';
 
 /* ═══════════════════ PILGRIMS ═══════════════════ */
 /* In pilgrim id order (Christian, Faithful, Hopeful, Christiana). fill is the token color on the board,
    unchanged. ink is the number on the token. field is the handoff background. tint is the pilgrim's color
-   for text on dark surfaces, because the fills are too dark to read there. */
+   for text on dark glass, brightened in Phase 6.1 because the glass is translucent. */
 export const PILGRIMS = [
-  { fill: '#c0392b', ink: '#ffffff', field: '#a53125', tint: '#cf6f5f' },
-  { fill: '#2874a6', ink: '#ffffff', field: '#215f88', tint: '#588fb1' },
-  { fill: '#1e8449', ink: '#ffffff', field: '#18683a', tint: '#4a9966' },
-  { fill: '#b7950b', ink: '#1a0a0a', field: '#6c5806', tint: '#b7950b' },
+  { fill: '#c0392b', ink: '#ffffff', field: '#a53125', tint: '#e08a7a' },
+  { fill: '#2874a6', ink: '#ffffff', field: '#215f88', tint: '#7fb0d6' },
+  { fill: '#1e8449', ink: '#ffffff', field: '#18683a', tint: '#6fbf8c' },
+  { fill: '#b7950b', ink: '#1a0a0a', field: '#6c5806', tint: '#d4b030' },
 ];
 
 /* ═══════════════════ BOARD SPACE COLORS ═══════════════════ */
@@ -115,66 +137,74 @@ export const MOTION = {
 };
 
 /* ═══════════════════ CONTRAST CONTRACT ═══════════════════ */
-/* Tinted fills: a color painted at an alpha over a backdrop. The gate flattens them before taking a ratio. */
-const CORRECT_TINT = { color: ACCENT, alpha: 0.08, over: SURFACE };
-const SELECTED_ON_SURFACE = { color: ACCENT, alpha: 0.2, over: SURFACE };
-const SELECTED_ON_HIGH = { color: ACCENT, alpha: 0.2, over: SURFACE_HIGH };
-/* The lightest drawn card face: the yellow card's tint over the lightest surface. */
-const CARD_FACE = { color: CHX.yellow, alpha: 0.2, over: SURFACE_HIGH };
+/* Tinted fills: a color painted at an alpha over a backdrop. The gate flattens them, innermost first, before taking a
+   ratio. A tint over glass is judged over the scene (over: 'scene' is inside GLASS). */
+const CORRECT_TINT = { color: ACCENT, alpha: 0.08, over: GLASS.surface };
+const SELECTED_ON_SURFACE = { color: ACCENT, alpha: 0.14, over: GLASS.surface };
+const SELECTED_ON_HIGH = { color: ACCENT, alpha: 0.14, over: GLASS.high };
+const SELECTED_ON_CARD = { color: ACCENT, alpha: 0.14, over: GLASS.card };
+/* The deck back with the faint gold ray overlay painted over its lightest stop. */
+const DECK_RAY = { color: ACCENT, alpha: 0.16, over: DECK_LIGHT };
+/* The lightest drawn card face: the yellow card's tint over the lightest glass, judged over the scene. */
+const CARD_FACE = { color: CHX.yellow, alpha: 0.2, over: GLASS.high };
 
-/* { id, fg, bg, min }: one entry per row of the UI-SPEC contrast contract. bg is a color or a tinted fill.
-   min is 4.5 for every word and number. Only the trap dot, a mark and not text, is held to 3. */
+/* The four glass backings in the order the UI-SPEC table prints them. */
+const GLASSES = [['surface', GLASS.surface], ['low', GLASS.low], ['high', GLASS.high], ['card', GLASS.card]];
+const onGlass = (name, fg) => GLASSES.map(([k, bg]) => ({ id: `${name}-on-${k}-scene`, fg, bg, min: 4.5 }));
+
+/* { id, fg, bg, min }: one entry per cell of the UI-SPEC contrast contract (the answer-tag rows join in plan 06.1-03).
+   bg is a color or a tinted fill; an id ending in -scene is judged by its worst case over a white and a black pixel.
+   min is 4.5 for every word and number. Only the marks that are not text (trap dot, focus ring, switch) are held to 3. */
 export const CONTRAST_PAIRS = [
+  ...onGlass('text', TEXT),
+  ...onGlass('muted', TEXT_MUTED),
+  ...onGlass('accent', ACCENT),
+  ...onGlass('message', MESSAGE),
+  ...onGlass('setback', SETBACK),
+  ...onGlass('stuck', STUCK),
+  /* Pilgrim text tints on their lightest backdrop, the HIGH glass. */
+  ...PILGRIMS.map((p, i) => ({ id: `pilgrim-${i}-tint-on-high-scene`, fg: p.tint, bg: GLASS.high, min: 4.5 })),
+  { id: 'accent-on-selected-surface-scene', fg: ACCENT, bg: SELECTED_ON_SURFACE, min: 4.5 },
+  { id: 'accent-on-selected-high-scene', fg: ACCENT, bg: SELECTED_ON_HIGH, min: 4.5 },
+  { id: 'accent-on-selected-card-scene', fg: ACCENT, bg: SELECTED_ON_CARD, min: 4.5 },
+  { id: 'muted-on-correct-tint-scene', fg: TEXT_MUTED, bg: CORRECT_TINT, min: 4.5 },
+  /* Opaque backdrops: the page color, and the Classic board label halo. */
   { id: 'text-on-bg', fg: TEXT, bg: BG, min: 4.5 },
-  { id: 'text-on-surface', fg: TEXT, bg: SURFACE, min: 4.5 },
-  { id: 'text-on-low', fg: TEXT, bg: SURFACE_LOW, min: 4.5 },
-  { id: 'text-on-high', fg: TEXT, bg: SURFACE_HIGH, min: 4.5 },
   { id: 'muted-on-bg', fg: TEXT_MUTED, bg: BG, min: 4.5 },
-  { id: 'muted-on-surface', fg: TEXT_MUTED, bg: SURFACE, min: 4.5 },
-  { id: 'muted-on-low', fg: TEXT_MUTED, bg: SURFACE_LOW, min: 4.5 },
-  { id: 'muted-on-high', fg: TEXT_MUTED, bg: SURFACE_HIGH, min: 4.5 },
   { id: 'accent-on-bg', fg: ACCENT, bg: BG, min: 4.5 },
-  { id: 'accent-on-surface', fg: ACCENT, bg: SURFACE, min: 4.5 },
-  { id: 'accent-on-low', fg: ACCENT, bg: SURFACE_LOW, min: 4.5 },
-  { id: 'accent-on-high', fg: ACCENT, bg: SURFACE_HIGH, min: 4.5 },
-  { id: 'message-on-surface', fg: MESSAGE, bg: SURFACE, min: 4.5 },
-  { id: 'message-on-low', fg: MESSAGE, bg: SURFACE_LOW, min: 4.5 },
-  { id: 'message-on-high', fg: MESSAGE, bg: SURFACE_HIGH, min: 4.5 },
-  { id: 'muted-on-deck-back', fg: TEXT_MUTED, bg: DECK_LIGHT, min: 4.5 },
-  /* The trapped line on the deck of a trapped pilgrim. */
-  { id: 'text-on-deck-back', fg: TEXT, bg: DECK_LIGHT, min: 4.5 },
-  { id: 'muted-on-correct-tint', fg: TEXT_MUTED, bg: CORRECT_TINT, min: 4.5 },
-  { id: 'accent-on-deck-back', fg: ACCENT, bg: DECK_LIGHT, min: 4.5 },
-  { id: 'accent-on-selected-surface', fg: ACCENT, bg: SELECTED_ON_SURFACE, min: 4.5 },
-  { id: 'accent-on-selected-high', fg: ACCENT, bg: SELECTED_ON_HIGH, min: 4.5 },
-  { id: 'setback-on-surface', fg: SETBACK, bg: SURFACE, min: 4.5 },
-  { id: 'setback-on-low', fg: SETBACK, bg: SURFACE_LOW, min: 4.5 },
-  { id: 'setback-on-high', fg: SETBACK, bg: SURFACE_HIGH, min: 4.5 },
-  { id: 'stuck-on-surface', fg: STUCK, bg: SURFACE, min: 4.5 },
-  { id: 'stuck-on-low', fg: STUCK, bg: SURFACE_LOW, min: 4.5 },
-  { id: 'stuck-on-high', fg: STUCK, bg: SURFACE_HIGH, min: 4.5 },
-  /* Pilgrim text tints on their lightest backdrop. */
-  ...PILGRIMS.map((p, i) => ({ id: `pilgrim-${i}-tint-on-high`, fg: p.tint, bg: SURFACE_HIGH, min: 4.5 })),
-  /* The label on a gold-filled button, against both ends of the fill. */
-  { id: 'cta-ink-on-gold-light', fg: CTA_INK, bg: ACCENT, min: 4.5 },
-  { id: 'cta-ink-on-gold-dark', fg: CTA_INK, bg: GOLD_DEEP, min: 4.5 },
-  { id: 'text-on-card-face', fg: TEXT, bg: CARD_FACE, min: 4.5 },
-  /* Handoff text on each pilgrim's field, and the number on each token. */
-  ...PILGRIMS.map((p, i) => ({ id: `text-on-pilgrim-${i}-field`, fg: TEXT, bg: p.field, min: 4.5 })),
-  ...PILGRIMS.map((p, i) => ({ id: `pilgrim-${i}-ink-on-fill`, fg: p.ink, bg: p.fill, min: 4.5 })),
-  /* Board labels over their dark halo. The START label is the SETBACK entry. */
+  { id: 'setback-on-bg', fg: SETBACK, bg: BG, min: 4.5 },
+  { id: 'message-on-bg', fg: MESSAGE, bg: BG, min: 4.5 },
+  { id: 'stuck-on-bg', fg: STUCK, bg: BG, min: 4.5 },
   { id: 'text-on-halo', fg: TEXT, bg: HALO, min: 4.5 },
   { id: 'muted-on-halo', fg: TEXT_MUTED, bg: HALO, min: 4.5 },
   { id: 'accent-on-halo', fg: ACCENT, bg: HALO, min: 4.5 },
   { id: 'setback-on-halo', fg: SETBACK, bg: HALO, min: 4.5 },
-  /* Non-text marks: the trap dot in its three board colors, in the standings and on the deck back beside the
-     trapped line. */
-  { id: 'dot-orange-on-high', fg: CHX.orange, bg: SURFACE_HIGH, min: 3 },
-  { id: 'dot-blue-on-high', fg: CHX.blue, bg: SURFACE_HIGH, min: 3 },
-  { id: 'dot-green-on-high', fg: CHX.green, bg: SURFACE_HIGH, min: 3 },
+  /* The deck back at its lightest stop, and with the gold ray over it. The trapped line is TEXT. */
+  { id: 'text-on-deck-back', fg: TEXT, bg: DECK_LIGHT, min: 4.5 },
+  { id: 'muted-on-deck-back', fg: TEXT_MUTED, bg: DECK_LIGHT, min: 4.5 },
+  { id: 'accent-on-deck-back', fg: ACCENT, bg: DECK_LIGHT, min: 4.5 },
+  { id: 'text-on-deck-ray', fg: TEXT, bg: DECK_RAY, min: 4.5 },
+  { id: 'accent-on-deck-ray', fg: ACCENT, bg: DECK_RAY, min: 4.5 },
+  { id: 'muted-on-deck-ray', fg: TEXT_MUTED, bg: DECK_RAY, min: 4.5 },
+  { id: 'text-on-card-face-scene', fg: TEXT, bg: CARD_FACE, min: 4.5 },
+  /* Handoff text on each pilgrim's field, and the number on each token. */
+  ...PILGRIMS.map((p, i) => ({ id: `text-on-pilgrim-${i}-field`, fg: TEXT, bg: p.field, min: 4.5 })),
+  ...PILGRIMS.map((p, i) => ({ id: `pilgrim-${i}-ink-on-fill`, fg: p.ink, bg: p.fill, min: 4.5 })),
+  /* The label on a gold-filled button, against the light, middle and deep stops of the fill. */
+  { id: 'cta-ink-on-gold-light', fg: CTA_INK, bg: GOLD_BRIGHT, min: 4.5 },
+  { id: 'cta-ink-on-gold-mid', fg: CTA_INK, bg: ACCENT, min: 4.5 },
+  { id: 'cta-ink-on-gold-dark', fg: CTA_INK, bg: GOLD_DEEP, min: 4.5 },
+  /* Non-text marks: the trap dot in its three board colors, on the active standings row (glass, worst case) and on
+     the deck back beside the trapped line. */
+  { id: 'dot-orange-on-high-scene', fg: CHX.orange, bg: GLASS.high, min: 3 },
+  { id: 'dot-blue-on-high-scene', fg: CHX.blue, bg: GLASS.high, min: 3 },
+  { id: 'dot-green-on-high-scene', fg: CHX.green, bg: GLASS.high, min: 3 },
   { id: 'dot-orange-on-deck-back', fg: CHX.orange, bg: DECK_LIGHT, min: 3 },
   { id: 'dot-blue-on-deck-back', fg: CHX.blue, bg: DECK_LIGHT, min: 3 },
   { id: 'dot-green-on-deck-back', fg: CHX.green, bg: DECK_LIGHT, min: 3 },
+  /* The focus ring against its dark flank, and the switch border and knob on the HIGH glass over white. */
+  { id: 'focus-ring-on-ring-dark', fg: GOLD_BRIGHT, bg: '#07060a', min: 3 },
+  { id: 'switch-on-high-scene', fg: TEXT_MUTED, bg: GLASS.high, min: 3 },
 ];
 
 /* Pairs the contract rules out: each stays under 4.5, which is why only TEXT may sit on a drawn card face

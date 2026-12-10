@@ -12,6 +12,7 @@ import { startGame, draw, passTurn, continueCard, unitPx } from '../lib/harness.
 import { findScenario, mirror } from '../seeds.mjs';
 import { encodeSeed } from '../../src/game/seedCode.js';
 import { PLAY } from '../../src/content/copy.js';
+import { TEXT_MUTED } from '../../src/ui/tokens.js';
 
 const VIEW = '[data-camera-target]';
 const BOARD_W = 920;
@@ -135,11 +136,11 @@ async function checkCentered(ctx, page, label, m) {
 
 // The height in CSS px of the board's smallest labels: the landmark names, drawn 7 board units high.
 const landmarkLabels = (page) =>
-  page.evaluate((sel) => {
-    const texts = [...document.querySelectorAll(`${sel} svg text[font-size="7"][fill="#9a8a7a"]`)];
+  page.evaluate(([sel, muted]) => {
+    const texts = [...document.querySelectorAll(`${sel} svg text[font-size="7"][fill="${muted}"]`)];
     const heights = texts.map((t) => t.getBoundingClientRect().height);
     return { count: texts.length, least: heights.length > 0 ? Math.min(...heights) : 0 };
-  }, VIEW);
+  }, [VIEW, TEXT_MUTED]);
 
 async function checkZoom(ctx, page, label, leastLabelPx) {
   const tPx = await unitPx(page, 't');
