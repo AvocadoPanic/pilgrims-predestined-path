@@ -14,7 +14,12 @@ export const SOURCES = {
   inst: { label: 'Calvin, Institutes', suffix: '(Beveridge)' },
   'aug-pred': { label: 'Augustine, On the Predestination of the Saints', suffix: '(NPNF)' },
   'aug-conf': { label: 'Augustine, Confessions', suffix: '(NPNF)' },
-  trent: { label: 'Council of Trent', suffix: '(Waterworth)' },
+  trent: { label: 'Council of Trent', suffix: '(Waterworth)', assembly: 'council' },
+  // The Pelagian canons of the Code of Canons of the African Church. The date is left out of the label on purpose:
+  // Percival prints more than one (418 for the synod, 419 for the Code) and more than one canon number.
+  carthage: { label: 'Synod of Carthage', suffix: '(NPNF)', assembly: 'synod' },
+  // A reference work that uses the name of an error; it is no church record, so it can back a Named error only.
+  'sh-encyc': { label: 'New Schaff-Herzog:', suffix: '' },
   remon: { label: 'Remonstrance', suffix: '' },
   ccc: { label: 'Catechism of the Catholic Church', suffix: '' },
   bsb: { label: '', suffix: '(BSB)' },
@@ -736,6 +741,19 @@ export const CITES = {
   // verse with the Confession is this card's own reading.
   'wcf-3.3-angels': { src: 'wcf', loc: '3.3', quote: 'some men and angels are predestinated unto everlasting life' },
   'bsb-1-timothy-5-21': { src: 'bsb', loc: '1 Timothy 5:21', quote: 'I solemnly charge you before God and Christ Jesus and the elect angels to maintain these principles without bias, and to do nothing out of partiality.' },
+  // Answer tag sources (Phase 6.1 plan 08, D-15, D-16). Each quote is the proof for a Named heresy or Named error.
+  // Pelagianism: the synod anathematizes saying that without grace we could fulfil the commandments.
+  'carthage-cxiii': { src: 'carthage', loc: 'Canon CXIII', quote: 'we could even without grace fulfil the divine commandments, let him be anathema' },
+  // Pelagianism: the council anathematizes saying a person is justified by his own works, by nature or by the law, without grace.
+  'trent-6-canon-i': { src: 'trent', loc: 'Session VI, canon I', quote: 'justified before God by his own works, whether done through the teaching of human nature, or that of the law, without the grace of God through Jesus Christ; let him be anathema' },
+  // Author of sin: the Westminster Confession uses the name and denies it.
+  'wcf-3.1-author': { src: 'wcf', loc: '3.1', quote: 'neither is God the author of sin, nor is violence offered to the will of the creatures' },
+  // Antinomianism: the encyclopedia article that names it, and its list of what seventeenth-century antinomians taught.
+  'sh-antinomianism': { src: 'sh-encyc', loc: 'Antinomianism I.1', quote: 'The name antinomianism is a comparatively modern designation of several types of ethical thought in which hostility to the Mosaic law (including the decalogue) and to the principles therein embodied has led to immoral teaching and practise.' },
+  'sh-antinomianism-law': { src: 'sh-encyc', loc: 'Antinomianism I.5', quote: 'seventeenth-century Antinomians ... That the Moral Law is of no use at all to a believer, nor a rule for him to walk in' },
+  'sh-antinomianism-grace': { src: 'sh-encyc', loc: 'Antinomianism I.5', quote: 'seventeenth-century Antinomians ... if a man know himself to be in a state of grace, though he be drunk, or commit murder, God sees no sin in him' },
+  // Hyper-Calvinism: the encyclopedia uses the name for the view that disowns human agency in spreading the gospel.
+  'sh-hyper-calvinism': { src: 'sh-encyc', loc: 'Antinomianism I.7', quote: 'hyper-Calvinistic (supralapsarian) type of thought ... the disowning of human agency and responsibility in the extension of the kingdom of Christ' },
 };
 
 // The text shown for one citation, for example "WCF 5.3" or "Acts 27:31 (BSB)". Never typed by hand on a card.
@@ -864,6 +882,10 @@ export const QUESTIONS = {
           text: 'It is not needed. God will save his chosen with or without a messenger.',
           kind: 'error',
           label: 'Means not needed',
+          tag: 'error',
+          name: 'Hyper-Calvinism',
+          nameIn: 'hyper-Calvinistic',
+          cite: 'sh-hyper-calvinism',
           note: [
             'God plans the way as well as the end. The Confession says he appointed the elect to glory and ordained the means to it ',
             { cite: 'wcf-3.6' },
@@ -1017,6 +1039,9 @@ export const QUESTIONS = {
           text: 'Faith is your own good work, and it earns your salvation.',
           kind: 'error',
           label: 'Faith as a work',
+          tag: 'heresy',
+          name: 'Pelagianism',
+          cite: 'trent-6-canon-i',
           note: [
             'Faith earns nothing. It only receives and rests on Christ and his righteousness ',
             { cite: 'wcf-11.2' },
@@ -1088,6 +1113,9 @@ export const QUESTIONS = {
           text: 'Bring it back by trying harder. It is all up to you.',
           kind: 'error',
           label: 'Try harder',
+          tag: 'heresy',
+          name: 'Pelagianism',
+          cite: 'carthage-cxiii',
           note: [
             'Effort is good, but faith does not come back by effort alone. The Confession says that ',
             { quote: 'wcf-18.4-revived' },
@@ -1770,6 +1798,9 @@ export const QUESTIONS = {
           text: 'God gave it so that people could earn salvation by keeping the rules.',
           kind: 'error',
           label: 'Saved by rule-keeping',
+          tag: 'heresy',
+          name: 'Pelagianism',
+          cite: 'trent-6-canon-i',
           note: [
             "Paul says no one will be justified in God's sight by works of the law ",
             { cite: 'bsb-romans-3-20' },
@@ -1782,6 +1813,10 @@ export const QUESTIONS = {
           text: 'Once you are forgiven, the law no longer matters, so you can ignore it.',
           kind: 'error',
           label: 'Law is useless',
+          tag: 'error',
+          name: 'Antinomianism',
+          nameIn: 'Antinomian',
+          cite: 'sh-antinomianism-law',
           note: [
             'The Confession says the moral law binds the justified as well as others, and that Christ does not dissolve it but strengthens it ',
             { cite: 'wcf-19.5' },
@@ -1946,6 +1981,9 @@ export const QUESTIONS = {
           text: 'Works do not matter at all, so it makes no difference how you live.',
           kind: 'error',
           label: 'Works do not matter',
+          tag: 'error',
+          name: 'Antinomianism',
+          cite: 'sh-antinomianism',
           note: [
             'Good works matter as the fruit of faith. The Confession calls them ',
             { quote: 'wcf-16.2-fruits' },
@@ -2012,6 +2050,9 @@ export const QUESTIONS = {
           text: 'Yes. If God planned everything, then he is the one who does the wrong.',
           kind: 'error',
           label: 'God does evil',
+          tag: 'error',
+          name: 'Author of sin',
+          cite: 'wcf-3.1-author',
           note: [
             'The Confession says God ordains whatever comes to pass in such a way that ',
             { quote: 'wcf-3.1-author' },
@@ -2115,6 +2156,10 @@ export const QUESTIONS = {
           text: 'No. Once you are saved, you can sin as much as you like and nothing changes.',
           kind: 'error',
           label: 'License to sin',
+          tag: 'error',
+          name: 'Antinomianism',
+          nameIn: 'Antinomian',
+          cite: 'sh-antinomianism-grace',
           note: [
             'Perseverance does not make sin harmless. The Confession says believers who fall into grievous sins displease God, grieve his Holy Spirit and lose some of their graces and comforts ',
             { cite: 'wcf-17.3' },
@@ -2186,6 +2231,9 @@ export const POOL = [
           text: 'No. God plans everything, so he makes people sin against their will.',
           kind: 'error',
           label: 'Author of sin',
+          tag: 'error',
+          name: 'Author of sin',
+          cite: 'wcf-3.1-author',
           note: ['The Confession rules this out. God ordained whatever comes to pass, yet he is not the author of sin, and no violence is done to the will ', { cite: 'wcf-3.1' }, '.'],
         },
       ],
@@ -2411,6 +2459,9 @@ export const POOL = [
           text: 'Unfairly. God makes people sin and then holds it against them.',
           kind: 'error',
           label: 'God makes me sin',
+          tag: 'error',
+          name: 'Author of sin',
+          cite: 'wcf-3.1-author',
           note: ['God makes no one sin. The Confession says no violence is done to the will of the creatures ', { cite: 'wcf-3.1' }, ', and James says God tempts no one ', { cite: 'bsb-james-1-13' }, '.'],
         },
       ],
@@ -2763,6 +2814,9 @@ export const POOL = [
           text: 'No. People are basically good, and a little effort is all they need to turn to God.',
           kind: 'error',
           label: 'Basically good',
+          tag: 'heresy',
+          name: 'Pelagianism',
+          cite: 'dort-III/IV.10-pelagius',
           note: [
             'Total does not mean as bad as possible, but it does mean no part of us is left untouched. The Confession says a natural person is ',
             { quote: 'wcf-9.3-convert' },
@@ -3113,6 +3167,10 @@ export const POOL = [
           text: 'Yes. If I am chosen, nothing I do can matter, so I can live however I like.',
           kind: 'error',
           label: 'Free pass',
+          tag: 'error',
+          name: 'Antinomianism',
+          nameIn: 'Antinomian',
+          cite: 'sh-antinomianism-grace',
           note: [
             'A chosen person is not set free to ignore God. The Canons say that thinking about election is ',
             { quote: 'dort-I.13-remiss' },
@@ -3612,6 +3670,9 @@ export const POOL = [
           text: 'Because they have not tried hard enough. Enough willpower would end all sin.',
           kind: 'error',
           label: 'Try harder',
+          tag: 'heresy',
+          name: 'Pelagianism',
+          cite: 'carthage-cxiii',
           note: [
             'The Confession says holiness grows by the Word and Spirit of Christ dwelling in believers ',
             { cite: 'wcf-13.1' },
@@ -3666,6 +3727,9 @@ export const POOL = [
           text: 'God made Adam sin, so the fall was really God\'s doing.',
           kind: 'error',
           label: 'God did it',
+          tag: 'error',
+          name: 'Author of sin',
+          cite: 'wcf-3.1-author',
           note: [
             'God did not make Adam sin. The Confession says our first parents sinned after Satan tempted them ',
             { cite: 'wcf-6.1' },
@@ -4036,6 +4100,9 @@ export const POOL = [
           text: 'Only God did it, so Pharaoh was a puppet with no part in it.',
           kind: 'error',
           label: 'Pharaoh a puppet',
+          tag: 'error',
+          name: 'Author of sin',
+          cite: 'wcf-3.1-author',
           note: [
             'The story says Pharaoh hardened his own heart ',
             { cite: 'bsb-exodus-8-15' },
@@ -4091,6 +4158,9 @@ export const POOL = [
           text: "Yes. God forced Judas to do it, so none of it was Judas's doing.",
           kind: 'error',
           label: 'Judas was forced',
+          tag: 'error',
+          name: 'Author of sin',
+          cite: 'wcf-3.1-author',
           note: [
             'The Confession says God ordains whatever comes to pass in such a way that ',
             { quote: 'wcf-3.1-author' },
@@ -4172,6 +4242,10 @@ export const POOL = [
           text: 'No. Only the chosen should hear the gospel, so there is no point telling anyone else.',
           kind: 'error',
           label: 'Tell no one else',
+          tag: 'error',
+          name: 'Hyper-Calvinism',
+          nameIn: 'hyper-Calvinistic',
+          cite: 'sh-hyper-calvinism',
           note: [
             'The Canons say the gospel promise is to be told to all people, with none left out ',
             { cite: 'dort-II.5' },

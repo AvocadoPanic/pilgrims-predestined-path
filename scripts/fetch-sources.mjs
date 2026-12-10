@@ -153,6 +153,30 @@ export const SOURCE_SPECS = {
     notes:
       'Hanover page ct06.html, which names the translator and the edition and keeps Waterworth\'s page numbers in brackets. One file holds both the decree chapters and the canons, so there is a single id. The decree on justification has chapters I to XVI and then canons I to XXXIII; the Decree on Reformation that follows is not read. Locators read "Session VI, ch. XII" and "Session VI, canon XVII". The page-number markers such as [Page 40] are dropped, and a word split across a page break is joined. The scan has a few typographical slips (for example "lf" for "If" in canon XXIII, and "saith,that" in canon XXXIII); a quotation must avoid them.',
   },
+  carthage: {
+    url: 'https://www.ccel.org/ccel/schaff/npnf214/cache/npnf214.txt',
+    extractor: 'carthage-txt-v1',
+    work: 'The Code of Canons of the African Church: the Synod of Carthage against the heresy of Pelagius and Celestius',
+    edition:
+      'Nicene and Post-Nicene Fathers, series 2, vol. 14, The Seven Ecumenical Councils (Philip Schaff and Henry Wace, eds.; New York: Christian Literature Publishing Co., 1900 print basis), CCEL plain text; the canons headed "Synod against the heresy of Pelagius and Celestius", Canons CIX to CXVI',
+    translator: 'Henry R. Percival, in the NPNF edition',
+    year: 418,
+    rights: 'public-domain',
+    notes:
+      'CCEL plain text of NPNF series 2 vol. 14 (the page states "Rights: Public Domain"), from the heading "Synod against the heresy of Pelagius and Celestius." to Canon CXVII, which is about the Donatists. Locators are the canon numbers as Percival prints them in the Code (Canon CIX to Canon CXVI), for example "Canon CXIII". Percival also prints the Greek and the older Latin numbers beside each canon and dates the synod differently in different places, so no card shows a date and the Greek and Latin numbers are never used. Only the canon itself is stored: the ancient epitome, the notes and the footnotes are cut off, and footnote markers such as [480] are removed.',
+  },
+  'sh-encyc': {
+    url: 'https://www.ccel.org/ccel/schaff/encyc01/cache/encyc01.txt',
+    extractor: 'sh-encyc-txt-v1',
+    work: 'The New Schaff-Herzog Encyclopedia of Religious Knowledge, vol. I: the article "Antinomianism and Antinomian Controversies"',
+    edition:
+      'The New Schaff-Herzog Encyclopedia of Religious Knowledge, vol. I, Aachen to Basilians (Samuel Macauley Jackson, ed.; New York and London: Funk and Wagnalls, 1908), CCEL plain text of the Baker Book House reprint of 1951; Part I of the article, "Antinomianism in General", sections 1 to 7',
+    translator: 'None (English original); Part I of the article is signed A. H. Newman',
+    year: 1908,
+    rights: 'public-domain',
+    notes:
+      'CCEL plain text of the encyclopedia volume (the CCEL page states "Rights: Public Domain"; the work was first published in 1908 and the CCEL print basis is a 1951 reprint of it). Only Part I of the article "Antinomianism and Antinomian Controversies" is read, from "ANTINOMIANISM AND ANTINOMIAN CONTROVERSIES." to the heading "II. Antinomian Controversies:". Locators read "Antinomianism I.1" to "Antinomianism I.7", where the number is the printed numbered subsection of Part I (1 New Testament, 2 Gnostic, 3 Middle Ages, 4 Sixteenth and Seventeenth Centuries, 5 In England, 6 The Ranters, 7 Later Phases). Cross-reference link numbers such as [402] are removed. Used only as the reference that uses the name; it holds no church-council record, so it can back a Named error and never a Named heresy.',
+  },
   ccc: {
     url: CCC_URL,
     extractor: 'ccc-ref-v1',
@@ -195,6 +219,8 @@ const KNOWN = [
   ['trent', 'Session VI, ch. XII', 'except by special revelation, it cannot be known whom God hath chosen unto Himself'],
   ['trent', 'Session VI, canon XVII', 'predestined unto evil'],
   ['trent', 'Session VI, canon IV', 'moved and excited by God'],
+  ['carthage', 'Canon CXIII', 'we could even without grace fulfil the divine commandments'],
+  ['sh-encyc', 'Antinomianism I.1', 'The name antinomianism is a comparatively modern designation'],
   ['bsb', 'Acts 27:22', 'But now I urge you to keep up your courage, because you will not experience any loss of life, but only of the ship.'],
 ];
 
@@ -778,6 +804,73 @@ export function extractInst(raw) {
   return { sections, stats: { chapters: heads.length, irregular } };
 }
 
+// The Synod of Carthage against Pelagius, in NPNF series 2 vol. 14 (Percival), CCEL plain text. The Pelagian canons sit
+// in the Code of Canons of the African Church, under the heading "Synod against the heresy of Pelagius and Celestius."
+// Each canon opens with "Canon CIX.  (Greek cxii. continued.)" and a title line, and its text runs to the line
+// "Notes." or "Ancient Epitome of Canon ...". The canons CIX to CXVI are read; Canon CXVII (Donatists) ends them.
+// Only the canon is stored, never Percival's epitome or notes. Footnote markers like [480] go.
+export function extractCarthage(raw) {
+  const lines = raw.replace(/\r/g, '').split('\n');
+  const first = lines.findIndex((l) => l.trim() === 'Synod against the heresy of Pelagius and Celestius.');
+  if (first < 0) throw new Error('carthage: the heading of the Pelagian canons was not found');
+  const heads = [];
+  for (let i = first; i < lines.length; i++) {
+    const m = lines[i].match(/^\s*Canon ([IVXLC]+)\.\s+\(Greek [^)]*\)\s*$/);
+    if (!m) continue;
+    heads.push({ roman: m[1], line: i });
+    if (romanToInt(m[1]) >= 117) break;
+  }
+  heads.forEach((h, k) => {
+    if (romanToInt(h.roman) !== 109 + k) throw new Error(`carthage: canon ${h.roman} follows canon ${108 + k}`);
+  });
+  if (heads.length !== 9) throw new Error(`carthage: expected the heads of canons 109 to 117, found ${heads.length}`);
+
+  const sections = new Map();
+  for (let k = 0; k + 1 < heads.length; k++) {
+    const stop = heads[k + 1].line;
+    let i = heads[k].line + 1;
+    while (i < stop && lines[i].trim() === '') i++; // a blank line follows the heading
+    while (i < stop && lines[i].trim() !== '') i++; // the title line, which may wrap
+    const chunk = [];
+    for (; i < stop; i++) {
+      const t = lines[i].trim();
+      if (t === 'Notes.' || /^Ancient Epitome of Canon\b/.test(t) || /^_{10,}$/.test(t)) break;
+      chunk.push(lines[i]);
+    }
+    sections.set(`Canon ${heads[k].roman}`, { text: fold(chunk.join(' ').replace(/\s*\[\d+\]/g, '')), flags: [] });
+  }
+  return { sections, stats: { canons: sections.size } };
+}
+
+// The New Schaff-Herzog Encyclopedia, vol. I (CCEL plain text). Only Part I of the article "Antinomianism and
+// Antinomian Controversies" is read: from its all-capitals title to the heading "II. Antinomian Controversies:".
+// Part I has seven numbered subsections ("  1. New Testament Antinomianism." and so on, indented two spaces; list
+// items inside the text are indented far more). Cross-reference link numbers like [402] go.
+export function extractShEncyc(raw) {
+  const lines = raw.replace(/\r/g, '').split('\n');
+  const first = lines.findIndex((l) => l.trim() === 'ANTINOMIANISM AND ANTINOMIAN CONTROVERSIES.');
+  if (first < 0) throw new Error('sh-encyc: the article title was not found');
+  const last = lines.findIndex((l, i) => i > first && /^II\. Antinomian Controversies:\s*$/.test(l));
+  if (last < 0) throw new Error('sh-encyc: Part II of the article was not found');
+  const part = lines.findIndex((l, i) => i > first && /^I\. Antinomianism in General:\s*$/.test(l));
+  if (part < 0 || part >= last) throw new Error('sh-encyc: the heading of Part I was not found');
+
+  const heads = [];
+  for (let i = part; i < last; i++) {
+    const m = lines[i].match(/^ {1,3}(\d+)\. [A-Z].*\.\s*$/);
+    if (m) heads.push({ n: Number(m[1]), line: i });
+  }
+  heads.forEach((h, k) => {
+    if (h.n !== k + 1) throw new Error(`sh-encyc: subsection ${h.n} follows subsection ${k}`);
+  });
+  const sections = new Map();
+  heads.forEach((h, k) => {
+    const stop = k + 1 < heads.length ? heads[k + 1].line : last;
+    sections.set(`Antinomianism I.${h.n}`, { text: fold(lines.slice(h.line + 1, stop).join(' ').replace(/\[\d+\]/g, '')), flags: [] });
+  });
+  return { sections, stats: { subsections: heads.length } };
+}
+
 // Berean Standard Bible, tab-separated "Book C:V<TAB>text" after the "Verse<TAB>Berean Standard Bible" header.
 export function extractBsb(raw) {
   const lines = raw.split(/\r?\n/);
@@ -806,6 +899,8 @@ const EXTRACTORS = {
   'trent-html-v1': extractTrent,
   'ccc-ref-v1': extractCcc,
   'inst-txt-v1': extractInst,
+  'carthage-txt-v1': extractCarthage,
+  'sh-encyc-txt-v1': extractShEncyc,
   'bsb-tsv-v1': extractBsb,
 };
 
@@ -857,6 +952,14 @@ function checkExtraction(id, result, wanted) {
     if (stats.chapters !== 16) fail('-', `expected 16 chapters in the Decree on Justification, found ${stats.chapters}`);
     if (stats.canons !== 33) fail('-', `expected 33 canons on justification, found ${stats.canons}`);
     for (const [loc, s] of sections) if (!s.text) fail(loc, 'section has no text');
+  }
+  if (id === 'carthage') {
+    if (stats.canons !== 8) fail('-', `expected 8 Pelagian canons (CIX to CXVI), found ${stats.canons}`);
+    for (const [loc, s] of sections) if (!s.text) fail(loc, 'canon has no text');
+  }
+  if (id === 'sh-encyc') {
+    if (stats.subsections !== 7) fail('-', `expected 7 subsections in Part I of the article, found ${stats.subsections}`);
+    for (const [loc, s] of sections) if (!s.text) fail(loc, 'subsection has no text');
   }
   if (id === 'ccc') {
     // A copyrighted work: every record must be reference only and none may hold text (Pitfall 8).

@@ -111,9 +111,9 @@ describe('every shipped quotation and citation is verified (ACC-01, ACC-02, ACC-
     expect(misattributionOffenders(ctx, copyStrings)).toEqual([]);
   });
 
-  it('the real content has Westminster, Heidelberg, Dort, Formula of Concord, Small Catechism, Calvin, Augustine, Trent, the Catechism and BSB cites, so V5 really checked something', () => {
+  it('the real content has Westminster, Heidelberg, Dort, Formula of Concord, Small Catechism, Calvin, Augustine, Trent, Carthage, the encyclopedia, the Catechism and BSB cites, so V5 really checked something', () => {
     const srcs = new Set(Object.values(CITES).map((c) => c.src));
-    expect([...srcs].sort()).toEqual(['aug-conf', 'aug-pred', 'bsb', 'ccc', 'dort', 'fc', 'hc', 'inst', 'remon', 'sc', 'trent', 'wcf']);
+    expect([...srcs].sort()).toEqual(['aug-conf', 'aug-pred', 'bsb', 'carthage', 'ccc', 'dort', 'fc', 'hc', 'inst', 'remon', 'sc', 'sh-encyc', 'trent', 'wcf']);
   });
 
   it('every doctrinal anchor in the shipped ANCHORS table resolves to an extracted section (V11, ACC-01)', () => {
@@ -455,6 +455,30 @@ describe('negative controls: every check fails on the mistake it exists to catch
     expect(names(quoteOffenders(doctor((x) => (x.cites[o.cite].quote = 'the proud heresy of Arius'))), o.cite)).toBe(true);
   });
 
+  it('V12 reads every real tagged option (plan 06.1-08): six Named heresies on council or synod records, twelve Named errors, each quote proved by V3', () => {
+    const tagged = [];
+    for (const card of [...Object.values(QUESTIONS), ...POOL]) {
+      for (const o of card.quiz?.options ?? []) if (o.tag) tagged.push({ id: card.id, ...o });
+    }
+    const heresies = tagged.filter((o) => o.tag === 'heresy');
+    const errors = tagged.filter((o) => o.tag === 'error');
+    expect([heresies.length, errors.length]).toEqual([6, 12]);
+    // A Named heresy is only ever Pelagianism today, and every one cites a council or synod record.
+    expect(new Set(heresies.map((o) => o.name))).toEqual(new Set(['Pelagianism']));
+    for (const o of heresies) expect(['council', 'synod'], o.id).toContain(SOURCES[CITES[o.cite].src].assembly);
+    // A Named error cites a source that is no church record, and names a thing its own quote names.
+    expect(new Set(errors.map((o) => o.name))).toEqual(new Set(['Author of sin', 'Antinomianism', 'Hyper-Calvinism']));
+    for (const o of errors) expect(SOURCES[CITES[o.cite].src].assembly, o.id).toBeUndefined();
+    expect(tagOffenders(ctx)).toEqual([]);
+    expect(quoteOffenders(ctx)).toEqual([]);
+    // The two sources added for the tags are public domain and stored.
+    for (const id of ['carthage', 'sh-encyc']) {
+      expect(loaded.registry[id].rights).toBe('public-domain');
+      expect(new URL(loaded.registry[id].url).hostname).toBe('www.ccel.org');
+    }
+    expect(SOURCES.carthage.label).not.toMatch(/\d{3}/);
+  });
+
   it('V12 fails a Named heresy that cites anything but a council or synod record', () => {
     const c = doctor((x) => (heresy(x).cite = 'wcf-5.3'));
     expect(names(tagOffenders(c), 'a Named heresy must cite a council or synod record')).toBe(true);
@@ -504,16 +528,22 @@ describe('negative controls: every check fails on the mistake it exists to catch
     });
     expect(names(tagOffenders(noCards), 'there is no quiz option to read')).toBe(true);
     const noTags = doctor((x) => {
-      const o = heresy(x);
-      for (const f of ['tag', 'name', 'nameIn', 'cite']) delete o[f];
+      for (const card of [...Object.values(x.questions), ...x.pool]) {
+        for (const o of card.quiz?.options ?? []) for (const f of ['tag', 'name', 'nameIn', 'cite']) delete o[f];
+      }
     });
     expect(names(tagOffenders(noTags), 'no tagged option was checked')).toBe(true);
   });
 
   it('V7 counts an option cite as a use, so the tag record is never an orphan', () => {
     expect(segmentOffenders(ctx)).toEqual([]);
-    const c = doctor((x) => delete heresy(x).cite);
-    expect(names(segmentOffenders(c), 'V7 dort-III/IV.10-pelagius: orphan cite')).toBe(true);
+    // sh-antinomianism is used by exactly one option (the plan 06.1-08 table), so removing that cite orphans it.
+    const c = doctor((x) => {
+      for (const card of [...Object.values(x.questions), ...x.pool]) {
+        for (const o of card.quiz?.options ?? []) if (o.cite === 'sh-antinomianism') delete o.cite;
+      }
+    });
+    expect(names(segmentOffenders(c), 'V7 sh-antinomianism: orphan cite')).toBe(true);
   });
 
   it('every check fails on empty input (Edge ACC-01 empty)', () => {
