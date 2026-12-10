@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: "06.1"
 current_phase_name: The Cinematic Road
 status: executing
-stopped_at: Completed 06.1-16-PLAN.md
-last_updated: "2026-12-10T19:47:50.063Z"
+stopped_at: Completed 06.1-17-PLAN.md
+last_updated: "2026-12-10T20:50:00.226Z"
 last_activity: 2026-12-10
 last_activity_desc: Phase 06.1 execution started
-state_head: f20b06fe6123bdc7db1f0cb4e50f28ab54808c91
+state_head: 8c895272898a1a6255bc0cc02273837acc6beace
 progress:
   total_phases: 8
   completed_phases: 6
   total_plans: 119
-  completed_plans: 111
+  completed_plans: 112
   percent: 75
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-12-07)
 ## Current Position
 
 Phase: 06.1 (The Cinematic Road) — EXECUTING
-Plan: 20 of 26
+Plan: 21 of 26
 Status: Ready to execute
 Last activity: 2026-12-10 — Phase 06.1 execution started
 
@@ -175,6 +175,7 @@ Progress: [████████████████████] 93/93 p
 | Phase 06.1 P14 | 55min | 2 tasks | 8 files |
 | Phase 06.1 P15 | 3h | 2 tasks | 11 files |
 | Phase 06.1 P16 | 1h25m | 3 tasks | 7 files |
+| Phase 06.1 P17 | 2h10m | 2 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -388,6 +389,8 @@ Recent decisions affecting current work:
 - [Phase 06.1]: 06.1-16: The trap push-in comes to 65% distance and pitch 38 at 0.6 of the shot and eases back to the follow pose, so every shot ends on the follow pose (the plan's t 1 numbers contradicted that invariant)
 - [Phase 06.1]: 06.1-16: Shots skip on the board's capture-phase pointerdown and keydown (props cannot say when a tap lands after the presenter is at rest); the clock of a shot starts after its first frame is drawn
 - [Phase 06.1]: 06.1-16 (D-21): the opening shot is 2000 ms, waits for the pass-the-device screen, plays once per game from Board3D refs, is skipped by any tap and cut under reduced motion
+- [Phase 06.1]: Plan 17: bolts are precomputed from the weather seed as smooth envelopes (60 ms rise, 380 ms fall, one optional second pulse at 55%, 4 to 9 s apart); the flasher gates them by the light curve and reduced motion and the limit is proven on 10,000 seeds and on real canvas pixels
+- [Phase 06.1]: Plan 17: closing the lightning gate (daylight above 0.40, finale via setBusy) starts no new pulse and lets a bolt sounding fall away; reduced motion cancels it; data-flash-count lives in Board3D so it survives a tier step-down
 
 ### Pending Todos
 
@@ -426,6 +429,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-10T19:47:43.725Z
-Stopped at: Completed 06.1-16-PLAN.md
+Last session: 2026-12-10T20:49:53.947Z
+Stopped at: Completed 06.1-17-PLAN.md
 Resume file: None
