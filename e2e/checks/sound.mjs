@@ -49,6 +49,8 @@
 // makes a buffer source.
 //   thunder:  at High with motion on, after Start and a draw: within 25 s a flash is counted, and a non-looping buffer
 //             source is started with it scheduled 0.4 to 1.6 s ahead; with Sound off the next flash starts no source
+//   bed:      at High a looping buffer source runs after Start; muting stops it; at Classic no buffer source ever starts;
+//             with reduced motion the bed runs and no thunder starts
 // Prints one JSON line {"sound": ...} with the cue map, the silence checks and the limits before the group line.
 import { startGame, draw, passTurn, continueCard, dismissHandoff, unitPx, setQuizMode } from '../lib/harness.mjs';
 import { findScenario, mirror } from '../seeds.mjs';
@@ -1241,12 +1243,14 @@ const bedStarted = (page, ms) =>
   page.waitForFunction(() => window.__audio.sources.some((x) => x.loop), null, { timeout: ms, polling: 100 }).then(() => true, () => false);
 const LEAD_TOLERANCE = 0.03;
 
-// Thunder after the flash and the mute, at High with motion on on a phone.
+// Thunder after the flash, the bed, and the mute, at High with motion on on a phone.
 async function stormHigh(ctx, game) {
   const { page, context, errors } = await ctx.openPage(ctx, 'phone', { seed: game.code, graphics: 'high', motion: true, init: spyAudio });
   try {
     await startGame(page, { pilgrims: game.numP });
     await draw(page);
+    const bed = await bedStarted(page, 15000);
+    ctx.check('storm: at High a looping buffer source (the rain bed) runs after Start and a draw', bed);
     const flashed = await flashAfter(page, 0, 25000);
     ctx.check('storm: a flash is counted within 25 s of Start (data-flash-count rose)', flashed);
     if (!flashed) return;
@@ -1272,6 +1276,11 @@ async function stormHigh(ctx, game) {
     await quiet(page);
     ctx.check('thunder: the Sound switch is off', (await sw.getAttribute('aria-checked')) === 'false');
     st = await readStorm(page);
+    const beds = st.sources.filter((x) => x.loop);
+    // the bed running when the switch was tapped is stopped by it, within 200 ms of the tap
+    const running = beds.at(-1);
+    const bedStopped = running !== undefined && running.stops.some((y) => y.at >= t0 - 5 && y.lead < 0.2);
+    ctx.check('bed: muting stops the rain bed within 200 ms', bedStopped, JSON.stringify(beds));
     const flashedAgain = await flashAfter(page, t0 + 50, 25000);
     ctx.check('thunder: a flash was counted after the mute', flashedAgain);
     await page.waitForTimeout(400);
@@ -1279,6 +1288,41 @@ async function stormHigh(ctx, game) {
     const late = st.sources.filter((x) => x.at > t0 + 50);
     ctx.check('thunder: with Sound off the next flash starts no buffer source', flashedAgain && late.length === 0, JSON.stringify(late));
     ctx.check('storm: no page error at High', errors.length === 0, errors.join(' | '));
+  } finally {
+    await context.close();
+  }
+}
+
+// At Classic the board never makes a buffer source, at any point of a few turns.
+async function stormClassic(ctx, game) {
+  const { page, context, errors } = await ctx.openPage(ctx, 'phone', { seed: game.code, graphics: 'classic', motion: true, init: spyAudio });
+  try {
+    await startGame(page, { pilgrims: game.numP });
+    await draw(page);
+    // the move and the card that follows it take a few seconds with motion on; nothing here needs the turn to end
+    await page.waitForTimeout(6000);
+    const st = await readStorm(page);
+    ctx.check('classic: no buffer source ever starts (no bed, no thunder)', st.sources.length === 0, JSON.stringify(st.sources));
+    ctx.check('classic: no flash is counted', st.flashes.length === 0, JSON.stringify(st.flashes));
+    ctx.check('classic: no page error', errors.length === 0, errors.join(' | '));
+  } finally {
+    await context.close();
+  }
+}
+
+// Reduced motion shows no bolt, so thunder is silent; the rain bed may go on.
+async function stormReduced(ctx, game) {
+  const { page, context, errors } = await ctx.openPage(ctx, 'phone', { seed: game.code, graphics: 'high', motion: false, init: spyAudio });
+  try {
+    await startGame(page, { pilgrims: game.numP });
+    await draw(page);
+    const bed = await bedStarted(page, 15000);
+    ctx.check('reduced: at High with reduced motion the rain bed runs', bed);
+    await page.waitForTimeout(12000);
+    const st = await readStorm(page);
+    ctx.check('reduced: no flash is counted in 12 s', st.flashes.length === 0, JSON.stringify(st.flashes));
+    ctx.check('reduced: thunder is silent (no non-looping buffer source starts)', st.sources.filter((x) => !x.loop).length === 0, JSON.stringify(st.sources));
+    ctx.check('reduced: no page error', errors.length === 0, errors.join(' | '));
   } finally {
     await context.close();
   }
@@ -1326,6 +1370,8 @@ export default async function soundGroup(ctx) {
   // The storm needs a game whose light stays low (bolts stop above daylight 0.40), so the first-question game, not the short one.
   if (first !== null) {
     await stormHigh(c, first);
+    await stormClassic(c, first);
+    await stormReduced(c, first);
   }
   const report = await cueMap(c);
   console.log(JSON.stringify({ sound: report }));

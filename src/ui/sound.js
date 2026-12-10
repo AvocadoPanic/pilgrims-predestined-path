@@ -201,6 +201,13 @@ export function createSound({ AudioCtx, settings, doc, now, random } = {}) {
     }
   };
 
+  /* A tab that goes hidden stops the storm at once; one that comes back brings the bed back at the level last asked for. */
+  function onVisibility() {
+    if (!doc) return;
+    if (doc.visibilityState === 'hidden') withStorm((s) => s.silence());
+    else if (audible() && wanted > 0) withStorm((s) => s.setRain(wanted));
+  }
+
   function setMuted(value) {
     if (!supported) return;
     const next = value === true;
@@ -250,6 +257,8 @@ export function createSound({ AudioCtx, settings, doc, now, random } = {}) {
           ctx = c;
           master = g;
           storm = typeof random === 'function' && typeof c.createBufferSource === 'function' ? createStorm({ ctx: c, destination: g, random }) : null;
+          // Registered with the context, so nothing listens before the first tap.
+          if (storm !== null && doc && typeof doc.addEventListener === 'function') doc.addEventListener('visibilitychange', onVisibility);
         } catch {
           // the engine refused a context (too many open, or blocked by policy); stay silent and try again on the next tap
           return;
@@ -293,6 +302,21 @@ export function createSound({ AudioCtx, settings, doc, now, random } = {}) {
     thunder(gain = THUNDER.peak, delayMs) {
       if (!audible()) return;
       withStorm((s) => s.thunder(gain, Number.isFinite(delayMs) ? Math.max(0, delayMs) / 1000 : undefined));
+    },
+
+    /* The finale (plan 06.1-20 calls it at the finale's 0 s): the bed fades to nothing over a second and one last soft
+       thunder sounds. The bed is no longer wanted, so nothing brings it back. The caller keeps it silent under reduced
+       motion, where there is no flash for the thunder to follow. */
+    finaleStorm() {
+      wanted = 0;
+      if (!audible()) {
+        withStorm((s) => s.stopRain());
+        return;
+      }
+      withStorm((s) => {
+        s.fadeRain(FINALE_FADE);
+        s.thunder(THUNDER.finalePeak, FINALE_DELAY);
+      });
     },
 
     play(id) {

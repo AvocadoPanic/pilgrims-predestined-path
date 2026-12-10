@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { createSound, CUES, MASTER_GAIN } from './sound.js';
-import { THUNDER } from './stormSound.js';
+import { RAIN, THUNDER, SUB_LEVEL } from './stormSound.js';
 
 /* A recording fake of the Web Audio objects the engine uses. Every AudioParam call is kept with its arguments, every
    node keeps what it was connected to, and the context's currentTime is a number the test moves forward. */
@@ -665,5 +665,291 @@ describe('the Classic and no-generator paths keep the Phase 6 sound exactly', ()
     expect(log.buffers).toHaveLength(0);
     expect(log.filters).toHaveLength(0);
     expect(log.oscillators).toHaveLength(IDS.reduce((n, id) => n + voicesFor(TABLE[id]), 0));
+  });
+});
+
+/* --- The rain bed that follows the light, its stops, and the finale hook (plan 06.1-18, task 2) --- */
+
+// The nodes of a bed: source -> band-pass -> sway gain -> level gain -> master.
+const bedOf = (log, i = 0) => {
+  const source = log.sources.filter((x) => x.loop)[i];
+  const band = source.connected[0];
+  const sway = band.connected[0];
+  const level = sway.connected[0];
+  return { source, band, sway, level };
+};
+// A document whose visibility a test can change and tell the store about.
+function listenedDoc() {
+  const listeners = [];
+  const doc = {
+    visibilityState: 'visible',
+    addEventListener: (type, fn) => type === 'visibilitychange' && listeners.push(fn),
+    set(state) {
+      doc.visibilityState = state;
+      listeners.forEach((fn) => fn());
+    },
+  };
+  return doc;
+}
+const loops = (log) => log.sources.filter((x) => x.loop);
+
+describe('the rain bed as built', () => {
+  it('is the noise looped through a 900 to 3500 Hz band-pass, a slow sway and a level gain that feeds the master', () => {
+    const { log, store } = unlocked(stormOpts());
+    store.rain(1);
+    const { source, band, sway, level } = bedOf(log);
+    expect(source.loop).toBe(true);
+    expect(band.type).toBe('bandpass');
+    expect(band.frequency.value).toBeCloseTo(Math.sqrt(RAIN.low * RAIN.high), 6);
+    expect(band.Q.value).toBeCloseTo(Math.sqrt(RAIN.low * RAIN.high) / (RAIN.high - RAIN.low), 6);
+    expect(level.connected).toEqual([masterOf(log)[0]]);
+    // the sway is a slow sine on the sway gain that can only lower the level: its top is 1
+    const lfo = log.oscillators.find((o) => o.frequency.value < 1);
+    expect(lfo.type).toBe('sine');
+    expect(lfo.frequency.value).toBeLessThan(0.5);
+    const depth = lfo.connected[0];
+    expect(depth.connected).toContain(sway.gain);
+    expect(sway.gain.value + depth.gain.value).toBeLessThanOrEqual(1);
+    expect(sway.gain.value - depth.gain.value).toBeGreaterThan(0.5);
+  });
+});
+
+describe('the bed follows the rain density', () => {
+  it('rain(1) ramps the level from 0 to 0.04 over one second', () => {
+    const { log, store, clock } = unlocked(stormOpts());
+    clock.t = 5;
+    store.rain(1);
+    const { level } = bedOf(log);
+    expect(level.gain.value).toBe(0);
+    const calls = level.gain.calls;
+    expect(calls.at(-2)).toEqual(['setValueAtTime', 0, 5]);
+    expect(calls.at(-1)).toEqual(['linearRampToValueAtTime', RAIN.peak, 6]);
+  });
+
+  it('a lower density ramps to that share of the peak: 0.35 gives 0.014, from where the level had got to', () => {
+    const { log, store, clock } = unlocked(stormOpts());
+    clock.t = 5;
+    store.rain(1);
+    clock.t = 10;
+    store.rain(0.35);
+    const { level } = bedOf(log);
+    expect(loops(log)).toHaveLength(1);
+    expect(level.gain.calls.at(-2)).toEqual(['setValueAtTime', RAIN.peak, 10]);
+    expect(level.gain.calls.at(-1)[0]).toBe('linearRampToValueAtTime');
+    expect(level.gain.calls.at(-1)[1]).toBeCloseTo(0.014, 10);
+    expect(level.gain.calls.at(-1)[2]).toBe(11);
+  });
+
+  it('a change in the middle of a ramp starts from the level it had reached', () => {
+    const { log, store, clock } = unlocked(stormOpts());
+    clock.t = 0;
+    store.rain(1);
+    clock.t = 0.5;
+    store.rain(0.5);
+    const { level } = bedOf(log);
+    expect(level.gain.calls.at(-2)[1]).toBeCloseTo(0.02, 10);
+  });
+
+  it('the same density again changes nothing', () => {
+    const { log, store } = unlocked(stormOpts());
+    store.rain(0.6);
+    const { level } = bedOf(log);
+    const n = level.gain.calls.length;
+    store.rain(0.6);
+    store.rain(0.6);
+    expect(level.gain.calls).toHaveLength(n);
+    expect(log.sources).toHaveLength(1);
+  });
+
+  it('a density of 0 fades the bed out over a second and ends it; the next density starts a new one', () => {
+    const { log, store, clock } = unlocked(stormOpts());
+    clock.t = 2;
+    store.rain(1);
+    clock.t = 8;
+    store.rain(0);
+    const first = bedOf(log);
+    expect(first.level.gain.calls.at(-1)).toEqual(['linearRampToValueAtTime', 0, 9]);
+    expect(first.source.stops.at(-1)).toBeGreaterThan(9);
+    expect(first.source.stops.at(-1)).toBeLessThan(9.1);
+    clock.t = 20;
+    store.rain(0.4);
+    expect(loops(log)).toHaveLength(2);
+  });
+
+  it('clamps a density outside 0 to 1 and treats a bad one as 0', () => {
+    const { log, store } = unlocked(stormOpts());
+    store.rain(7);
+    expect(bedOf(log).level.gain.calls.at(-1)[1]).toBe(RAIN.peak);
+    store.rain(Number.NaN);
+    expect(bedOf(log).level.gain.calls.at(-1)[1]).toBe(0);
+  });
+});
+
+describe('the bed and the first tap, mute and hidden tab (D-20, D-21)', () => {
+  it('makes nothing before unlock, and starts at the density asked for once a tap has made the context', () => {
+    const audio = fakeAudio();
+    const store = createSound({ AudioCtx: audio.AudioCtx, doc: visible, random: rand });
+    store.rain(0.5);
+    expect(audio.log.contexts).toHaveLength(0);
+    expect(audio.log.sources).toHaveLength(0);
+    store.unlock();
+    expect(audio.log.sources).toHaveLength(1);
+    expect(bedOf(audio.log).level.gain.calls.at(-1)[1]).toBeCloseTo(0.02, 10);
+  });
+
+  it('muting stops the bed at once, unmuting brings it back at the last density, and the mute is still the stored one', () => {
+    const settings = settingsWith(false);
+    const { log, store, clock } = unlocked(stormOpts({ settings }));
+    store.rain(0.5);
+    const { source } = bedOf(log);
+    clock.t = 3;
+    store.setMuted(true);
+    expect(source.stops.at(-1)).toBeLessThan(3.1);
+    expect(settings.writes).toEqual([true]);
+    // a density asked for while muted is remembered but makes no sound
+    store.rain(1);
+    expect(loops(log)).toHaveLength(1);
+    clock.t = 6;
+    store.setMuted(false);
+    expect(settings.writes).toEqual([true, false]);
+    expect(loops(log)).toHaveLength(2);
+    expect(bedOf(log, 1).level.gain.calls.at(-1)[1]).toBe(RAIN.peak);
+  });
+
+  it('a hidden tab stops the bed and a shown one brings it back at the last density', () => {
+    const doc = listenedDoc();
+    const { log, store, clock } = unlocked(stormOpts({ doc }));
+    store.rain(0.5);
+    const { source } = bedOf(log);
+    clock.t = 4;
+    doc.set('hidden');
+    expect(source.stops.at(-1)).toBeLessThan(4.1);
+    store.rain(0.5);
+    expect(loops(log)).toHaveLength(1);
+    doc.set('visible');
+    expect(loops(log)).toHaveLength(2);
+    expect(bedOf(log, 1).level.gain.calls.at(-1)[1]).toBeCloseTo(0.02, 10);
+  });
+
+  it('a hidden tab also stops a thunder still waiting', () => {
+    const doc = listenedDoc();
+    const { log, store, clock } = unlocked(stormOpts({ doc }));
+    store.thunder(0.2, 1500);
+    clock.t = 0.2;
+    doc.set('hidden');
+    expect(log.sources[0].stops.at(-1)).toBe(0.2);
+  });
+
+  it('listens for the tab only after the first tap, and once', () => {
+    const doc = listenedDoc();
+    const add = vi.spyOn(doc, 'addEventListener');
+    const audio = fakeAudio();
+    const store = createSound({ AudioCtx: audio.AudioCtx, doc, random: rand });
+    expect(add).not.toHaveBeenCalled();
+    store.unlock();
+    expect(add).toHaveBeenCalledTimes(1);
+    store.unlock();
+    expect(add).toHaveBeenCalledTimes(1);
+  });
+
+  it('stopRain ends the bed for good: unmuting or showing the tab does not bring it back', () => {
+    const doc = listenedDoc();
+    const { log, store } = unlocked(stormOpts({ doc }));
+    store.rain(1);
+    store.stopRain();
+    store.setMuted(true);
+    store.setMuted(false);
+    doc.set('hidden');
+    doc.set('visible');
+    expect(loops(log)).toHaveLength(1);
+  });
+
+  it('knows nothing of motion: the bed sounds the same level with reduced motion', () => {
+    const { log, store } = unlocked(stormOpts());
+    store.rain(0.35);
+    expect(bedOf(log).level.gain.calls.at(-1)[1]).toBeCloseTo(0.014, 10);
+  });
+});
+
+describe('finaleStorm', () => {
+  it('fades the bed to 0 over 1.0 s and schedules one thunder at 0.10', () => {
+    const { log, store, clock } = unlocked(stormOpts());
+    store.rain(0.35);
+    clock.t = 30;
+    store.finaleStorm();
+    const { level, source } = bedOf(log);
+    expect(level.gain.calls.at(-1)).toEqual(['linearRampToValueAtTime', 0, 31]);
+    expect(source.stops.at(-1)).toBeGreaterThan(31);
+    expect(source.stops.at(-1)).toBeLessThan(31.1);
+    const thunders = log.sources.filter((x) => !x.loop);
+    expect(thunders).toHaveLength(1);
+    expect(thunders[0].connected[0].connected[0].gain.calls.find((c) => c[0] === 'linearRampToValueAtTime')[1]).toBe(THUNDER.finalePeak);
+    expect(thunders[0].starts[0][0]).toBeGreaterThan(30);
+    expect(thunders[0].starts[0][0]).toBeLessThan(31.6);
+  });
+
+  it('does not let a later unmute bring the bed back', () => {
+    const { log, store } = unlocked(stormOpts());
+    store.rain(1);
+    store.finaleStorm();
+    store.setMuted(true);
+    store.setMuted(false);
+    expect(loops(log)).toHaveLength(1);
+  });
+
+  it('plays nothing while muted or before the first tap', () => {
+    const audio = fakeAudio();
+    const cold = createSound({ AudioCtx: audio.AudioCtx, doc: visible, random: rand });
+    cold.finaleStorm();
+    expect(audio.log.sources).toHaveLength(0);
+    const { log, store } = unlocked(stormOpts());
+    store.setMuted(true);
+    store.finaleStorm();
+    expect(log.sources).toHaveLength(0);
+  });
+});
+
+describe('the mix ceiling (T-06.1-27)', () => {
+  /* The loudest Phase 6 cue is measured as the most its voices can add up to at once before the master: the peak of each
+     note, with its partials, summed over the notes sounding together (S10's three-note chord is the largest). */
+  const cuePeak = (cue) =>
+    Math.max(
+      ...cue.notes.map((a) =>
+        cue.notes
+          .filter((n) => n.at <= a.at && a.at < n.at + n.dur)
+          .reduce((sum, n) => sum + cue.gain * (1 + (n.partials || []).reduce((t, p) => t + p.level, 0)), 0),
+      ),
+    );
+  const loudest = Math.max(...Object.values(CUES).map(cuePeak));
+
+  it('the loudest cue is the closing chord, and bed plus thunder (read from the gains the engine schedules) stay below it', () => {
+    expect(loudest).toBeCloseTo(cuePeak(CUES.glory), 10);
+    const { log, store } = unlocked(stormOpts());
+    store.rain(1);
+    store.thunder(THUNDER.peak, 500);
+    const bed = bedOf(log).level.gain.calls.at(-1)[1];
+    const ramp = (gain) => gain.gain.calls.find((c) => c[0] === 'linearRampToValueAtTime')[1];
+    const body = ramp(log.sources.find((x) => !x.loop).connected[0].connected[0]);
+    const sub = ramp(log.oscillators.find((o) => o.frequency.value === THUNDER.sub).connected[0]);
+    expect(bed).toBe(RAIN.peak);
+    expect(body).toBe(THUNDER.peak);
+    expect(sub).toBeCloseTo(THUNDER.peak * SUB_LEVEL, 10);
+    expect(bed + body + sub).toBeLessThan(loudest);
+  });
+
+  it('thunder alone, sub included, is quieter than that chord too', () => {
+    expect(THUNDER.peak * (1 + SUB_LEVEL)).toBeLessThan(loudest);
+  });
+
+  it('the bed alone is quieter than the quietest cue (pass, 0.05)', () => {
+    expect(RAIN.peak).toBeLessThan(CUES.pass.gain);
+  });
+
+  it('the master is still the one gain at 0.5 with the storm running', () => {
+    const { log, store } = unlocked(stormOpts());
+    store.rain(1);
+    store.thunder(0.2, 500);
+    expect(masterOf(log)).toHaveLength(1);
+    expect(masterOf(log)[0].gain.value).toBe(MASTER_GAIN);
   });
 });

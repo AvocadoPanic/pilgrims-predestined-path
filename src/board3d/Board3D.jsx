@@ -397,8 +397,17 @@ export default function Board3D({ tier, layout, large, reduced, players, cur, sh
     daylightRef.current = d;
     wrap.setAttribute('data-daylight', d.toFixed(2));
     wrap.setAttribute('data-rain', lightState(d).rain.toFixed(2));
-    if (worldRef.current) worldRef.current.setLight(d, { reduced: live.current.reduced });
+    if (worldRef.current) {
+      worldRef.current.setLight(d, { reduced: live.current.reduced });
+      /* The rain bed follows the light (plan 06.1-18, S11): full while the sky is dark, 35 percent as it lifts, none at the
+         win. The sound engine plays it only after a tap, not while muted or hidden, and also under reduced motion. */
+      soundStore.rain(lightState(d).rain);
+    }
   }, [tier, players, shownPositions]);
+
+  /* The bed stops at once when this board goes away or the tier changes (the next world's light effect starts it again), so
+     Classic, which never mounts this component, never hears it. */
+  useEffect(() => () => soundStore.stopRain(), [tier]);
 
   return (
     <div
