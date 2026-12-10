@@ -1,8 +1,9 @@
 import { SETUP, UPDATE, INSTALL, WAYSIDE, QUIZ_UI, SETTINGS } from "../content/copy.js";
-import { SIZE, FONT, FONT_DISPLAY, u, RADIUS, SURFACE, SURFACE_LOW, DIVIDER, EDGE_LIGHT, GLOW_GOLD, GOLD_FILL, CTA_INK, TEXT, TEXT_MUTED, ACCENT, MESSAGE } from "../ui/tokens.js";
+import { SIZE, FONT, FONT_DISPLAY, u, RADIUS, SURFACE, SURFACE_LOW, EDGE_GOLD, EDGE_LIGHT, ELEV_2, GLOW_GOLD, GOLD_FILL, CTA_INK, TEXT, TEXT_MUTED, ACCENT, MESSAGE } from "../ui/tokens.js";
 import { rootProps } from "./shell.js";
 import { switchRow, countButtons } from "./controls.jsx";
 import SoundButton from "./SoundButton.jsx";
+import SetupBackdrop from "./SetupBackdrop.jsx";
 
 /* Renders a copy segment array: a string is text, {em} and {strong} become elements. Called as a function so the runs stay plain children. */
 function rich(segs){return segs.map((g,i)=>typeof g==="string"?g:g.em!==undefined?<em key={i}>{g.em}</em>:<strong key={i}>{g.strong}</strong>);}
@@ -12,10 +13,11 @@ function rich(segs){return segs.map((g,i)=>typeof g==="string"?g:g.em!==undefine
 const BODY={fontSize:SIZE.body,fontWeight:400,lineHeight:1.5,overflowWrap:"break-word"};
 const LABEL={fontSize:SIZE.label,fontWeight:400,lineHeight:1.4,overflowWrap:"break-word"};
 const SECTION_LABEL={...LABEL,fontWeight:700,textTransform:"uppercase",letterSpacing:u(2),color:ACCENT,margin:`0 0 ${u(8)}`};
-/* A setup block: SURFACE with a 1px divider edge and the raised-surface light. */
-const BLOCK={boxSizing:"border-box",background:SURFACE,borderRadius:RADIUS.card,border:`1px solid ${DIVIDER}`,boxShadow:EDGE_LIGHT,padding:u(24),textAlign:"left"};
-/* The phone bottom bar wears the play bar's frame. */
-const BAR={flex:"0 0 auto",boxSizing:"border-box",background:SURFACE_LOW,borderTop:"1px solid rgba(218,165,32,0.25)",boxShadow:`0 ${u(-4)} ${u(16)} rgba(0,0,0,0.5), ${EDGE_LIGHT}`,padding:u(8),paddingBottom:`max(${u(8)}, env(safe-area-inset-bottom))`,display:"flex",flexDirection:"column",gap:u(8),textAlign:"center"};
+/* A setup block: SURFACE glass over the storm, radius 16u, a 1px gold edge, the inner top light and the raised shadow.
+   No hatch (D-07). */
+const BLOCK={boxSizing:"border-box",background:SURFACE,borderRadius:RADIUS.panel,border:`1px solid ${EDGE_GOLD}`,boxShadow:`${EDGE_LIGHT}, ${ELEV_2}`,padding:u(24),textAlign:"left"};
+/* The phone bottom bar is LOW glass with a 1px gold top edge. */
+const BAR={position:"relative",flex:"0 0 auto",boxSizing:"border-box",background:SURFACE_LOW,borderTop:`1px solid ${EDGE_GOLD}`,boxShadow:`0 ${u(-4)} ${u(16)} rgba(0,0,0,0.5), ${EDGE_LIGHT}`,padding:u(8),paddingBottom:`max(${u(8)}, env(safe-area-inset-bottom))`,display:"flex",flexDirection:"column",gap:u(8),textAlign:"center"};
 
 /* ═══════════════════ SETUP SCREEN ═══════════════════ */
 /* A plain function that App calls and returns; it is never rendered as a component, so the hook harness
@@ -26,6 +28,8 @@ const BAR={flex:"0 0 auto",boxSizing:"border-box",background:SURFACE_LOW,borderT
    button floating at the top right of the screen show only while ui.sound is on or off. Both flip the one sound
    store, so they always agree. The floating button comes last in the document, after the bar, so it never becomes
    the first switch of the screen.
+   SetupBackdrop (the CSS storm, no text) is the root's first child and the content sits above it; each arrangement's
+   content wrapper is positioned so it paints over the backdrop.
    Six blocks: title, controls, epigraph, rules, TULIP, footer lines. In both arrangements the document order is
    the visual order.
    Phone: one scrolling column with the controls before the reading text, and a bottom bar that keeps Start (and the
@@ -92,6 +96,7 @@ export function setupScreen({ui,setup,actions}){
       <p style={rule}>{rich(SETUP.rules[1])}</p>
       <p style={rule}>{SETUP.overshoot}</p>
       <p style={rule}>{WAYSIDE.rulesLine}</p>
+      <p style={rule}>{QUIZ_UI.tagLegend}</p>
       <p style={{...BODY,fontStyle:"italic",color:TEXT_MUTED,margin:0}}>{SETUP.note}</p>
     </div>
   );
@@ -125,7 +130,8 @@ export function setupScreen({ui,setup,actions}){
   if(!wide){
     return(
       <div key="setup" {...root} style={{...root.style,overflowY:"auto",display:"flex",flexDirection:"column",justifyContent:"safe center"}}>
-        <div data-setup-scroll="" style={{flex:"1 1 auto",minHeight:0,overflowY:"auto",overscrollBehavior:"contain",boxSizing:"border-box",padding:u(16),paddingTop:`calc(${u(16)} + env(safe-area-inset-top))`}}>
+        <SetupBackdrop/>
+        <div data-setup-scroll="" style={{position:"relative",flex:"1 1 auto",minHeight:0,overflowY:"auto",overscrollBehavior:"contain",boxSizing:"border-box",padding:u(16),paddingTop:`calc(${u(16)} + env(safe-area-inset-top))`}}>
           <div style={{maxWidth:u(560),margin:"0 auto",display:"flex",flexDirection:"column",gap:u(16)}}>
             {title}{controls}{epigraph}{howToPlay}{tulip}{footer}
           </div>
@@ -141,7 +147,8 @@ export function setupScreen({ui,setup,actions}){
 
   return(
     <div key="setup" {...root} style={{...root.style,overflowY:"auto",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"safe center",padding:u(32),paddingLeft:`calc(${u(32)} + env(safe-area-inset-left))`,paddingRight:`calc(${u(32)} + env(safe-area-inset-right))`}}>
-      <div data-setup-columns="" style={{flex:"0 1 auto",minHeight:0,width:"100%",maxWidth:u(1120),display:"flex",flexDirection:"row",gap:u(48)}}>
+      <SetupBackdrop/>
+      <div data-setup-columns="" style={{position:"relative",flex:"0 1 auto",minHeight:0,width:"100%",maxWidth:u(1120),display:"flex",flexDirection:"row",gap:u(48)}}>
         <div data-setup-reading="" style={{flex:"1.3 1 0",minWidth:0,overflowY:"auto",overscrollBehavior:"contain",display:"flex",flexDirection:"column",gap:u(16)}}>
           {title}{epigraph}{howToPlay}{tulip}
         </div>

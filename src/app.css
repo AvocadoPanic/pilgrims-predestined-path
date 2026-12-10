@@ -7,6 +7,12 @@ body { overscroll-behavior: none; -webkit-text-size-adjust: 100%; touch-action: 
 /* One focus ring for keyboard users, on every control and dialog. */
 :focus-visible { outline: 2px solid #f0e6d3; outline-offset: 2px; }
 
+/* Plan 06.1-05, the cinematic ring on every control (UI-SPEC "Accessibility"): a 2px GOLD_BRIGHT outline 2px off the
+   control, flanked by a 6px RING_DARK spread, so the gold reads against dark over any scene. The spread is important
+   because a control's own inline shadow (the gold glow, a switch's light) would otherwise outrank it. A tab stop of -1
+   is a programmatic focus target (a result line the card moves focus to), not a control, so it keeps the plain ring. */
+button:focus-visible, [role="switch"]:focus-visible, [tabindex]:not([tabindex="-1"]):focus-visible { outline: 2px solid #f3dca0; outline-offset: 2px; box-shadow: 0 0 0 6px rgba(7,6,10,0.9) !important; }
+
 /* The Glorification glow on the board breathes slowly: 0.7 to 1 of its gradient, which runs 0.35 to 0.5 (D-19). */
 @keyframes ppp-breathe { from { opacity: 0.7; } to { opacity: 1; } }
 [data-breathe] { animation: ppp-breathe 6s ease-in-out infinite alternate; }
@@ -88,6 +94,12 @@ dialog[data-handoff][open] [data-disc] { animation: ppp-grow 300ms ease-out both
 @keyframes ppp-check { from { stroke-dasharray: 15; stroke-dashoffset: 15; } to { stroke-dasharray: 15; stroke-dashoffset: 0; } }
 [data-quiz-result="correct"] [data-correct="true"] polyline { animation: ppp-check 300ms ease-out both; }
 
+/* The storm on the setup screen (plan 06.1-05, UI-SPEC "Setup"): the rain layer of SetupBackdrop drifts one streak
+   period (12px) across in 900ms, a slow linear slide with no luminance change, so nothing flashes (rule 7). The
+   reduced-motion rule below leaves it standing still. */
+@keyframes ppp-rain { from { background-position: 0 0; } to { background-position: 12px 0; } }
+[data-backdrop-rain] { animation: ppp-rain 900ms linear infinite; }
+
 /* With reduced motion the presenter draws still effects (a ring at its end size, rays at 0.5 opacity): no motion. */
 [data-still] { animation: none; }
 
@@ -99,4 +111,6 @@ dialog[data-handoff][open] [data-disc] { animation: ppp-grow 300ms ease-out both
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
+  /* The rain does not move at all (plan 06.1-05); it comes later than its own rule, so it wins on order. */
+  [data-backdrop-rain] { animation: none; }
 }

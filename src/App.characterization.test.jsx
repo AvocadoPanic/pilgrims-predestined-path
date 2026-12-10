@@ -97,6 +97,8 @@ export const INTENTIONAL_COPY_CHANGES = [
   { id: 'wayside-log-screen', where: 'screen', legacy: null, current: fromCopy(WAYSIDE.landLog) },
   { id: 'rest-log-screen', where: 'screen', legacy: null, current: exact(WAYSIDE.restLog) },
   { id: 'setup-wayside-rule', where: 'screen', legacy: null, current: exact(WAYSIDE.rulesLine) },
+  // D-15, plan 06.1-05: How to Play gains the answer-tag legend, one rule paragraph after the wayside line.
+  { id: 'setup-tag-legend', where: 'screen', legacy: null, current: exact(QUIZ_UI.tagLegend) },
   // QUIZ-01, D-14: the Quiz mode switch on setup adds its label, its state word (On by default, Off once turned off) and
   // its helper line.
   { id: 'setup-quiz-switch', where: 'screen', legacy: null, current: new RegExp('^(' + [QUIZ_UI.switchLabel, QUIZ_UI.on, QUIZ_UI.off, QUIZ_UI.helper].map(escapeRe).join('|') + ')$') },

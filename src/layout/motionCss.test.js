@@ -38,6 +38,8 @@ const KEYFRAMES = [
   'ppp-breathe', 'ppp-flip-out', 'ppp-flip-in', 'ppp-rise', 'ppp-fade-scale', 'ppp-fade', 'ppp-grow', 'ppp-pulse',
   // The celebrations (plan 06-25, UI-SPEC "Celebrations" C1 to C6).
   'ppp-ring', 'ppp-ring-small', 'ppp-float', 'ppp-hop', 'ppp-trap-pulse', 'ppp-rays', 'ppp-sheen', 'ppp-check',
+  // The setup storm (plan 06.1-05, UI-SPEC "Setup").
+  'ppp-rain',
 ];
 
 // The celebration rules, each with the animation it must declare.
@@ -68,6 +70,7 @@ const SELECTORS = [
   '[data-flip="out"]',
   '[data-flip="in"]',
   '[data-breathe]',
+  '[data-backdrop-rain]',
   ...Object.keys(EFFECT_RULES),
 ];
 
@@ -78,8 +81,8 @@ function ruleFor(selector) {
 }
 
 describe('src/app.css motion (D-19, plans 06-23 and 06-24)', () => {
-  it('defines each of the sixteen keyframes exactly once', () => {
-    expect(KEYFRAMES.length).toBe(16);
+  it('defines each of the seventeen keyframes exactly once', () => {
+    expect(KEYFRAMES.length).toBe(17);
     for (const name of KEYFRAMES) {
       const n = (css.match(new RegExp(`@keyframes\\s+${name}(?![\\w-])`, 'g')) || []).length;
       expect(n, name).toBe(1);
@@ -189,10 +192,10 @@ describe('src/app.css motion (D-19, plans 06-23 and 06-24)', () => {
     }
   });
 
-  it('loops only the breathe and the waiting ring; the trap pulse runs exactly two 400ms passes (two changes in 800ms, never more than two a second)', () => {
+  it('loops only the breathe, the waiting ring and the setup rain; the trap pulse runs exactly two 400ms passes (two changes in 800ms, never more than two a second)', () => {
     const anims = values('animation').filter((v) => v !== 'none');
     const loops = anims.filter((v) => /\binfinite\b/.test(v)).map((v) => v.split(' ')[0]);
-    expect(loops.sort()).toEqual(['ppp-breathe', 'ppp-pulse']);
+    expect(loops.sort()).toEqual(['ppp-breathe', 'ppp-pulse', 'ppp-rain']);
     expect(values('animation-iteration-count').filter((v) => !/!important/.test(v))).toEqual([]);
     // Only the trap pulse names an iteration count, and it is 2.
     const counted = anims.filter((v) => v.split(/\s+/).some((w) => /^\d+(?:\.\d+)?$/.test(w)));

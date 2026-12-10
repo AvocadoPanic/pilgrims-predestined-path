@@ -236,9 +236,98 @@ async function phoneSmall(ctx) {
   }
 }
 
+// Plan 06.1-05 (D-07, GFX-06): the setup screen sits on SetupBackdrop, a CSS storm of five layers, with no text, no
+// scroll and a rain layer that drifts only when motion is allowed; How to Play carries the tag legend; a keyboard
+// focus shows the gold ring flanked by dark. motion false is the harness default (a reduce context).
+const readStorm = (page) =>
+  page.evaluate(
+    ({ root: rootSel, legend }) => {
+      const root = document.querySelector(rootSel);
+      if (!root) return null;
+      const box = (el) => {
+        if (!el) return null;
+        const r = el.getBoundingClientRect();
+        return { left: r.left, top: r.top, width: r.width, height: r.height };
+      };
+      const backdrop = root.querySelector('[data-setup-backdrop]');
+      const rain = root.querySelector('[data-backdrop-rain]');
+      const how = root.querySelector('[data-setup-block="how"]');
+      return {
+        layers: root.querySelectorAll('[data-backdrop-layer]').length,
+        layersInBackdrop: backdrop ? backdrop.querySelectorAll('[data-backdrop-layer]').length : 0,
+        rootBox: box(root),
+        backdropBox: box(backdrop),
+        scrollWidth: root.scrollWidth,
+        clientWidth: root.clientWidth,
+        backdropText: backdrop ? backdrop.textContent : null,
+        ariaHidden: backdrop ? backdrop.getAttribute('aria-hidden') : null,
+        pointerEvents: backdrop ? getComputedStyle(backdrop).pointerEvents : null,
+        firstChild: root.firstElementChild === backdrop,
+        animationName: rain ? getComputedStyle(rain).animationName : null,
+        howHasLegend: how !== null && how.textContent.includes(legend),
+      };
+    },
+    { root: ROOT, legend: QUIZ_UI.tagLegend },
+  );
+
+async function storm(ctx, preset) {
+  const label = `${preset} storm`;
+  const still = await ctx.openPage(ctx, preset);
+  try {
+    await still.page.waitForSelector(ROOT);
+    await settle(still.page);
+    const s = await readStorm(still.page);
+    ctx.check(`${label}: the setup root holds exactly five backdrop layers, all inside the backdrop`, s !== null && s.layers === 5 && s.layersInBackdrop === 5, s ? `${s.layers} layers, ${s.layersInBackdrop} in the backdrop` : 'no setup root');
+    if (s === null) return;
+    ctx.check(`${label}: the backdrop is the root's first child, aria-hidden and takes no pointer event`, s.firstChild && s.ariaHidden === 'true' && s.pointerEvents === 'none', `first ${s.firstChild}, aria-hidden ${s.ariaHidden}, pointer-events ${s.pointerEvents}`);
+    const same = s.backdropBox !== null && ['left', 'top', 'width', 'height'].every((k) => Math.abs(s.backdropBox[k] - s.rootBox[k]) <= 0.5);
+    ctx.check(`${label}: the backdrop box equals the root box`, same, JSON.stringify({ backdrop: s.backdropBox, root: s.rootBox }));
+    ctx.check(`${label}: the root does not scroll sideways`, s.scrollWidth === s.clientWidth, `scrollWidth ${s.scrollWidth}, clientWidth ${s.clientWidth}`);
+    ctx.check(`${label}: the backdrop holds no text`, s.backdropText === '', JSON.stringify(s.backdropText));
+    ctx.check(`${label}: the rain layer does not move under reduced motion`, s.animationName === 'none', `animation-name ${s.animationName}`);
+    ctx.check(`${label}: the How to Play block holds the tag legend`, s.howHasLegend);
+
+    // A keyboard focus: Tab to the first button (a wide window may stop first on the scrolling reading column, which
+    // is not a control) and it shows the 2px gold ring with its 6px dark flank.
+    for (let i = 0; i < 6; i++) {
+      await still.page.keyboard.press('Tab');
+      if (await still.page.evaluate(() => document.activeElement && document.activeElement.tagName === 'BUTTON')) break;
+    }
+    // The reduced-motion rule gives every property a 0.01ms transition, so read a frame later, after it has ended.
+    await settle(still.page);
+    const ring = await still.page.evaluate(() => {
+      const el = document.activeElement;
+      if (!el || el === document.body) return null;
+      const cs = getComputedStyle(el);
+      return { tag: el.tagName.toLowerCase(), outlineWidth: cs.outlineWidth, outlineStyle: cs.outlineStyle, outlineColor: cs.outlineColor, outlineOffset: cs.outlineOffset, boxShadow: cs.boxShadow };
+    });
+    ctx.check(
+      `${label}: a keyboard focus shows a 2px gold outline, 2px off, flanked by a 6px dark spread`,
+      ring !== null && ring.outlineWidth === '2px' && ring.outlineStyle === 'solid' && ring.outlineColor === 'rgb(243, 220, 160)' && ring.outlineOffset === '2px' && /rgba\(7, 6, 10, 0\.9\) 0px 0px 0px 6px/.test(ring.boxShadow),
+      JSON.stringify(ring),
+    );
+    ctx.check(`${label}: no page error (reduced motion)`, still.errors.length === 0, still.errors.join(' | '));
+  } finally {
+    await still.context.close();
+  }
+
+  const moving = await ctx.openPage(ctx, preset, { motion: true });
+  try {
+    await moving.page.waitForSelector(ROOT);
+    await settle(moving.page);
+    const m = await readStorm(moving.page);
+    ctx.check(`${label}: the rain layer drifts when motion is allowed`, m !== null && m.animationName === 'ppp-rain', m ? `animation-name ${m.animationName}` : 'no setup root');
+    ctx.check(`${label}: no page error (motion)`, moving.errors.length === 0, moving.errors.join(' | '));
+  } finally {
+    await moving.context.close();
+  }
+}
+
 export default async function setup(ctx) {
   await phone(ctx);
   await phoneSmall(ctx);
   await wide(ctx, 'laptop');
   await wide(ctx, 'projector');
+  await storm(ctx, 'phone');
+  await storm(ctx, 'projector');
 }
