@@ -1,5 +1,11 @@
 /* The game's sound (D-20, D-21; UI-SPEC "Sound"): every cue is synthesized with Web Audio oscillators, so there is no
-   audio file, no noise buffer and nothing to download or precache. Sound is on by default.
+   audio file and nothing to download or precache. Sound is on by default.
+
+   The 3D road's storm (plan 06.1-18, D-06) amends one old rule on purpose: the storm adds one noise buffer, generated in
+   code from a seeded generator the app injects (the random option; never the global random call and never a file), and
+   the rain bed is the only sound that loops. Rain and thunder live in stormSound.js and go through the same master gain,
+   the same mute and the same hidden-tab and first-tap rules as the cues. rain(level), stopRain(), thunder(gain, delayMs)
+   and finaleStorm() are the storm's methods; with no random option (or no Web Audio) they do nothing.
 
    Rules this module keeps:
    - The audio context is made, or resumed, only in unlock(), which the app calls from a tap handler (Start, the
@@ -19,9 +25,11 @@
    ratio times the frequency, peak scaled by level) and an optional release: the note holds its peak until release
    seconds before its end, then decays.
 
-   Browser objects and the settings store are injected (AudioCtx, settings, doc, and now, a clock in seconds that
-   defaults to the context's own currentTime), so the same code runs against a recording fake in Node. The module
-   imports nothing. */
+   Browser objects and the settings store are injected (AudioCtx, settings, doc, now, a clock in seconds that defaults
+   to the context's own currentTime, and random, the seeded generator for the storm's noise), so the same code runs
+   against a recording fake in Node. The module imports only stormSound.js, which imports nothing. */
+
+import { createStorm, THUNDER } from './stormSound.js';
 
 export const MASTER_GAIN = 0.5;
 const ATTACK = 0.005;
@@ -30,6 +38,9 @@ const TAIL = 0.02;
 const MUTE_TIME_CONSTANT = 0.01;
 const EPSILON = 1e-6;
 const STEP_GAP = 0.07;
+/* The last soft thunder of the finale waits this long after the finale starts, and the bed fades out over FINALE_FADE. */
+const FINALE_DELAY = 0.6;
+const FINALE_FADE = 1.0;
 
 // The organ-like voice of the closing chords: the note, its octave at 0.4 and its twelfth at 0.2.
 const ORGAN = [{ ratio: 2, level: 0.4 }, { ratio: 3, level: 0.2 }];
@@ -116,7 +127,7 @@ const MIN_GAP = { step: STEP_GAP };
 /* Seconds from a cue's start until its last note has decayed. */
 const cueLength = (cue) => cue.notes.reduce((m, n) => Math.max(m, n.at + n.dur), 0);
 
-export function createSound({ AudioCtx, settings, doc, now } = {}) {
+export function createSound({ AudioCtx, settings, doc, now, random } = {}) {
   const supported = typeof AudioCtx === 'function';
   let muted = false;
   if (supported && settings) {
@@ -130,6 +141,10 @@ export function createSound({ AudioCtx, settings, doc, now } = {}) {
   // True when the browser refused to resume the context: it stays suspended, so nothing is scheduled into it.
   let blocked = false;
   let master = null;
+  // The storm (rain bed and thunder), made with the context when the app gave a seeded generator for its noise.
+  let storm = null;
+  // The rain density last asked for (0 to 1). It is kept while muted or hidden, so the bed comes back at that level.
+  let wanted = 0;
   const live = [];
   const nextFree = {};
   const listeners = new Set();
@@ -173,6 +188,19 @@ export function createSound({ AudioCtx, settings, doc, now } = {}) {
     for (const k of Object.keys(nextFree)) delete nextFree[k];
   }
 
+  /* True when a cue (or the storm) may sound now: a context exists and is not refused, sound is on and the tab is shown. */
+  const audible = () => ctx !== null && master !== null && !muted && !(doc && doc.visibilityState === 'hidden') && !(blocked && ctx.state === 'suspended');
+
+  /* The storm's calls never reach the caller as an error: a missing sound is better than a broken turn. */
+  const withStorm = (fn) => {
+    if (storm === null) return;
+    try {
+      fn(storm);
+    } catch {
+      // a closed or broken context throws on scheduling
+    }
+  };
+
   function setMuted(value) {
     if (!supported) return;
     const next = value === true;
@@ -194,6 +222,9 @@ export function createSound({ AudioCtx, settings, doc, now } = {}) {
       } catch {
         // a closed context cannot be scheduled; it makes no sound either, and the choice below still holds
       }
+      // The bed stops at once on a mute and comes back at the level last asked for when sound returns.
+      if (muted) withStorm((s) => s.silence());
+      else if (audible() && wanted > 0) withStorm((s) => s.setRain(wanted));
     }
     emit();
   }
@@ -218,6 +249,7 @@ export function createSound({ AudioCtx, settings, doc, now } = {}) {
           g.connect(c.destination);
           ctx = c;
           master = g;
+          storm = typeof random === 'function' && typeof c.createBufferSource === 'function' ? createStorm({ ctx: c, destination: g, random }) : null;
         } catch {
           // the engine refused a context (too many open, or blocked by policy); stay silent and try again on the next tap
           return;
@@ -238,6 +270,29 @@ export function createSound({ AudioCtx, settings, doc, now } = {}) {
         // resume() can throw outside a gesture on some engines; stay silent until the next tap calls unlock again
         blocked = true;
       }
+      // A bed asked for before the first tap (the 3D board can mount first) starts now that a tap has made the context.
+      if (wanted > 0 && audible()) withStorm((s) => s.setRain(wanted));
+    },
+
+    /* The rain bed at this density (0 to 1 of its full level, RAIN.peak): started on the first call and moved to the new
+       level over a second. The level is remembered, so a mute or a hidden tab that stops the bed lets it come back. A
+       density of 0 fades the bed out. Nothing sounds before the first tap, while muted or while the tab is hidden. */
+    rain(level) {
+      wanted = Number.isFinite(level) ? Math.min(1, Math.max(0, level)) : 0;
+      if (audible()) withStorm((s) => s.setRain(wanted));
+    },
+
+    /* The bed stops at once and is no longer wanted (the 3D board went away). */
+    stopRain() {
+      wanted = 0;
+      withStorm((s) => s.stopRain());
+    },
+
+    /* One thunder at this peak gain (before the master), delayMs from now (a seeded 400 to 1600 ms when none is given).
+       It never plays before the first tap, while muted or while the tab is hidden. Callers play it only after a flash. */
+    thunder(gain = THUNDER.peak, delayMs) {
+      if (!audible()) return;
+      withStorm((s) => s.thunder(gain, Number.isFinite(delayMs) ? Math.max(0, delayMs) / 1000 : undefined));
     },
 
     play(id) {

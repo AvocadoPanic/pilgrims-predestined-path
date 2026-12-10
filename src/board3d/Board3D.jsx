@@ -5,11 +5,16 @@ import { daylight, lightState } from './lightCurve.js';
 import { FINAL_IDX } from '../game/board.js';
 import PlateLayer from './PlateLayer.jsx';
 import { ACCENT, GOLD_BRIGHT, u } from '../ui/tokens.js';
+import { soundStore } from '../ui/store.js';
+import { THUNDER } from '../ui/stormSound.js';
 
 /* A wheel in lines counts this many CSS px (the Classic board's value). */
 const LINE_PX = 16;
 /* The world fades in over this long on its first frame (instant when reduced). */
 const WORLD_FADE_MS = 400;
+/* Thunder follows a flash by this long for a close bolt and for a far one (distance 0 and 1), in ms (UI-SPEC S12). */
+const THUNDER_NEAR_MS = 400;
+const THUNDER_FAR_MS = 1600;
 
 /* How often the wrapper's data-city-visible is refreshed, in ms. */
 const CITY_ATTR_MS = 250;
@@ -153,9 +158,16 @@ export default function Board3D({ tier, layout, large, reduced, players, cur, sh
       onFocus: (index) => wrap.setAttribute('data-view-focus', String(index)),
       onMoving: (flag) => wrap.setAttribute('data-moving', flag ? 'true' : 'false'),
       onShot: (kind) => wrap.setAttribute('data-shot', kind),
-      onBolt: () => {
+      onBolt: ({ distance, second }) => {
         flashesRef.current += 1;
         wrap.setAttribute('data-flash-count', String(flashesRef.current));
+        /* Thunder follows the flash (plan 06.1-18, D-06): one rumble per bolt, not for its second pulse, 400 to 1600 ms
+           later by how far off the bolt is (the world's seeded distance, 0 close to 1 far). Reduced motion shows no bolt, so
+           it never gets here; the check is the rule written down. The sound engine plays nothing before a tap, while muted
+           or while the tab is hidden. */
+        if (second === true || live.current.reduced) return;
+        const far = Number.isFinite(distance) ? Math.min(1, Math.max(0, distance)) : 0.5;
+        soundStore.thunder(THUNDER.peak, Math.round(THUNDER_NEAR_MS + (THUNDER_FAR_MS - THUNDER_NEAR_MS) * far));
       },
       onFrame: (data) => {
         if (frameRef.current !== null) frameRef.current(data);

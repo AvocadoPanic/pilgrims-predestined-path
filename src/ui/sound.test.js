@@ -1,10 +1,11 @@
 import { describe, it, expect, vi } from 'vitest';
 import { createSound, CUES, MASTER_GAIN } from './sound.js';
+import { THUNDER } from './stormSound.js';
 
 /* A recording fake of the Web Audio objects the engine uses. Every AudioParam call is kept with its arguments, every
    node keeps what it was connected to, and the context's currentTime is a number the test moves forward. */
 function fakeAudio({ throwOnCreate = false, throwOnResume = false, rejectResume = false } = {}) {
-  const log = { contexts: [], oscillators: [], gains: [] };
+  const log = { contexts: [], oscillators: [], gains: [], sources: [], filters: [], buffers: [] };
   const clock = { t: 0 };
   const param = (value) => {
     const p = { value, calls: [] };
@@ -30,6 +31,7 @@ function fakeAudio({ throwOnCreate = false, throwOnResume = false, rejectResume 
       this.state = 'suspended';
       this.resumed = 0;
       this.destination = { name: 'destination' };
+      this.sampleRate = 100;
       log.contexts.push(this);
     }
     get currentTime() {
@@ -53,6 +55,24 @@ function fakeAudio({ throwOnCreate = false, throwOnResume = false, rejectResume 
       o.stop = (t) => o.stops.push(t);
       log.oscillators.push(o);
       return o;
+    }
+    createBuffer(channels, length, rate) {
+      const data = new Float32Array(length);
+      const b = { channels, length, rate, getChannelData: () => data };
+      log.buffers.push(b);
+      return b;
+    }
+    createBufferSource() {
+      const s = node({ buffer: null, loop: false, starts: [], stops: [] });
+      s.start = (...a) => s.starts.push(a);
+      s.stop = (t) => s.stops.push(t);
+      log.sources.push(s);
+      return s;
+    }
+    createBiquadFilter() {
+      const f = node({ type: 'lowpass', frequency: param(350), Q: param(1) });
+      log.filters.push(f);
+      return f;
     }
   }
   return { AudioCtx: FakeContext, log, clock };
@@ -472,5 +492,178 @@ describe('subscribers', () => {
     off();
     store.toggle();
     expect(l).toHaveBeenCalledTimes(2);
+  });
+});
+
+/* ─── The storm (plan 06.1-18, D-06): thunder after the flash, inside the same mute and mix ─── */
+
+const rand = () => 0.5;
+const stormOpts = (extra = {}) => ({ random: rand, ...extra });
+const mutableDoc = () => ({ visibilityState: 'visible' });
+
+describe('thunder', () => {
+  it('after unlock makes one buffer source through a 220 Hz low-pass and a 0.2 gain, starting 0.5 s from now, plus a 55 Hz oscillator', () => {
+    const { log, store, clock } = unlocked(stormOpts());
+    clock.t = 3;
+    store.thunder(0.2, 500);
+    expect(log.sources).toHaveLength(1);
+    const src = log.sources[0];
+    expect(src.loop).toBe(false);
+    expect(src.starts[0][0]).toBeCloseTo(3.5, 6);
+    const filter = src.connected[0];
+    expect(filter.type).toBe('lowpass');
+    expect(filter.frequency.value).toBe(THUNDER.lowpass);
+    const gain = filter.connected[0];
+    expect(gain.gain.calls.find((c) => c[0] === 'linearRampToValueAtTime')[1]).toBe(0.2);
+    const sub = log.oscillators.filter((o) => o.frequency.value === 55);
+    expect(sub).toHaveLength(1);
+    expect(sub[0].starts[0]).toBeCloseTo(3.5, 6);
+  });
+
+  it('feeds the one master gain, so one mute covers it', () => {
+    const { log, store } = unlocked(stormOpts());
+    store.thunder(0.2, 500);
+    const master = masterOf(log)[0];
+    expect(log.sources[0].connected[0].connected[0].connected).toEqual([master]);
+    expect(log.oscillators[0].connected[0].connected).toEqual([master]);
+  });
+
+  it('with no delay asked picks a seeded one from 400 to 1600 ms', () => {
+    const { log, store } = unlocked({ random: () => 0 });
+    store.thunder();
+    expect(log.sources[0].starts[0][0]).toBeCloseTo(0.4, 6);
+    expect(log.sources[0].connected[0].connected[0].gain.calls.find((c) => c[0] === 'linearRampToValueAtTime')[1]).toBe(THUNDER.peak);
+  });
+
+  it('makes nothing before unlock', () => {
+    const audio = fakeAudio();
+    const store = createSound({ AudioCtx: audio.AudioCtx, doc: visible, random: rand });
+    store.thunder(0.2, 500);
+    expect(audio.log.contexts).toHaveLength(0);
+    expect(audio.log.sources).toHaveLength(0);
+    expect(audio.log.oscillators).toHaveLength(0);
+  });
+
+  it('makes nothing while muted, and again after the sound is back on', () => {
+    const { log, store } = unlocked(stormOpts());
+    store.setMuted(true);
+    store.thunder(0.2, 500);
+    expect(log.sources).toHaveLength(0);
+    store.setMuted(false);
+    store.thunder(0.2, 500);
+    expect(log.sources).toHaveLength(1);
+  });
+
+  it('makes nothing while the tab is hidden', () => {
+    const doc = mutableDoc();
+    const { log, store } = unlocked(stormOpts({ doc }));
+    doc.visibilityState = 'hidden';
+    store.thunder(0.2, 500);
+    expect(log.sources).toHaveLength(0);
+    doc.visibilityState = 'visible';
+    store.thunder(0.2, 500);
+    expect(log.sources).toHaveLength(1);
+  });
+
+  it('makes nothing while a context the browser would not resume sits suspended', async () => {
+    const audio = fakeAudio({ rejectResume: true });
+    const store = createSound({ AudioCtx: audio.AudioCtx, doc: visible, random: rand });
+    store.unlock();
+    await Promise.resolve();
+    await Promise.resolve();
+    store.thunder(0.2, 500);
+    expect(audio.log.sources).toHaveLength(0);
+  });
+
+  it('does nothing, and does not throw, with no seeded generator or no Web Audio', () => {
+    const noRandom = unlocked();
+    expect(() => noRandom.store.thunder(0.2, 500)).not.toThrow();
+    expect(noRandom.log.sources).toHaveLength(0);
+    const none = createSound({ doc: visible, random: rand });
+    expect(() => {
+      none.unlock();
+      none.thunder(0.2, 500);
+      none.rain(1);
+      none.stopRain();
+    }).not.toThrow();
+  });
+
+  it('a mute stops a thunder that is still waiting', () => {
+    const { log, store, clock } = unlocked(stormOpts());
+    store.thunder(0.2, 1500);
+    clock.t = 0.5;
+    store.setMuted(true);
+    expect(log.sources[0].stops.at(-1)).toBe(0.5);
+    expect(log.oscillators[0].stops.at(-1)).toBe(0.5);
+  });
+
+  it('a scheduling error from a broken context is swallowed', () => {
+    const { log, store } = unlocked(stormOpts());
+    const ctx = log.contexts[0];
+    ctx.createBufferSource = () => {
+      throw new Error('closed');
+    };
+    expect(() => store.thunder(0.2, 500)).not.toThrow();
+  });
+});
+
+describe('the rain bed, stopRain and the mute', () => {
+  it('rain after unlock starts one looping buffer source through the master gain, and stopRain stops it', () => {
+    const { log, store, clock } = unlocked(stormOpts());
+    clock.t = 2;
+    store.rain(1);
+    expect(log.sources).toHaveLength(1);
+    const bed = log.sources[0];
+    expect(bed.loop).toBe(true);
+    expect(bed.stops).toHaveLength(0);
+    store.stopRain();
+    expect(bed.stops).toHaveLength(1);
+    expect(bed.stops[0]).toBeGreaterThanOrEqual(2);
+    expect(bed.stops[0]).toBeLessThan(2.2);
+  });
+
+  it('muting stops the bed too, and the master gain goes to 0', () => {
+    const { log, store, clock } = unlocked(stormOpts());
+    store.rain(1);
+    const bed = log.sources[0];
+    clock.t = 4;
+    store.setMuted(true);
+    expect(bed.stops.length).toBeGreaterThanOrEqual(1);
+    expect(bed.stops.at(-1)).toBeLessThan(4.2);
+    const master = masterOf(log)[0];
+    expect(master.gain.calls.at(-1)).toEqual(['setTargetAtTime', 0, 4, 0.01]);
+  });
+
+  it('keeps the same noise buffer for the bed and every thunder, made once', () => {
+    const { log, store } = unlocked(stormOpts());
+    store.rain(1);
+    store.thunder(0.2, 500);
+    store.thunder(0.2, 900);
+    expect(log.buffers).toHaveLength(1);
+    expect(log.sources.every((s) => s.buffer === log.buffers[0])).toBe(true);
+  });
+
+  it('holds the cue table as it was: the storm adds no cue and moves no cue', () => {
+    expect(Object.keys(CUES)).toHaveLength(10);
+    const { log, store } = unlocked(stormOpts());
+    store.play('draw');
+    expect(log.oscillators).toHaveLength(1);
+    expect(log.sources).toHaveLength(0);
+  });
+});
+
+describe('the Classic and no-generator paths keep the Phase 6 sound exactly', () => {
+  it('a store with no random option plays the ten cues with no buffer, filter or looping source', () => {
+    const { log, store, clock } = unlocked();
+    for (const id of IDS) {
+      store.play(id);
+      clock.t += 5;
+    }
+    store.rain(1);
+    store.thunder(0.2, 500);
+    expect(log.sources).toHaveLength(0);
+    expect(log.buffers).toHaveLength(0);
+    expect(log.filters).toHaveLength(0);
+    expect(log.oscillators).toHaveLength(IDS.reduce((n, id) => n + voicesFor(TABLE[id]), 0));
   });
 });

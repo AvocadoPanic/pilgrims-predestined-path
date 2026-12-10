@@ -43,6 +43,12 @@
 //             a cue, and nothing starts an oscillator 4 seconds after the last tap.
 //   reduced:  in the default reduced-motion context a color move onto a question starts one step tick, then the
 //             question's two notes.
+// Plan 06.1-18 adds the storm (D-06, UI-SPEC S11 and S12): the spy also records every buffer source (its loop flag, its
+// start in the context's time, how far ahead of now it was scheduled, and when it was stopped) on window.__audio.sources,
+// and every rise of data-flash-count on window.__audio.flashes. The existing groups run on the Classic board, which never
+// makes a buffer source.
+//   thunder:  at High with motion on, after Start and a draw: within 25 s a flash is counted, and a non-looping buffer
+//             source is started with it scheduled 0.4 to 1.6 s ahead; with Sound off the next flash starts no source
 // Prints one JSON line {"sound": ...} with the cue map, the silence checks and the limits before the group line.
 import { startGame, draw, passTurn, continueCard, dismissHandoff, unitPx, setQuizMode } from '../lib/harness.mjs';
 import { findScenario, mirror } from '../seeds.mjs';
@@ -56,7 +62,14 @@ import { encodeSeed } from '../../src/game/seedCode.js';
 
 // Runs in the page before its own scripts.
 function spyAudio() {
-  window.__audio = { contexts: [], oscillators: [] };
+  window.__audio = { contexts: [], oscillators: [], sources: [], flashes: [] };
+  // Every rise of the 3D board's data-flash-count, with the page clock at the change.
+  new MutationObserver((records) => {
+    for (const r of records) {
+      const n = Number(r.target.getAttribute('data-flash-count'));
+      if (n > 0) window.__audio.flashes.push({ n, at: performance.now() });
+    }
+  }).observe(document, { attributes: true, attributeFilter: ['data-flash-count'], subtree: true });
   const Real = window.AudioContext;
   if (typeof Real !== 'function') return;
   class SpyContext extends Real {
@@ -87,6 +100,27 @@ function spyAudio() {
       return start.call(this, when, ...rest);
     };
     return osc;
+  };
+  const makeSource = owner.createBufferSource;
+  owner.createBufferSource = function createBufferSource(...a) {
+    const src = makeSource.apply(this, a);
+    const rec = { loop: false, when: 0, lead: 0, at: 0, started: false, stops: [] };
+    const start = src.start;
+    src.start = function startSpy(when, ...rest) {
+      rec.loop = this.loop === true;
+      rec.when = when === undefined ? 0 : when;
+      rec.lead = rec.when - this.context.currentTime;
+      rec.at = performance.now();
+      rec.started = true;
+      window.__audio.sources.push(rec);
+      return start.call(this, when, ...rest);
+    };
+    const stop = src.stop;
+    src.stop = function stopSpy(when, ...rest) {
+      rec.stops.push({ at: performance.now(), lead: (when === undefined ? 0 : when) - this.context.currentTime });
+      return stop.call(this, when, ...rest);
+    };
+    return src;
   };
 }
 
@@ -1190,6 +1224,66 @@ async function reducedKeepsSound(ctx, report, game) {
   }
 }
 
+// ─── The storm's sound (plan 06.1-18, D-06; UI-SPEC S11 and S12) ───
+
+// The buffer sources and flashes the spy has seen, and the page clock now.
+const readStorm = (page) =>
+  page.evaluate(() => ({
+    sources: window.__audio.sources.map((x) => ({ ...x, stops: x.stops.map((y) => ({ ...y })) })),
+    flashes: window.__audio.flashes.map((x) => ({ ...x })),
+    now: performance.now(),
+  }));
+// Resolves true when a flash newer than the page time after is counted within ms.
+const flashAfter = (page, after, ms) =>
+  page.waitForFunction((t) => window.__audio.flashes.some((f) => f.at > t), after, { timeout: ms, polling: 100 }).then(() => true, () => false);
+// Resolves true when a looping buffer source (the rain bed) has started within ms.
+const bedStarted = (page, ms) =>
+  page.waitForFunction(() => window.__audio.sources.some((x) => x.loop), null, { timeout: ms, polling: 100 }).then(() => true, () => false);
+const LEAD_TOLERANCE = 0.03;
+
+// Thunder after the flash and the mute, at High with motion on on a phone.
+async function stormHigh(ctx, game) {
+  const { page, context, errors } = await ctx.openPage(ctx, 'phone', { seed: game.code, graphics: 'high', motion: true, init: spyAudio });
+  try {
+    await startGame(page, { pilgrims: game.numP });
+    await draw(page);
+    const flashed = await flashAfter(page, 0, 25000);
+    ctx.check('storm: a flash is counted within 25 s of Start (data-flash-count rose)', flashed);
+    if (!flashed) return;
+    let st = await readStorm(page);
+    const first = st.flashes[0];
+    const thunders = st.sources.filter((x) => !x.loop);
+    const match = thunders.find((x) => Math.abs(x.at - first.at) < 150);
+    ctx.check('thunder: a non-looping buffer source starts with the first flash', match !== undefined, JSON.stringify({ first, thunders }));
+    ctx.check(
+      'thunder: it is scheduled 0.4 to 1.6 s ahead of the flash',
+      match !== undefined && match.lead >= 0.4 - LEAD_TOLERANCE && match.lead <= 1.6 + LEAD_TOLERANCE,
+      JSON.stringify(match),
+    );
+    ctx.check('thunder: one source per bolt, not one per pulse', thunders.length <= st.flashes.length, JSON.stringify({ thunders: thunders.length, flashes: st.flashes.length }));
+    ctx.note({ step: 'thunder', lead: match ? Number(match.lead.toFixed(3)) : null, flashes: st.flashes.length, thunders: thunders.length });
+
+    // Mute: the bed stops at once, and the next flash starts nothing.
+    await finishTurn(page);
+    const sw = page.locator('#sound-button');
+    const before = await readStorm(page);
+    const t0 = before.now;
+    await sw.click();
+    await quiet(page);
+    ctx.check('thunder: the Sound switch is off', (await sw.getAttribute('aria-checked')) === 'false');
+    st = await readStorm(page);
+    const flashedAgain = await flashAfter(page, t0 + 50, 25000);
+    ctx.check('thunder: a flash was counted after the mute', flashedAgain);
+    await page.waitForTimeout(400);
+    st = await readStorm(page);
+    const late = st.sources.filter((x) => x.at > t0 + 50);
+    ctx.check('thunder: with Sound off the next flash starts no buffer source', flashedAgain && late.length === 0, JSON.stringify(late));
+    ctx.check('storm: no page error at High', errors.length === 0, errors.join(' | '));
+  } finally {
+    await context.close();
+  }
+}
+
 // The whole cue map, the silence rules and the limits. Returns the report printed as the {"sound": ...} line.
 export async function cueMap(ctx) {
   const report = { cues: {}, silence: {}, limits: { pages: 0, oscillators: 0, cues: 0, late: 0, overlaps: 0, stray: 0 }, reduced: {} };
@@ -1229,6 +1323,10 @@ export default async function soundGroup(ctx) {
   await questionChime(c);
   const first = findScenario('firstQuestion');
   if (first !== null) for (const preset of ['phone', 'phoneWide', 'projector']) await dialogButtons(c, preset, first);
+  // The storm needs a game whose light stays low (bolts stop above daylight 0.40), so the first-question game, not the short one.
+  if (first !== null) {
+    await stormHigh(c, first);
+  }
   const report = await cueMap(c);
   console.log(JSON.stringify({ sound: report }));
   if (process.env.SOUND_NOTES) console.log(JSON.stringify({ notes }));

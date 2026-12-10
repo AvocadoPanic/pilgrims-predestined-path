@@ -5,6 +5,7 @@ import { BOARD_POINTS } from '../layout/boardPoints.js';
 import { SPACES, FINAL_IDX } from '../game/board.js';
 import { createWakeLock } from './wakeLock.js';
 import { createSound } from './sound.js';
+import { makeRng, SEEDS } from '../board3d/prng.js';
 import { createSettingsStore } from './settingsStore.js';
 import { createGraphicsStore } from './graphicsStore.js';
 
@@ -24,12 +25,15 @@ export const wake = createWakeLock({
 
 /* The app's one sound store (D-20, D-21). With no window (Node, the hook harness, renderToString) or no Web Audio it
    reports 'none', makes no context, plays nothing and never reads the stored mute. The context itself is made only by
-   unlock() from a tap. The mute is remembered on the device through the settings store (localStorage, ppp:sound). */
+   unlock() from a tap. The mute is remembered on the device through the settings store (localStorage, ppp:sound). The
+   storm's noise (plan 06.1-18) is filled from the seeded noise stream of the 3D road's generator, a pure module that
+   imports no three. */
 const AudioCtx = typeof window !== 'undefined' ? window.AudioContext || window.webkitAudioContext : undefined;
 export const soundStore = createSound({
   AudioCtx,
   settings: createSettingsStore(),
   doc: typeof document !== 'undefined' ? document : undefined,
+  random: makeRng(SEEDS.noise),
 });
 
 /* The app's one Graphics choice (D-02): 'auto', 'high', 'low' or 'classic', kept on the device (localStorage, ppp:graphics).
