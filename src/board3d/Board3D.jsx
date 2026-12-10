@@ -1,5 +1,22 @@
 import { useEffect, useRef } from 'react';
+import { isTap, panByDrag, panByKey } from './cameraRig.js';
 import { createWorld } from './world.js';
+
+/* A wheel in lines counts this many CSS px (the Classic board's value). */
+const LINE_PX = 16;
+
+/* Moves the view by a drag of dx, dy CSS px along the road (D-10): the part of the drag along the road's screen direction
+   at the current focus, cut with no glide. panRef holds the focus the view was last asked to take while it is off the
+   active pilgrim. True when the view moved. */
+function panBy(world, panRef, dx, dy) {
+  const here = world.currentFocus();
+  const t = world.screenTangent(here);
+  const next = panByDrag({ focus: here, dx, dy, screenTangent: t, pxPerSpace: t.pxPerSpace });
+  if (next === here) return false;
+  panRef.current = next;
+  world.setView({ focus: next, glideMs: 0 });
+  return true;
+}
 
 /* The 3D board (GFX-01, D-01): the thin React wrapper around the imperative world. It is the only component that
    reaches three.js, and playScreen loads it with a dynamic import, so it lives in its own chunk (D-04).
@@ -13,6 +30,12 @@ import { createWorld } from './world.js';
    (data-camera-target, the active pilgrim's space; data-view-focus, the rounded space the camera is on right now, which
    follows a glide and a pan). The canvas is art and is hidden from assistive technology; the live message, the chips and
    the standings say what it shows.
+   The view pans along the road only (D-10): a one-finger or mouse drag moves the focus along the path (under 8 CSS px is
+   a tap and does nothing; no orbit, no pinch zoom, no inertia; touch-action stays pinch-zoom so the browser's own zoom
+   works and the page never scrolls under a drag), the wheel does the same on the wide layout, ArrowUp and ArrowRight move
+   2 spaces ahead, ArrowDown and ArrowLeft 2 back and Home returns to the active pilgrim. The view returns to the active
+   pilgrim whenever the target or snapKey changes (the next Draw tap, the turn passing, the handoff dismissed) and at once
+   on a resize or a rotation.
    It takes the same inputs the Classic board gets (plus the viewport ones: layout, large, reduced); the ones the world
    does not draw yet (token timing, flights, rides, pulses and effects) are accepted and left for the plans that add them.
    onSlow and onLost tell the session the world cannot keep up or cannot run (plan 06.1-06): the session steps the tier
@@ -27,6 +50,8 @@ export default function Board3D({ tier, layout, large, reduced, players, cur, sh
   slowRef.current = onSlow;
   lostRef.current = onLost;
   const viewport = layout === 'phone' ? 'phone' : 'wide';
+  const panRef = useRef(null);
+  const grab = useRef(null);
   const live = useRef(null);
   live.current = { viewport, large: large === true, reduced: reduced === true, targetIndex, glide };
 
@@ -67,6 +92,7 @@ export default function Board3D({ tier, layout, large, reduced, players, cur, sh
       const c = canvas.getBoundingClientRect();
       const inset = r.width > 0 && r.height > 0 ? { left: r.left - c.left, top: r.top - c.top, width: r.width, height: r.height } : { left: 0, top: 0, width: cw, height: ch };
       const l = live.current;
+      panRef.current = null;
       world.resize(cw, ch);
       world.setView({ viewport: l.viewport, large: l.large, reduced: l.reduced, inset, focus: l.targetIndex, glideMs: 0 });
     };
@@ -88,12 +114,77 @@ export default function Board3D({ tier, layout, large, reduced, players, cur, sh
     worldRef.current.setView({ viewport, large: large === true, reduced: reduced === true });
   }, [tier, viewport, large, reduced]);
 
-  /* The view follows the active pilgrim: a new target (or a new snapKey, the next draw, a turn passing, a dismissed
-     handoff) glides there over the walk when a move plays (glide), else over the time the distance takes. */
+  /* The view follows the active pilgrim, and any pan is dropped: a new target (or a new snapKey, the next draw, a turn
+     passing, a dismissed handoff) glides there over the walk when a move plays (glide), else over the time the distance
+     takes. */
   useEffect(() => {
+    panRef.current = null;
     if (!worldRef.current) return;
     worldRef.current.setView({ focus: targetIndex, glideMs: live.current.glide });
   }, [tier, targetIndex, snapKey]);
+
+  /* The wheel pans along the road on the wide layout. The listener is not passive so a wheel the board used does not also
+     scroll the page; a wheel that moved nothing (at a road end, on the phone layout) and a pinch (ctrlKey) are left to the
+     browser. */
+  useEffect(() => {
+    const wrap = wrapRef.current;
+    const onWheel = (e) => {
+      const world = worldRef.current;
+      if (!world || e.ctrlKey || live.current.viewport !== 'wide') return;
+      const kx = e.deltaMode === 1 ? LINE_PX : e.deltaMode === 2 ? wrap.clientWidth : 1;
+      const ky = e.deltaMode === 1 ? LINE_PX : e.deltaMode === 2 ? wrap.clientHeight : 1;
+      if (panBy(world, panRef, -e.deltaX * kx, -e.deltaY * ky)) e.preventDefault();
+    };
+    wrap.addEventListener('wheel', onWheel, { passive: false });
+    return () => wrap.removeEventListener('wheel', onWheel);
+  }, []);
+
+  /* A drag: the primary pointer only. Under 8 CSS px it is a tap and does nothing; from there the view follows the drag
+     along the road, with no glide. Letting go leaves the view where it is. */
+  const onPointerDown = (e) => {
+    if (!worldRef.current || !e.isPrimary || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    const el = e.currentTarget;
+    if (el.setPointerCapture) {
+      try {
+        el.setPointerCapture(e.pointerId);
+      } catch {
+        /* a pointer that is already gone cannot be captured; the drag still follows it while it is over the board */
+      }
+    }
+    grab.current = { id: e.pointerId, x: e.clientX, y: e.clientY, lastX: e.clientX, lastY: e.clientY, panning: false };
+  };
+  const onPointerMove = (e) => {
+    const g = grab.current;
+    const world = worldRef.current;
+    if (!g || !world || e.pointerId !== g.id) return;
+    if (!g.panning) {
+      if (isTap(e.clientX - g.x, e.clientY - g.y)) return;
+      g.panning = true;
+    }
+    panBy(world, panRef, e.clientX - g.lastX, e.clientY - g.lastY);
+    g.lastX = e.clientX;
+    g.lastY = e.clientY;
+  };
+  const onPointerEnd = (e) => {
+    const g = grab.current;
+    if (!g || e.pointerId !== g.id) return;
+    grab.current = null;
+    const el = e.currentTarget;
+    if (el.hasPointerCapture && el.hasPointerCapture(e.pointerId)) el.releasePointerCapture(e.pointerId);
+  };
+
+  /* The arrow keys move the view 2 spaces along the road from where it was last asked to be, with a glide; Home returns
+     it to the active pilgrim. */
+  const onKeyDown = (e) => {
+    const world = worldRef.current;
+    if (!world || e.altKey || e.ctrlKey || e.metaKey) return;
+    const active = live.current.targetIndex;
+    const next = panByKey(panRef.current ?? active, e.key, active);
+    if (next === null) return;
+    e.preventDefault();
+    panRef.current = e.key === 'Home' ? null : next;
+    world.setView({ focus: next, glideMs: null });
+  };
 
   /* The state to show: where each pilgrim stands (the spaces the move shows while one plays, else the true ones). */
   useEffect(() => {
@@ -114,6 +205,11 @@ export default function Board3D({ tier, layout, large, reduced, players, cur, sh
       tabIndex={0}
       data-tier={tier}
       data-camera-target={targetIndex}
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={onPointerEnd}
+      onPointerCancel={onPointerEnd}
+      onKeyDown={onKeyDown}
       style={{ position: 'relative', overflow: 'hidden', touchAction: 'pinch-zoom', userSelect: 'none', WebkitUserSelect: 'none', ...style }}
     >
       <canvas key={tier} ref={canvasRef} aria-hidden="true" style={{ position: 'fixed', inset: 0, zIndex: -1, width: '100%', height: '100%', display: 'block', pointerEvents: 'none' }} />

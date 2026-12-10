@@ -19,6 +19,11 @@
 // rectangle; after each draw the view's focus (data-view-focus, the rounded space the camera is on) settles on the active
 // pilgrim's space (data-camera-target), gliding there under motion and cutting under reduced motion.
 //
+// Panning (plan 06.1-10, D-10): on the phone and the projector a 5 px move is a tap and changes nothing, a drag along the road
+// moves data-view-focus (ahead when it is dragged down) inside 0 to 133, a drag across the road moves nothing, ArrowUp twice
+// reads the active space + 4, Home returns to the active space, a Draw tap after a drag returns the view to the new target
+// within 1200 ms, touch-action stays pinch-zoom, and on the projector a wheel step pans while on the phone it does not.
+//
 // Fallbacks (D-01): with the 3D chunk request aborted, and with the board's WebGL context lost for good, the session
 // ends on the Classic board with no message, no error but the network lines of the aborted URL, and the same game state.
 import { startGame, samplePixels } from '../lib/harness.mjs';
@@ -391,6 +396,113 @@ async function follow(ctx, preset, game, motion) {
   }
 }
 
+// The center of the board rectangle, where a drag starts.
+const centerOf = (v) => ({ x: v.wrapper.x + v.wrapper.width / 2, y: v.wrapper.y + v.wrapper.height / 2 });
+
+// A mouse drag of (dx, dy) from (x, y), in steps, then a frame for the view to take it.
+async function dragBy(page, x, y, dx, dy) {
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + dx, y + dy, { steps: 12 });
+  await page.mouse.up();
+  await page.waitForTimeout(250);
+}
+
+// Reads the view after a short wait, so the last frame has been drawn.
+async function viewNow(page) {
+  await page.waitForTimeout(250);
+  return readView(page);
+}
+
+async function pan(ctx, preset, game, motion) {
+  const mode = motion ? 'motion' : 'reduced';
+  const label = `${preset} pan (${mode})`;
+  const { page, context, errors } = await ctx.openPage(ctx, preset, { seed: game.code, graphics: 'high', motion });
+  const m = mirror({ code: game.code, numP: game.numP, quiz: game.quiz });
+  try {
+    await startGame(page, { pilgrims: game.numP, quiz: game.quiz });
+    const v0 = await settledView(page, 4000);
+    if (v0 === null || v0.focus === null) {
+      ctx.check(`${label}: the 3D board is up and the view is on the active space`, false, JSON.stringify(v0));
+      return;
+    }
+    const { x, y } = centerOf(v0);
+    const start = v0.target;
+    const touchAction = await page.evaluate((sel) => getComputedStyle(document.querySelector(sel)).touchAction, WRAPPER);
+    ctx.check(`${label}: touch-action stays pinch-zoom`, touchAction === 'pinch-zoom', touchAction);
+
+    // a tap: a movement under 8 CSS px
+    await dragBy(page, x, y, 3, 4);
+    const tapped = await viewNow(page);
+    ctx.check(`${label}: a 5 px move is a tap and changes nothing (view ${tapped.focus}, active ${start})`, tapped.focus === start && tapped.target === start, JSON.stringify(tapped));
+
+    // a drag along the road: dragged down, the road ahead comes into view
+    await dragBy(page, x, y - 100, 0, 200);
+    const dragged = await viewNow(page);
+    ctx.check(`${label}: a 200 px drag along the road moves the view ahead, inside 0 to 133 (view ${dragged.focus}, active ${start})`, dragged.focus > start && dragged.focus <= 133 && dragged.target === start, JSON.stringify(dragged));
+
+    // a drag across the road: nothing
+    await dragBy(page, x - 100, y, 200, 0);
+    const across = await viewNow(page);
+    ctx.check(`${label}: a 200 px drag across the road moves nothing (view ${across.focus}, was ${dragged.focus})`, across.focus === dragged.focus, JSON.stringify(across));
+
+    // a long drag the other way stops at the start of the road; a long one ahead stops at its end
+    for (let k = 0; k < 8; k++) await dragBy(page, x, y + 150, 0, -300);
+    const back = await viewNow(page);
+    ctx.check(`${label}: dragging back stops at space 0 (view ${back.focus})`, back.focus === 0, JSON.stringify(back));
+    // every drag starts inside the board rectangle (on the phone the strip is above it): from near its top, down most of its height
+    const top = v0.wrapper.y + 24;
+    const span = Math.min(v0.wrapper.height - 48, 480);
+    for (let k = 0; k < 4; k++) await dragBy(page, x, top, 0, span);
+    const far = await viewNow(page);
+    ctx.check(`${label}: dragging ahead stays within the road (view ${far.focus}, at most 133)`, far.focus > back.focus && far.focus <= 133, JSON.stringify(far));
+    ctx.check(`${label}: the canvas still fills the screen after the drags`, far.canvas !== null && Math.abs(far.canvas.width - far.viewport.width) < 1 && Math.abs(far.canvas.height - far.viewport.height) < 1, JSON.stringify(far));
+
+    // keys: the wrapper is a tab stop; Home returns, ArrowUp twice reads active + 4
+    await page.locator(WRAPPER).focus();
+    await page.keyboard.press('Home');
+    const home = await settledView(page, 3000);
+    ctx.check(`${label}: Home returns the view to the active space (view ${home.focus}, active ${start})`, home.focus === start, JSON.stringify(home));
+    await page.keyboard.press('ArrowUp');
+    await page.keyboard.press('ArrowUp');
+    await page.waitForFunction(([sel, want]) => document.querySelector(sel)?.getAttribute('data-view-focus') === String(want), [WRAPPER, Math.min(start + 4, 133)], { timeout: 4000 }).catch(() => {});
+    const ahead = await viewNow(page);
+    ctx.check(`${label}: ArrowUp twice puts the view 4 spaces ahead (view ${ahead.focus}, active ${start})`, ahead.focus === Math.min(start + 4, 133), JSON.stringify(ahead));
+    await page.keyboard.press('ArrowDown');
+    await page.waitForFunction(([sel, want]) => document.querySelector(sel)?.getAttribute('data-view-focus') === String(want), [WRAPPER, Math.min(start + 2, 133)], { timeout: 4000 }).catch(() => {});
+    const down = await viewNow(page);
+    ctx.check(`${label}: ArrowDown moves it 2 spaces back (view ${down.focus})`, down.focus === Math.min(start + 2, 133), JSON.stringify(down));
+    await page.keyboard.press('Home');
+    const home2 = await settledView(page, 3000);
+    ctx.check(`${label}: Home returns again (view ${home2.focus})`, home2.focus === start, JSON.stringify(home2));
+
+    // the wheel: pans on the projector, does nothing on the phone
+    await page.mouse.move(x, y);
+    await page.mouse.wheel(0, -300);
+    const wheeled = await viewNow(page);
+    if (preset === 'phone') {
+      ctx.check(`${label}: the wheel does not pan on the phone layout (view ${wheeled.focus})`, wheeled.focus === start, JSON.stringify(wheeled));
+    } else {
+      ctx.check(`${label}: a wheel step pans along the road on the wide layout (view ${wheeled.focus}, active ${start})`, wheeled.focus > start && wheeled.focus <= 133, JSON.stringify(wheeled));
+    }
+    await page.keyboard.press('Home');
+    await settledView(page, 3000);
+
+    // snap-back: drag away, then draw; the view returns to the new target within 1200 ms
+    await dragBy(page, x, y - 100, 0, 200);
+    const away = await viewNow(page);
+    ctx.check(`${label}: dragged away before the draw (view ${away.focus}, active ${start})`, away.focus > start, JSON.stringify(away));
+    const kind = await tap(page, m);
+    const t0 = Date.now();
+    const back2 = await settledView(page, 1200);
+    const took = Date.now() - t0;
+    ctx.check(`${label}: after a Draw tap the view is back on the active pilgrim's space within 1200 ms (${kind}, view ${back2.focus}, target ${back2.target}, ${took} ms)`, kind === 'draw' && back2.focus === back2.target, JSON.stringify(back2));
+    ctx.check(`${label}: no page or console error`, errors.length === 0, errors.join(' | '));
+  } finally {
+    await context.close();
+  }
+}
+
 export default async function cinematic(ctx) {
   const game = findScenario('firstQuestion');
   ctx.check('a seeded game that reaches a question was found', game !== null);
@@ -400,7 +512,9 @@ export default async function cinematic(ctx) {
     await high(ctx, preset, game, classicTarget);
     await follow(ctx, preset, game, false);
     await follow(ctx, preset, game, true);
+    await pan(ctx, preset, game, false);
   }
+  await pan(ctx, 'projector', game, true);
   await auto(ctx, 'phone', game);
   await auto(ctx, 'projector', game);
   await noWebGL(ctx, 'phone', game, 'auto');

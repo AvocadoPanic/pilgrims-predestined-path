@@ -117,3 +117,33 @@ export function easeGlide(t) {
   }
   return bez(Y1, Y2, s);
 }
+
+/* A drag on the board rectangle, turned into a move along the road (D-10). dx and dy are the drag in CSS px since the last
+   call, screenTangent is the road's unit direction on screen at the focus (y down) and pxPerSpace how many px one space
+   spans there (world.screenTangent gives both). Only the part of the drag along the road counts, so a drag across it moves
+   nothing and there is no orbit. The road follows the finger, as the Classic board's content does: dragging against the
+   direction the road runs on screen (down, when it runs up) looks further ahead. Returns the new focus, clamped to
+   spaces 0 to 133; a bad number leaves the focus where it was. */
+export function panByDrag({ focus, dx, dy, screenTangent, pxPerSpace }) {
+  const along = dx * screenTangent.x + dy * screenTangent.y;
+  if (!(pxPerSpace > 0) || !Number.isFinite(along)) return clampFocus(focus);
+  return clampFocus(focus - along / pxPerSpace);
+}
+
+/* The keys of the board (D-10): ArrowUp and ArrowRight move the view CAMERA.keyStep spaces ahead, ArrowDown and ArrowLeft
+   that many back, clamped to 0 to 133, and Home returns to the active pilgrim's space. Any other key gives null (it is
+   not the board's). */
+export function panByKey(focus, key, active) {
+  switch (key) {
+    case 'ArrowUp':
+    case 'ArrowRight':
+      return clampFocus(focus + CAMERA.keyStep);
+    case 'ArrowDown':
+    case 'ArrowLeft':
+      return clampFocus(focus - CAMERA.keyStep);
+    case 'Home':
+      return clampFocus(active);
+    default:
+      return null;
+  }
+}

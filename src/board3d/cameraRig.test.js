@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { PerspectiveCamera, Vector3 } from 'three';
-import { CAMERA, followPose, roadDirection, easeGlide, viewOffset } from './cameraRig.js';
-import { glideMs } from '../ui/camera.js';
+import { CAMERA, followPose, roadDirection, easeGlide, viewOffset, panByDrag, panByKey } from './cameraRig.js';
+import { glideMs, isTap } from '../ui/camera.js';
 import { MOTION } from '../ui/tokens.js';
 import { spaceXZ, tangentAt } from './roadMap.js';
 
@@ -274,5 +274,85 @@ describe('the glide time reuses the Classic rule (D-09)', () => {
     expect(glideMs(10)).toBe(450);
     expect(glideMs(700)).toBe(630);
     expect(glideMs(5000)).toBe(1100);
+  });
+});
+
+describe('panByDrag (D-10)', () => {
+  // The road runs up the screen here (y is down), 80 px per space.
+  const up = { x: 0, y: -1 };
+  const px = 80;
+
+  it('moves the focus one space for pxPerSpace of drag along the screen tangent, 3 spaces for 3 pxPerSpace', () => {
+    // the road follows the finger, as the Classic board's content does: a drag along the tangent looks back along the road
+    expect(panByDrag({ focus: 50, dx: 0, dy: -3 * px, screenTangent: up, pxPerSpace: px })).toBeCloseTo(47, 10);
+    expect(panByDrag({ focus: 50, dx: 0, dy: 3 * px, screenTangent: up, pxPerSpace: px })).toBeCloseTo(53, 10);
+    expect(panByDrag({ focus: 50, dx: 0, dy: px / 2, screenTangent: up, pxPerSpace: px })).toBeCloseTo(50.5, 10);
+  });
+
+  it('follows a tangent that is not vertical, by the part of the drag along it', () => {
+    const diag = { x: Math.SQRT1_2, y: -Math.SQRT1_2 };
+    // a drag of 3 pxPerSpace exactly against the tangent moves 3 spaces ahead
+    expect(panByDrag({ focus: 20, dx: -3 * px * Math.SQRT1_2, dy: 3 * px * Math.SQRT1_2, screenTangent: diag, pxPerSpace: px })).toBeCloseTo(23, 10);
+  });
+
+  it('moves nothing for a drag across the tangent', () => {
+    expect(panByDrag({ focus: 50, dx: 500, dy: 0, screenTangent: up, pxPerSpace: px })).toBe(50);
+    expect(panByDrag({ focus: 50, dx: -500, dy: 0, screenTangent: up, pxPerSpace: px })).toBe(50);
+  });
+
+  it('clamps to space 0 and space 133', () => {
+    expect(panByDrag({ focus: 2, dx: 0, dy: -1000, screenTangent: up, pxPerSpace: px })).toBe(0);
+    expect(panByDrag({ focus: 130, dx: 0, dy: 1000, screenTangent: up, pxPerSpace: px })).toBe(133);
+    expect(panByDrag({ focus: -5, dx: 0, dy: 0, screenTangent: up, pxPerSpace: px })).toBe(0);
+    expect(panByDrag({ focus: 500, dx: 0, dy: 0, screenTangent: up, pxPerSpace: px })).toBe(133);
+  });
+
+  it('leaves the focus where it is for a bad scale', () => {
+    expect(panByDrag({ focus: 40, dx: 0, dy: 100, screenTangent: up, pxPerSpace: 0 })).toBe(40);
+    expect(panByDrag({ focus: 40, dx: 0, dy: 100, screenTangent: up, pxPerSpace: NaN })).toBe(40);
+    expect(panByDrag({ focus: 40, dx: NaN, dy: 100, screenTangent: up, pxPerSpace: px })).toBe(40);
+  });
+
+  it('takes a drag in small steps to the same place as one big one while the tangent holds', () => {
+    let f = 60;
+    for (let k = 0; k < 10; k++) f = panByDrag({ focus: f, dx: 0, dy: 16, screenTangent: up, pxPerSpace: px });
+    expect(f).toBeCloseTo(panByDrag({ focus: 60, dx: 0, dy: 160, screenTangent: up, pxPerSpace: px }), 10);
+  });
+
+  it('shares the tap threshold with the Classic board: under 8 CSS px is a tap', () => {
+    expect(isTap(5, 5)).toBe(true);
+    expect(isTap(0, 8)).toBe(false);
+  });
+});
+
+describe('panByKey (D-10)', () => {
+  it('moves 2 spaces ahead for ArrowUp and ArrowRight and 2 back for ArrowDown and ArrowLeft', () => {
+    expect(CAMERA.keyStep).toBe(2);
+    expect(panByKey(50, 'ArrowUp', 50)).toBe(52);
+    expect(panByKey(50, 'ArrowRight', 50)).toBe(52);
+    expect(panByKey(50, 'ArrowDown', 50)).toBe(48);
+    expect(panByKey(50, 'ArrowLeft', 50)).toBe(48);
+  });
+
+  it('steps from where the view is, so two presses move 4 spaces', () => {
+    expect(panByKey(panByKey(10, 'ArrowUp', 10), 'ArrowUp', 10)).toBe(14);
+  });
+
+  it('clamps to space 0 and space 133', () => {
+    expect(panByKey(1, 'ArrowDown', 1)).toBe(0);
+    expect(panByKey(0, 'ArrowLeft', 0)).toBe(0);
+    expect(panByKey(132, 'ArrowUp', 132)).toBe(133);
+    expect(panByKey(133, 'ArrowRight', 133)).toBe(133);
+  });
+
+  it('returns the active pilgrim for Home', () => {
+    expect(panByKey(80, 'Home', 31)).toBe(31);
+    expect(panByKey(0, 'Home', 120)).toBe(120);
+  });
+
+  it('returns null for any other key', () => {
+    for (const key of ['a', 'Enter', ' ', 'Tab', 'End', 'PageUp', 'PageDown', 'Escape', 'Shift', '+', '-']) {
+      expect(panByKey(50, key, 50), key).toBeNull();
+    }
   });
 });
