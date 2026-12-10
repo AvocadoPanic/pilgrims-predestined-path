@@ -41,6 +41,12 @@
 // picture only on the last stretch of the road; elsewhere its gold glow sits at the picture's edge, which the group checks
 // (data-city-in-frame says which it is, the glow's box is inside the board rectangle and shown only when the city is not).
 //
+// Walk (plan 06.1-14, D-01): at High and at Low with motion on, a draw that walks 3 or more spaces moves the figurine stone to
+// stone, so the walker's marker takes at least two positions between where it was and where it ends (sampled every frame
+// from the tap), the wrapper says data-moving true while it walks and false after, the view ends on the active space
+// (data-view-focus equals data-camera-target), the canvas is not a flat color and the page raises no error; at Low the view
+// centers on the same space as the Classic board, as it does at High.
+//
 // Fallbacks (D-01): with the 3D chunk request aborted, and with the board's WebGL context lost for good, the session
 // ends on the Classic board with no message, no error but the network lines of the aborted URL, and the same game state.
 import { startGame, samplePixels, unitPx } from '../lib/harness.mjs';
@@ -113,19 +119,19 @@ const readRenderer = (page) =>
     return info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
   });
 
-async function high(ctx, preset, game, classicTarget) {
-  const { page, context, errors, m, draws } = await play(ctx, preset, game, 'high');
+async function high(ctx, preset, game, classicTarget, graphics = 'high') {
+  const { page, context, errors, m, draws } = await play(ctx, preset, game, graphics);
   try {
     const renderer = await readRenderer(page);
     ctx.detail[`renderer ${preset}`] = renderer;
-    ctx.check(`${preset} high: the page has a WebGL2 renderer`, typeof renderer === 'string' && renderer.length > 0, String(renderer));
-    ctx.check(`${preset} high: ${DRAWS} draws were played`, draws === DRAWS, `${draws} draw(s), phase ${m.state.phase}`);
+    ctx.check(`${preset} ${graphics}: the page has a WebGL2 renderer`, typeof renderer === 'string' && renderer.length > 0, String(renderer));
+    ctx.check(`${preset} ${graphics}: ${DRAWS} draws were played`, draws === DRAWS, `${draws} draw(s), phase ${m.state.phase}`);
     const b = await readBoard(page);
-    ctx.check(`${preset} high: the board wrapper says data-tier high and holds a canvas`, b !== null && b.tier === 'high' && b.canvas !== null && b.failed === null, JSON.stringify(b));
+    ctx.check(`${preset} ${graphics}: the board wrapper says data-tier ${graphics} and holds a canvas`, b !== null && b.tier === graphics && b.canvas !== null && b.failed === null, JSON.stringify(b));
     if (b === null || b.canvas === null) return;
-    ctx.check(`${preset} high: the wrapper keeps role group, the board's name and a tab stop; the canvas is hidden from assistive technology`, b.role === 'group' && b.label === PLAY.boardLabel && b.tabindex === '0' && b.canvas.hidden === 'true', JSON.stringify(b));
+    ctx.check(`${preset} ${graphics}: the wrapper keeps role group, the board's name and a tab stop; the canvas is hidden from assistive technology`, b.role === 'group' && b.label === PLAY.boardLabel && b.tabindex === '0' && b.canvas.hidden === 'true', JSON.stringify(b));
     ctx.check(
-      `${preset} high: the canvas is at least ${MIN_CANVAS_PX} by ${MIN_CANVAS_PX} CSS px`,
+      `${preset} ${graphics}: the canvas is at least ${MIN_CANVAS_PX} by ${MIN_CANVAS_PX} CSS px`,
       b.canvas.width >= MIN_CANVAS_PX && b.canvas.height >= MIN_CANVAS_PX,
       `${Math.round(b.canvas.width)} by ${Math.round(b.canvas.height)}`,
     );
@@ -133,14 +139,14 @@ async function high(ctx, preset, game, classicTarget) {
     const w = Math.min(b.rect.width, 600);
     const h = Math.min(b.rect.height, 600);
     const px = await samplePixels(page, { x: b.rect.x + (b.rect.width - w) / 2, y: b.rect.y + (b.rect.height - h) / 2, width: w, height: h });
-    ctx.check(`${preset} high: the canvas is not a flat color (variance above ${VARIANCE_FLOOR})`, px.variance > VARIANCE_FLOOR, JSON.stringify(px));
+    ctx.check(`${preset} ${graphics}: the canvas is not a flat color (variance above ${VARIANCE_FLOOR})`, px.variance > VARIANCE_FLOOR, JSON.stringify(px));
     const active = m.state.players[m.state.cur].position;
-    ctx.check(`${preset} high: the view is centered on the active pilgrim's space and on the space the Classic board centers on`, String(active) === b.target && b.target === classicTarget, `3D ${b.target}, Classic ${classicTarget}, mirror ${active}`);
+    ctx.check(`${preset} ${graphics}: the view is centered on the active pilgrim's space and on the space the Classic board centers on`, String(active) === b.target && b.target === classicTarget, `3D ${b.target}, Classic ${classicTarget}, mirror ${active}`);
     // The readout is refreshed twice a second; give the first one time to arrive.
     await page.waitForFunction((sel) => document.querySelector(sel)?.hasAttribute('data-frame-ms'), WRAPPER, { timeout: 5000 }).catch(() => {});
     const ms = Number((await readBoard(page)).frameMs);
-    ctx.check(`${preset} high: the wrapper carries data-frame-ms, a positive number of milliseconds`, Number.isFinite(ms) && ms > 0 && ms < 1000, String(ms));
-    ctx.check(`${preset} high: no page or console error`, errors.length === 0, errors.join(' | '));
+    ctx.check(`${preset} ${graphics}: the wrapper carries data-frame-ms, a positive number of milliseconds`, Number.isFinite(ms) && ms > 0 && ms < 1000, String(ms));
+    ctx.check(`${preset} ${graphics}: no page or console error`, errors.length === 0, errors.join(' | '));
   } finally {
     await context.close();
   }
@@ -379,6 +385,80 @@ const WATCH_FOCUS = (sel) => {
   window.__focusWatch = new MutationObserver(() => window.__focusSeen.push(el.getAttribute('data-view-focus')));
   window.__focusWatch.observe(el, { attributes: true, attributeFilter: ['data-view-focus'] });
 };
+
+// Records, every animation frame from now, each different transform the marker of pilgrim `marker` takes and whether the
+// wrapper has said data-moving true, in window.__walk.
+const WATCH_WALK = ({ marker, sel }) => {
+  const wrap = document.querySelector(sel);
+  const rec = { seen: [], moving: false, stop: false };
+  window.__walk = rec;
+  const tick = () => {
+    const el = document.querySelector(`[data-marker="${marker}"]`);
+    const tx = el ? el.style.transform : '';
+    if (tx && rec.seen[rec.seen.length - 1] !== tx) rec.seen.push(tx);
+    if (wrap.getAttribute('data-moving') === 'true') rec.moving = true;
+    if (!rec.stop) requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+};
+
+// Waits until the wrapper says data-moving false after having said true (the walk played), or the limit passes.
+const walkEnded = (page, ms) =>
+  page
+    .waitForFunction(() => window.__walk && window.__walk.moving === true && document.querySelector('[data-camera-target]').getAttribute('data-moving') === 'false', null, { timeout: ms, polling: 50 })
+    .then(() => true, () => false);
+
+// Plays draws until one walks 3 or more spaces, then reads what the walk did (plan 06.1-14).
+export async function walk(ctx, preset, game, graphics) {
+  const label = `${preset} walk (${graphics})`;
+  const { page, context, errors } = await ctx.openPage(ctx, preset, { seed: game.code, graphics, motion: true });
+  const m = mirror({ code: game.code, numP: game.numP, quiz: game.quiz });
+  try {
+    await startGame(page, { pilgrims: game.numP, quiz: game.quiz });
+    await settledView(page, 4000);
+    let found = null;
+    for (let n = 0; n < 60 && m.state.phase === 'play' && found === null; n++) {
+      if (m.state.ts !== 'draw') {
+        await tap(page, m);
+        continue;
+      }
+      const who = m.state.cur;
+      const from = m.state.players[who].position;
+      const before = m.state.events.length;
+      await page.evaluate(WATCH_WALK, { marker: who, sel: WRAPPER });
+      await tap(page, m);
+      const step = m.state.events.slice(before).find((e) => e.type === 'move' && e.player === who);
+      if (!step || step.to - from < 3 || m.state.events.slice(before).some((e) => e.type === 'jump' || e.type === 'shortcut')) {
+        await page.evaluate(() => {
+          window.__walk.stop = true;
+        });
+        continue;
+      }
+      const ended = await walkEnded(page, 8000);
+      const during = await page.evaluate(() => window.__walk);
+      const view = await settledView(page, 4000);
+      await page.evaluate(() => {
+        window.__walk.stop = true;
+      });
+      found = { from, to: step.to, ended, during, view };
+    }
+    ctx.check(`${label}: a draw walked 3 or more spaces`, found !== null, `phase ${m.state.phase}`);
+    if (found === null) return;
+    const software = ctx.args.gl === 'swiftshader';
+    const intermediate = found.during.seen.length - 2;
+    ctx.check(`${label}: the wrapper said data-moving true while it walked, and false after (${found.from} to ${found.to})`, found.during.moving === true && found.ended, JSON.stringify({ moving: found.during.moving, ended: found.ended }));
+    ctx.check(`${label}: the walker's marker moved through at least two intermediate positions (${intermediate} seen)`, intermediate >= 2 || (software && intermediate >= 1), JSON.stringify(found.during.seen));
+    ctx.check(`${label}: after the move data-view-focus equals data-camera-target`, found.view !== null && found.view.focus !== null && found.view.focus === found.view.target, JSON.stringify(found.view));
+    const b = await readBoard(page);
+    const w = Math.min(b.rect.width, 600);
+    const h = Math.min(b.rect.height, 600);
+    const px = await samplePixels(page, { x: b.rect.x + (b.rect.width - w) / 2, y: b.rect.y + (b.rect.height - h) / 2, width: w, height: h });
+    ctx.check(`${label}: the canvas is not a flat color after the move (variance above ${VARIANCE_FLOOR})`, px.variance > VARIANCE_FLOOR, JSON.stringify(px));
+    ctx.check(`${label}: no page or console error`, errors.length === 0, errors.join(' | '));
+  } finally {
+    await context.close();
+  }
+}
 
 async function follow(ctx, preset, game, motion) {
   const mode = motion ? 'motion' : 'reduced';
@@ -886,6 +966,9 @@ export default async function cinematic(ctx) {
   for (const preset of ['phone', 'projector']) {
     const classicTarget = await classic(ctx, preset, game);
     await high(ctx, preset, game, classicTarget);
+    await high(ctx, preset, game, classicTarget, 'low');
+    await walk(ctx, preset, game, 'high');
+    await walk(ctx, preset, game, 'low');
     await follow(ctx, preset, game, false);
     await follow(ctx, preset, game, true);
     await pan(ctx, preset, game, false);

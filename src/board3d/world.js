@@ -35,9 +35,10 @@ import {
   WebGLRenderer,
 } from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
-import { SPACES } from '../game/board.js';
-import { BG, CHX, PILGRIMS } from '../ui/tokens.js';
+import { SPACES, SHORTCUT_IDX } from '../game/board.js';
+import { ACCENT, BG, CHX, PILGRIMS } from '../ui/tokens.js';
 import { makeRng, SEEDS } from './prng.js';
+import { figurinePose, ribbonPath, walkPath } from './beats.js';
 import { spaceXZ, tangentAt, cityXZ, cityPoint, WORLD_SCALE } from './roadMap.js';
 import { CAMERA, CITY_BIAS, followPose, roadDirection, viewOffset, easeGlide, glideMs, cityMark } from './cameraRig.js';
 import { PLATE_SPACES } from './plates.js';
@@ -79,6 +80,13 @@ const STAND_AHEAD = 0.5;
    pilgrim's marker anchor this far above its figurine's feet (over the hood). */
 const PLATE_ANCHOR_Y = 0.95;
 const HEAD_ANCHOR_Y = 1.05;
+/* How long a step of a walk takes when the presenter names none, and the gold shortcut ribbons: dim at rest and full
+   during a ride, taking RIBBON_EASE_MS to move between the two. */
+const STEP_MS = 240;
+const RIBBON_HALF = 0.13;
+const RIBBON_Y = 0.035;
+const RIBBON_REST = 0.3;
+const RIBBON_EASE_MS = 200;
 
 /* How long a lost WebGL context is waited on before the world gives up and reports it lost, how many recent frame
    intervals the data-frame-ms readout takes its median over, and how often that readout is refreshed. */
@@ -123,8 +131,12 @@ function ribbonGeometry(points, half, y) {
    setView(view), setLight(daylight, { reduced }), cityVisible(), cityInFrame(), rainDensity(), currentFocus(),
    screenTangent(focus), setResolution(scale), setBusy(flag), dispose() }, or null when the world cannot be made (the renderer or the scene
    throws): onLost is called in that case and nothing is thrown, so the session can fall back to the Classic board.
-   state = { tier, players: [{ id, position, color }], active, shown }: shown is null or the spaces the pilgrims stand on
-   while a move plays, in pilgrim order. The camera is not part of the state: setView({ viewport, large, reduced, inset,
+   state = { tier, players: [{ id, position, color }], active, shown, tokenMs, lift, ride, focus }: shown is null or the
+   spaces the pilgrims stand on while a move plays, in pilgrim order. The world plays the presenter's beats from these and
+   keeps no timeline of its own (plan 06.1-14): a pilgrim whose shown space changes walks stone to stone over tokenMs
+   (the last step onto `focus` eases out), flies if `lift` names that pilgrim's id, rides the gold ribbon if `ride` names
+   the shortcut it stands on, and every state with shown null (a tap that settled the motion, a new game) or with
+   reduced motion places the figurines at once. onMoving(flag) is told when any figurine starts or stops moving. The camera is not part of the state: setView({ viewport, large, reduced, inset,
    focus, glideMs }) frames the follow shot (cameraRig.js) on the board rectangle inset ({ left, top, width, height } in
    CSS px inside the canvas, which fills the whole screen) and moves the view's focus along the road. A focus is a
    (fractional) space index; it glides there over glideMs (a number of ms, 0 to cut, or absent to take the time from the
@@ -163,7 +175,7 @@ export function createWorld(canvas, options = {}) {
   }
 }
 
-function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, onFrameMs, onFocus, onFrame }) {
+function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, onFrameMs, onFocus, onFrame, onMoving }) {
   renderer.outputColorSpace = SRGBColorSpace;
   renderer.toneMapping = ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1;
@@ -379,7 +391,23 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
     group.add(body, head, lamp);
     group.visible = false;
     scene.add(group);
-    return { group, cloak, lantern, id };
+    /* at is the space the figurine is on (or walking to), rx and rz where it stands on it, ry how it faces there, and anim
+       the move it is playing: { active, kind, from, to, path, ease, start, ms } plus the offsets between where it stood and
+       where it will stand (ox0, oz0, ox1, oz1). One record per figurine for the whole game: nothing is made per frame. */
+    return { group, cloak, lantern, id, placed: false, at: -1, rx: 0, rz: 0, ry: 0, anim: { active: false, kind: 'steps', from: 0, to: 0, path: null, ease: 'linear', start: 0, ms: 0, ox0: 0, oz0: 0, ox1: 0, oz1: 0 } };
+  };
+
+  /* The gold ribbon of each shortcut (48 to 60 and 85 to 97): a strip laid across the ground, dim at rest and full while
+     its ride plays (level 0 to 1, moved toward its target a frame at a time). */
+  const ribbons = Object.entries(SHORTCUT_IDX).map(([from, to]) => {
+    const material = mat(new MeshStandardMaterial({ color: ACCENT, emissive: ACCENT, emissiveIntensity: 0.4, roughness: 0.5, metalness: 0.5, transparent: true, opacity: RIBBON_REST, side: DoubleSide, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
+    const mesh = new Mesh(geo(ribbonGeometry(ribbonPath(Number(from), Number(to)), RIBBON_HALF, RIBBON_Y)), material);
+    scene.add(mesh);
+    return { from: Number(from), material, level: 0, target: 0 };
+  });
+  const paintRibbon = (r) => {
+    r.material.opacity = RIBBON_REST + (1 - RIBBON_REST) * r.level;
+    r.material.emissiveIntensity = 0.4 + 1.3 * r.level;
   };
 
   /* The Celestial City (GFX-01): procedural walls, a gate toward the road, a ring of towers with lit windows and a keep,
@@ -623,7 +651,56 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
     return len > 1e-6 ? { x: dx / len, y: dy / len, pxPerSpace: len } : { x: 0, y: -1, pxPerSpace: 60 };
   };
 
-  /* Where the pilgrims stand, from the latest state. */
+  /* Puts a figurine on the spot it rests at: standing on its stone. */
+  const placeRest = (f) => {
+    f.group.position.set(f.rx, 0.01, f.rz);
+    f.group.rotation.y = f.ry;
+  };
+
+  /* One step of every move that is playing, before a frame is drawn: each figurine along its beat (beats.js), a move that
+     has run its time putting the figurine on its stone; and the ribbons toward their level. Allocates nothing. */
+  const poseOut = { x: 0, y: 0, z: 0, facing: 0 };
+  let moving = false;
+  let lastMotion = 0;
+  /* Records whether any figurine is mid-move and tells the owner when that changes. */
+  const setMoving = (flag) => {
+    if (flag === moving) return;
+    moving = flag;
+    if (typeof onMoving === 'function') onMoving(flag);
+  };
+  const stepMotion = (now) => {
+    let playing = false;
+    for (const f of figures) {
+      const a = f.anim;
+      if (!a.active) continue;
+      const t = (now - a.start) / a.ms;
+      if (t >= 1) {
+        a.active = false;
+        placeRest(f);
+        continue;
+      }
+      playing = true;
+      const s = t > 0 ? t : 0;
+      figurinePose(a, s, poseOut);
+      f.group.position.set(poseOut.x + a.ox0 + (a.ox1 - a.ox0) * s, 0.01 + poseOut.y, poseOut.z + a.oz0 + (a.oz1 - a.oz0) * s);
+      f.group.rotation.y = poseOut.facing;
+    }
+    setMoving(playing);
+    const dt = lastMotion > 0 ? now - lastMotion : 0;
+    lastMotion = now;
+    for (const r of ribbons) {
+      if (r.level === r.target) continue;
+      const step = dt / RIBBON_EASE_MS;
+      r.level = r.level < r.target ? Math.min(r.target, r.level + step) : Math.max(r.target, r.level - step);
+      paintRibbon(r);
+    }
+  };
+
+  /* Where the pilgrims stand and what they are doing, from the latest state. A pilgrim whose shown space changes while a
+     move plays walks there (a flight for the pilgrim `lift` names, a ride along the ribbon of the shortcut `ride` names),
+     over tokenMs; everything else, and every state when nothing is shown or motion is reduced, is placed at once, which
+     is what a tap that settles the motion and a new game do. */
+  const restSpot = { x: 0, z: 0 };
   const update = (state) => {
     const players = Array.isArray(state.players) ? state.players : [];
     const shown = Array.isArray(state.shown) ? state.shown : null;
@@ -631,6 +708,9 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
     const count = new Map();
     where.forEach((w) => count.set(w, (count.get(w) || 0) + 1));
     const used = new Map();
+    const play = shown !== null && !view.reduced;
+    const stepMs = typeof state.tokenMs === 'number' && state.tokenMs > 0 ? state.tokenMs : 0;
+    const now = globalThis.performance.now();
     players.forEach((p, k) => {
       while (figures.length <= k) figures.push(figure(figures.length));
       const f = figures[k];
@@ -639,16 +719,66 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
       const n = count.get(w);
       const slot = used.get(w) || 0;
       used.set(w, slot + 1);
-      const at = spaceXZ(w);
+      const at = ROAD[w];
       const t = tangentAt(w);
       const across = (slot - (n - 1) / 2) * SHARE_GAP;
-      f.group.position.set(at.x + t.x * STAND_AHEAD - t.z * across, 0.01, at.z + t.z * STAND_AHEAD + t.x * across);
-      f.group.rotation.y = Math.atan2(t.x, t.z);
+      restSpot.x = at.x + t.x * STAND_AHEAD - t.z * across;
+      restSpot.z = at.z + t.z * STAND_AHEAD + t.x * across;
+      const a = f.anim;
+      if (play && f.placed && w !== f.at && f.at >= 0) {
+        const from = f.at;
+        const ms = stepMs > 0 ? stepMs : STEP_MS;
+        a.active = true;
+        a.from = from;
+        a.to = w;
+        a.start = now;
+        a.ms = ms;
+        a.ease = 'linear';
+        a.path = null;
+        if (stepMs > 0 && state.lift === p.id) {
+          a.kind = 'lift';
+        } else if (stepMs > 0 && typeof state.ride === 'number' && state.ride === from && SHORTCUT_IDX[from] === w) {
+          a.kind = 'ride';
+          a.path = ribbonPath(from, w);
+        } else {
+          a.kind = 'steps';
+          a.path = walkPath(from, w);
+          if (state.focus === w) a.ease = 'out';
+        }
+        a.ox0 = f.rx - ROAD[from].x;
+        a.oz0 = f.rz - ROAD[from].z;
+      } else if (!play || !f.placed) {
+        a.active = false;
+      }
+      f.at = w;
+      f.rx = restSpot.x;
+      f.rz = restSpot.z;
+      f.ry = Math.atan2(t.x, t.z);
+      if (a.active) {
+        a.ox1 = restSpot.x - at.x;
+        a.oz1 = restSpot.z - at.z;
+      } else {
+        placeRest(f);
+      }
+      f.placed = true;
       f.cloak.color.set(p.color);
       f.lantern.emissiveIntensity = k === state.active ? 1.6 : 1;
       f.group.visible = true;
     });
-    for (let k = players.length; k < figures.length; k++) figures[k].group.visible = false;
+    for (let k = players.length; k < figures.length; k++) {
+      figures[k].group.visible = false;
+      figures[k].anim.active = false;
+      figures[k].placed = false;
+    }
+    setMoving(figures.some((f) => f.anim.active));
+    const ridden = typeof state.ride === 'number' ? state.ride : -1;
+    for (const r of ribbons) {
+      r.target = r.from === ridden && moving ? 1 : 0;
+      if (view.reduced) {
+        r.level = r.target;
+        paintRibbon(r);
+      }
+    }
   };
 
   /* Where the DOM labels go (plates.js, PlateLayer.jsx): the plate anchors and the figurine heads, projected through the
@@ -742,7 +872,7 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
     const interval = lastNow > 0 ? now - lastNow : -1;
     lastNow = hidden ? 0 : now;
     if (interval >= 0 && !slowSent) {
-      const r = meterStep(meter, interval, { hidden, busy });
+      const r = meterStep(meter, interval, { hidden, busy: busy || moving });
       if (r.action === 'resolution') {
         scale = RESOLUTION_STEPS[meter.res];
         applyRatio();
@@ -763,6 +893,7 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
     }
     try {
       stepLight(now);
+      stepMotion(now);
       stepView(now);
       renderer.render(scene, camera);
     } catch {

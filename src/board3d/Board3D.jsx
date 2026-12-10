@@ -93,7 +93,7 @@ function panBy(world, panRef, dx, dy) {
    decimals).
    The Celestial City (plan 06.1-13): the camera leans toward it, and the wrapper says data-city-visible and
    data-city-in-frame (see showCity). */
-export default function Board3D({ tier, layout, large, reduced, players, cur, shownPositions, targetIndex, snapKey, glide, label, style, onSlow, onLost }) {
+export default function Board3D({ tier, layout, large, reduced, players, cur, shownPositions, tokenMs, lift, ride, focus, pulse, effects, targetIndex, snapKey, glide, label, style, onSlow, onLost }) {
   const wrapRef = useRef(null);
   const canvasRef = useRef(null);
   const worldRef = useRef(null);
@@ -131,6 +131,7 @@ export default function Board3D({ tier, layout, large, reduced, players, cur, sh
       onLost: tellLost,
       onFrameMs: (ms) => wrap.setAttribute('data-frame-ms', String(Math.round(ms))),
       onFocus: (index) => wrap.setAttribute('data-view-focus', String(index)),
+      onMoving: (flag) => wrap.setAttribute('data-moving', flag ? 'true' : 'false'),
       onFrame: (data) => {
         if (frameRef.current !== null) frameRef.current(data);
         showCity(wrap, beaconRef.current, cityRef.current, data.city);
@@ -147,6 +148,7 @@ export default function Board3D({ tier, layout, large, reduced, players, cur, sh
     wrap.removeAttribute('data-world');
     wrap.removeAttribute('data-frame-ms');
     wrap.removeAttribute('data-view-focus');
+    wrap.setAttribute('data-moving', 'false');
     wrap.removeAttribute('data-city-visible');
     wrap.removeAttribute('data-city-in-frame');
     worldRef.current = world;
@@ -256,7 +258,9 @@ export default function Board3D({ tier, layout, large, reduced, players, cur, sh
     world.setView({ focus: next, glideMs: null });
   };
 
-  /* The state to show: where each pilgrim stands (the spaces the move shows while one plays, else the true ones). */
+  /* The state to show: where each pilgrim stands (the spaces the move shows while one plays, else the true ones) and the
+     presenter's motion for it (tokenMs, lift, ride, focus). The world plays the beats from these; it keeps no timeline of
+     its own and never advances the game. */
   useEffect(() => {
     if (!worldRef.current) return;
     worldRef.current.update({
@@ -264,8 +268,12 @@ export default function Board3D({ tier, layout, large, reduced, players, cur, sh
       players: players.map((p) => ({ id: p.id, position: p.position, color: p.color })),
       active: cur,
       shown: shownPositions,
+      tokenMs,
+      lift,
+      ride,
+      focus,
     });
-  }, [tier, players, cur, shownPositions]);
+  }, [tier, players, cur, shownPositions, tokenMs, lift, ride, focus]);
 
   /* The light follows the leader. A game where every pilgrim stands on the start is a new game: the mark starts over. */
   useEffect(() => {
