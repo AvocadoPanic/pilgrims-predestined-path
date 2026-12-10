@@ -1,10 +1,10 @@
 ---
 schema_version: 1
-open_count: 5
+open_count: 6
 waived_count: 2
 fixed_count: 9
-total_count: 16
-last_updated: 2026-12-10T11:06:20.707Z
+total_count: 17
+last_updated: 2026-12-10T15:55:44.078Z
 ---
 
 # Broken Windows Ledger
@@ -31,6 +31,7 @@ last_updated: 2026-12-10T11:06:20.707Z
 | 14 | 06.1 | stub | src/board3d/Board3D.jsx |  | Board3D accepts tokenMs, lift, ride, focus, pulse, effects, snapKey and glide but the world does not draw them yet; plans 06.1-10 and 06.1-14 add the camera and the motion | open |  | 2026-12-10T09:16:11.247Z |  |
 | 15 | 06.1 | stub | src/board3d/Board3D.jsx |  | If WebGL creation fails the wrapper only sets data-world failed and shows an empty field; plan 06.1-06 switches the session to Classic | fixed |  | 2026-12-10T09:16:15.170Z | 2026-12-10T11:06:20.707Z |
 | 16 | 06.1 | stub | src/board3d/Board3D.jsx |  | Board3D accepts layout, large and reduced (plan 06.1-06) and does not use them yet; plan 06.1-10 adds the camera rig that reads layout and large, plan 06.1-14 the reduced-motion world | open |  | 2026-12-10T11:05:55.139Z |  |
+| 17 | 06.1 | deviation | src/board3d/world.js |  | Plan 06.1-13: the follow shot never shows the horizon, so data-city-visible is met by the city or its gold glow at the picture edge (data-city-in-frame says which); real city in frame only from about space 120. D-18 sign-off to confirm. | open |  | 2026-12-10T15:55:44.078Z |  |
 
 ````json
 [
@@ -239,6 +240,19 @@ last_updated: 2026-12-10T11:06:20.707Z
     "status": "open",
     "reason": "",
     "recorded_at": "2026-12-10T11:05:55.139Z",
+    "resolved_at": null,
+    "milestone": null
+  },
+  {
+    "id": 17,
+    "kind": "deviation",
+    "phase": "06.1",
+    "file": "src/board3d/world.js",
+    "line": null,
+    "description": "Plan 06.1-13: the follow shot never shows the horizon, so data-city-visible is met by the city or its gold glow at the picture edge (data-city-in-frame says which); real city in frame only from about space 120. D-18 sign-off to confirm.",
+    "status": "open",
+    "reason": "",
+    "recorded_at": "2026-12-10T15:55:44.078Z",
     "resolved_at": null,
     "milestone": null
   }
