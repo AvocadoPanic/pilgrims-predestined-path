@@ -216,6 +216,44 @@ describe('src/app.css motion (D-19, plans 06-23 and 06-24)', () => {
   });
 });
 
+describe('the setup storm and the focus ring (plan 06.1-05)', () => {
+  it('drifts the rain layer over 900ms, linear and endless, by one streak period, and no luminance changes', () => {
+    expect(ruleFor('[data-backdrop-rain]')).toContain('animation: ppp-rain 900ms linear infinite');
+    expect(css).toMatch(/@keyframes ppp-rain \{ from \{ background-position: 0 0; \} to \{ background-position: 12px 0; \} \}/);
+    const at = css.indexOf('@keyframes ppp-rain');
+    const [, end] = blockAt(at);
+    expect(/opacity|filter|color|brightness/.test(css.slice(at, end))).toBe(false);
+  });
+
+  it('gives every button, switch and tab stop a 2px GOLD_BRIGHT outline, 2px off, with a 6px RING_DARK spread', () => {
+    const rule = ruleFor('button:focus-visible');
+    expect(rule).not.toBeNull();
+    expect(rule).toContain('outline: 2px solid #f3dca0');
+    expect(rule).toContain('outline-offset: 2px');
+    expect(rule).toMatch(/box-shadow: 0 0 0 6px rgba\(7,6,10,0\.9\)/);
+    const selectors = css.match(/([^{};]+)\{[^{}]*outline: 2px solid #f3dca0/)[1].split(',').map((s) => s.trim());
+    expect(selectors).toContain('button:focus-visible');
+    expect(selectors).toContain('[role="switch"]:focus-visible');
+    expect(selectors.some((s) => s.startsWith('[tabindex]') && s.endsWith(':focus-visible'))).toBe(true);
+  });
+
+  it('removes no outline, in either spelling', () => {
+    expect(/outline\s*:\s*none/i.test(raw)).toBe(false);
+    expect(/outline\s*:\s*0\b/i.test(raw)).toBe(false);
+    expect(/outline-style\s*:\s*none/i.test(raw)).toBe(false);
+  });
+
+  it('stills the rain in the reduced-motion block, which is still the last rule in the file', () => {
+    const at = css.indexOf('@media (prefers-reduced-motion: reduce)');
+    const [, end] = blockAt(at);
+    expect(css.slice(end).trim()).toBe('');
+    const block = css.slice(at, end);
+    expect(block).toMatch(/\[data-backdrop-rain\]\s*\{\s*animation:\s*none;?\s*\}/);
+    // The still rule comes after the rain's own rule, so it wins on order.
+    expect(css.indexOf('[data-backdrop-rain] { animation: ppp-rain')).toBeLessThan(at);
+  });
+});
+
 describe('the waiting ring the stylesheet pulses (M9)', () => {
   const players = PILGRIMS.slice(0, 3).map((p, id) => ({ id, position: id * 3, color: p.fill }));
   const board = (pulse) => renderToString(createElement(SVGBoard, { spaces: VIEW_SPACES, players, cur: 1, pts: BOARD_POINTS, ...(pulse === undefined ? {} : { pulse }) }));

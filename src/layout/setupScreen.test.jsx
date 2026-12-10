@@ -1,7 +1,7 @@
 import { describe, it, expect, afterAll } from 'vitest';
 import { renderToString } from 'react-dom/server';
-import { SETUP, UPDATE, INSTALL, QUIZ_UI } from '../content/copy.js';
-import { FONT_SIZES, FONT_WEIGHTS, TEXT_COLORS, RETIRED_TEXT_COLORS } from '../ui/tokens.js';
+import { SETUP, UPDATE, INSTALL, QUIZ_UI, WAYSIDE } from '../content/copy.js';
+import { FONT_SIZES, FONT_WEIGHTS, TEXT_COLORS, RETIRED_TEXT_COLORS, FONT_DISPLAY, RADIUS, SURFACE, SURFACE_LOW, EDGE_GOLD, ELEV_2, GOLD_FILL, CTA_INK, HATCH, u } from '../ui/tokens.js';
 import { setupScreen } from './setupScreen.jsx';
 
 // Render pins on the setup screen (LAY-01, LAY-02, LAY-04, D-15, D-17): the block order in each arrangement, the type
@@ -190,6 +190,74 @@ describe('the setup screen', () => {
         expect(tagOf('data-setup-side')).not.toContain('overflow');
         expect(tagOf('data-setup-scroll')).toBeNull();
       }
+    }
+  });
+
+  // Plan 06.1-05 (D-07, GFX-06): the cinematic glass look over the CSS storm.
+  it('opens on SetupBackdrop: the root\'s first child, aria-hidden, five layers, the rain one marked, no text', () => {
+    for (const { html } of ALL) {
+      const root = html.indexOf('data-screen="setup"');
+      const backdropAt = html.indexOf('<div aria-hidden="true" data-setup-backdrop=""');
+      expect(root).toBeGreaterThan(-1);
+      expect(backdropAt).toBeGreaterThan(root);
+      // The backdrop is the first element after the root's own open tag, before any block.
+      expect(html.slice(html.indexOf('>', root) + 1).startsWith('<div aria-hidden="true" data-setup-backdrop=""')).toBe(true);
+      expect(backdropAt).toBeLessThan(html.indexOf('data-setup-block='));
+      const end = html.indexOf('</div></div>', backdropAt) + '</div></div>'.length;
+      const backdrop = html.slice(backdropAt, end);
+      expect(backdrop.match(/data-backdrop-layer="/g)).toHaveLength(5);
+      expect(backdrop.match(/data-backdrop-rain=""/g)).toHaveLength(1);
+      expect(backdrop).toContain('pointer-events:none');
+      // No text node anywhere inside it: every ">" is followed by a tag or the end.
+      expect(/>[^<]+</.test(backdrop)).toBe(false);
+      expect(html.match(/data-setup-backdrop=""/g)).toHaveLength(1);
+    }
+  });
+
+  it('names Cinzel on the title, and puts every block on SURFACE glass with the panel radius, a gold edge and no hatch', () => {
+    for (const { html } of ALL) {
+      const h1 = html.match(/<h1 style="([^"]*)"/)[1];
+      expect(prop(h1, 'font-family')).toBe(FONT_DISPLAY);
+      expect(prop(h1, 'font-weight')).toBe('700');
+      for (const name of ['controls', 'epigraph', 'how', 'tulip']) {
+        const tag = html.match(new RegExp(`<div data-setup-block="${name}" style="([^"]*)"`));
+        expect(tag, name).not.toBeNull();
+        const style = tag[1];
+        expect(prop(style, 'background'), name).toBe(SURFACE);
+        expect(prop(style, 'border-radius'), name).toBe(RADIUS.panel);
+        expect(prop(style, 'border'), name).toBe(`1px solid ${EDGE_GOLD}`);
+        expect(prop(style, 'box-shadow'), name).toContain(ELEV_2);
+        expect(prop(style, 'padding'), name).toBe(u(24));
+      }
+      expect(html).not.toContain(HATCH);
+      expect(html).not.toContain('45deg');
+    }
+  });
+
+  it('keeps Start on the gold gradient, and makes the phone bar LOW glass with a gold top edge', () => {
+    for (const { layout, html } of ALL) {
+      const start = html.match(/<button[^>]*data-setup-start=""[^>]*style="([^"]*)"/)[1];
+      expect(prop(start, 'background')).toBe(GOLD_FILL);
+      expect(prop(start, 'color')).toBe(CTA_INK);
+      if (layout === 'phone') {
+        const bar = html.match(/<div data-setup-bar="" style="([^"]*)"/)[1];
+        expect(prop(bar, 'background')).toBe(SURFACE_LOW);
+        expect(prop(bar, 'border-top')).toBe(`1px solid ${EDGE_GOLD}`);
+      }
+    }
+  });
+
+  it('puts the tag legend in How to Play right after the wayside rule, and keeps Quiz mode the first switch', () => {
+    for (const { html } of ALL) {
+      const how = html.slice(html.indexOf('data-setup-block="how"'), html.indexOf('data-setup-block="tulip"'));
+      const wayside = how.indexOf(`>${WAYSIDE.rulesLine}<`);
+      const legend = how.indexOf(`>${QUIZ_UI.tagLegend}<`);
+      expect(wayside).toBeGreaterThan(-1);
+      expect(legend).toBeGreaterThan(wayside);
+      expect(how.indexOf(`>${SETUP.note}<`)).toBeGreaterThan(legend);
+      expect(html.match(new RegExp(QUIZ_UI.tagLegend.slice(0, 30).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g'))).toHaveLength(1);
+      const first = html.match(/<button[^>]*role="switch"[^>]*>/)[0];
+      expect(first).toContain('aria-describedby="quiz-help"');
     }
   });
 
