@@ -209,7 +209,8 @@ function ribbonGeometry(points, half, y, uvLength = 1) {
    Directed shots (plan 06.1-16, D-11): update starts them from the same props, a ride the shortcut shot, a flight the flight
    arc, a pulse on a trap space the push-in with the figurine sinking 0.15 wu and two slow mud ripples. onShot(kind) is told
    when the shot playing changes, 'none' when it ends; shotNow() says which one plays and endShot() ends it at once on the
-   follow pose for its target (a tap, a key, a drag; the wrapper calls it). startShot(kind, opts) starts one by hand. While
+   follow pose for its target (a tap, a key, a drag; the wrapper calls it). startShot(kind, opts) starts one by hand, the
+   opening shot (D-21: the road up to the glowing Celestial City, then the follow pose, 2000 ms) only that way. While
    one plays a move of the view waits for its end, a cut ends it, and reduced motion has none. */
 export function createWorld(canvas, options = {}) {
   const { tier = 'high', onLost } = options;
@@ -913,11 +914,14 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
 
   /* The directed shots (plan 06.1-16, D-11, D-21). A shot is a pure camera pose over its time (cameraRig.shotPose), played
      from the presenter's own props: a ride starts the shortcut shot, a flight the flight shot, a pulse on a trap space the
-     push-in. It starts on the follow pose the camera has and ends on the follow pose for its target, where the view's glide
-     would have ended, so a shot that ends or is cut short hands the camera back with no jump. While it plays the view's own
-     glide waits (a move asked for meanwhile is kept and glides when the shot is done), the frame meter ignores the frames
-     (setBusy), and nothing here moves a figurine but the trap's slow sink. Its clock starts at the first frame drawn after it
-     starts, so a first frame that is slow to compile does not eat the shot. Reduced motion has no shots: everything cuts. */
+     push-in. The opening shot (D-21) is started by hand (startShot('opening'), by the wrapper, on the first turn of a game).
+     A shot starts on the follow pose the camera has (the opening one on its establishing view) and ends on the follow pose
+     for its target, where the view's glide would have ended, so a shot that ends or is cut short hands the camera back with
+     no jump. While it plays the view's own glide waits (a move asked for meanwhile is kept and glides when the shot is done,
+     and a move to where the shot is going anyway changes nothing), the frame meter ignores the frames, and nothing here
+     moves a figurine but the trap's slow sink. Its clock starts once the first frame on its first pose has been drawn, so a
+     first frame that takes seconds to draw (programs to build, buffers to send) does not use the shot up. Reduced motion has
+     no shots: everything cuts. */
   const shot = { active: false, kind: 'none', start: -1, ms: 0, ctx: null, from: 0, target: 0, travel: 1, t: 0, fig: null, sink: 0, at: 0 };
   let pendingMove = null;
   const shotOut = { position: { x: 0, y: 0, z: 0 }, lookAt: { x: 0, y: 0, z: 0 }, fov: 0, pitchDeg: 0, distance: 0, tiltDeg: 0 };
@@ -982,6 +986,9 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
   const moveTo = (target, ms) => {
     const cut = !placed || view.reduced || ms === 0;
     if (shot.active) {
+      /* A move to the place the shot is going to anyway (the wrapper re-asks for it when it is resized, and as it first
+         lays out) changes nothing: the shot's pose is worked out every frame from the board rectangle as it is. */
+      if (Math.abs(target - shot.target) < 1e-9) return;
       if (!cut) {
         pendingMove = { target, ms };
         return;
@@ -1010,10 +1017,12 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
     if ((v.viewport === 'phone' || v.viewport === 'wide') && v.viewport !== view.viewport) {
       view.viewport = v.viewport;
       dirty = true;
+      closeShot(false);
     }
     if (typeof v.large === 'boolean' && v.large !== view.large) {
       view.large = v.large;
       dirty = true;
+      closeShot(false);
     }
     if (typeof v.reduced === 'boolean') {
       view.reduced = v.reduced;
@@ -1054,12 +1063,12 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
     return true;
   };
 
-  /* Starts a directed shot of `kind` ('shortcut', 'flight' or 'trap') from the view where it is now to where its glide was
+  /* Starts a directed shot of `kind` ('shortcut', 'flight', 'trap' or 'opening') from the view where it is now to where its glide was
      going (opts.target when given), over opts.durationMs (shotMs by default; opts.flightMs is the flight's own time).
      opts.travel is the share of the shot in which the pilgrim moves, opts.fig the figurine that sinks and opts.at the trap
      space. False, and nothing changes, under reduced motion, before the first placement and for any other kind. */
   const startShot = (kind, opts = {}) => {
-    if (kind !== 'shortcut' && kind !== 'flight' && kind !== 'trap') return false;
+    if (kind !== 'shortcut' && kind !== 'flight' && kind !== 'trap' && kind !== 'opening') return false;
     if (view.reduced || !placed) return false;
     closeShot(false);
     const from = shownFocus;
@@ -1088,7 +1097,13 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
      around the pilgrim stays drawn) and, for a trap, how deep the figurine has sunk. */
   const stepShot = (now) => {
     if (!shot.active) return;
-    if (shot.start < 0) shot.start = now;
+    /* Not yet started: the first frame is drawn on the shot's first pose and the clock starts once it is on the screen
+       (the frame loop starts it), so a first frame that takes a second or more to draw does not use up the shot. */
+    if (shot.start < 0) {
+      shot.t = 0;
+      dirty = true;
+      return;
+    }
     const t = (now - shot.start) / shot.ms;
     if (t >= 1) {
       closeShot(true);
@@ -1687,6 +1702,7 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
       stepRipples();
       stepView(now);
       renderer.render(scene, camera);
+      if (shot.active && shot.start < 0) shot.start = globalThis.performance.now();
     } catch {
       fail();
       return;
@@ -1720,6 +1736,17 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
   };
   canvas.addEventListener('webglcontextlost', onContextLost);
   canvas.addEventListener('webglcontextrestored', onContextRestored);
+  /* Every shader program of the scene is built now, in the background, and not the first time its part comes into view: a
+     frame that shows the landmarks, the pond or the city for the first time would otherwise stall for as long as they take
+     to compile (a second or more on a modest GPU), which the opening shot (D-21, plan 06.1-16), the first thing that shows
+     the whole road, cannot afford. A browser without parallel compile builds them here in one go; one that cannot compile
+     ahead leaves the first frames to do it, as before. */
+  try {
+    const compiling = renderer.compileAsync(scene, camera);
+    if (compiling && typeof compiling.catch === 'function') compiling.catch(() => {});
+  } catch {
+    /* the first frames compile what they draw */
+  }
   raf = globalThis.requestAnimationFrame(frame);
 
   const setResolution = (value) => {

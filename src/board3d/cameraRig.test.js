@@ -840,3 +840,98 @@ describe('trapSink: the figurine sinks 0.15 world units (D-11)', () => {
     expect(trapSink(0.1)).toBeLessThan(0.15 / 4);
   });
 });
+
+/* ═══════════════════ the opening shot (D-21) ═══════════════════ */
+describe('the opening shot: the road up to the glowing city, then the follow pose (D-21)', () => {
+  const OPEN = SHOTS.opening;
+  const ASPECTS = { phone: [0.45, 0.64, 0.8, 1], wide: [1.2, 1.46, 2.2, 2.8] };
+  /* The pilgrim on the start and the foot of the city's light pillar: what the establishing view has to hold. */
+  const pilgrimOnStart = () => pilgrimAt(0, 0.45);
+
+  it('is 2000 ms, which is the top of the D-11 band of 1 to 2 seconds, and shotMs says so', () => {
+    expect(OPEN.ms).toBe(2000);
+    expect(shotMs('opening')).toBe(2000);
+    expect(shotMs('opening')).toBeGreaterThanOrEqual(1000);
+    expect(shotMs('opening')).toBeLessThanOrEqual(2000);
+  });
+
+  for (const viewport of VIEWPORTS) {
+    for (const large of [false, true]) {
+      it(`${viewport}, Large text ${large ? 'on' : 'off'}: ends on the follow pose for the start, within 1e-6, and stays there past the end`, () => {
+        const ctx = followCtx(0, 0, viewport, { large });
+        samePose(shotPose('opening', 1, ctx), endPose(ctx), 'opening t1');
+        samePose(shotPose('opening', 2, ctx), endPose(ctx), 'opening past the end');
+      });
+
+      it(`${viewport}, Large text ${large ? 'on' : 'off'}: holds the start and the city inside the picture, at every aspect, through the whole hold`, () => {
+        for (const aspect of ASPECTS[viewport]) {
+          for (let i = 0; i <= 10; i++) {
+            const t = (i / 10) * OPEN.hold;
+            const pose = shotPose('opening', t, followCtx(0, 0, viewport, { large }));
+            const city = projectPoint(pose, aspect, cityPoint());
+            const pilgrim = projectPoint(pose, aspect, pilgrimOnStart());
+            const say = `${viewport} aspect ${aspect} t ${t.toFixed(2)}`;
+            expect(city.front && pilgrim.front, say).toBe(true);
+            expect(Math.abs(city.x), `${say} city x`).toBeLessThan(0.95);
+            expect(Math.abs(city.y), `${say} city y`).toBeLessThan(0.95);
+            expect(Math.abs(pilgrim.x), `${say} pilgrim x`).toBeLessThan(0.95);
+            expect(Math.abs(pilgrim.y), `${say} pilgrim y`).toBeLessThan(0.95);
+            // the city is above the pilgrim in the picture: the road runs up toward it
+            expect(city.y, say).toBeGreaterThan(pilgrim.y);
+          }
+        }
+      });
+    }
+
+    it(`${viewport}: cityMark says the city itself is in the frame during the hold and not once the follow pose is reached`, () => {
+      const aspect = aspectOf(viewport);
+      const ctx = () => followCtx(0, 0, viewport);
+      for (const t of [0, OPEN.hold * 0.5, OPEN.hold]) {
+        expect(cityMark({ pose: shotPose('opening', t, ctx()), aspect, point: cityPoint() }).inFrame, `${viewport} t ${t}`).toBe(true);
+      }
+      expect(cityMark({ pose: shotPose('opening', 1, ctx()), aspect, point: cityPoint() }).inFrame, `${viewport} t 1`).toBe(false);
+    });
+  }
+
+  it('holds still for the first half: the pose at the start of the shot is the pose at the end of the hold', () => {
+    for (const viewport of VIEWPORTS) {
+      const ctx = followCtx(0, 0, viewport);
+      samePose(shotPose('opening', 0, ctx), shotPose('opening', OPEN.hold, ctx), `${viewport} hold`);
+    }
+  });
+
+  it('faces along the way from the start to the city while it holds, from behind the start and above it', () => {
+    for (const viewport of VIEWPORTS) {
+      const ctx = followCtx(0, 0, viewport);
+      const pose = shotPose('opening', 0, ctx);
+      const toCity = (Math.atan2(ctx.cityDir.z, ctx.cityDir.x) * 180) / Math.PI;
+      expect(Math.abs(wrap(yawOf(pose) - toCity)), viewport).toBeLessThan(1e-6);
+      const behind = (spaceXZ(0).x - pose.position.x) * ctx.cityDir.x + (spaceXZ(0).z - pose.position.z) * ctx.cityDir.z;
+      expect(behind, viewport).toBeGreaterThan(5);
+      expect(pose.position.y, viewport).toBeGreaterThan(followPose({ focus: spaceXZ(0), tangent: dirAt(0), viewport }).position.y);
+    }
+  });
+
+  it('is finite and continuous: no step of 1/120 of the shot moves the eye or the aim by more than 0.6 world units', () => {
+    for (const viewport of VIEWPORTS) {
+      const ctx = followCtx(0, 0, viewport);
+      let prev = shotPose('opening', 0, ctx);
+      prev = { p: { ...prev.position }, l: { ...prev.lookAt } };
+      for (let i = 1; i <= 240; i++) {
+        const now = shotPose('opening', i / 240, ctx);
+        for (const k of POSE_KEYS) expect(Number.isFinite(now.position[k]) && Number.isFinite(now.lookAt[k])).toBe(true);
+        expect(Math.hypot(now.position.x - prev.p.x, now.position.y - prev.p.y, now.position.z - prev.p.z), `${viewport} step ${i}`).toBeLessThan(0.6);
+        expect(Math.hypot(now.lookAt.x - prev.l.x, now.lookAt.y - prev.l.y, now.lookAt.z - prev.l.z), `${viewport} step ${i}`).toBeLessThan(0.6);
+        prev = { p: { ...now.position }, l: { ...now.lookAt } };
+      }
+    }
+  });
+
+  it('ends in the follow pitch band of 45 to 55 degrees (D-09)', () => {
+    for (const viewport of VIEWPORTS) {
+      const pose = shotPose('opening', 1, followCtx(0, 0, viewport));
+      expect(pose.pitchDeg).toBeGreaterThanOrEqual(45);
+      expect(pose.pitchDeg).toBeLessThanOrEqual(55);
+    }
+  });
+});

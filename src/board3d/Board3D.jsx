@@ -99,7 +99,8 @@ function panBy(world, panRef, dx, dy) {
    data-city-in-frame (see showCity).
    Directed shots (plan 06.1-16, D-11): the world plays a shot for a shortcut ride, a character-card flight and a trap
    landing from the props above, and the wrapper says which one plays in data-shot ("none", "shortcut", "flight" or
-   "trap"). Any tap or key press ends it at once; reduced motion has none. */
+   "trap"). Any tap or key press ends it at once; reduced motion has none. D-21 adds the opening shot ("opening") on the
+   first turn of a game (see its effect below). */
 export default function Board3D({ tier, layout, large, reduced, players, cur, shownPositions, tokenMs, lift, ride, focus, pulse, effects, targetIndex, snapKey, glide, label, style, onSlow, onLost }) {
   const wrapRef = useRef(null);
   const canvasRef = useRef(null);
@@ -118,6 +119,10 @@ export default function Board3D({ tier, layout, large, reduced, players, cur, sh
   const beaconRef = useRef(null);
   const cityRef = useRef({ at: 0, x: Number.NaN, y: Number.NaN, inFrame: null });
   const daylightRef = useRef(daylight(0));
+  /* The opening shot (D-21) is given once per game: openingRef is true once this game has had its chance (it played, was
+     refused for reduced motion, or the game moved on), startedRef once any pilgrim has left the start. */
+  const openingRef = useRef(false);
+  const startedRef = useRef(false);
   live.current = { viewport, large: large === true, reduced: reduced === true, targetIndex, glide };
 
   /* One world per mount and per tier (the canvas is keyed by the tier, so each world gets a fresh context). Creating it
@@ -311,6 +316,45 @@ export default function Board3D({ tier, layout, large, reduced, players, cur, sh
     wrapRef.current.setAttribute('data-fx', worldRef.current.effectsNow());
     wrapRef.current.setAttribute('data-at', worldRef.current.figureSpaces());
   }, [tier, players, cur, shownPositions, tokenMs, lift, ride, focus, pulse, effects]);
+
+  /* The opening shot (D-21): on the first turn of a game, before anyone has drawn, the camera shows the road up to the
+     glowing Celestial City and then settles into the follow shot (cameraRig.shotPose 'opening', 2000 ms). It plays once per
+     game: a pilgrim off the start ends the chance for good, a new tier (the step-down) does not give it again, and a game
+     that is over and begun anew gives it again. It waits while the pass-the-device screen covers the board (the first
+     thing a phone shows) and starts when that is dismissed, so it is seen; a tap, a key press or a Draw ends it at once
+     (see the listener above); under reduced motion there is none and the view is already on the follow pose. A reload
+     starts a new game from the setup screen, so nothing needs saving. */
+  useEffect(() => {
+    const atStart = players.every((p) => p.position === 0) && !shownPositions;
+    if (!atStart) {
+      startedRef.current = true;
+      openingRef.current = true;
+      return undefined;
+    }
+    if (startedRef.current) {
+      startedRef.current = false;
+      openingRef.current = false;
+    }
+    const world = worldRef.current;
+    if (!world || openingRef.current) return undefined;
+    if (live.current.reduced) {
+      openingRef.current = true;
+      return undefined;
+    }
+    const go = () => {
+      if (openingRef.current) return true;
+      if (document.querySelector('dialog[data-handoff]') !== null) return false;
+      openingRef.current = true;
+      world.startShot('opening');
+      return true;
+    };
+    if (go()) return undefined;
+    const watch = new MutationObserver(() => {
+      if (go()) watch.disconnect();
+    });
+    watch.observe(document.body, { childList: true, subtree: true });
+    return () => watch.disconnect();
+  }, [tier, players, shownPositions]);
 
   /* The light follows the leader. A game where every pilgrim stands on the start is a new game: the mark starts over. */
   useEffect(() => {

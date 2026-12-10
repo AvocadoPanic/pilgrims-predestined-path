@@ -231,11 +231,16 @@ export function cityMark({ pose, aspect, point, out = {} }) {
    ride goes, at pitchDeg, and starts lead ms before the ride (when the world cannot start it earlier it starts with the
    ride's first frame); flight: the camera climbs climb (a share of the follow height) at the middle, and the length is the
    flight's time plus extra, never under minMs nor over maxMs; trap: the push-in comes to distanceFactor of the follow
-   distance at pitchDeg, and the figurine sinks sink world units. */
+   distance at pitchDeg, and the figurine sinks sink world units.
+   The opening shot (D-21, plan 06.1-16) is the one shot that does not start on the follow pose: it opens a game on a high
+   view from behind the start that holds the road and, far up it, the Celestial City in the picture, keeps it for the first
+   `hold` of its ms and then eases down onto the follow pose. back, height and ahead place the eye behind the start along
+   the way to the city and the point it looks at, in world units, for each class of screen. */
 export const SHOTS = {
   shortcut: { ms: 1200, lead: 200, yawDeg: 60, pitchDeg: 30 },
   flight: { extra: 200, minMs: 1000, maxMs: 1200, climb: 0.25 },
   trap: { ms: 1400, distanceFactor: 0.65, pitchDeg: 38, sink: 0.15 },
+  opening: { ms: 2000, hold: 0.5, phone: { back: 10, height: 14, ahead: 16 }, wide: { back: 18, height: 12, ahead: 20 } },
 };
 
 /* The share of a trap shot at which the push-in is closest (it comes in slowly, then eases back out to the follow pose, so
@@ -252,6 +257,7 @@ const unit = (t) => (t > 0 ? (t < 1 ? t : 1) : 0);
 export function shotMs(kind, { flightMs } = {}) {
   if (kind === 'shortcut') return SHOTS.shortcut.ms;
   if (kind === 'trap') return SHOTS.trap.ms;
+  if (kind === 'opening') return SHOTS.opening.ms;
   if (kind === 'flight') {
     const f = SHOTS.flight;
     const own = Number.isFinite(flightMs) ? flightMs : 0;
@@ -312,6 +318,8 @@ function planOf(kind, ctx) {
     a1: angleOf(d1.x, d1.z),
     course,
     side,
+    aOpen: ctx.cityDir ? angleOf(ctx.cityDir.x, ctx.cityDir.z) : angleOf(ctx.tangent.x, ctx.tangent.z),
+    open: ctx.viewport === 'phone' ? SHOTS.opening.phone : SHOTS.opening.wide,
     travel: ctx.travel > 0 ? Math.min(1, ctx.travel) : 1,
   };
   plans.set(ctx, plan);
@@ -339,7 +347,7 @@ function put(out, fov, sx, sz, ang, back, height, ahead) {
 }
 
 /* The camera's pose at the share t01 (0 to 1) of a directed shot, a pose like followPose's.
-   kind: 'shortcut' | 'flight' | 'trap'.
+   kind: 'shortcut' | 'flight' | 'trap' | 'opening'.
    ctx: { focus, tangent, cityDir?, target?: { focus, tangent, cityDir? }, viewport, large?, cityBias?, travel? }
      focus and tangent are where the follow shot stands now (the point on the road, { x, z }, and the direction the road runs
      from it); target is the same for where it must end (the focus alone when absent); cityDir and cityBias lean the yaw
@@ -347,24 +355,37 @@ function put(out, fov, sx, sz, ang, back, height, ahead) {
      the ride or the flight, which then lies still while the camera settles.
    out, when given, is written and returned, so a frame allocates nothing; a ctx object is read once, so make a new one for
    each shot.
-   At 0 the pose is followPose for the start and at 1 it is followPose for the target. In between:
+   At 0 the pose is followPose for the start (the opening shot's is the establishing view, see SHOTS) and at 1 it is
+   followPose for the target. In between:
      shortcut: the camera swings out to stand yawDeg to the side of the way the ride goes (the straight line from focus to
        target, the tangent when they are the same place), at pitchDeg, tracks the pilgrim along it and swings back;
      flight: the camera follows the pilgrim along the line and rises by climb of its height at the middle;
-     trap: the camera comes in to distanceFactor of its distance at pitchDeg (at TRAP_APEX) and eases back out. */
+     trap: the camera comes in to distanceFactor of its distance at pitchDeg (at TRAP_APEX) and eases back out;
+     opening: the camera holds the establishing view (the start and the city, faced along the way between them) for the
+       first `hold` of the shot and then eases onto the follow pose. */
 export function shotPose(kind, t01, ctx, out = newPose()) {
   const p = planOf(kind, ctx);
   const t = unit(t01);
   const move = smooth(unit(t / p.travel));
-  const sx = lerp(p.x0, p.x1, move);
-  const sz = lerp(p.z0, p.z1, move);
+  let sx = lerp(p.x0, p.x1, move);
+  let sz = lerp(p.z0, p.z1, move);
   const base = p.a0 + turn(p.a0, p.a1) * smooth(t);
   const back0 = p.distance * Math.cos(p.pitch);
   const height0 = p.distance * Math.sin(p.pitch);
   let ang = base;
   let back = back0;
   let height = height0;
-  if (kind === 'shortcut') {
+  let ahead = -1;
+  if (kind === 'opening') {
+    const o = SHOTS.opening;
+    const w = smooth(unit((t - o.hold) / (1 - o.hold)));
+    sx = lerp(p.x0, p.x1, w);
+    sz = lerp(p.z0, p.z1, w);
+    ang = p.aOpen + turn(p.aOpen, p.a1) * w;
+    back = lerp(p.open.back, back0, w);
+    height = lerp(p.open.height, height0, w);
+    ahead = lerp(p.open.ahead, p.ahead, w);
+  } else if (kind === 'shortcut') {
     const s = SHOTS.shortcut;
     const w = smooth(unit(t / SIDE_RAMP)) * smooth(unit((1 - t) / SIDE_RAMP));
     const pitch = s.pitchDeg * DEG;
@@ -381,5 +402,5 @@ export function shotPose(kind, t01, ctx, out = newPose()) {
     back = dist * Math.cos(pitch);
     height = dist * Math.sin(pitch);
   }
-  return put(out, p.fov, sx, sz, ang, back, height, p.ahead * (Math.hypot(back, height) / p.distance));
+  return put(out, p.fov, sx, sz, ang, back, height, ahead >= 0 ? ahead : p.ahead * (Math.hypot(back, height) / p.distance));
 }
