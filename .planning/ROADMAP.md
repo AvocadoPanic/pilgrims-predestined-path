@@ -430,7 +430,7 @@ Plans:
 **Goal:** As a player, I want the road to look and feel like a cinematic game, dark with trial until the light of Glorification, and to answer each card as multiple choice, so that the game is exciting to play and the wrong answers teach something.
 **Requirements**: GFX-01, GFX-02, GFX-03, GFX-04, GFX-05, GFX-06, GFX-07, QUIZ-06, QUIZ-07 (QUIZ-01 amended; IDs recorded in REQUIREMENTS.md by plan 06.1-26)
 **Depends on:** Phase 6
-**Plans:** 3/26 plans executed
+**Plans:** 4/26 plans executed
 
 Plans:
 
@@ -442,7 +442,7 @@ Plans:
 **Wave 2** *(blocked on Wave 1)*
 
 - [x] 06.1-03-PLAN.md - Tracer: answer tags with one checked Named heresy, V12 source check, five-chip reveal
-- [ ] 06.1-04-PLAN.md - Tracer: the game on a lazily loaded three.js road behind the Graphics choice; Classic unchanged; chunk split pinned
+- [x] 06.1-04-PLAN.md - Tracer: the game on a lazily loaded three.js road behind the Graphics choice; Classic unchanged; chunk split pinned
 - [ ] 06.1-26-PLAN.md - Quiz handoff rule in docs/PWA.md; QUIZ-01 amendment and the Phase 06.1 requirement IDs in REQUIREMENTS.md (split from 06.1-01)
 
 **Wave 3** *(blocked on Wave 2)*

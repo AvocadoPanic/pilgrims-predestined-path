@@ -1,10 +1,10 @@
 ---
 schema_version: 1
-open_count: 3
+open_count: 5
 waived_count: 2
 fixed_count: 8
-total_count: 13
-last_updated: 2026-12-08T01:26:41.520Z
+total_count: 15
+last_updated: 2026-12-10T09:16:15.170Z
 ---
 
 # Broken Windows Ledger
@@ -28,6 +28,8 @@ last_updated: 2026-12-08T01:26:41.520Z
 | 11 | 06 | todo | src/layout/SoundButton.jsx |  | Wide layouts: the dialog copy of the Sound button (placement dialog-wide, fixed top 8u) sits over the top edge of a tall centered question card. Measured by the overflow e2e group part (e), longest card: projector 1920x1080 button y 14.4 to 93.6 vs card top 28.8 (64.8px inside the card), laptop 1366x650 button y 8.7 to 56.3 vs card top 17.3 (39px inside). With Go deeper open and the card body scrolled (projector, normal text) a line of body text passes under it (screenshot: part of 'Session VI, ch. VII (Waterworth)' hidden); the text can be scrolled out from under it. At Large text and in the pick state no painted text was under it. Phones are clear (8px gap above the sheet at 320x568 and 390x844). Recorded by 06-27, not redesigned: moving it needs a placement decision (UI-SPEC puts it over the board's own Sound button). | fixed |  | 2026-12-07T03:22:47.015Z | 2026-12-07T06:32:18.825Z |
 | 12 | 06 | todo | src/layout/Handoff.jsx |  | Compact density (844x390): the compact handoff's own Sound button (placement dialog-wide, fixed top 8u, x 402 to 446) sits over the handoff's centered text. Measured by the signoff e2e group (06-28): normal text, the 'Last turn' label (y 34 to 52, x 397 to 447) is under the button (y 8 to 52) at rest; Large text, the label (y 24 to 49) is under it at rest, and the content (407px in a 390px window) scrolls 17px, so the recap line passes under the button while scrolling. The button stays on top and works; the label is partly hidden (screenshots 27 and 28). Phones are clear (button y 103 to 147, handoff text starts at y 241 or lower). Recorded, not redesigned: needs a user decision (06-SIGNOFF.md Q19). | waived | accepted by the user at the 06-28 sign-off (reply "approve", 2026-12-07, Q19 default): known limit, no change. At 844x390 the handoff's own Sound button covers the 'Last turn' label at rest, and with Large text the recap line passes under it while scrolling; the button stays on top and works. | 2026-12-07T06:49:02.481Z | 2026-12-07T07:31:24.065Z |
 | 13 | 06 | unrun-verify | e2e/checks/live-update.mjs |  | 06-29 live checks after B-LIVE (offer, Start, untouched game, seeded deck, live phone and 1080p layout) and the deploy smoke step did not run: deploy job blocked by GitHub account billing lock | fixed |  | 2026-12-07T09:52:34.187Z | 2026-12-08T01:26:41.520Z |
+| 14 | 06.1 | stub | src/board3d/Board3D.jsx |  | Board3D accepts tokenMs, lift, ride, focus, pulse, effects, snapKey and glide but the world does not draw them yet; plans 06.1-10 and 06.1-14 add the camera and the motion | open |  | 2026-12-10T09:16:11.247Z |  |
+| 15 | 06.1 | stub | src/board3d/Board3D.jsx |  | If WebGL creation fails the wrapper only sets data-world failed and shows an empty field; plan 06.1-06 switches the session to Classic | open |  | 2026-12-10T09:16:15.170Z |  |
 
 ````json
 [
@@ -198,6 +200,32 @@ last_updated: 2026-12-08T01:26:41.520Z
     "reason": "",
     "recorded_at": "2026-12-07T09:52:34.187Z",
     "resolved_at": "2026-12-08T01:26:41.520Z",
+    "milestone": null
+  },
+  {
+    "id": 14,
+    "kind": "stub",
+    "phase": "06.1",
+    "file": "src/board3d/Board3D.jsx",
+    "line": null,
+    "description": "Board3D accepts tokenMs, lift, ride, focus, pulse, effects, snapKey and glide but the world does not draw them yet; plans 06.1-10 and 06.1-14 add the camera and the motion",
+    "status": "open",
+    "reason": "",
+    "recorded_at": "2026-12-10T09:16:11.247Z",
+    "resolved_at": null,
+    "milestone": null
+  },
+  {
+    "id": 15,
+    "kind": "stub",
+    "phase": "06.1",
+    "file": "src/board3d/Board3D.jsx",
+    "line": null,
+    "description": "If WebGL creation fails the wrapper only sets data-world failed and shows an empty field; plan 06.1-06 switches the session to Classic",
+    "status": "open",
+    "reason": "",
+    "recorded_at": "2026-12-10T09:16:15.170Z",
+    "resolved_at": null,
     "milestone": null
   }
 ]

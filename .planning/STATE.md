@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: "06.1"
 current_phase_name: The Cinematic Road
 status: executing
-stopped_at: Completed 06.1-03-PLAN.md
-last_updated: "2026-12-10T08:24:48.922Z"
+stopped_at: Completed 06.1-04-PLAN.md
+last_updated: "2026-12-10T09:20:24.522Z"
 last_activity: 2026-12-10
 last_activity_desc: Phase 06.1 execution started
-state_head: ae44b215d5cb8e1e2b6c41587571bb2ae8acee56
+state_head: c9a13ddbfb64dadbae68f7f4d92cfd5f1eb37f49
 progress:
   total_phases: 8
   completed_phases: 6
   total_plans: 119
-  completed_plans: 96
+  completed_plans: 97
   percent: 75
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-12-07)
 ## Current Position
 
 Phase: 06.1 (The Cinematic Road) — EXECUTING
-Plan: 4 of 26
+Plan: 5 of 26
 Status: Ready to execute
 Last activity: 2026-12-10 — Phase 06.1 execution started
 
@@ -160,6 +160,7 @@ Progress: [████████████████████] 93/93 p
 | Phase 06.1 P01 | 38 min | 2 tasks | 20 files |
 | Phase 06.1 P02 | 60 min | 3 tasks | 18 files |
 | Phase 06.1 P03 | 50min | 2 tasks | 18 files |
+| Phase 06.1 P04 | 47min | 2 tasks | 14 files |
 
 ## Accumulated Context
 
@@ -348,6 +349,9 @@ Recent decisions affecting current work:
 - [Phase 06.1]: Picked wrong row fill is the warm neutral rgba(243,235,221,0.08), never red — The UI-SPEC rule (never red, ACC-06, ACC-08) outranks its printed picked-row ratios, which only fit a red tint; the neutral fill computes within 0.2 of them and stays above 4.5
 - [Phase 06.1]: QUIZ_UI.tagLegend is four short sentences so it holds grade 8 — The one-sentence UI-SPEC form scores about grade 14 under the project's own fkGrade; every claim is kept, and D-18 can restore the original
 - [Phase 06.1]: A named tag ships only with a CITES record whose quote V3 verifies; V12 enforces it and the default is Common error — T-06.1-05: a Named heresy or error with no checkable source is an accuracy failure (Core Value)
+- [Phase 06.1]: Tier is the stored Graphics choice when high or low, else classic, until plan 06.1-06 adds detection
+- [Phase 06.1]: WORLD_SCALE is measured as 1 over the mean adjacent chord of BOARD_POINTS (0.03636); jewels are one instanced mesh per color so each material color is exactly CHX
+- [Phase 06.1]: Camera in plan 04 is a snap-to-pose with a 1.5 wu look-ahead; the full rig (glide, drag, shots, framing) is plan 06.1-10
 
 ### Pending Todos
 
@@ -386,6 +390,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-10T08:24:34.283Z
-Stopped at: Completed 06.1-03-PLAN.md
+Last session: 2026-12-10T09:19:52.192Z
+Stopped at: Completed 06.1-04-PLAN.md
 Resume file: None
