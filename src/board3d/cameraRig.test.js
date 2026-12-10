@@ -1,9 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import { PerspectiveCamera, Vector3 } from 'three';
-import { CAMERA, CITY_BIAS, SHOTS, TRAP_APEX, followPose, roadDirection, easeGlide, viewOffset, panByDrag, panByKey, projectPoint, cityMark, shotMs, shotPose, trapSink } from './cameraRig.js';
+import { CAMERA, CITY_BIAS, SHOTS, TRAP_APEX, followPose, roadDirection, easeGlide, viewOffset, panByDrag, panByKey, projectPoint, cityMark, shotMs, shotPose, trapSink, finalePose } from './cameraRig.js';
 import { glideMs, isTap } from '../ui/camera.js';
 import { MOTION } from '../ui/tokens.js';
-import { spaceXZ, tangentAt, cityPoint } from './roadMap.js';
+import { spaceXZ, tangentAt, cityPoint, CITY_GAP } from './roadMap.js';
 
 /* The camera rig is pure, so its tests run in Node. Three is imported here only to project a pose the way the browser
    will, with the same PerspectiveCamera the world builds. */
@@ -933,5 +933,68 @@ describe('the opening shot: the road up to the glowing city, then the follow pos
       expect(pose.pitchDeg).toBeGreaterThanOrEqual(45);
       expect(pose.pitchDeg).toBeLessThanOrEqual(55);
     }
+  });
+});
+
+describe('the finale camera: it rises toward the city (D-08, UI-SPEC "Finale at Glorification")', () => {
+  const FIN = SHOTS.finale;
+  const ctxFor = (viewport, large = false) => {
+    const focus = spaceXZ(133);
+    const tangent = dirAt(133);
+    return { focus, tangent, cityDir: roadDirection(focus, cityPoint(), tangent), viewport, large, cityBias: CITY_BIAS };
+  };
+
+  it('holds the numbers of the spec: pitch 50 to 22 degrees, distance times 1.4', () => {
+    expect(FIN.pitchDeg).toBe(22);
+    expect(FIN.distanceFactor).toBe(1.4);
+    expect(FIN.aimAhead).toBe(CITY_GAP);
+  });
+
+  for (const viewport of VIEWPORTS) {
+    for (const large of [false, true]) {
+      it(`${viewport}, Large text ${large ? 'on' : 'off'}: starts on the follow pose and ends at the spec pitch and 1.4 times the distance`, () => {
+        const ctx = ctxFor(viewport, large);
+        samePose(finalePose(0, ctx), followPose(ctx), 'finale t0');
+        const end = finalePose(1, ctx);
+        const v = viewport === 'phone' ? CAMERA.phone : CAMERA.wide;
+        expect(end.pitchDeg).toBeCloseTo(22, 6);
+        expect(end.distance).toBeCloseTo(v.distance * (large ? CAMERA.largeFactor : 1) * 1.4, 6);
+        samePose(finalePose(2, ctx), end, 'finale past the end');
+        samePose(finalePose(-1, ctx), finalePose(0, ctx), 'finale before the start');
+      });
+
+      it(`${viewport}, Large text ${large ? 'on' : 'off'}: the pitch only falls and the distance only grows from the start to the end`, () => {
+        const ctx = ctxFor(viewport, large);
+        let prev = finalePose(0, ctx);
+        for (let i = 1; i <= 20; i++) {
+          const now = finalePose(i / 20, ctx);
+          expect(now.pitchDeg).toBeLessThanOrEqual(prev.pitchDeg + 1e-9);
+          expect(now.distance).toBeGreaterThanOrEqual(prev.distance - 1e-9);
+          prev = { pitchDeg: now.pitchDeg, distance: now.distance };
+        }
+      });
+
+      it(`${viewport}, Large text ${large ? 'on' : 'off'}: at the end the city's walls and keep are in the picture at every usual aspect`, () => {
+        const ctx = ctxFor(viewport, large);
+        const end = finalePose(1, ctx);
+        const c = cityPoint();
+        const keep = { x: c.x, y: 12, z: c.z };
+        const wall = { x: c.x, y: 2, z: c.z };
+        for (const aspect of viewport === 'phone' ? [0.45, 0.64, 0.8] : [1.2, 1.46, 2.2]) {
+          for (const [name, pt] of [['keep', keep], ['wall', wall]]) {
+            const q = projectPoint(end, aspect, pt);
+            expect(q.front, `${name} ${aspect}`).toBe(true);
+            expect(Math.abs(q.x), `${name} ${aspect} x`).toBeLessThan(1);
+            expect(Math.abs(q.y), `${name} ${aspect} y`).toBeLessThan(1);
+          }
+        }
+      });
+    }
+  }
+
+  it('writes into the pose it is given', () => {
+    const out = { position: { x: 0, y: 0, z: 0 }, lookAt: { x: 0, y: 0, z: 0 }, fov: 0, pitchDeg: 0, distance: 0, tiltDeg: 0 };
+    expect(finalePose(0.5, ctxFor('wide'), out)).toBe(out);
+    expect(out.fov).toBe(CAMERA.wide.fov);
   });
 });

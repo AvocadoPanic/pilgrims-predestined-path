@@ -4,6 +4,8 @@ import { createWorld } from './world.js';
 import { daylight, lightState } from './lightCurve.js';
 import { FINAL_IDX } from '../game/board.js';
 import PlateLayer from './PlateLayer.jsx';
+import FinaleBars from './FinaleBars.jsx';
+import { FINALE } from './finale.js';
 import { ACCENT, GOLD_BRIGHT, u } from '../ui/tokens.js';
 import { soundStore } from '../ui/store.js';
 import { THUNDER } from '../ui/stormSound.js';
@@ -107,11 +109,18 @@ function panBy(world, panRef, dx, dy) {
    data-flash-count, every pulse of lightning fired this game (it starts over with a new game and goes on across a tier
    step-down), and data-rain, the rain density the light curve asks for (2 decimals). The world's onBolt is told each pulse
    with { at, distance, second } for the thunder of plan 06.1-18.
+   The finale (plan 06.1-20, D-08): the prop finale is 'none' (the win has not been shown yet), 'playing' (from the winning
+   token's arrival the world plays finale.js: the storm breaks, the light floods the road, the camera rises toward the city,
+   letterbox bars slide in, and the wrapper says data-shot "finale") or 'done'; a caller that passes none is as 'done'. Until
+   it is done the light holds where the storm left it, and the full daylight of the win comes from the finale (or at once
+   when it is done). The wrapper's own timer calls onFinaleDone({ skipped: false }) at 6.0 s, the end block's time, whatever
+   the frames do; any tap or key press ends the finale on its last frame and calls onFinaleDone({ skipped: true }). Under
+   reduced motion there is no finale: the lit scene is shown at once and no bars are rendered. The wrapper says data-finale.
    Directed shots (plan 06.1-16, D-11): the world plays a shot for a shortcut ride, a character-card flight and a trap
    landing from the props above, and the wrapper says which one plays in data-shot ("none", "shortcut", "flight" or
    "trap"). Any tap or key press ends it at once; reduced motion has none. D-21 adds the opening shot ("opening") on the
    first turn of a game (see its effect below). */
-export default function Board3D({ tier, layout, large, reduced, players, cur, shownPositions, tokenMs, lift, ride, focus, pulse, effects, targetIndex, snapKey, glide, label, style, onSlow, onLost }) {
+export default function Board3D({ tier, layout, large, reduced, players, cur, shownPositions, tokenMs, lift, ride, focus, pulse, effects, targetIndex, snapKey, glide, label, style, finale, onFinaleDone, onSlow, onLost }) {
   const wrapRef = useRef(null);
   const canvasRef = useRef(null);
   const worldRef = useRef(null);
@@ -137,6 +146,17 @@ export default function Board3D({ tier, layout, large, reduced, players, cur, sh
   const openingRef = useRef(false);
   const startedRef = useRef(false);
   live.current = { viewport, large: large === true, reduced: reduced === true, targetIndex, glide };
+  /* The finale: its prop and callback as the listeners and timers read them, the moment (performance.now) the arrival started
+     it (kept across a tier step-down, so a new world takes it over where it was), its end-block timer, and the holder of the
+     bars (the world reports them each frame). Bars that mount when the finale is already done start all the way in. */
+  const finaleRef = useRef(finale);
+  const finaleDoneRef = useRef(onFinaleDone);
+  const finaleAtRef = useRef(null);
+  const finaleTimerRef = useRef(0);
+  const barsRef = useRef(null);
+  const barsStartRef = useRef(finale === 'done' ? 1 : 0);
+  finaleRef.current = finale;
+  finaleDoneRef.current = onFinaleDone;
 
   /* One world per mount and per tier (the canvas is keyed by the tier, so each world gets a fresh context). Creating it
      can fail where WebGL is missing or the scene throws; the world then calls onLost, and the wrapper says so in a data
@@ -158,6 +178,9 @@ export default function Board3D({ tier, layout, large, reduced, players, cur, sh
       onFocus: (index) => wrap.setAttribute('data-view-focus', String(index)),
       onMoving: (flag) => wrap.setAttribute('data-moving', flag ? 'true' : 'false'),
       onShot: (kind) => wrap.setAttribute('data-shot', kind),
+      onFinale: (state) => {
+        if (barsRef.current !== null) barsRef.current.style.setProperty('--bars', state.bars.toFixed(3));
+      },
       onBolt: ({ distance, second }) => {
         flashesRef.current += 1;
         wrap.setAttribute('data-flash-count', String(flashesRef.current));
@@ -245,6 +268,13 @@ export default function Board3D({ tier, layout, large, reduced, players, cur, sh
   useEffect(() => {
     const stop = () => {
       if (worldRef.current) worldRef.current.endShot();
+      /* The finale ends on its last frame at any tap or key press (D-08): the world first, so the picture is final before the
+         control that was pressed acts, then the owner, which shows the end block. */
+      if (finaleRef.current === 'playing') {
+        globalThis.clearTimeout(finaleTimerRef.current);
+        if (worldRef.current) worldRef.current.finishFinale();
+        if (typeof finaleDoneRef.current === 'function') finaleDoneRef.current({ skipped: true });
+      }
     };
     const key = (e) => {
       if (e.key !== 'Shift' && e.key !== 'Control' && e.key !== 'Alt' && e.key !== 'Meta') stop();
@@ -381,6 +411,27 @@ export default function Board3D({ tier, layout, large, reduced, players, cur, sh
     return () => watch.disconnect();
   }, [tier, players, shownPositions]);
 
+  /* The finale plays from the arrival (D-08): the world's timeline starts, the storm's sound is told once, and the end block's
+     timer is set for what is left of 6.0 s (a world made by a tier step takes the clock over where it was). Reduced motion has
+     none. A finale that is done puts its last frame up at once, in a world that is there when it ends (a tap, the timer) and in
+     one that is made after. */
+  useEffect(() => {
+    if (finale !== 'playing' || reduced === true) return undefined;
+    if (finaleAtRef.current === null) {
+      finaleAtRef.current = globalThis.performance.now();
+      soundStore.finaleStorm();
+    }
+    if (worldRef.current) worldRef.current.startFinale({ at: finaleAtRef.current });
+    const left = Math.max(0, FINALE.endBlockAtMs - (globalThis.performance.now() - finaleAtRef.current));
+    finaleTimerRef.current = globalThis.setTimeout(() => {
+      if (typeof finaleDoneRef.current === 'function') finaleDoneRef.current({ skipped: false });
+    }, left);
+    return () => globalThis.clearTimeout(finaleTimerRef.current);
+  }, [tier, finale, reduced]);
+  useEffect(() => {
+    if (finale === 'done' && reduced !== true && worldRef.current) worldRef.current.finishFinale();
+  }, [tier, finale, reduced]);
+
   /* The light follows the leader. A game where every pilgrim stands on the start is a new game: the mark starts over. */
   useEffect(() => {
     const wrap = wrapRef.current;
@@ -393,7 +444,11 @@ export default function Board3D({ tier, layout, large, reduced, players, cur, sh
       leaderRef.current = 0;
     }
     leaderRef.current = Math.max(leaderRef.current, highest(players, shownPositions));
-    const d = daylight(leaderRef.current, leaderRef.current >= FINAL_IDX);
+    /* Reaching Glorification is the full light, but not before the finale has had its say: until it is done (and always under
+       reduced motion, which has no finale) the sky stays where the storm left it, and the finale lifts it. */
+    const won = leaderRef.current >= FINAL_IDX;
+    const held = won && !live.current.reduced && (finale === 'none' || finale === 'playing');
+    const d = daylight(leaderRef.current, won && !held);
     daylightRef.current = d;
     wrap.setAttribute('data-daylight', d.toFixed(2));
     wrap.setAttribute('data-rain', lightState(d).rain.toFixed(2));
@@ -401,9 +456,9 @@ export default function Board3D({ tier, layout, large, reduced, players, cur, sh
       worldRef.current.setLight(d, { reduced: live.current.reduced });
       /* The rain bed follows the light (plan 06.1-18, S11): full while the sky is dark, 35 percent as it lifts, none at the
          win. The sound engine plays it only after a tap, not while muted or hidden, and also under reduced motion. */
-      soundStore.rain(lightState(d).rain);
+      if (!held) soundStore.rain(lightState(d).rain);
     }
-  }, [tier, players, shownPositions]);
+  }, [tier, players, shownPositions, finale]);
 
   /* The bed stops at once when this board goes away or the tier changes (the next world's light effect starts it again), so
      Classic, which never mounts this component, never hears it. */
@@ -417,6 +472,7 @@ export default function Board3D({ tier, layout, large, reduced, players, cur, sh
       tabIndex={0}
       data-tier={tier}
       data-camera-target={targetIndex}
+      data-finale={finale ?? 'done'}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerEnd}
@@ -445,6 +501,7 @@ export default function Board3D({ tier, layout, large, reduced, players, cur, sh
         }}
       />
       <PlateLayer frameRef={frameRef} players={players} active={cur} shown={shownPositions} reduced={reduced === true} effects={effects} />
+      {reduced !== true && (finale === 'playing' || finale === 'done') && <FinaleBars holderRef={barsRef} start={barsStartRef.current} />}
     </div>
   );
 }

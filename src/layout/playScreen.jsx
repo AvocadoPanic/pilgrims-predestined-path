@@ -72,9 +72,9 @@ const messageStyle=(game,margin)=>({color:MESSAGE,fontSize:SIZE.body,fontStyle:"
 /* The end block: it takes the place of the action area (and on a phone of the message row too), a CARD glass panel with
    a gold edge and the title in Cinzel Heading ACCENT (UI-SPEC "End block"). It sits inside the side panel or the bottom
    bar, which are glass already, so it carries no data-glass of its own: a blur inside a blur costs and adds nothing. */
-function endBlock(game,actions){
+function endBlock(game,actions,ui){
   return(
-    <div data-end-block="" style={{boxSizing:"border-box",padding:u(16),borderRadius:RADIUS.panel,background:CARD,border:`1px solid ${EDGE_GOLD}`,boxShadow:`${ELEV_2}, ${EDGE_LIGHT}`,textAlign:"center",display:"flex",flexDirection:"column",alignItems:"center",gap:u(8)}}>
+    <div data-end-block="" data-end-fade={ui&&ui.finaleFade===true?"":undefined} style={{boxSizing:"border-box",padding:u(16),borderRadius:RADIUS.panel,background:CARD,border:`1px solid ${EDGE_GOLD}`,boxShadow:`${ELEV_2}, ${EDGE_LIGHT}`,textAlign:"center",display:"flex",flexDirection:"column",alignItems:"center",gap:u(8)}}>
       <div aria-hidden="true" style={{fontSize:SIZE.display,fontWeight:400,lineHeight:1,color:ACCENT}}>✦</div>
       <p style={{fontFamily:FONT_DISPLAY,color:ACCENT,fontSize:SIZE.heading,fontWeight:700,lineHeight:1.2,letterSpacing:u(1),margin:0}}>{END.title}</p>
       <p style={{color:TEXT,fontSize:SIZE.body,lineHeight:1.5,margin:0}}>{END.winner(game.winner.name)}</p>
@@ -140,9 +140,10 @@ const PANEL_RADIUS=`${RADIUS.panel} 0 0 ${RADIUS.panel}`;
 const AT_REST={holding:false,shown:null,focus:null,tokenMs:0,lift:null,ride:null,flip:null,effects:[],endHold:false,active:null};
 const motionOf=ui=>ui.motion||AT_REST;
 /* Glorification (C6): the end block waits while the winning move plays and until 1200ms after the token arrives
-   (ui.motion.endHold), so the table sees the arrival first. With reduced motion, in the test harness and under
-   renderToString nothing is held and it shows at once. */
-const endHeld=ui=>{const mo=motionOf(ui);return mo.holding===true||mo.endHold===true;};
+   (ui.motion.endHold), so the table sees the arrival first. On the 3D road it also waits while ui.finale is "playing"
+   (the finale's 6.0 s, plan 06.1-20); a caller that passes no finale, and every other value, holds nothing. With reduced
+   motion, in the test harness and under renderToString nothing is held and it shows at once. */
+const endHeld=ui=>{const mo=motionOf(ui);return mo.holding===true||mo.endHold===true||ui.finale==="playing";};
 
 /* The board viewport: a zoomed view that follows the active pilgrim, full bleed. It sits in a positioned holder that
    takes the place the viewport had in the screen (style) and carries the floating buttons over its top right corner.
@@ -169,7 +170,7 @@ function board(game,ui,actions,style){
     <div style={{position:"relative",display:"flex",...style}}>
       {road?(
         <Suspense fallback={<BoardLoading style={grow}/>}>
-          <Board3D tier={ui.tier} layout={ui.layout} large={ui.large===true} reduced={ui.reduced===true} onSlow={actions.onSlowBoard} onLost={actions.onLostBoard} players={game.players} cur={cur} shownPositions={shown} tokenMs={mo.tokenMs} lift={mo.lift} ride={mo.ride} focus={moving?mo.focus:null} pulse={waiting} effects={mo.effects} snapKey={ui.snapKey} glide={glide} targetIndex={target} label={PLAY.boardLabel} style={grow}/>
+          <Board3D tier={ui.tier} layout={ui.layout} large={ui.large===true} reduced={ui.reduced===true} onSlow={actions.onSlowBoard} onLost={actions.onLostBoard} players={game.players} cur={cur} shownPositions={shown} tokenMs={mo.tokenMs} lift={mo.lift} ride={mo.ride} focus={moving?mo.focus:null} pulse={waiting} effects={mo.effects} snapKey={ui.snapKey} glide={glide} targetIndex={target} label={PLAY.boardLabel} finale={ui.finale} onFinaleDone={actions.onFinaleDone} style={grow}/>
         </Suspense>
       ):(
         <BoardViewport target={BOARD_POINTS[target]} targetIndex={target} snapKey={ui.snapKey} glide={glide} label={PLAY.boardLabel} style={grow}>
@@ -334,7 +335,7 @@ function phoneScreen({game,ui,actions}){
         {game.phase==="play"&&actionRow(game,ui,actions)}
         {/* While the end block waits, an empty row keeps the bar at its play height, so the board does not resize
             under the camera's glide to Glorification. */}
-        {ended&&game.winner&&(endHeld(ui)?<div aria-hidden="true" data-end-wait="" style={{minHeight:ACTION_ROW_H}}/>:endBlock(game,actions))}
+        {ended&&game.winner&&(endHeld(ui)?<div aria-hidden="true" data-end-wait="" style={{minHeight:ACTION_ROW_H}}/>:endBlock(game,actions,ui))}
       </div>
       {question(game,ui,actions,true)}
       {journalSheet(game,ui,actions,"bottom")}
@@ -368,7 +369,7 @@ function compactScreen({game,ui,actions}){
         </div>
         <p aria-live="polite" style={messageStyle(game,0)}>{game.msg}</p>
         {game.phase==="play"&&actionRow(game,ui,actions)}
-        {game.phase==="end"&&game.winner&&!endHeld(ui)&&endBlock(game,actions)}
+        {game.phase==="end"&&game.winner&&!endHeld(ui)&&endBlock(game,actions,ui)}
         {journalRow(game,actions)}
       </aside>
       {question(game,ui,actions,false)}
@@ -425,7 +426,7 @@ export function playScreen({game,ui,actions,refs}){
         {game.phase==="play"&&game.recap&&<RecapLine entry={game.recap}/>}
 
         {/* The end block takes the place of the action area and the recap line; standings and journal stay. */}
-        {game.phase==="end"&&game.winner&&!endHeld(ui)&&endBlock(game,actions)}
+        {game.phase==="end"&&game.winner&&!endHeld(ui)&&endBlock(game,actions,ui)}
 
         {/* The journal: the first and only element here with a ref (the harness finds it so), pinned to its newest line. */}
         <div ref={refs.journal} data-journal="" style={{flex:"1 1 auto",minHeight:u(96),overflowY:"auto",marginTop:u(16)}}>

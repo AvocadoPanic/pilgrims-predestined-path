@@ -82,6 +82,13 @@
 // counter does not rise over 15 seconds with motion on, data-rain is at most 0.5 and at least 0.35 (it is 1 on the first
 // turn), and the band is brighter than on the first turn.
 //
+// Finale (plan 06.1-20, D-08, GFX-03): at High with motion on, the winning draw of a seeded short game ends in the finale. From
+// the arrival (the wrapper's data-finale reads playing) the letterbox bars slide in within 2 s ([data-finale-bar], 8 percent of the
+// board rectangle each), data-shot reads finale, the end block is absent at 5 s and present by 7.2 s with its 800 ms fade, the
+// whole wait is under 8 s, the frame meter never steps the tier down, the live message holds the winner line within a frame pair
+// of the win, and the top fifth of the board is brighter at the end than in the late game just before the win. The group's JSON
+// detail records the times.
+//
 // Fallbacks (D-01): with the 3D chunk request aborted, and with the board's WebGL context lost for good, the session
 // ends on the Classic board with no message, no error but the network lines of the aborted URL, and the same game state.
 import { startGame, samplePixels, unitPx, dismissHandoff } from '../lib/harness.mjs';
@@ -89,6 +96,8 @@ import { findScenario, mirror } from '../seeds.mjs';
 import { tap } from './camera.mjs';
 import { playSteps } from './motion.mjs';
 import { PLAY, QUESTION_UI, WAYSIDE } from '../../src/content/copy.js';
+import { viewModel } from '../../src/layout/viewModel.js';
+import { FINALE } from '../../src/board3d/finale.js';
 import { TEXT, TEXT_MUTED, ACCENT, SETBACK, MOTION } from '../../src/ui/tokens.js';
 import { SPACES, QUESTION_IDX } from '../../src/game/board.js';
 import { plateText } from '../../src/board3d/plates.js';
@@ -1938,6 +1947,124 @@ export async function storm(ctx, preset, game, lateGame) {
   }
 }
 
+// ─── The finale of Glorification (plan 06.1-20, D-08) ───
+
+// Records from now, every animation frame, in window.__fin: when the wrapper first says data-finale playing (the arrival), when its
+// data-shot first reads finale and when it leaves it, how much of the board rectangle the top bar covers (the share of its height,
+// and when it first covers any), when [data-end-block] first stands in the page and whether it carries the fade, how many bars
+// there are, the tier the wrapper says, and the live message. Times are performance.now.
+const WATCH_FINALE = ({ sel }) => {
+  const wrap = document.querySelector(sel);
+  const rec = { arrive: null, shotAt: null, shotEnd: null, barAt: null, barMax: 0, endAt: null, fade: null, bars: 0, tier: null, daylight: null, live: null, liveAt: null, finale: null, stop: false };
+  window.__fin = rec;
+  const tick = (now) => {
+    const w = wrap.getBoundingClientRect();
+    const f = wrap.getAttribute('data-finale');
+    rec.finale = f;
+    if (f === 'playing' && rec.arrive === null) rec.arrive = now;
+    const shot = wrap.getAttribute('data-shot');
+    if (shot === 'finale' && rec.shotAt === null) rec.shotAt = now;
+    if (rec.shotAt !== null && shot !== 'finale' && rec.shotEnd === null) rec.shotEnd = now;
+    const bar = wrap.querySelector('[data-finale-bar="top"]');
+    rec.bars = wrap.querySelectorAll('[data-finale-bar]').length;
+    if (bar) {
+      const b = bar.getBoundingClientRect();
+      const seen = Math.max(0, Math.min(b.bottom, w.bottom) - Math.max(b.top, w.top));
+      const share = w.height > 0 ? seen / w.height : 0;
+      if (share > rec.barMax) rec.barMax = share;
+      if (share > 0.005 && rec.barAt === null) rec.barAt = now;
+    }
+    const end = document.querySelector('[data-end-block]');
+    if (end && rec.endAt === null) {
+      rec.endAt = now;
+      rec.fade = end.hasAttribute('data-end-fade');
+    }
+    rec.tier = wrap.getAttribute('data-tier');
+    rec.daylight = wrap.getAttribute('data-daylight');
+    if (!rec.stop) requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+};
+
+// The live message's text, and the page's bars, as they are now.
+const readLive = (page) => page.evaluate(() => [...document.querySelectorAll('[aria-live="polite"]')].map((n) => n.textContent.trim()).filter((t) => t !== '').join(' | '));
+const readBars = (page) =>
+  page.evaluate((sel) => {
+    const wrap = document.querySelector(sel);
+    const w = wrap.getBoundingClientRect();
+    const seen = (el) => {
+      const b = el.getBoundingClientRect();
+      return Math.max(0, Math.min(b.bottom, w.bottom) - Math.max(b.top, w.top)) / w.height;
+    };
+    const top = wrap.querySelector('[data-finale-bar="top"]');
+    const bottom = wrap.querySelector('[data-finale-bar="bottom"]');
+    return { count: wrap.querySelectorAll('[data-finale-bar]').length, top: top ? seen(top) : 0, bottom: bottom ? seen(bottom) : 0, hidden: top ? top.closest('[aria-hidden="true"]') !== null : null, pointer: top ? getComputedStyle(top).pointerEvents : null };
+  }, WRAPPER);
+const frames2 = (page) => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+
+// A High page for the short game that ends, replayed with reduced motion to the move before the winning draw; motion is then
+// turned on unless the case is the reduced one. Returns the page, its mirror and the board's top-fifth luminance there.
+async function atTheLastDraw(ctx, preset, win, motion) {
+  const opened = await openAtHigh(ctx, preset, win, win.steps.slice(0, -1));
+  if (motion) await setMotion(opened.page, true);
+  return opened;
+}
+
+export async function finale(ctx, preset) {
+  const label = `${preset} finale`;
+  const win = findScenario('shortGame');
+  ctx.check(`${label}: the shortGame scenario was found`, win !== null);
+  if (win === null) return;
+  const pointOf = (rec, key) => (rec[key] === null || rec.arrive === null ? null : Math.round(rec[key] - rec.arrive));
+  const lastMs = FINALE.endBlockAtMs;
+
+  // 1) the whole finale, left alone
+  let late = null;
+  {
+    const { page, context, errors, mm } = await atTheLastDraw(ctx, preset, win, true);
+    try {
+      late = await topBand(page);
+      const before = await readBars(page);
+      const wrap0 = await page.evaluate((sel) => document.querySelector(sel).getAttribute('data-finale'), WRAPPER);
+      ctx.check(`${label}: before the win data-finale reads none and no [data-finale-bar] stands in the page (${before.count})`, wrap0 === 'none' && before.count === 0, JSON.stringify({ wrap0, before }));
+      await page.evaluate(WATCH_FINALE, { sel: WRAPPER });
+      await page.locator('#draw-card').click();
+      mm.draw();
+      await frames2(page);
+      const want = viewModel(mm.state).msg;
+      const live = await readLive(page);
+      ctx.check(`${label}: two frames after the winning tap the live message holds the winner line (${live})`, want !== '' && live.includes(want), JSON.stringify({ want, live }));
+      await page.waitForFunction(() => window.__fin.arrive !== null, null, { timeout: 30000 }).catch(() => {});
+      await page.waitForFunction(() => window.__fin.endAt !== null, null, { timeout: 20000 }).catch(() => {});
+      await page.waitForTimeout(1200);
+      const rec = await page.evaluate(() => {
+        window.__fin.stop = true;
+        return window.__fin;
+      });
+      const t = { arrive: rec.arrive, bars: pointOf(rec, 'barAt'), shot: pointOf(rec, 'shotAt'), shotEnd: pointOf(rec, 'shotEnd'), end: pointOf(rec, 'endAt'), barMax: Number(rec.barMax.toFixed(3)) };
+      ctx.detail[`finale ${preset}`] = t;
+      ctx.check(`${label}: the arrival was seen (data-finale playing)`, rec.arrive !== null, JSON.stringify(rec));
+      ctx.check(`${label}: the bars show within 2 s of the arrival (${t.bars} ms)`, t.bars !== null && t.bars >= 0 && t.bars < 2000, JSON.stringify(t));
+      ctx.check(`${label}: the bars cover 8 percent of the board rectangle each when in (${t.barMax})`, Math.abs(rec.barMax - 0.08) < 0.01, JSON.stringify(t));
+      ctx.check(`${label}: data-shot reads finale from the arrival (${t.shot} ms) and none after (${t.shotEnd} ms)`, t.shot !== null && t.shot < 500 && t.shotEnd !== null && t.shotEnd <= FINALE.maxMs + 500, JSON.stringify(t));
+      ctx.check(`${label}: the end block is absent at 5 s and present by 7.2 s (${t.end} ms)`, t.end !== null && t.end > 5000 && t.end <= 7200, JSON.stringify(t));
+      ctx.check(`${label}: the wait from the arrival to the end block is under 8 s (${t.end} ms) and not before ${lastMs - 250} ms`, t.end !== null && t.end < FINALE.maxMs && t.end >= lastMs - 250, JSON.stringify(t));
+      ctx.check(`${label}: the end block fades up after the timeline (data-end-fade)`, rec.fade === true, JSON.stringify(rec));
+      ctx.check(`${label}: the tier is still high after the finale (the frame meter ignores it)`, rec.tier === 'high', JSON.stringify(rec));
+      ctx.check(`${label}: data-daylight reads 1.00 after the finale (${rec.daylight})`, rec.daylight === '1.00', JSON.stringify(rec));
+      const after = await readBars(page);
+      ctx.check(`${label}: the bars stay in (top ${after.top.toFixed(3)}, bottom ${after.bottom.toFixed(3)}), aria-hidden and out of the pointer's way`, after.count === 2 && after.top > 0.07 && after.bottom > 0.07 && after.hidden === true && after.pointer === 'none', JSON.stringify(after));
+      await page.waitForTimeout(700);
+      const end = await topBand(page);
+      ctx.detail[`finale sky ${preset}`] = `late game ${late.mean.toFixed(4)}, end of the finale ${end.mean.toFixed(4)}`;
+      ctx.check(`${label}: the top fifth of the board is brighter at the end of the finale than in the late game (${late.mean.toFixed(4)} then ${end.mean.toFixed(4)})`, end.mean > late.mean, JSON.stringify({ late, end }));
+      ctx.check(`${label}: no page or console error`, errors.length === 0, errors.join(' | '));
+    } finally {
+      await context.close();
+    }
+  }
+}
+
 
 export default async function cinematic(ctx) {
   const game = findScenario('firstQuestion');
@@ -1964,6 +2091,7 @@ export default async function cinematic(ctx) {
     await shots(ctx, preset);
     await opening(ctx, preset);
     await storm(ctx, preset, game, lateGame);
+    await finale(ctx, preset);
   }
   await pan(ctx, 'projector', game, true);
   await labels(ctx, 'phone', game, false, false);

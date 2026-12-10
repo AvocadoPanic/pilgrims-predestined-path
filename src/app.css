@@ -124,6 +124,11 @@ dialog[data-handoff][open] [data-disc] { animation: ppp-grow 300ms ease-out both
 [data-floater="rise"] > div { animation: ppp-float-3d 900ms ease-out both; }
 [data-floater="fade"] > div { animation: ppp-float-fade-3d 900ms ease-out both; }
 
+/* The end block after the 3D road's finale (D-08, plan 06.1-20) fades up over 800ms; after a tap, on Classic and under reduced
+   motion it is simply there (the reduced-motion rule below cuts the fade to one step). */
+@keyframes ppp-end-in { from { opacity: 0; } to { opacity: 1; } }
+[data-end-block][data-end-fade] { animation: ppp-end-in 800ms ease-out both; }
+
 /* With reduced motion the presenter draws still effects (a ring at its end size, rays at 0.5 opacity): no motion. */
 [data-still] { animation: none; }
 

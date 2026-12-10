@@ -42,6 +42,8 @@ const KEYFRAMES = [
   'ppp-rain',
   // The "+n" floater of the 3D board, a rise or only a fade (plan 06.1-14, UI-SPEC "Motion (additions to Phase 6)").
   'ppp-float-3d', 'ppp-float-fade-3d',
+  // The end block's fade after the 3D road's finale (plan 06.1-20, D-08).
+  'ppp-end-in',
 ];
 
 // The celebration rules, each with the animation it must declare.
@@ -86,8 +88,8 @@ function ruleFor(selector) {
 }
 
 describe('src/app.css motion (D-19, plans 06-23 and 06-24)', () => {
-  it('defines each of the nineteen keyframes exactly once', () => {
-    expect(KEYFRAMES.length).toBe(19);
+  it('defines each of the twenty keyframes exactly once', () => {
+    expect(KEYFRAMES.length).toBe(20);
     for (const name of KEYFRAMES) {
       const n = (css.match(new RegExp(`@keyframes\\s+${name}(?![\\w-])`, 'g')) || []).length;
       expect(n, name).toBe(1);

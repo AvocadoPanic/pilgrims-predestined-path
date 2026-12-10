@@ -13,11 +13,12 @@ import { reducer, initialState } from "./game/engine.js";
 import { POOL, POOL_CORE } from "./content/questions.js";
 import { freshSeed, decodeSeed, readSeedParam, withoutSeedParam } from "./game/seedCode.js";
 import { pickTier, probeWebGL2, stepDown } from "./board3d/tier.js";
+import { finaleView } from "./board3d/finale.js";
 
 /* Motion never blocks play (D-19, UI-SPEC "Motion" rule 4): every action handler first ends the presenter's timeline
    and finishes every finite CSS animation and transition, then acts at once. With no document (Node, the hook
    harness) only the presenter is settled. */
-const settleMotion=()=>{presenter.skipAll();finishAnimations(typeof document!=="undefined"?document:undefined);};
+const settleView=()=>{presenter.skipAll();finishAnimations(typeof document!=="undefined"?document:undefined);};
 
 /* The tier a new game draws on (D-02): the stored Graphics choice, a WebGL2 probe and the device signals, read only where
    a window and a document exist (Node and the hook harness always get Classic). A forced High or Low probes without the
@@ -86,6 +87,19 @@ export default function App(){
   const motion=useSyncExternalStore(motionStore.subscribe,motionStore.getSnapshot,motionStore.getServerSnapshot);
   const pres=useSyncExternalStore(presenter.subscribe,presenter.getSnapshot,presenter.getServerSnapshot);
   const holding=motion==="full"&&pres.done<g.events.length;
+  /* The finale of Glorification (D-08, plan 06.1-20) is view state, never the game's: the reducer is at "end" the moment the
+     game is won, and only the view waits. "none" until the winning move has been shown, "playing" from the token's arrival
+     (the 3D road draws its finale; the end block waits), "done" once its 6.0 s are up or a tap ended it. Reduced motion and
+     the Classic tier go straight to "done" (Classic keeps Phase 6's C6). finaleDone says how it got there: false, "timeline"
+     or "skipped" (the end block fades up only after the timeline). Derived in render, so no frame shows the end block first. */
+  const[finaleDone,setFinaleDone]=useState(false);
+  const roadTier=tier==="high"||tier==="low";
+  const finale=finaleView({phase,road:roadTier,motion,over:finaleDone!==false,holding});
+  const finaleNow=useRef(finale);
+  finaleNow.current=finale;
+  const onFinaleDone=useCallback((info)=>setFinaleDone(info&&info.skipped===true?"skipped":"timeline"),[]);
+  /* Motion never blocks play (see settleView): the finale is one more motion a tap finishes. */
+  const settleMotion=useCallback(()=>{settleView();if(finaleNow.current==="playing")setFinaleDone("skipped");},[]);
   /* The spaces the presenter last saw. In the one render between a new reducer state and the effect that presents
      it, the board keeps the tokens there, so no token shows at its destination before it sets out. */
   const seen=useRef(null);
@@ -98,20 +112,22 @@ export default function App(){
     for(let i=Math.min(pres.done,g.events.length)-1;i>=0&&mover===null;i--)if(g.events[i].type==="turn")mover=g.events[i].player;
     if(mover===null)mover=0;
   }
-  const ui={layout,large,sound,graphics,tier:phase==='setup'?setupTier:tier,reduced:motion!=="full",motion:{holding,shown,focus:holding?pres.focus:null,tokenMs:pres.tokenMs,lift:pres.lift,ride:pres.ride,flip:pres.flip,effects:pres.effects,endHold:pres.endHold,active:mover}};
+  const ui={layout,large,sound,graphics,tier:phase==='setup'?setupTier:tier,reduced:motion!=="full",finale,finaleFade:finaleDone==="timeline",motion:{holding,shown,focus:holding?pres.focus:null,tokenMs:pres.tokenMs,lift:pres.lift,ride:pres.ride,flip:pres.flip,effects:pres.effects,endHold:pres.endHold,active:mover}};
   /* The open sheet on the play and end screens: null or "journal". The Journal sheet belongs to the phone and the
      short wide layouts, so a window that becomes wide at full density closes it. */
   const[sheet,setSheet]=useState(null);
   useEffect(()=>{if(layout==="wide-full")setSheet(s=>s==="journal"?null:s);},[layout]);
   useEffect(()=>{updates.setSafeToReload(phase==="setup");},[phase]);
-  /* The screen stays awake while a game is in progress (LAY-06, D-14): taken on play, given back on the end screen,
-     on Play Again and when the screen goes away. No control and no message; unsupported browsers do nothing. */
-  useEffect(()=>{if(phase!=="play")return;wake.acquire();return()=>{wake.release();};},[phase]);
+  /* The screen stays awake while a game is in progress (LAY-06, D-14): taken on play, given back on the end screen (when the
+     finale is over and the end block shows, D-08), on Play Again and when the screen goes away. No control and no message;
+     unsupported browsers do nothing. */
+  const awake=phase==="play"||(phase==="end"&&finale!=="done");
+  useEffect(()=>{if(!awake)return;wake.acquire();return()=>{wake.release();};},[awake]);
   const[applying,setApplying]=useState(false);
   const[startFlow]=useState(()=>createStartWithUpdate({updates,save:saveStartHandoff,clear:clearStartHandoff,onApplyingChange:setApplying}));
   useEffect(()=>()=>startFlow.cancel(),[startFlow]);
 
-  const begin=(n,code=replaySeed,q=quiz)=>{const s=decodeSeed(code);setTier(pickSessionTier(graphics));setDismissedKey(0);presenter.reset();seen.current=null;dispatch({type:"START",numP:n,seed:s===null?freshSeed():s,quiz:q===true,pool:{size:POOL.length,core:Math.min(POOL_CORE,POOL.length)}});};
+  const begin=(n,code=replaySeed,q=quiz)=>{const s=decodeSeed(code);setTier(pickSessionTier(graphics));setFinaleDone(false);setDismissedKey(0);presenter.reset();seen.current=null;dispatch({type:"START",numP:n,seed:s===null?freshSeed():s,quiz:q===true,pool:{size:POOL.length,core:Math.min(POOL_CORE,POOL.length)}});};
   const playAgain=()=>{
     settleMotion();
     setReplaySeed(null);
@@ -119,6 +135,7 @@ export default function App(){
       const loc=globalThis.location,hist=globalThis.history;
       if(loc&&hist?.replaceState&&new URLSearchParams(loc.search).has("seed"))hist.replaceState(hist.state,"",withoutSeedParam(loc.href));
     }catch{/* a blocked history API leaves the address bar as it was */}
+    setFinaleDone(false);
     dispatch({type:"RESET"});
   };
   useEffect(()=>{const h=consumeStartHandoff();if(h){const a=handoffStart(h,replaySeed);setNumP(a.numP);if(h.seed)setReplaySeed(h.seed);setQuiz(a.quiz);if(a.large)setLarge(true);begin(a.numP,a.code,a.quiz);}},[]);
@@ -181,5 +198,5 @@ export default function App(){
   if(phase==="setup")return setupScreen({ui,setup:{numP,quiz,large,applying,updateWaiting,installMode,replaySeed},actions:{setNumP,toggleQuiz,toggleLarge,toggleSound,setGraphics,onStart,promptInstall:installs.promptInstall}});
 
   /* ─── PLAY/END ─── */
-  return playScreen({game,ui:{...ui,quiz,snapKey:snap+":"+cur,sheet,handoff},actions:{onDraw,onToggleQuiz:toggleQuiz,onNext:next,onContinue:settle,onAnswer:answer,onPlayAgain:playAgain,onOpenSheet:openSheet,onCloseSheet:closeSheet,onDismissHandoff:dismissHandoff,onToggleLarge:toggleLarge,onToggleSound:toggleSound,onSetGraphics:setGraphics,onSlowBoard,onLostBoard},refs:{journal:lr}});
+  return playScreen({game,ui:{...ui,quiz,snapKey:snap+":"+cur,sheet,handoff},actions:{onDraw,onToggleQuiz:toggleQuiz,onNext:next,onContinue:settle,onAnswer:answer,onPlayAgain:playAgain,onOpenSheet:openSheet,onCloseSheet:closeSheet,onDismissHandoff:dismissHandoff,onToggleLarge:toggleLarge,onToggleSound:toggleSound,onSetGraphics:setGraphics,onSlowBoard,onLostBoard,onFinaleDone},refs:{journal:lr}});
 }

@@ -241,6 +241,11 @@ export const SHOTS = {
   flight: { extra: 200, minMs: 1000, maxMs: 1200, climb: 0.25 },
   trap: { ms: 1400, distanceFactor: 0.65, pitchDeg: 38, sink: 0.15 },
   opening: { ms: 2000, hold: 0.5, phone: { back: 10, height: 14, ahead: 16 }, wide: { back: 18, height: 12, ahead: 20 } },
+  /* The finale of Glorification (D-08, plan 06.1-20): the camera rises toward the city, its pitch from the follow value to
+     pitchDeg and its distance to distanceFactor times the follow distance, and its aim moves from the road just ahead of the
+     winner to the city's walls: aimAhead world units on along the way the camera faces (the city's gap in roadMap.js) and
+     aimHeight above the ground. It is not a shot: it ends where it stands, and it is not on the list of shot kinds. */
+  finale: { pitchDeg: 22, distanceFactor: 1.4, aimAhead: 12, aimHeight: 4 },
 };
 
 /* The share of a trap shot at which the push-in is closest (it comes in slowly, then eases back out to the follow pose, so
@@ -403,4 +408,33 @@ export function shotPose(kind, t01, ctx, out = newPose()) {
     height = dist * Math.sin(pitch);
   }
   return put(out, p.fov, sx, sz, ang, back, height, ahead >= 0 ? ahead : p.ahead * (Math.hypot(back, height) / p.distance));
+}
+
+/* The camera's pose at the share t01 (0 to 1) of the finale's camera rise (finale.js gives its eased cameraT): at 0 the
+   follow pose for ctx, at 1 the high, far, flat view that holds the Celestial City's walls and keep over the winner (SHOTS.finale).
+   ctx: { focus, tangent, cityDir?, viewport, large?, cityBias? } as followPose reads them. out, when given, is written and
+   returned, so a frame allocates nothing. */
+export function finalePose(t01, ctx, out = newPose()) {
+  const v = ctx.viewport === 'phone' ? CAMERA.phone : CAMERA.wide;
+  const k = ctx.large ? CAMERA.largeFactor : 1;
+  const f = SHOTS.finale;
+  const w = unit(t01);
+  const d = facing(ctx.tangent, ctx.cityDir, ctx.cityBias > 0 ? ctx.cityBias : 0);
+  const distance = v.distance * k * lerp(1, f.distanceFactor, w);
+  const pitch = lerp(v.pitch, f.pitchDeg, w) * DEG;
+  const back = distance * Math.cos(pitch);
+  const height = distance * Math.sin(pitch);
+  const ahead = lerp(CAMERA.lookAhead * k, f.aimAhead, w);
+  const aim = f.aimHeight * w;
+  out.position.x = ctx.focus.x - d.x * back;
+  out.position.y = height;
+  out.position.z = ctx.focus.z - d.z * back;
+  out.lookAt.x = ctx.focus.x + d.x * ahead;
+  out.lookAt.y = aim;
+  out.lookAt.z = ctx.focus.z + d.z * ahead;
+  out.fov = v.fov;
+  out.pitchDeg = Math.atan2(height, back) / DEG;
+  out.distance = Math.hypot(back, height);
+  out.tiltDeg = Math.atan2(height - aim, back + ahead) / DEG;
+  return out;
 }

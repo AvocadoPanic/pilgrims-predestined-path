@@ -60,7 +60,8 @@ import { EFFECT_MS as FX_MS } from '../ui/presenter.js';
 import { makeRng, SEEDS } from './prng.js';
 import { effectProgress, figurinePose, hopOffset, ribbonPath, walkPath } from './beats.js';
 import { spaceXZ, tangentAt, cityXZ, cityPoint, WORLD_SCALE } from './roadMap.js';
-import { CAMERA, CITY_BIAS, SHOTS, followPose, roadDirection, viewOffset, easeGlide, glideMs, cityMark, shotMs, shotPose, trapSink } from './cameraRig.js';
+import { CAMERA, CITY_BIAS, SHOTS, followPose, roadDirection, viewOffset, easeGlide, glideMs, cityMark, shotMs, shotPose, trapSink, finalePose } from './cameraRig.js';
+import { FINALE, finaleState } from './finale.js';
 import { PLATE_SPACES } from './plates.js';
 import { createMeterState, meterStep, rollingMedian, RESOLUTION_STEPS, OUTLIER_MS } from './tier.js';
 import { lightState, boltsAllowed, DAYLIGHT_MIN, DAYLIGHT_SPAN, EASE_MS } from './lightCurve.js';
@@ -146,6 +147,15 @@ const FLASH_SUN = 0.9;
 const FLASH_FOG = 0.5;
 const FLASH_SKY = 0.4;
 const FLASH_POP = 900;
+/* The finale's flood of light: how much more the hemisphere and the key light give at full daylight, and how far from the
+   middle the key light stands when it comes over the city. */
+const FLOOD_HEMI = 0.35;
+const FLOOD_SUN = 0.9;
+const FLOOD_REACH = 16;
+/* The opacity of the finale's rays at full daylight. */
+const FINALE_RAYS = 0.2;
+/* The most exposure the finale gives: the light curve's own number runs on past the leader curve and would burn the sky to white. */
+const EXPOSURE_CAP = 1.0;
 /* Rain: this many streaks on each tier (Low draws 60% of High), in a box this big that follows the camera, falling this
    fast. A streak is RAIN_STREAK long, leaning with the wind, and fades into the distance; the density the light curve
    asks for decides how many of them are shown. */
@@ -245,7 +255,13 @@ function ribbonGeometry(points, half, y, uvLength = 1) {
    when the shot playing changes, 'none' when it ends; shotNow() says which one plays and endShot() ends it at once on the
    follow pose for its target (a tap, a key, a drag; the wrapper calls it). startShot(kind, opts) starts one by hand, the
    opening shot (D-21: the road up to the glowing Celestial City, then the follow pose, 2000 ms) only that way. While
-   one plays a move of the view waits for its end, a cut ends it, and reduced motion has none. */
+   one plays a move of the view waits for its end, a cut ends it, and reduced motion has none.
+   The finale (plan 06.1-20, D-08): startFinale({ at }) plays finale.js from the winning token's arrival (the storm breaks, the
+   light rises to full daylight, the rays turn, the camera rises toward the city; setBusy is set for good, so there is no
+   lightning), onShot('finale') is told while it plays and onFinale(state) is called every frame with finaleState's numbers
+   (the owner slides the letterbox bars with state.bars). finishFinale() puts its last frame up at once (a tap, the end of the
+   timeline, a world made after it); a pan along the road takes the camera off the finale's view, and the light stays full.
+   Neither does anything under reduced motion, which has no timeline. */
 export function createWorld(canvas, options = {}) {
   const { tier = 'high', onLost } = options;
   let renderer = null;
@@ -263,7 +279,7 @@ export function createWorld(canvas, options = {}) {
   }
 }
 
-function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, onFrameMs, onFocus, onFrame, onMoving, onShot, onBolt }) {
+function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, onFrameMs, onFocus, onFrame, onMoving, onShot, onBolt, onFinale }) {
   renderer.outputColorSpace = SRGBColorSpace;
   renderer.toneMapping = ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1;
@@ -345,26 +361,39 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
   const paintSky = (target, d) => {
     const u = target.material.uniforms;
     const t = Math.min(1, Math.max(0, (d - DAYLIGHT_MIN) / DAYLIGHT_SPAN));
-    u.turbidity.value = 14 - 8 * t;
-    u.rayleigh.value = 0.25 + 1.4 * t;
-    u.mieCoefficient.value = 0.006 - 0.003 * t;
-    u.mieDirectionalG.value = 0.8;
-    u.cloudCoverage.value = 0.8 - 0.3 * t;
-    u.cloudDensity.value = 0.55 - 0.15 * t;
+    /* Past the top of the leader curve (the finale, plan 06.1-20) the clouds part and the air clears: f is the share of
+       the way from the curve's top to full daylight. */
+    const f = Math.min(1, Math.max(0, (d - (DAYLIGHT_MIN + DAYLIGHT_SPAN)) / (1 - DAYLIGHT_MIN - DAYLIGHT_SPAN)));
+    u.turbidity.value = 14 - 8 * t - 3 * f;
+    u.rayleigh.value = 0.25 + 1.4 * t + 0.9 * f;
+    u.mieCoefficient.value = 0.006 - 0.003 * t - 0.001 * f;
+    u.mieDirectionalG.value = 0.8 - 0.3 * f;
+    u.cloudCoverage.value = 0.8 - 0.3 * t - 0.35 * f;
+    u.cloudDensity.value = 0.55 - 0.15 * t - 0.2 * f;
     u.sunPosition.value.copy(sunDir);
   };
 
   /* Puts every light-driven part of the scene where daylight d says. */
+  let flooded = false;
   const applyLight = (d) => {
     lightState(d, light);
     const el = (light.sunElevationDeg * Math.PI) / 180;
     sunDir.set(finalTangent.x * Math.cos(el), Math.sin(el), finalTangent.z * Math.cos(el));
-    renderer.toneMappingExposure = light.exposure;
+    renderer.toneMappingExposure = Math.min(light.exposure, EXPOSURE_CAP);
     scene.fog.density = light.fogDensity;
     fogColor.copy(FOG_DARK).lerp(FOG_LIGHT, light.cloudBrightness);
     scene.fog.color.copy(fogColor);
     if (mistBank !== null) mistBank.color.copy(fogColor);
     if (waterSurface !== null) waterSurface.material.uniforms.sunDirection.value.copy(sunDir);
+    /* The finale's flood (plan 06.1-20): past the curve's top the key light climbs toward the city side and strengthens, so
+       the light comes over the road from the city. Below the top it is exactly as it always was, and a bolt owns the lights. */
+    const flood = Math.min(1, Math.max(0, (d - (DAYLIGHT_MIN + DAYLIGHT_SPAN)) / (1 - DAYLIGHT_MIN - DAYLIGHT_SPAN)));
+    if (flood > 0 || flooded) {
+      flooded = flood > 0;
+      hemi.intensity = HEMI_BASE * (1 + FLOOD_HEMI * flood);
+      sun.intensity = SUN_BASE * (1 + FLOOD_SUN * flood);
+      sun.position.set(-6 + (sunDir.x * FLOOD_REACH + 6) * flood, 14 + (sunDir.y * FLOOD_REACH - 14) * flood, 8 + (sunDir.z * FLOOD_REACH - 8) * flood);
+    }
     paintSky(sky, d);
     if (Math.abs(d - envAt) > ENV_STEP) {
       envAt = d;
@@ -397,7 +426,7 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
 
   /* One step of the light before a frame is drawn: while an ease runs, moves the shown daylight along it. */
   const stepLight = (now) => {
-    if (!lightEasing) return;
+    if (!lightEasing || finale.on) return;
     const t = (now - lightStart) / EASE_MS;
     if (t >= 1) {
       lightEasing = false;
@@ -959,9 +988,15 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
      no shots: everything cuts. */
   const shot = { active: false, kind: 'none', start: -1, ms: 0, ctx: null, from: 0, target: 0, travel: 1, t: 0, fig: null, sink: 0, at: 0 };
   let pendingMove = null;
+  /* The finale of Glorification (plan 06.1-20, D-08). on while its timeline plays, pose while the camera is on the finale's
+     view (while it plays and after it, until a pan moves the view along the road), start the clock's zero (performance.now),
+     from the daylight the storm left, rainFrom the rain density then, and rain the density now (-1 follows the light). fs is
+     finaleState(now - start). */
+  const finale = { on: false, pose: false, start: 0, from: DAYLIGHT_MIN, rainFrom: 0, rain: -1 };
+  const fs = { rain: 1, bars: 0, daylight: 0, cameraT: 0, endBlock: 0 };
   const shotOut = { position: { x: 0, y: 0, z: 0 }, lookAt: { x: 0, y: 0, z: 0 }, fov: 0, pitchDeg: 0, distance: 0, tiltDeg: 0 };
   const tellShot = () => {
-    if (typeof onShot === 'function') onShot(shot.active ? shot.kind : 'none');
+    if (typeof onShot === 'function') onShot(finale.on ? 'finale' : shot.active ? shot.kind : 'none');
   };
   /* The follow shot's inputs at a focus, as a shot's context reads them: the point on the road, the direction the road runs
      from it and the direction of the city. */
@@ -974,7 +1009,13 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
   /* Puts the camera where the follow shot for shownFocus stands, or where the shot playing has it, with the principal
      point in the board rectangle. */
   const applyPose = () => {
-    const pose = shot.active ? shotPose(shot.kind, shot.t, shot.ctx, shotOut) : poseAtFocus(shownFocus);
+    let pose;
+    if (finale.pose) {
+      const c = placeCtx(LAST);
+      pose = finalePose(fs.cameraT, { focus: c.focus, tangent: c.tangent, cityDir: c.cityDir, viewport: view.viewport, large: view.large, cityBias: CITY_BIAS }, shotOut);
+    } else {
+      pose = shot.active ? shotPose(shot.kind, shot.t, shot.ctx, shotOut) : poseAtFocus(shownFocus);
+    }
     const rect = boardRect();
     const o = viewOffset(rect, width, height);
     camera.fov = pose.fov;
@@ -1019,6 +1060,12 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
   };
 
   const moveTo = (target, ms) => {
+    /* A move of the view along the road (a pan) takes the camera off the finale's view; asking for the last space, where it
+       stands, does not. While the finale plays nothing moves it. */
+    if (finale.pose && !finale.on && Math.abs(target - LAST) > 1e-9) {
+      finale.pose = false;
+      dirty = true;
+    }
     const cut = !placed || view.reduced || ms === 0;
     if (shot.active) {
       /* A move to the place the shot is going to anyway (the wrapper re-asks for it when it is resized, and as it first
@@ -1061,7 +1108,11 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
     }
     if (typeof v.reduced === 'boolean') {
       view.reduced = v.reduced;
-      if (v.reduced) closeShot(false);
+      if (v.reduced) {
+        closeShot(false);
+        // motion turned off while the finale plays: it is over, on its last frame
+        if (finale.on) finishFinale();
+      }
     }
     const i = v.inset;
     if (i && i.width > 0 && i.height > 0 && [i.left, i.top, i.width, i.height].every(Number.isFinite)) {
@@ -1776,7 +1827,7 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
     stormAt = now;
     camera.getWorldDirection(aim);
     rainUniforms.uCenter.value.set(camera.position.x + aim.x * 9, 0, camera.position.z + aim.z * 9);
-    rainUniforms.uDensity.value = light.rain;
+    rainUniforms.uDensity.value = finale.rain >= 0 ? finale.rain : light.rain;
     // the rain takes the fog's tone, lightened (darker rain would vanish into the dark road, white rain would glare)
     rainTone.copy(fogColor).lerp(flashColor, 0.55);
     rainUniforms.uColor.value.copy(rainTone);
@@ -1855,6 +1906,7 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
     try {
       uTime.value = view.reduced ? 0 : now / 1000;
       stepLight(now);
+      stepFinale(now);
       stepStorm(now);
       stepShot(now);
       stepMotion(now);
@@ -1918,6 +1970,77 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
     busy = flag === true;
   };
 
+  /* The finale of Glorification (plan 06.1-20, D-08): finale.js says what to show at each time after the arrival and this
+     applies it, once a frame, before the storm and the view are stepped. The storm breaks (rain thinning to nothing, lightning
+     shut off by busy), the light rises from where the storm left it to full daylight (sun, sky, fog and exposure through
+     applyLight), the rays of Glorification turn behind the city once the presenter's own rays are done, the camera rises
+     (cameraRig.finalePose) and the owner is told the state each frame, for the letterbox bars. The meter ignores the frames
+     (busy), and goes on ignoring them after: nothing on the end screen is worth a tier step. The clock is performance.now,
+     so a slow frame never stretches the finale; the owner's own timer ends the wait for the end block. */
+  const finaleFrame = () => {
+    const d = finale.from + (1 - finale.from) * fs.daylight;
+    shownLight = d;
+    lightTo = d;
+    lightEasing = false;
+    applyLight(d);
+    finale.rain = finale.rainFrom * fs.rain;
+    if (!rays.busy) {
+      rays.mesh.visible = fs.daylight > 0;
+      rays.mesh.rotation.z = -0.2 + 0.5 * Math.min(1, (globalThis.performance.now() - finale.start) / FINALE.totalMs);
+      rays.material.opacity = FINALE_RAYS * fs.daylight * fs.daylight;
+    }
+    dirty = true;
+    if (typeof onFinale === 'function') onFinale(fs);
+  };
+  const stepFinale = (now) => {
+    if (!finale.on) return;
+    const t = now - finale.start;
+    if (t >= FINALE.totalMs) {
+      finishFinale();
+      return;
+    }
+    finaleState(t, fs);
+    finaleFrame();
+  };
+  /* Starts the finale at the arrival: at (a performance.now time, now by default; the wrapper passes the arrival it kept when a
+     lower tier's new world takes over). False, and nothing changes, under reduced motion, before the first placement and while
+     one is playing or has played. */
+  const startFinale = (opts = {}) => {
+    if (view.reduced || !placed || finale.on || finale.pose) return false;
+    closeShot(false);
+    const at = typeof opts.at === 'number' && Number.isFinite(opts.at) ? opts.at : globalThis.performance.now();
+    if (gliding) {
+      shownFocus = glideTo;
+      gliding = false;
+    }
+    lightEasing = false;
+    finale.from = lightTo;
+    finale.rainFrom = light.rain;
+    finale.start = at;
+    finale.on = true;
+    finale.pose = true;
+    busy = true;
+    finaleState(Math.max(0, globalThis.performance.now() - at), fs);
+    finaleFrame();
+    tellShot();
+    return true;
+  };
+  /* Puts the finale's last frame on the screen at once: daylight 1, no rain, the camera on its last view, the bars all the way
+     in. The end of the timeline, a tap and a world that is made after the finale (a tier step) all come here. */
+  const finishFinale = () => {
+    if (view.reduced && !finale.on) return false;
+    const was = finale.on;
+    finale.on = false;
+    finale.pose = true;
+    finale.from = DAYLIGHT_MIN;
+    finale.rainFrom = 0;
+    busy = true;
+    finaleState(FINALE.totalMs, fs);
+    finaleFrame();
+    if (was) tellShot();
+    return true;
+  };
+
   const dispose = () => {
     if (disposed) return;
     disposed = true;
@@ -1934,7 +2057,7 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
     renderer.dispose();
   };
 
-  const rainDensity = () => light.rain;
+  const rainDensity = () => (finale.rain >= 0 ? finale.rain : light.rain);
   /* True when the Celestial City is marked in the picture: the city itself when it stands in the board rectangle, else
      its glow at the picture's edge toward it. cityInFrame is true only for the city itself (the pillar's foot inside the
      rectangle and in front of the camera). */
@@ -1952,9 +2075,9 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
   const figureSpaces = () => figures.filter((f) => f.group.visible).map((f) => `${f.id}:${f.at}`).join(' ');
 
   /* The kind of the directed shot playing ('shortcut', 'flight', 'trap') or 'none'. */
-  const shotNow = () => (shot.active ? shot.kind : 'none');
+  const shotNow = () => (finale.on ? 'finale' : shot.active ? shot.kind : 'none');
   /* Ends the shot playing at once, on the follow pose for its target (a tap, a key, a drag). True when one was playing. */
   const endShot = () => closeShot(false);
 
-  return { update, resize, setView, setLight, rainDensity, cityVisible, cityInFrame, currentFocus, screenTangent, setResolution, setBusy, startShot, endShot, shotNow, effectsNow, figureSpaces, dispose };
+  return { update, resize, setView, setLight, rainDensity, cityVisible, cityInFrame, currentFocus, screenTangent, setResolution, setBusy, startShot, endShot, shotNow, startFinale, finishFinale, effectsNow, figureSpaces, dispose };
 }
