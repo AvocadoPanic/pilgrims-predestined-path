@@ -14,32 +14,40 @@ import {
   Color,
   ConeGeometry,
   CylinderGeometry,
+  DataTexture,
   DirectionalLight,
   DoubleSide,
   FogExp2,
   Group,
   HemisphereLight,
   InstancedMesh,
+  LinearFilter,
+  LinearMipmapLinearFilter,
   Mesh,
   MeshBasicMaterial,
   MeshStandardMaterial,
+  NoColorSpace,
   Object3D,
-  OctahedronGeometry,
   PerspectiveCamera,
   PlaneGeometry,
   PMREMGenerator,
   Points,
   PointsMaterial,
+  RepeatWrapping,
+  RGBAFormat,
   RingGeometry,
   Scene,
   ShaderMaterial,
-  SphereGeometry,
+  Sprite,
+  SpriteMaterial,
   SRGBColorSpace,
+  UnsignedByteType,
+  Vector2,
   Vector3,
   WebGLRenderer,
 } from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
-import { SPACES, SHORTCUT_IDX } from '../game/board.js';
+import { SPACES, SHORTCUT_IDX, DOT_IDX } from '../game/board.js';
 import { ACCENT, BG, CHX, MOTION, PILGRIMS } from '../ui/tokens.js';
 import { EFFECT_MS as FX_MS } from '../ui/presenter.js';
 import { makeRng, SEEDS } from './prng.js';
@@ -49,10 +57,13 @@ import { CAMERA, CITY_BIAS, followPose, roadDirection, viewOffset, easeGlide, gl
 import { PLATE_SPACES } from './plates.js';
 import { createMeterState, meterStep, rollingMedian, RESOLUTION_STEPS, OUTLIER_MS } from './tier.js';
 import { lightState, DAYLIGHT_MIN, DAYLIGHT_SPAN, EASE_MS } from './lightCurve.js';
+import { cobbleMaps, softDot, TILE_LENGTH } from './textures.js';
+import { STONE, PLINTH_HEIGHT, RUNE_Y, MARK_Y, TRAP_RING_Y, plinthGeometry, jewelGeometry, runeRingGeometry, trapRingGeometry, questionMarkGeometry, stoneClass, jewelColors } from './geometry/stones.js';
+import { figurineGeometry, faceGeometry, staffGeometry, lanternGeometry, LANTERN_AT } from './geometry/figurine.js';
 
 /* The jewel color of every space, exactly the board's color for that space (the same table the Classic board paints
    its stones with). */
-export const JEWEL_HEX = SPACES.map((s) => CHX[s.color]);
+export const JEWEL_HEX = jewelColors();
 
 const ROAD_HALF = 0.6;
 const FOG = '#10141f';
@@ -73,6 +84,11 @@ const CITY_GOLD = '#ffd98a';
 const CITY_SEED = 0xc17e5a1d;
 const PILLAR_HEIGHT = 160;
 const LANTERN = '#ffcf80';
+/* The lantern's glow on every figurine, the active pilgrim's being LANTERN_ACTIVE times that (UI-SPEC "The World"), and the
+   soft halo about it (brighter by the same factor for the active one). */
+const LANTERN_GLOW = 1.5;
+const LANTERN_ACTIVE = 1.6;
+const HALO_OPACITY = 0.42;
 /* The camera is the pure rig of cameraRig.js; the world only feeds it the view's focus and applies its pose. The road's
    direction at the focus is the chord to the space this many spaces ahead (steadier than one stone's tangent). */
 const CHORD_SPACES = 3;
@@ -99,14 +115,15 @@ const RESTORE_WAIT_MS = 3000;
 const RING_FRAMES = 30;
 const READOUT_MS = 500;
 
-const isSpecial = (s) => s.type !== 'normal';
-
-/* A flat strip along the points, width 2 * half, facing up. */
-function ribbonGeometry(points, half, y) {
+/* A flat strip along the points, width 2 * half, facing up. Its uv runs 0 to 1 across and one unit along for each uvLength
+   world units of its length (the road's cobbles repeat along it). */
+function ribbonGeometry(points, half, y, uvLength = 1) {
   const n = points.length;
   const pos = new Float32Array(n * 6);
   const nor = new Float32Array(n * 6);
+  const uv = new Float32Array(n * 4);
   const idx = [];
+  let along = 0;
   for (let i = 0; i < n; i++) {
     const a = points[Math.max(0, i - 1)];
     const b = points[Math.min(n - 1, i + 1)];
@@ -118,8 +135,10 @@ function ribbonGeometry(points, half, y) {
     const sx = -dz;
     const sz = dx;
     const p = points[i];
+    if (i > 0) along += Math.hypot(p.x - points[i - 1].x, p.z - points[i - 1].z);
     pos.set([p.x + sx * half, y, p.z + sz * half, p.x - sx * half, y, p.z - sz * half], i * 6);
     nor.set([0, 1, 0, 0, 1, 0], i * 6);
+    uv.set([0, along / uvLength, 1, along / uvLength], i * 4);
     if (i < n - 1) {
       const k = i * 2;
       idx.push(k, k + 2, k + 1, k + 1, k + 2, k + 3);
@@ -128,6 +147,7 @@ function ribbonGeometry(points, half, y) {
   const g = new BufferGeometry();
   g.setAttribute('position', new BufferAttribute(pos, 3));
   g.setAttribute('normal', new BufferAttribute(nor, 3));
+  g.setAttribute('uv', new BufferAttribute(uv, 2));
   g.setIndex(idx);
   return g;
 }
@@ -324,7 +344,26 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
     applyLight(shownLight);
   };
 
-  /* The ground, the road and its worn center line. */
+  /* Textures made in code (textures.js): arrays handed to DataTextures, freed with everything else. */
+  const textures = [];
+  const maxAnisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  const dataTexture = (data, w, h, { srgb = false, repeat = false } = {}) => {
+    const t = new DataTexture(data, w, h, RGBAFormat, UnsignedByteType);
+    t.colorSpace = srgb ? SRGBColorSpace : NoColorSpace;
+    if (repeat) t.wrapS = t.wrapT = RepeatWrapping;
+    t.magFilter = LinearFilter;
+    t.minFilter = LinearMipmapLinearFilter;
+    t.generateMipmaps = true;
+    t.anisotropy = maxAnisotropy;
+    t.needsUpdate = true;
+    textures.push(t);
+    return t;
+  };
+  /* The clock of the shader parts (the turning runes): seconds, advanced every frame, held still under reduced motion. */
+  const uTime = { value: 0 };
+
+  /* The ground, the road and its worn center line. The road is a dark, wet, cobbled ribbon (a color map and a normal map
+     made in code, with a lighter, flatter strip worn down the middle) over a muddy verge. */
   const ground = new Mesh(geo(new PlaneGeometry(260, 260).rotateX(-Math.PI / 2)), mat(new MeshStandardMaterial({ color: '#2d3a24', roughness: 1 })));
   ground.position.y = -0.05;
   scene.add(ground);
@@ -334,45 +373,74 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
     return new Vector3(p.x, 0, p.z);
   }), false, 'centripetal');
   const samples = curve.getSpacedPoints(600);
-  const roadMat = mat(new MeshStandardMaterial({ color: '#5a4c3c', roughness: 0.95, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
-  scene.add(new Mesh(geo(ribbonGeometry(samples, ROAD_HALF, 0.01)), roadMat));
-  const lineMat = mat(new MeshStandardMaterial({ color: '#8a7a60', roughness: 0.9, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
-  scene.add(new Mesh(geo(ribbonGeometry(samples, 0.05, 0.02)), lineMat));
+  const verge = new Mesh(geo(ribbonGeometry(samples, ROAD_HALF + 0.45, 0.006)), mat(new MeshStandardMaterial({ color: '#3a2f24', roughness: 1, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -0.5, polygonOffsetUnits: -0.5 })));
+  scene.add(verge);
+  const cobbles = cobbleMaps();
+  const roadMat = mat(
+    new MeshStandardMaterial({
+      color: '#d6cab6',
+      map: dataTexture(cobbles.color, cobbles.width, cobbles.height, { srgb: true, repeat: true }),
+      normalMap: dataTexture(cobbles.normal, cobbles.width, cobbles.height, { repeat: true }),
+      normalScale: new Vector2(1.2, 1.2),
+      roughness: 0.6,
+      side: DoubleSide,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1,
+    }),
+  );
+  scene.add(new Mesh(geo(ribbonGeometry(samples, ROAD_HALF, 0.012, TILE_LENGTH)), roadMat));
 
-  /* One plinth per space, set in the road; special spaces have a larger stone. */
+  /* The spaces (D-04: all built in code). A plinth in each stone's size is set in the road, a cut jewel on it in exactly the
+     space's color, a dark ring in the trap's color about each trap's stone, and a turning ring of runes and a carved
+     question mark over each question stone. Every stone takes a turn and a small change of size from a stream of its own,
+     so the same game always shows the same road. */
   const dummy = new Object3D();
-  const jitter = makeRng(SEEDS.noise);
-  const plinths = new InstancedMesh(geo(new CylinderGeometry(0.5, 0.58, 0.22, 18)), mat(new MeshStandardMaterial({ color: '#77716a', roughness: 0.9 })), SPACES.length);
-  SPACES.forEach((s, i) => {
-    const p = spaceXZ(i);
-    const k = isSpecial(s) ? 0.8 : 0.55;
-    dummy.position.set(p.x, 0.11, p.z);
-    dummy.rotation.set(0, jitter() * Math.PI * 2, 0);
-    dummy.scale.set(k, 1, k);
-    dummy.updateMatrix();
-    plinths.setMatrixAt(i, dummy.matrix);
-  });
-  plinths.instanceMatrix.needsUpdate = true;
-  scene.add(plinths);
-  meshes.push(plinths);
-
-  /* One cut jewel per space, on its plinth, in exactly the space's color. One instanced mesh per color, so each
-     material's color is that color. The emissive term lets the hue read in the darkest light. */
-  const byColor = new Map();
-  SPACES.forEach((s) => {
-    if (!byColor.has(s.color)) byColor.set(s.color, []);
-    byColor.get(s.color).push(s.i);
-  });
-  const jewelGeo = geo(new OctahedronGeometry(0.2, 0));
-  for (const [color, ids] of byColor) {
-    const m = mat(new MeshStandardMaterial({ color: CHX[color], emissive: CHX[color], emissiveIntensity: 1.3, roughness: 0.25, metalness: 0.1 }));
-    const jewels = new InstancedMesh(jewelGeo, m, ids.length);
+  const jitter = makeRng((SEEDS.noise ^ 0x57011e5) >>> 0);
+  const jewelColor = jewelColors();
+  const classes = { normal: [], large: [] };
+  SPACES.forEach((s) => classes[stoneClass(s)].push(s.i));
+  const plinthMat = mat(new MeshStandardMaterial({ color: '#ffffff', roughness: 0.85 }));
+  const stoneTone = new Color();
+  for (const [cls, ids] of Object.entries(classes)) {
+    const plinths = new InstancedMesh(geo(plinthGeometry(cls)), plinthMat, ids.length);
     ids.forEach((i, n) => {
       const p = spaceXZ(i);
-      const big = isSpecial(SPACES[i]);
-      dummy.position.set(p.x, 0.22 + (big ? 0.2 : 0.17), p.z);
+      const k = 0.94 + jitter() * 0.12;
+      dummy.position.set(p.x, 0, p.z);
       dummy.rotation.set(0, jitter() * Math.PI * 2, 0);
-      dummy.scale.set(big ? 1.3 : 0.95, big ? 1.8 : 1.4, big ? 1.3 : 0.95);
+      dummy.scale.set(k, 1, k);
+      dummy.updateMatrix();
+      plinths.setMatrixAt(n, dummy.matrix);
+      plinths.setColorAt(n, stoneTone.setHSL(0.09, 0.1 + jitter() * 0.06, 0.4 + jitter() * 0.1));
+    });
+    plinths.instanceMatrix.needsUpdate = true;
+    scene.add(plinths);
+    meshes.push(plinths);
+  }
+
+  /* One cut jewel per space, on its plinth. One instanced mesh per color and size, so each material's color is that color
+     unchanged; the emissive term (at least 1.2, UI-SPEC) lets the hue read in the darkest light. */
+  const jewelGeo = geo(jewelGeometry());
+  const jewelMats = new Map();
+  const jewelMat = (hex) => {
+    if (!jewelMats.has(hex)) jewelMats.set(hex, mat(new MeshStandardMaterial({ color: hex, emissive: hex, emissiveIntensity: 1.3, roughness: 0.25, metalness: 0.1, flatShading: true })));
+    return jewelMats.get(hex);
+  };
+  const groups = new Map();
+  SPACES.forEach((s) => {
+    const key = `${stoneClass(s)}:${jewelColor[s.i]}`;
+    if (!groups.has(key)) groups.set(key, { cls: stoneClass(s), hex: jewelColor[s.i], ids: [] });
+    groups.get(key).ids.push(s.i);
+  });
+  for (const { cls, hex, ids } of groups.values()) {
+    const jewels = new InstancedMesh(jewelGeo, jewelMat(hex), ids.length);
+    const size = STONE[cls];
+    ids.forEach((i, n) => {
+      const p = spaceXZ(i);
+      dummy.position.set(p.x, PLINTH_HEIGHT - 0.01, p.z);
+      dummy.rotation.set(0, jitter() * Math.PI * 2, 0);
+      dummy.scale.set(size.jewelR, size.jewelH, size.jewelR);
       dummy.updateMatrix();
       jewels.setMatrixAt(n, dummy.matrix);
     });
@@ -381,30 +449,116 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
     meshes.push(jewels);
   }
 
-  /* One hooded figurine per pilgrim: a cloak cone and a hood sphere in the pilgrim's color, and a lantern. */
-  const bodyGeo = geo(new ConeGeometry(0.22, 0.7, 14));
-  const headGeo = geo(new SphereGeometry(0.13, 12, 10));
-  const lanternGeo = geo(new SphereGeometry(0.06, 8, 6));
+  /* The dark ring about each trap's stone, in the trap's own color darkened. */
+  const trapRingGeo = geo(trapRingGeometry());
+  for (const [at, color] of Object.entries(DOT_IDX)) {
+    const ring = new Mesh(trapRingGeo, mat(new MeshStandardMaterial({ color: new Color(CHX[color]).multiplyScalar(0.42), roughness: 0.85, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 })));
+    const p = spaceXZ(Number(at));
+    ring.position.set(p.x, TRAP_RING_Y, p.z);
+    ring.matrixAutoUpdate = false;
+    ring.updateMatrix();
+    scene.add(ring);
+  }
+
+  /* The question stones: a ring of runes in ACCENT that turns slowly (the shader turns it about its own middle by uTime, so
+     it is still under reduced motion), and a carved question mark hovering over the jewel, turned to face back down the road
+     where the camera stands. Neither carries a word. */
+  const questionAt = SPACES.filter((s) => s.question).map((s) => s.i);
+  const accentMat = (turn) => {
+    const m = mat(new MeshStandardMaterial({ color: ACCENT, emissive: ACCENT, emissiveIntensity: 1.5, roughness: 0.4, metalness: 0.5 }));
+    if (turn) {
+      m.onBeforeCompile = (shader) => {
+        shader.uniforms.uTime = uTime;
+        shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime;').replace(
+          '#include <begin_vertex>',
+          '#include <begin_vertex>\n  float turnAngle = uTime * 0.45;\n  float turnC = cos(turnAngle);\n  float turnS = sin(turnAngle);\n  transformed.xz = mat2(turnC, turnS, -turnS, turnC) * transformed.xz;',
+        );
+      };
+    }
+    return m;
+  };
+  if (questionAt.length > 0) {
+    const runes = new InstancedMesh(geo(runeRingGeometry()), accentMat(true), questionAt.length);
+    const marks = new InstancedMesh(geo(questionMarkGeometry()), accentMat(false), questionAt.length);
+    questionAt.forEach((i, n) => {
+      const p = spaceXZ(i);
+      const t = tangentAt(i);
+      dummy.position.set(p.x, RUNE_Y, p.z);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      runes.setMatrixAt(n, dummy.matrix);
+      dummy.position.set(p.x, MARK_Y, p.z);
+      dummy.rotation.set(0, Math.atan2(-t.x, -t.z), 0);
+      dummy.scale.set(1.2, 1.2, 1.2);
+      dummy.updateMatrix();
+      marks.setMatrixAt(n, dummy.matrix);
+    });
+    runes.instanceMatrix.needsUpdate = true;
+    marks.instanceMatrix.needsUpdate = true;
+    scene.add(runes, marks);
+    meshes.push(runes, marks);
+  }
+
+  /* One hooded figurine per pilgrim (D-04, D-07): a cloak and hood in the pilgrim's color, an ivory face, a staff with a
+     lantern hung from it. The lantern is the emissive warm LANTERN on every figurine, with a soft glow about it; the active
+     pilgrim's is LANTERN_ACTIVE times brighter (set in update). */
+  const cloakGeo = geo(figurineGeometry());
+  const faceGeo = geo(faceGeometry());
+  const staffGeo = geo(staffGeometry());
+  const lanternGeo = geo(lanternGeometry());
+  const faceMat = mat(new MeshStandardMaterial({ color: '#e8dfcf', roughness: 0.45 }));
+  const staffMat = mat(new MeshStandardMaterial({ color: '#4a3322', roughness: 0.75 }));
+  const dot = softDot(64);
+  const glowMap = dataTexture(dot.data, dot.size, dot.size);
   const figures = [];
   const figure = (id) => {
     const fill = PILGRIMS[id % PILGRIMS.length].fill;
-    const cloak = mat(new MeshStandardMaterial({ color: fill, roughness: 0.8 }));
-    const lantern = mat(new MeshStandardMaterial({ color: LANTERN, emissive: LANTERN, emissiveIntensity: 1, roughness: 0.4 }));
+    const cloak = mat(new MeshStandardMaterial({ color: fill, roughness: 0.78 }));
+    const lantern = mat(new MeshStandardMaterial({ color: LANTERN, emissive: LANTERN, emissiveIntensity: LANTERN_GLOW, roughness: 0.4 }));
+    const halo = mat(new SpriteMaterial({ map: glowMap, color: LANTERN, transparent: true, opacity: HALO_OPACITY, depthWrite: false, blending: AdditiveBlending, fog: false }));
     const group = new Group();
-    const body = new Mesh(bodyGeo, cloak);
-    body.position.y = 0.35;
-    const head = new Mesh(headGeo, cloak);
-    head.position.y = 0.78;
     const lamp = new Mesh(lanternGeo, lantern);
-    lamp.position.set(0.24, 0.55, 0.05);
-    group.add(body, head, lamp);
+    lamp.position.set(LANTERN_AT.x, LANTERN_AT.y, LANTERN_AT.z);
+    const glow = new Sprite(halo);
+    glow.position.copy(lamp.position);
+    glow.scale.set(0.55, 0.55, 1);
+    group.add(new Mesh(cloakGeo, cloak), new Mesh(faceGeo, faceMat), new Mesh(staffGeo, staffMat), lamp, glow);
     group.visible = false;
     scene.add(group);
     /* at is the space the figurine is on (or walking to), rx and rz where it stands on it, ry how it faces there, and anim
        the move it is playing: { active, kind, from, to, path, ease, start, ms } plus the offsets between where it stood and
        where it will stand (ox0, oz0, ox1, oz1). One record per figurine for the whole game: nothing is made per frame. */
-    return { group, cloak, lantern, id, placed: false, at: -1, rx: 0, rz: 0, ry: 0, hopStart: 0, hopMs: 0, anim: { active: false, kind: 'steps', from: 0, to: 0, path: null, ease: 'linear', start: 0, ms: 0, ox0: 0, oz0: 0, ox1: 0, oz1: 0 } };
+    return { group, cloak, lantern, halo, id, placed: false, at: -1, rx: 0, rz: 0, ry: 0, hopStart: 0, hopMs: 0, anim: { active: false, kind: 'steps', from: 0, to: 0, path: null, ease: 'linear', start: 0, ms: 0, ox0: 0, oz0: 0, ox1: 0, oz1: 0 } };
   };
+
+  /* The soft ring on the ground under the active pilgrim, in the pilgrim's cloak color. One mesh for the whole game; it
+     follows the active figurine (stepEffects) and takes the color of its cloak (update). */
+  const activeRingMat = mat(
+    new ShaderMaterial({
+      uniforms: { tint: { value: new Color(PILGRIMS[0].fill) } },
+      vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: `uniform vec3 tint; varying vec2 vUv;
+        void main() {
+          float r = length(vUv - 0.5) * 2.0;
+          float ring = smoothstep(0.34, 0.5, r) * (1.0 - smoothstep(0.58, 0.88, r));
+          float pool = (1.0 - smoothstep(0.0, 0.5, r)) * 0.2;
+          gl_FragColor = vec4(tint, clamp(ring * 0.95 + pool, 0.0, 1.0));
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+        }`,
+      transparent: true,
+      depthWrite: false,
+      fog: false,
+      side: DoubleSide,
+      polygonOffset: true,
+      polygonOffsetFactor: -4,
+      polygonOffsetUnits: -4,
+    }),
+  );
+  const activeRing = new Mesh(geo(new PlaneGeometry(1.5, 1.5).rotateX(-Math.PI / 2)), activeRingMat);
+  activeRing.visible = false;
+  scene.add(activeRing);
 
   /* The gold ribbon of each shortcut (48 to 60 and 85 to 97): a strip laid across the ground, dim at rest and full while
      its ride plays (level 0 to 1, moved toward its target a frame at a time). */
@@ -854,6 +1008,13 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
         }
       }
     }
+    const lead = figures[waitActive];
+    if (lead && lead.group.visible) {
+      activeRing.position.set(lead.group.position.x, 0.045, lead.group.position.z);
+      activeRing.visible = true;
+    } else if (activeRing.visible) {
+      activeRing.visible = false;
+    }
     if (waitOn) {
       const f = figures[waitActive];
       if (f && f.group.visible) {
@@ -1002,7 +1163,9 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
       }
       f.placed = true;
       f.cloak.color.set(p.color);
-      f.lantern.emissiveIntensity = k === state.active ? 1.6 : 1;
+      const lit = k === state.active ? LANTERN_ACTIVE : 1;
+      f.lantern.emissiveIntensity = LANTERN_GLOW * lit;
+      f.halo.opacity = Math.min(1, HALO_OPACITY * lit);
       f.group.visible = true;
     });
     for (let k = players.length; k < figures.length; k++) {
@@ -1014,6 +1177,7 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
     syncEffects(Array.isArray(state.effects) ? state.effects : [], now);
     waitOn = state.pulse === true;
     waitActive = typeof state.active === 'number' ? state.active : -1;
+    if (waitActive >= 0 && players[waitActive]) activeRingMat.uniforms.tint.value.set(players[waitActive].color);
     const ridden = typeof state.ride === 'number' ? state.ride : -1;
     for (const r of ribbons) {
       r.target = r.from === ridden && moving ? 1 : 0;
@@ -1135,6 +1299,7 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
       }
     }
     try {
+      uTime.value = view.reduced ? 0 : now / 1000;
       stepLight(now);
       stepMotion(now);
       stepEffects(now);
@@ -1193,6 +1358,7 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
     for (const m of meshes) m.dispose();
     for (const g of geometries) g.dispose();
     for (const m of materials) m.dispose();
+    for (const t of textures) t.dispose();
     if (envTarget !== null) envTarget.dispose();
     pmrem.dispose();
     renderer.dispose();
