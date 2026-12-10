@@ -91,7 +91,9 @@ export default function App(){
   const next=()=>{settleMotion();dispatch({type:"NEXT"});};
   const settle=()=>{settleMotion();dispatch({type:"CONTINUE"});};
   const answer=(pick)=>{settleMotion();dispatch({type:"ANSWER",pick});};
-  const toggleQuiz=()=>{settleMotion();setQuiz(v=>!v);};
+  /* One state for the setup switch and the Settings switch. During a game the new value also reaches the reducer, which
+     applies it to the next card that opens and touches nothing else (D-14). */
+  const toggleQuiz=()=>{settleMotion();const on=!quiz;setQuiz(on);if(phase==="play"||phase==="end")dispatch({type:"SET_QUIZ",on});};
   const toggleLarge=()=>{settleMotion();setLarge(v=>!v);};
   const toggleSound=()=>{settleMotion();soundStore.toggle();};
   const openSheet=(name)=>{settleMotion();setSheet(name);};
@@ -133,5 +135,5 @@ export default function App(){
   if(phase==="setup")return setupScreen({ui,setup:{numP,quiz,large,applying,updateWaiting,installMode,replaySeed},actions:{setNumP,toggleQuiz,toggleLarge,toggleSound,onStart,promptInstall:installs.promptInstall}});
 
   /* ─── PLAY/END ─── */
-  return playScreen({game,ui:{...ui,snapKey:snap+":"+cur,sheet,handoff},actions:{onDraw,onNext:next,onContinue:settle,onAnswer:answer,onPlayAgain:playAgain,onOpenSheet:openSheet,onCloseSheet:closeSheet,onDismissHandoff:dismissHandoff,onToggleLarge:toggleLarge,onToggleSound:toggleSound},refs:{journal:lr}});
+  return playScreen({game,ui:{...ui,quiz,snapKey:snap+":"+cur,sheet,handoff},actions:{onDraw,onToggleQuiz:toggleQuiz,onNext:next,onContinue:settle,onAnswer:answer,onPlayAgain:playAgain,onOpenSheet:openSheet,onCloseSheet:closeSheet,onDismissHandoff:dismissHandoff,onToggleLarge:toggleLarge,onToggleSound:toggleSound},refs:{journal:lr}});
 }

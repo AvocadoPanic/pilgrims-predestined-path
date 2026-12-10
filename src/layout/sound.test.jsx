@@ -161,16 +161,18 @@ describe('the Sound controls on the play screen', () => {
         expect(rootSound(html)).toBe(sound);
       });
 
-      it(`${layout}, sound ${sound}: the Settings sheet has a Sound row under Large text, with no helper`, () => {
+      it(`${layout}, sound ${sound}: the Settings sheet has a Sound row under Quiz mode and Large text, with no helper`, () => {
         const sheet = settingsPart(playHtml(layout, sound, 'settings'));
         expect(sheet).not.toBe('');
         // The switch rows; the sheet's own copy of the Sound button (plan 06-26) is the icon switch after them.
+        // The sheet's rows run Quiz mode, Large text, Sound (D-14).
         const sw = switches(sheet).filter((s) => s.label === null);
-        expect(sw.length).toBe(2);
-        expect(sw[0].text.startsWith(SETTINGS.large)).toBe(true);
-        expect(sw[1].text).toBe(SETTINGS.sound + (sound === 'on' ? SETTINGS.on : SETTINGS.off));
-        expect(sw[1].checked).toBe(sound === 'on' ? 'true' : 'false');
-        expect(sw[1].describedBy).toBe(null);
+        expect(sw.length).toBe(3);
+        expect(sw[0].text.startsWith(QUIZ_UI.switchLabel)).toBe(true);
+        expect(sw[1].text.startsWith(SETTINGS.large)).toBe(true);
+        expect(sw[2].text).toBe(SETTINGS.sound + (sound === 'on' ? SETTINGS.on : SETTINGS.off));
+        expect(sw[2].checked).toBe(sound === 'on' ? 'true' : 'false');
+        expect(sw[2].describedBy).toBe(null);
         expect(sheet).not.toContain(SETTINGS.soundHelper);
       });
     }
@@ -181,7 +183,7 @@ describe('the Sound controls on the play screen', () => {
       expect(html).not.toContain(`aria-label="${SETTINGS.sound}"`);
       expect(rootSound(html)).toBe('none');
       const sheet = settingsPart(playHtml(layout, 'none', 'settings'));
-      expect(switches(sheet).length).toBe(1);
+      expect(switches(sheet).length).toBe(2);
       expect(sheet).not.toContain(`>${SETTINGS.sound}<`);
     });
   }

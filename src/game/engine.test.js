@@ -1204,3 +1204,96 @@ describe('the quiz bonus (QUIZ-04, D-13 to D-16)', () => {
     expect(() => cont(open)).not.toThrow();
   });
 });
+
+describe('SET_QUIZ changes Quiz mode during a game (QUIZ-06, D-14)', () => {
+  const POOL_SIZE = { size: 8, core: 4 };
+  const startQ = (quiz, seed = 0) => reducer(initialState(), { type: 'START', numP: 2, seed, quiz, pool: POOL_SIZE });
+  const setQuiz = (s, on) => reducer(s, { type: 'SET_QUIZ', on });
+  const dr = (s) => reducer(s, { type: 'DRAW' });
+  // A first landing on Brother Adam (8), a fixed card, for the pilgrim on 5.
+  const fixedFrom = (s) => dr(withTop({ ...s, players: at([5, 0]), cur: 0 }, loc(8)));
+
+  it('turns Quiz mode off in play and leaves the deck, the position in it, the stream, the events and the question alone', () => {
+    const before = startQ(true, 9);
+    const after = setQuiz(before, false);
+    expect(after.quiz).toBe(false);
+    expect(after.deck).toBe(before.deck);
+    expect(after.di).toBe(before.di);
+    expect(after.rng).toBe(before.rng);
+    expect(after.events).toBe(before.events);
+    expect(after.question).toBe(before.question);
+    expect(after.pool).toBe(before.pool);
+    expect(after.players).toBe(before.players);
+    expect({ ...after, quiz: true }).toEqual(before);
+  });
+
+  it('turns Quiz mode on in play, and emits no event and reads no stream', () => {
+    const before = startQ(false, 9);
+    const after = setQuiz(before, true);
+    expect(after.quiz).toBe(true);
+    expect(after.events).toBe(before.events);
+    expect(after.rng).toBe(before.rng);
+    expect(after.deck).toBe(before.deck);
+  });
+
+  it('only an exact true turns it on', () => {
+    const before = startQ(false);
+    ['true', 1, null, undefined, 'yes', {}].forEach((on) => expect(setQuiz(before, on).quiz, String(on)).toBe(false));
+    expect(setQuiz(startQ(true), 'true').quiz).toBe(false);
+  });
+
+  it('works on the end screen too', () => {
+    const ended = { ...startQ(true), phase: 'end', winner: 0, ts: 'done' };
+    expect(setQuiz(ended, false).quiz).toBe(false);
+    expect(setQuiz(ended, false).phase).toBe('end');
+  });
+
+  it('is ignored in setup: the state comes back as the same object', () => {
+    const setup = initialState();
+    expect(setQuiz(setup, true)).toBe(setup);
+    const reset = reducer(startQ(true), { type: 'RESET' });
+    expect(setQuiz(reset, false)).toBe(reset);
+  });
+
+  it('after off, the next landing on a question space stores quiz false and no order; an open question keeps its own flag', () => {
+    const open = fixedFrom(startQ(true, 4));
+    expect(open.question).toMatchObject({ quiz: true });
+    const toggled = setQuiz(open, false);
+    expect(toggled.question).toBe(open.question);
+    expect(toggled.question.quiz).toBe(true);
+    const settled = reducer(reducer(toggled, { type: 'CONTINUE' }), { type: 'NEXT' });
+    // pilgrim 1 lands on a first question space after the switch: no quiz
+    const next = dr(withTop({ ...settled, players: at([5, 5]), cur: 1 }, loc(42)));
+    expect(next.question).toMatchObject({ at: 42, again: false, quiz: false, order: null, pick: null, result: null });
+  });
+
+  it('after on, the next first landing on a question space stores a seeded quiz record', () => {
+    const base = setQuiz(startQ(false, 4), true);
+    const open = fixedFrom(base);
+    expect(open.question).toMatchObject({ at: 8, again: false, quiz: true, pick: null, result: null });
+    expect([...open.question.order].sort()).toEqual([0, 1, 2]);
+    expect(open.question.order).toEqual(saltedShuffle([0, 1, 2], 4, (SALT_OPTIONS + open.question.qn) >>> 0));
+  });
+
+  it('never changes the deck stream: the same draws with and without toggles deal the same cards and leave the same stream', () => {
+    const run = (toggle) => {
+      let s = startQ(true, 21);
+      for (let n = 0; s.phase === 'play' && n < 40; n++) {
+        if (toggle && n % 3 === 0) s = setQuiz(s, n % 2 === 0);
+        s = reducer(s, { type: stepOf(s) });
+      }
+      return s;
+    };
+    const plain = run(false);
+    const toggled = run(true);
+    expect(toggled.deck).toEqual(plain.deck);
+    expect(toggled.rng).toBe(plain.rng);
+    expect(toggled.di).toBe(plain.di);
+    expect(toggled.players.map((p) => p.position)).toEqual(plain.players.map((p) => p.position));
+  });
+
+  it('does not mutate the state it is given', () => {
+    const frozen = deepFreeze(startQ(true));
+    expect(() => setQuiz(frozen, false)).not.toThrow();
+  });
+});

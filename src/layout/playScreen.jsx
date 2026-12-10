@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useRef } from "react";
-import { PLAY, END, SETTINGS } from "../content/copy.js";
+import { PLAY, END, SETTINGS, QUIZ_UI } from "../content/copy.js";
 import { encodeSeed } from "../game/seedCode.js";
 import { CHX, SIZE, t, u, RADIUS, SURFACE, SURFACE_LOW, SURFACE_HIGH, HATCH, DIVIDER, EDGE_LIGHT, ELEV_1, GLOW_GOLD, GOLD_FILL, CTA_INK, MESSAGE, TEXT, TEXT_MUTED, ACCENT, VISUALLY_HIDDEN, journalStyle } from "../ui/tokens.js";
 import { rootProps } from "./shell.js";
@@ -134,15 +134,17 @@ function dialogSound(ui,actions){
   return <SoundButton state={ui.sound} onToggle={actions.onToggleSound} placement={ui.layout==="phone"?"dialog-phone":"dialog-wide"}/>;
 }
 
-/* The Settings sheet (UI-SPEC "Settings sheet", D-15, D-21): the big-type switch row and its helper, the Sound switch
-   row (no helper; absent when the browser has no Web Audio), then the pinned footer. Each switch takes effect at once
-   and never touches the game; the Sound row and the Sound button flip the one sound store. variant is 'bottom' on a phone and 'center'
-   in a wide window. */
+/* The Settings sheet (UI-SPEC "Settings sheet", D-14, D-15, D-21): the quiz switch row first, with the helper the setup
+   screen shows, then the big-type switch row and its helper, then the Sound switch row (no helper; absent when the
+   browser has no Web Audio), then the pinned footer. The quiz switch shares one state with the setup switch and takes
+   effect from the next card that opens; the big-type switch takes effect at once and never touches the game; the Sound
+   row and the Sound button flip the one sound store. variant is 'bottom' on a phone and 'center' in a wide window. */
 function settingsSheet(ui,actions,variant){
   if(ui.sheet!=="settings")return null;
   return(
     <Sheet name="settings" title={SETTINGS.title} variant={variant} openerId="settings-button" onClose={actions.onCloseSheet} closeLabel={PLAY.closeSheet} extra={dialogSound(ui,actions)}>
       <div style={{display:"flex",flexDirection:"column",gap:u(4)}}>
+        {switchRow({label:QUIZ_UI.switchLabel,on:!!ui.quiz,onWord:QUIZ_UI.on,offWord:QUIZ_UI.off,helper:QUIZ_UI.helper,helperId:"settings-quiz-help",onToggle:actions.onToggleQuiz})}
         {switchRow({label:SETTINGS.large,on:!!ui.large,onWord:SETTINGS.on,offWord:SETTINGS.off,helper:SETTINGS.largeHelper,helperId:"settings-large-help",onToggle:actions.onToggleLarge})}
         {(ui.sound==="on"||ui.sound==="off")&&switchRow({label:SETTINGS.sound,on:ui.sound==="on",onWord:SETTINGS.on,offWord:SETTINGS.off,onToggle:actions.onToggleSound})}
       </div>
@@ -321,11 +323,11 @@ function compactScreen({game,ui,actions}){
 /* A plain function that App calls and returns, like setupScreen: the hook harness and the recorded games read
    every element it builds straight from App's element tree, so the turn message, the standings rows, the journal
    and the turn button must be built here and never inside a child component's own render.
-   game is viewModel(g). ui is { layout, large, sound, snapKey, sheet, handoff, motion }; sheet is null, "journal" or
+   game is viewModel(g). ui is { layout, quiz, large, sound, snapKey, sheet, handoff, motion }; sheet is null, "journal" or
    "settings"; sound is the sound store's snapshot, "on", "off" or "none"; motion (optional) is
    { holding, shown, focus, tokenMs, lift, ride, flip, effects, endHold, active } from App's presenter.
    actions is { onDraw, onNext, onContinue, onAnswer, onPlayAgain, onOpenSheet, onCloseSheet, onDismissHandoff,
-   onToggleLarge, onToggleSound }; onDraw is a function only while a draw is due. refs is { journal }.
+   onToggleQuiz, onToggleLarge, onToggleSound }; onDraw is a function only while a draw is due. refs is { journal }.
    The harness has no matchMedia, so it always sees the wide layout at full density; the phone and compact trees
    are built by phoneScreen and compactScreen above and are checked by their render tests and the phone e2e group.
    Wide (UI-SPEC "Layout: Wide"): the board viewport on the left, the side panel on the right, and nothing but the

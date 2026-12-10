@@ -641,6 +641,87 @@ describe('Quiz mode on the card (QUIZ-01, QUIZ-02)', () => {
 
 });
 
+describe('the Quiz switch in the Settings sheet (QUIZ-06, D-14)', () => {
+  const settingsButton = (tree) => find(tree, (e) => e.type === 'button' && e.props.id === 'settings-button');
+  const settingsSheet = (tree) => find(tree, (e) => typeof e.type === 'function' && e.props.name === 'settings');
+  const settingsQuiz = (tree) => find(tree, (e) => e.type === 'button' && e.props.role === 'switch' && e.props['aria-describedby'] === 'settings-quiz-help');
+  const openSettings = (tree) => {
+    settingsButton(tree).props.onClick();
+    return render(App);
+  };
+  const closeSettings = (tree) => {
+    settingsSheet(tree).props.onClose();
+    return render(App);
+  };
+
+  it('is the first switch in the sheet, shows the game state, and shares one state with the setup switch', () => {
+    freshDeckIs222227();
+    let tree = openSettings(startGame(open(), 2));
+    const sw = settingsQuiz(tree);
+    expect(sw, 'the sheet has a Quiz switch').toBeTruthy();
+    expect(findAll(settingsSheet(tree), (e) => e.type === 'button' && e.props.role === 'switch')[0]).toBe(sw);
+    expect(sw.props['aria-checked']).toBe('true');
+    expect(textRuns(sw)).toContain(QUIZ_UI.switchLabel);
+    expect(find(tree, (e) => e.props && e.props.id === 'settings-quiz-help')).toBeTruthy();
+    sw.props.onClick();
+    tree = render(App);
+    expect(settingsQuiz(tree).props['aria-checked']).toBe('false');
+    expect(textRuns(settingsQuiz(tree))).toContain(QUIZ_UI.off);
+    // play on to the end, then Play Again: the setup switch follows the sheet
+    tree = closeSettings(tree);
+    const played = playToEnd(tree);
+    tree = click(played.tree, (t) => t.startsWith('Play Again'));
+    expect(quizSwitch(tree).props['aria-checked']).toBe('false');
+    expect(textRuns(quizSwitch(tree))).toContain(QUIZ_UI.off);
+  });
+
+  it('turned off before the first question space, the next question card is a plain card', () => {
+    freshDeckIs222227();
+    let tree = openSettings(startGame(open(), 2));
+    settingsQuiz(tree).props.onClick();
+    tree = closeSettings(render(App));
+    const { qc } = untilQuestion(tree);
+    expect(qc, 'a card opened').toBeTruthy();
+    expect(qc.props.question.quiz).toBe(false);
+    expect(qc.props.question.order).toBeNull();
+  });
+
+  it('turned on in a game that began with the quiz off, the next first question card is a quiz card', () => {
+    freshDeckIs222227();
+    let tree = openSettings(startGame(clickSwitch(open()), 2));
+    expect(settingsQuiz(tree).props['aria-checked']).toBe('false');
+    settingsQuiz(tree).props.onClick();
+    tree = closeSettings(render(App));
+    const { qc } = untilQuestion(tree);
+    expect(qc, 'a card opened').toBeTruthy();
+    expect(qc.props.question.quiz).toBe(true);
+    expect([...qc.props.question.order].sort()).toEqual([0, 1, 2]);
+  });
+
+  it('a card that is already open keeps the state it opened with', () => {
+    freshDeckIs222227();
+    let { tree, qc } = untilQuestion(startGame(open(), 2));
+    expect(qc.props.question.quiz).toBe(true);
+    tree = openSettings(tree);
+    settingsQuiz(tree).props.onClick();
+    tree = render(App);
+    expect(questionCard(tree).props.question.quiz).toBe(true);
+    expect(questionCard(tree).props.question.order).toEqual(qc.props.question.order);
+  });
+
+  it('never changes the deck: the same cards are drawn with the switch toggled mid-game (seeded replay)', () => {
+    freshDeckIs222227();
+    const plain = playToEnd(startGame(open(), 2));
+    freshDeckIs222227();
+    let tree = openSettings(startGame(open(), 2));
+    settingsQuiz(tree).props.onClick();
+    tree = closeSettings(render(App));
+    const toggled = playToEnd(tree);
+    expect(toggled.cards).toEqual(plain.cards);
+    expect(has(toggled.tree, 'Deck 222227')).toBe(true);
+  });
+});
+
 // ─── The side panel: the Pass-to button, the journal and the turn message (LAY-02, LAY-05, D-10, D-11) ───
 
 const board = (tree) => find(tree, (e) => typeof e.type === 'function' && 'spaces' in e.props && 'pts' in e.props);

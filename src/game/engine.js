@@ -192,6 +192,14 @@ function answer(state, pick) {
   return { ...state, question: { ...state.question, pick, result } };
 }
 
+// Quiz mode can change while a game runs (D-14). It emits no event and reads no stream, so the deck, the option order
+// salt and a seeded replay never see it; a question already open keeps the flag it was opened with, and the next first
+// landing on a question space follows the new value.
+function setQuiz(state, on) {
+  if (state.phase !== 'play' && state.phase !== 'end') return state;
+  return { ...state, quiz: on === true };
+}
+
 function next(state) {
   if (state.phase !== 'play' || state.ts === 'question') return state;
   let { deck, di, rng } = state;
@@ -218,6 +226,8 @@ export function reducer(state, action) {
       return continueQuestion(state);
     case 'ANSWER':
       return answer(state, action.pick);
+    case 'SET_QUIZ':
+      return setQuiz(state, action.on);
     case 'RESET':
       return { ...state, phase: 'setup' };
     default:

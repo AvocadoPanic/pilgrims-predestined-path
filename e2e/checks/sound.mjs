@@ -447,7 +447,7 @@ async function unsupported(ctx) {
       ctx.check(`${label} ${preset}: data-sound is none in play`, (await rootSound(page)) === 'none');
       ctx.check(`${label} ${preset}: no element named Sound in play`, (await named(page)) === 0, `${await named(page)} found`);
       const opened = await openSettings(page);
-      ctx.check(`${label} ${preset}: Settings opens with only the Large text switch`, opened && (await page.locator('dialog[data-sheet="settings"] button[role="switch"]').count()) === 1);
+      ctx.check(`${label} ${preset}: Settings opens with only the Quiz mode and Large text switches`, opened && (await page.locator('dialog[data-sheet="settings"] button[role="switch"]').count()) === 2);
       ctx.check(`${label} ${preset}: no element named Sound with Settings open`, (await named(page)) === 0, `${await named(page)} found`);
       await closeSettings(page);
       ctx.check(`${label} ${preset}: no page error`, errors.length === 0, errors.join(' | '));

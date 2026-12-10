@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { renderToString } from 'react-dom/server';
 import { reducer, initialState } from '../game/engine.js';
 import { POOL, POOL_CORE } from '../content/questions.js';
-import { PLAY, END, PLAYER_NAMES, SETTINGS } from '../content/copy.js';
+import { PLAY, END, PLAYER_NAMES, SETTINGS, QUIZ_UI } from '../content/copy.js';
 import { encodeSeed } from '../game/seedCode.js';
 import { CHX, FONT_SIZES, MESSAGE, TEXT_COLORS, journalStyle } from '../ui/tokens.js';
 import { viewModel } from './viewModel.js';
@@ -38,7 +38,7 @@ function render(g, layout = 'wide-full', more = {}) {
   const element = playScreen({
     game,
     ui: { layout, large: false, snapKey: `0:${g.cur}`, ...more },
-    actions: { onDraw: g.ts === 'draw' ? NOOP : undefined, onNext: NOOP, onContinue: NOOP, onAnswer: NOOP, onPlayAgain: NOOP, onOpenSheet: NOOP, onCloseSheet: NOOP, onToggleLarge: NOOP },
+    actions: { onDraw: g.ts === 'draw' ? NOOP : undefined, onNext: NOOP, onContinue: NOOP, onAnswer: NOOP, onPlayAgain: NOOP, onOpenSheet: NOOP, onCloseSheet: NOOP, onToggleQuiz: NOOP, onToggleLarge: NOOP },
     refs: { journal: { current: null } },
   });
   return { game, html: renderToString(element) };
@@ -388,6 +388,30 @@ describe('the Settings sheet', () => {
         expect(text).toContain(`id="settings-large-help"`);
         expect(text).toContain(`>${SETTINGS.largeHelper}</p>`);
         expect(text).toContain(`>${PLAY.closeSheet}</button>`);
+      }
+    }
+  });
+
+  // D-14: the Quiz switch is the sheet's first row, above Large text and Sound, with the Phase 5 helper linked by id.
+  it('puts the Quiz mode switch first, then Large text, then Sound, with the quiz helper linked by aria-describedby (D-14)', () => {
+    for (const layout of LAYOUTS) {
+      for (const quiz of [true, false]) {
+        const text = decoded(render(afterDraw, layout, { sheet: 'settings', large: false, quiz, sound: 'on' }).html);
+        const sheet = text.slice(text.indexOf('data-sheet="settings"'));
+        const switches = [...sheet.matchAll(/<button[^>]*role="switch"[^>]*>/g)];
+        // the two rows above, the Sound row, and the Sound button every dialog carries
+        expect(switches.length).toBeGreaterThanOrEqual(3);
+        expect(switches[0][0]).toContain(`aria-checked="${quiz}"`);
+        expect(switches[0][0]).toContain('aria-describedby="settings-quiz-help"');
+        expect(switches[1][0]).toContain('aria-describedby="settings-large-help"');
+        const at = (needle) => sheet.indexOf(needle);
+        expect(at(`>${QUIZ_UI.switchLabel}<`)).toBeGreaterThan(-1);
+        expect(at(`>${QUIZ_UI.switchLabel}<`)).toBeLessThan(at(`>${SETTINGS.large}<`));
+        expect(at(`>${SETTINGS.large}<`)).toBeLessThan(at(`>${SETTINGS.sound}<`));
+        expect(sheet).toContain(`>${quiz ? QUIZ_UI.on : QUIZ_UI.off}<`);
+        expect(count(sheet, 'id="settings-quiz-help"')).toBe(1);
+        expect(sheet).toContain(`>${QUIZ_UI.helper}</p>`);
+        expect(at('id="settings-quiz-help"')).toBeLessThan(at('id="settings-large-help"'));
       }
     }
   });
