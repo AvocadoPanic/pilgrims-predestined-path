@@ -42,7 +42,8 @@ export default defineConfig(({ command }) => ({
           { src: 'maskable-icon-512x512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
       },
-      workbox: { cleanupOutdatedCaches: true },
+      // woff2 joins the precache so the self-hosted type works offline once loaded; the globs only add files (docs/PWA.md rules 1 and 3 kept).
+      workbox: { cleanupOutdatedCaches: true, globPatterns: ['**/*.{js,css,html,woff2}'] },
     }),
   ],
   test: {

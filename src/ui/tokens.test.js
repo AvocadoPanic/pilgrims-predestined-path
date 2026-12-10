@@ -4,7 +4,7 @@ import { renderToString } from 'react-dom/server';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import {
-  FONT, t, u, SCALE, rootScaleStyle, SIZE, FONT_SIZES, FONT_WEIGHTS, SPACE, RADIUS, CAMERA_ZOOM, VISUALLY_HIDDEN,
+  FONT, FONT_DISPLAY, t, u, SCALE, rootScaleStyle, SIZE, FONT_SIZES, FONT_WEIGHTS, SPACE, RADIUS, CAMERA_ZOOM, VISUALLY_HIDDEN,
   BG, SURFACE, SURFACE_LOW, SURFACE_HIGH, PAGE_GRADIENT, SCRIM_BG, HATCH, GOLD_FILL, DECK_BACK,
   TEXT, TEXT_MUTED, ACCENT, MESSAGE, SETBACK, STUCK, CTA_INK, DIVIDER, HALO,
   ELEV_1, ELEV_2, GLOW_GOLD, EDGE_LIGHT, PILGRIMS, CHX, CDK, MOTION,
@@ -25,7 +25,8 @@ describe('scale units (D-08, D-16)', () => {
     expect(FONT_SIZES).toEqual(['calc(14 * var(--t))', 'calc(18 * var(--t))', 'calc(24 * var(--t))', 'calc(32 * var(--t))']);
     expect(SIZE).toEqual({ label: t(14), body: t(18), heading: t(24), display: t(32) });
     expect(FONT_WEIGHTS).toEqual([400, 700]);
-    expect(FONT).toBe("'EB Garamond',Georgia,serif");
+    expect(FONT).toBe("'Alegreya Sans','Segoe UI',system-ui,sans-serif");
+    expect(FONT_DISPLAY).toBe('Cinzel,Georgia,serif');
   });
 
   it('pins the two root formulas, both on dvh', () => {

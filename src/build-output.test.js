@@ -157,6 +157,60 @@ describe('PWA build output', () => {
   });
 });
 
+// D-04, D-07, T-06.1-03, T-06.1-04: the type is self-hosted, the precache holds it and every chunk, and no built file
+// names a host the page could ask for anything. The URLs below are the only ones the bundle carries today: four XML
+// namespace identifiers React compares strings against (never fetched), the prefix of React's error message link, and
+// the documentation link inside one of Workbox's error messages (text in a thrown error, never requested).
+const ALLOWED_URL_TEXT = [
+  'http://www.w3.org/1998/Math/MathML',
+  'http://www.w3.org/1999/xlink',
+  'http://www.w3.org/2000/svg',
+  'http://www.w3.org/XML/1998/namespace',
+  'https://react.dev/errors/',
+  'https://bit.ly/wb-precache',
+];
+const FORBIDDEN_HOSTS = ['fonts.googleapis.com', 'fonts.gstatic.com', 'cdn.jsdelivr.net', 'cdnjs.cloudflare.com', 'unpkg.com'];
+const precacheUrls = () => [...readFileSync(join(out, 'sw.js'), 'utf8').matchAll(/url:"([^"]+)"/g)].map((m) => m[1]);
+
+describe('self-hosted type and the precache', () => {
+  const woff2 = () => walk(out).filter((p) => p.endsWith('.woff2')).map((p) => p.slice(out.length + 1).replaceAll('\\', '/'));
+
+  it('dist holds woff2 files for Cinzel and Alegreya Sans', () => {
+    expect(woff2().filter((f) => /cinzel/.test(f)).length).toBeGreaterThanOrEqual(1);
+    expect(woff2().filter((f) => /alegreya-sans/.test(f)).length).toBeGreaterThanOrEqual(3);
+  });
+
+  it('every woff2 and every assets/*.js file is named in the sw.js precache list, and the Cinzel and Alegreya Sans files are among them', () => {
+    const listed = precacheUrls();
+    const jsFiles = walk(join(out, 'assets')).filter((f) => f.endsWith('.js')).map((f) => `assets/${f.slice(join(out, 'assets').length + 1).replaceAll('\\', '/')}`);
+    expect(jsFiles.length).toBeGreaterThan(0);
+    for (const f of [...woff2(), ...jsFiles]) expect(listed, f).toContain(f);
+    expect(listed.some((f) => /cinzel.*\.woff2$/.test(f)), 'cinzel in the precache').toBe(true);
+    expect(listed.some((f) => /alegreya-sans.*\.woff2$/.test(f)), 'alegreya-sans in the precache').toBe(true);
+  });
+
+  it('keeps cleanupOutdatedCaches in the worker and the manifest id, scope and colors as decided (docs/PWA.md rules 1 and 3)', () => {
+    expect(readFileSync(join(out, 'sw.js'), 'utf8')).toContain('cleanupOutdatedCaches');
+    const m = readManifest();
+    expect(m.id).toBe(BASE);
+    expect(m.scope).toBe(BASE);
+    expect(m.theme_color).toBe('#0a0608');
+    expect(m.background_color).toBe('#0a0608');
+  });
+
+  it('no built html, css or js file holds a URL beyond the allowed list, and none names a font or CDN host', () => {
+    const hits = [];
+    for (const f of walk(out).filter((p) => /\.(html|css|js)$/.test(p))) {
+      const t = readFileSync(f, 'utf8');
+      for (const host of FORBIDDEN_HOSTS) if (t.includes(host)) hits.push(`${host} in ${f.slice(out.length)}`);
+      for (const m of t.matchAll(/https?:\/\/[A-Za-z0-9._~:/?#@!$&*+,;=%-]+/g)) {
+        if (!ALLOWED_URL_TEXT.some((a) => m[0].startsWith(a))) hits.push(`${m[0]} in ${f.slice(out.length)}`);
+      }
+    }
+    expect(hits).toEqual([]);
+  });
+});
+
 // Guard layer 3: the shipped files. Reuses the build from the beforeAll above; never builds a second time.
 describe('copy guard in the build output', () => {
   const scanned = () => walk(out).filter((p) => /\.(js|html|webmanifest)$/.test(p));

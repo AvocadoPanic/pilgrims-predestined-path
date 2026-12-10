@@ -7,7 +7,8 @@
 /* --u is one layout unit (spacing, control sizes, radii) and --t is one text unit (font sizes, camera zoom).
    Both are set inline on the app root by rootScaleStyle and inherited by everything, dialogs included.
    "18t" in the UI-SPEC is t(18); "16u" is u(16). */
-export const FONT = "'EB Garamond',Georgia,serif";
+export const FONT = "'Alegreya Sans','Segoe UI',system-ui,sans-serif";
+export const FONT_DISPLAY = "Cinzel,Georgia,serif";
 export const t = (n) => `calc(${n} * var(--t))`;
 export const u = (n) => `calc(${n} * var(--u))`;
 

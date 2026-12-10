@@ -1,5 +1,5 @@
 import { SETUP, UPDATE, INSTALL, WAYSIDE, QUIZ_UI, SETTINGS } from "../content/copy.js";
-import { SIZE, FONT, u, RADIUS, SURFACE, SURFACE_LOW, DIVIDER, EDGE_LIGHT, GLOW_GOLD, GOLD_FILL, CTA_INK, TEXT, TEXT_MUTED, ACCENT, MESSAGE } from "../ui/tokens.js";
+import { SIZE, FONT, FONT_DISPLAY, u, RADIUS, SURFACE, SURFACE_LOW, DIVIDER, EDGE_LIGHT, GLOW_GOLD, GOLD_FILL, CTA_INK, TEXT, TEXT_MUTED, ACCENT, MESSAGE } from "../ui/tokens.js";
 import { rootProps } from "./shell.js";
 import { switchRow, countButtons } from "./controls.jsx";
 import SoundButton from "./SoundButton.jsx";
@@ -46,7 +46,7 @@ export function setupScreen({ui,setup,actions}){
   const title=(
     <div key="title" data-setup-block="title" style={{textAlign:"center"}}>
       <div aria-hidden="true" style={{fontSize:SIZE.display,fontWeight:400,lineHeight:1,color:ACCENT}}>✠</div>
-      <h1 style={{fontSize:SIZE.display,fontWeight:700,lineHeight:1.2,color:TEXT,margin:`${u(8)} 0`,overflowWrap:"break-word"}}>{SETUP.titleLines[0]}<br/>{SETUP.titleLines[1]}</h1>
+      <h1 style={{fontFamily:FONT_DISPLAY,fontSize:SIZE.display,fontWeight:700,lineHeight:1.2,letterSpacing:u(1),color:TEXT,margin:`${u(8)} 0`,overflowWrap:"break-word"}}>{SETUP.titleLines[0]}<br/>{SETUP.titleLines[1]}</h1>
       <p style={{...LABEL,fontWeight:700,textTransform:"uppercase",letterSpacing:u(2),color:ACCENT,margin:0}}>{SETUP.tagline}</p>
     </div>
   );

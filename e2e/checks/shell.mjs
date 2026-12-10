@@ -214,10 +214,42 @@ async function resizeWalk(ctx) {
   }
 }
 
+// The type (D-04, D-07, T-06.1-03): after the fonts settle, the self-hosted faces are loaded, the setup title is set in
+// Cinzel, and every request the page made (the page itself, its script, style and font files) came from its own origin.
+async function typeIsSelfHosted(ctx, preset) {
+  const { page, context, errors } = await ctx.openPage(ctx, preset);
+  try {
+    const seen = await page.evaluate(async () => {
+      await document.fonts.ready;
+      const h1 = document.querySelector('[data-screen="setup"] h1');
+      const loaded = [...document.fonts].filter((f) => f.status === 'loaded').map((f) => `${f.family.replaceAll('"', '')} ${f.weight} ${f.style}`);
+      return {
+        cinzel: document.fonts.check('700 32px Cinzel'),
+        alegreya: document.fonts.check('400 18px "Alegreya Sans"'),
+        h1Family: h1 ? getComputedStyle(h1).fontFamily : null,
+        loaded,
+        origin: location.origin,
+        requests: performance.getEntriesByType('resource').map((e) => e.name).concat(performance.getEntriesByType('navigation').map((e) => e.name)),
+      };
+    });
+    ctx.check(`${preset} setup: Cinzel 700 is loaded`, seen.cinzel && seen.loaded.some((f) => /^Cinzel 700 normal$/.test(f)), `check ${seen.cinzel}, loaded ${seen.loaded.join(', ')}`);
+    ctx.check(`${preset} setup: Alegreya Sans 400 is loaded`, seen.alegreya && seen.loaded.some((f) => /^Alegreya Sans 400 normal$/.test(f)), `check ${seen.alegreya}, loaded ${seen.loaded.join(', ')}`);
+    ctx.check(`${preset} setup: the title is set in Cinzel`, seen.h1Family !== null && /^"?Cinzel"?\s*,/.test(seen.h1Family), `h1 font-family ${seen.h1Family}`);
+    const foreign = seen.requests.filter((n) => !n.startsWith('data:') && new URL(n).origin !== seen.origin);
+    ctx.check(`${preset} setup: every request has the page's own origin`, seen.requests.length > 0 && foreign.length === 0, `foreign: ${foreign.join(', ')}`);
+    ctx.check(`${preset} setup: the font files were fetched from the page's own origin`, seen.requests.filter((n) => /\.woff2(\?|$)/.test(n)).length >= 2, `requests: ${seen.requests.join(', ')}`);
+    ctx.check(`${preset} setup: no page error`, errors.length === 0, errors.join(' | '));
+  } finally {
+    await context.close();
+  }
+}
+
 export default async function shell(ctx) {
   const game = findScenario('shortGame');
   ctx.check('a short game to the end screen was found', game !== null);
   if (game === null) return;
+
+  for (const preset of ['phone', 'projector']) await typeIsSelfHosted(ctx, preset);
 
   for (const preset of ['phone', 'projector']) {
     const { page, context, errors } = await ctx.openPage(ctx, preset, { seed: game.code });

@@ -1,4 +1,10 @@
-/* Self-hosted EB Garamond (latin, woff2 only). Bare-specifier url() resolves in dev and build. */
+/* Self-hosted type (latin, woff2 only). Bare-specifier url() resolves in dev and build, so the files ship in dist and the
+   page asks no other site for a font. Cinzel 700 sets the setup title; Alegreya Sans sets every HTML screen. EB Garamond
+   stays for the Classic board and the question marker, which name it directly. */
+@font-face{font-family:'Cinzel';font-style:normal;font-weight:700;font-display:swap;src:url(@fontsource/cinzel/files/cinzel-latin-700-normal.woff2) format('woff2');}
+@font-face{font-family:'Alegreya Sans';font-style:normal;font-weight:400;font-display:swap;src:url(@fontsource/alegreya-sans/files/alegreya-sans-latin-400-normal.woff2) format('woff2');}
+@font-face{font-family:'Alegreya Sans';font-style:italic;font-weight:400;font-display:swap;src:url(@fontsource/alegreya-sans/files/alegreya-sans-latin-400-italic.woff2) format('woff2');}
+@font-face{font-family:'Alegreya Sans';font-style:normal;font-weight:700;font-display:swap;src:url(@fontsource/alegreya-sans/files/alegreya-sans-latin-700-normal.woff2) format('woff2');}
 @font-face{font-family:'EB Garamond';font-style:normal;font-weight:400;font-display:swap;src:url(@fontsource/eb-garamond/files/eb-garamond-latin-400-normal.woff2) format('woff2');}
 @font-face{font-family:'EB Garamond';font-style:italic;font-weight:400;font-display:swap;src:url(@fontsource/eb-garamond/files/eb-garamond-latin-400-italic.woff2) format('woff2');}
 @font-face{font-family:'EB Garamond';font-style:normal;font-weight:600;font-display:swap;src:url(@fontsource/eb-garamond/files/eb-garamond-latin-600-normal.woff2) format('woff2');}
