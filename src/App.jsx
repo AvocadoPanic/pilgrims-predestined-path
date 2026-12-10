@@ -166,5 +166,5 @@ export default function App(){
   if(phase==="setup")return setupScreen({ui,setup:{numP,quiz,large,applying,updateWaiting,installMode,replaySeed},actions:{setNumP,toggleQuiz,toggleLarge,toggleSound,setGraphics,onStart,promptInstall:installs.promptInstall}});
 
   /* ─── PLAY/END ─── */
-  return playScreen({game,ui:{...ui,quiz,snapKey:snap+":"+cur,sheet,handoff},actions:{onDraw,onToggleQuiz:toggleQuiz,onNext:next,onContinue:settle,onAnswer:answer,onPlayAgain:playAgain,onOpenSheet:openSheet,onCloseSheet:closeSheet,onDismissHandoff:dismissHandoff,onToggleLarge:toggleLarge,onToggleSound:toggleSound,onSlowBoard,onLostBoard},refs:{journal:lr}});
+  return playScreen({game,ui:{...ui,quiz,snapKey:snap+":"+cur,sheet,handoff},actions:{onDraw,onToggleQuiz:toggleQuiz,onNext:next,onContinue:settle,onAnswer:answer,onPlayAgain:playAgain,onOpenSheet:openSheet,onCloseSheet:closeSheet,onDismissHandoff:dismissHandoff,onToggleLarge:toggleLarge,onToggleSound:toggleSound,onSetGraphics:setGraphics,onSlowBoard,onLostBoard},refs:{journal:lr}});
 }

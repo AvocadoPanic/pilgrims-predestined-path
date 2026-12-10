@@ -11,7 +11,7 @@ import Sheet from "./Sheet.jsx";
 import Handoff from "./Handoff.jsx";
 import { GearIcon } from "./icons.jsx";
 import SoundButton, { ICON_BUTTON } from "./SoundButton.jsx";
-import { switchRow } from "./controls.jsx";
+import { switchRow, graphicsControl } from "./controls.jsx";
 import QuestionCard from "../QuestionCard.jsx";
 
 /* The 3D road (GFX-01, D-04): its own lazily loaded chunk, so three.js is fetched only when the tier is High or Low.
@@ -161,7 +161,9 @@ function dialogSound(ui,actions){
    screen shows, then the big-type switch row and its helper, then the Sound switch row (no helper; absent when the
    browser has no Web Audio), then the pinned footer. The quiz switch shares one state with the setup switch and takes
    effect from the next card that opens; the big-type switch takes effect at once and never touches the game; the Sound
-   row and the Sound button flip the one sound store. variant is 'bottom' on a phone and 'center' in a wide window. */
+   row and the Sound button flip the one sound store. The Graphics choice follows Sound (D-02): a pick is stored and takes
+   effect at once, and its status line names ui.tier, the tier this session draws. variant is 'bottom' on a phone and
+   'center' in a wide window. */
 function settingsSheet(ui,actions,variant){
   if(ui.sheet!=="settings")return null;
   return(
@@ -170,6 +172,9 @@ function settingsSheet(ui,actions,variant){
         {switchRow({label:QUIZ_UI.switchLabel,on:!!ui.quiz,onWord:QUIZ_UI.on,offWord:QUIZ_UI.off,helper:QUIZ_UI.helper,helperId:"settings-quiz-help",onToggle:actions.onToggleQuiz})}
         {switchRow({label:SETTINGS.large,on:!!ui.large,onWord:SETTINGS.on,offWord:SETTINGS.off,helper:SETTINGS.largeHelper,helperId:"settings-large-help",onToggle:actions.onToggleLarge})}
         {(ui.sound==="on"||ui.sound==="off")&&switchRow({label:SETTINGS.sound,on:ui.sound==="on",onWord:SETTINGS.on,offWord:SETTINGS.off,onToggle:actions.onToggleSound})}
+        <div style={{display:"flex",flexDirection:"column",gap:u(4),marginTop:u(12)}}>
+          {graphicsControl({value:ui.graphics,tier:ui.tier,idPrefix:"settings",onPick:actions.onSetGraphics})}
+        </div>
       </div>
     </Sheet>
   );
@@ -351,7 +356,7 @@ function compactScreen({game,ui,actions}){
    "settings"; sound is the sound store's snapshot, "on", "off" or "none"; motion (optional) is
    { holding, shown, focus, tokenMs, lift, ride, flip, effects, endHold, active } from App's presenter.
    actions is { onDraw, onNext, onContinue, onAnswer, onPlayAgain, onOpenSheet, onCloseSheet, onDismissHandoff,
-   onToggleQuiz, onToggleLarge, onToggleSound }; onDraw is a function only while a draw is due. refs is { journal }.
+   onToggleQuiz, onToggleLarge, onToggleSound, onSetGraphics }; onDraw is a function only while a draw is due. refs is { journal }.
    The harness has no matchMedia, so it always sees the wide layout at full density; the phone and compact trees
    are built by phoneScreen and compactScreen above and are checked by their render tests and the phone e2e group.
    Wide (UI-SPEC "Layout: Wide"): the board viewport on the left, the side panel on the right, and nothing but the

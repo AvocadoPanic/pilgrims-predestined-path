@@ -9,7 +9,10 @@
 // Graphics (plan 06.1-09, D-02): on the phone a pick stores ppp:graphics, sets the root's data-graphics and the pressed
 // button, survives a reload, and the Start that follows draws on that tier (High: the 3D board wrapper says data-tier high;
 // Classic: the root says classic and the board is an svg).
-import { SETUP, QUIZ_UI, GRAPHICS } from '../../src/content/copy.js';
+// In a game (plan 06.1-09, task 2): from a game started on High, the Settings sheet's Graphics group switches the board to
+// Classic within a second with the turn message and the chips unchanged; Auto names a tier; on the 320 by 568 phone with
+// Large text the four buttons sit two by two and the sheet's footer stays on screen.
+import { SETUP, QUIZ_UI, GRAPHICS, PLAY } from '../../src/content/copy.js';
 import { startGame } from '../lib/harness.mjs';
 
 const ROOT = '[data-screen="setup"]';
@@ -393,6 +396,79 @@ async function graphicsChoice(ctx) {
   }
 }
 
+const SHEET = 'dialog[data-sheet="settings"][open]';
+const MESSAGE_SEL = 'p[aria-live="polite"]';
+const readGame = (page) =>
+  page.evaluate((sel) => {
+    const root = document.querySelector('[data-screen]');
+    const msg = document.querySelector(sel);
+    const chips = [...document.querySelectorAll('[data-strip] li, aside ul[aria-label] li')].map((li) => li.getAttribute('aria-label') || li.textContent);
+    const view = document.querySelector('[data-camera-target]');
+    return { tier: root ? root.getAttribute('data-tier') : null, message: msg ? msg.textContent : null, chips, svgs: view ? view.querySelectorAll('svg').length : 0, canvases: view ? view.querySelectorAll('canvas').length : 0 };
+  }, MESSAGE_SEL);
+
+async function graphicsInGame(ctx) {
+  const a = await ctx.openPage(ctx, 'phone', { graphics: 'high' });
+  try {
+    await a.page.waitForSelector(ROOT);
+    await startGame(a.page);
+    await a.page.waitForSelector('[data-camera-target][data-tier="high"]', { timeout: 20000 });
+    const before = await readGame(a.page);
+    ctx.check('graphics in game: a game started on High draws the canvas and no svg', before.tier === 'high' && before.canvases > 0 && before.svgs === 0, JSON.stringify(before));
+    await a.page.locator('#settings-button').click();
+    await a.page.waitForSelector(SHEET);
+    const sheet = a.page.locator(SHEET);
+    ctx.check('graphics in game: the sheet shows the Graphics group with High pressed', (await sheet.getByRole('group', { name: GRAPHICS.label }).getByRole('button', { name: GRAPHICS.options.high, exact: true }).getAttribute('aria-pressed')) === 'true');
+    const t0 = Date.now();
+    await sheet.getByRole('group', { name: GRAPHICS.label }).getByRole('button', { name: GRAPHICS.options.classic, exact: true }).click();
+    const switched = await a.page.waitForFunction(() => document.querySelector('[data-screen]')?.getAttribute('data-tier') === 'classic' && document.querySelectorAll('[data-camera-target] svg').length > 0, null, { timeout: 1000 }).then(() => true, () => false);
+    const took = Date.now() - t0;
+    const after = await readGame(a.page);
+    ctx.check('graphics in game: picking Classic switches the board to the svg within 1 s', switched, `${took} ms, ${JSON.stringify(after)}`);
+    ctx.check('graphics in game: the turn message and the chips are unchanged by the switch', after.message === before.message && JSON.stringify(after.chips) === JSON.stringify(before.chips), JSON.stringify({ before, after }));
+    const status = await sheet.locator('[data-graphics-status]').textContent();
+    const stored = await a.page.evaluate(() => localStorage.getItem('ppp:graphics'));
+    ctx.check('graphics in game: the status line reads Now showing: Classic and Classic is stored', status === GRAPHICS.nowShowing(GRAPHICS.options.classic) && stored === 'classic', `${status}, stored ${stored}`);
+    await sheet.getByRole('group', { name: GRAPHICS.label }).getByRole('button', { name: GRAPHICS.options.auto, exact: true }).click();
+    await settle(a.page);
+    const auto = await sheet.locator('[data-graphics-status]').textContent();
+    const autoStored = await a.page.evaluate(() => localStorage.getItem('ppp:graphics'));
+    ctx.check('graphics in game: Auto stores auto and the status line names High, Low or Classic', autoStored === 'auto' && ['high', 'low', 'classic'].some((k) => auto === GRAPHICS.nowShowing(GRAPHICS.options[k])), `${auto}, stored ${autoStored}`);
+    ctx.check('graphics in game: no page error', a.errors.length === 0, a.errors.join(' | '));
+  } finally {
+    await a.context.close();
+  }
+
+  // The 320 by 568 phone with Large text: the group wraps to two rows of two and the sheet keeps its footer on screen.
+  const b = await ctx.openPage(ctx, 'phoneSmall', { graphics: 'classic' });
+  try {
+    await b.page.waitForSelector(ROOT);
+    await startGame(b.page, { large: true });
+    await b.page.locator('#settings-button').click();
+    await b.page.waitForSelector(SHEET);
+    await b.page.locator(`${SHEET} [data-graphics-group]`).scrollIntoViewIfNeeded();
+    await settle(b.page);
+    const m = await b.page.evaluate(({ sheetSel, closeLabel }) => {
+      const sheet = document.querySelector(sheetSel);
+      const tops = [...sheet.querySelectorAll('[data-graphics-option]')].map((x) => Math.round(x.getBoundingClientRect().top));
+      const lefts = [...sheet.querySelectorAll('[data-graphics-option]')].map((x) => Math.round(x.getBoundingClientRect().left));
+      const group = sheet.querySelector('[data-graphics-group]').getBoundingClientRect();
+      const frame = sheet.querySelector('[data-frame]').getBoundingClientRect();
+      const close = [...sheet.querySelectorAll('button')].find((x) => x.textContent === closeLabel);
+      const c = close ? close.getBoundingClientRect() : null;
+      const body = sheet.querySelector('[data-sheet-body]');
+      return { tops, lefts, groupRight: group.right, frameRight: frame.right, close: c && { top: c.top, bottom: c.bottom }, innerHeight: window.innerHeight, body: { sh: body.scrollHeight, ch: body.clientHeight, overflowY: getComputedStyle(body).overflowY }, doc: document.documentElement.scrollWidth, innerWidth: window.innerWidth };
+    }, { sheetSel: SHEET, closeLabel: PLAY.closeSheet });
+    const rows = [...new Set(m.tops)];
+    ctx.check('graphics in game: at 320px with Large text the four buttons sit in two rows of two', rows.length === 2 && m.tops.filter((t) => t === rows[0]).length === 2, JSON.stringify(m));
+    ctx.check('graphics in game: the group stays inside the sheet and the page does not scroll sideways', m.groupRight <= m.frameRight + 0.5 && m.doc <= m.innerWidth, JSON.stringify(m));
+    ctx.check('graphics in game: the sheet body scrolls inside the dialog and its footer stays on screen', m.close !== null && m.close.top >= 0 && m.close.bottom <= m.innerHeight + 0.5 && m.body.overflowY === 'auto' && m.body.sh >= m.body.ch, JSON.stringify(m));
+    ctx.check('graphics in game: no page error at 320px', b.errors.length === 0, b.errors.join(' | '));
+  } finally {
+    await b.context.close();
+  }
+}
+
 export default async function setup(ctx) {
   await phone(ctx);
   await phoneSmall(ctx);
@@ -401,4 +477,5 @@ export default async function setup(ctx) {
   await storm(ctx, 'phone');
   await storm(ctx, 'projector');
   await graphicsChoice(ctx);
+  await graphicsInGame(ctx);
 }

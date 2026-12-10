@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { renderToString } from 'react-dom/server';
 import { reducer, initialState } from '../game/engine.js';
 import { POOL, POOL_CORE } from '../content/questions.js';
-import { PLAY, END, PLAYER_NAMES, SETTINGS, QUIZ_UI } from '../content/copy.js';
+import { PLAY, END, PLAYER_NAMES, SETTINGS, QUIZ_UI, GRAPHICS } from '../content/copy.js';
 import { encodeSeed } from '../game/seedCode.js';
 import { CHX, FONT_SIZES, MESSAGE, TEXT_COLORS, journalStyle } from '../ui/tokens.js';
 import { viewModel } from './viewModel.js';
@@ -414,6 +414,58 @@ describe('the Settings sheet', () => {
         expect(at('id="settings-quiz-help"')).toBeLessThan(at('id="settings-large-help"'));
       }
     }
+  });
+
+  // D-02, plan 06.1-09: the Graphics choice is the fourth row, after Sound, and the sheet names the tier the session draws.
+  it('puts the Graphics choice after Sound: four aria-pressed buttons with the stored one alone pressed, a linked helper and a status line', () => {
+    for (const layout of LAYOUTS) {
+      for (const [graphics, tier] of [['auto', 'low'], ['high', 'high'], ['low', 'low'], ['classic', 'classic']]) {
+        const text = decoded(render(afterDraw, layout, { sheet: 'settings', large: false, quiz: true, sound: 'on', graphics, tier }).html);
+        const sheet = text.slice(text.indexOf('data-sheet="settings"'));
+        const at = (needle) => sheet.indexOf(needle);
+        expect(at(`>${QUIZ_UI.switchLabel}<`)).toBeLessThan(at(`>${SETTINGS.large}<`));
+        expect(at(`>${SETTINGS.large}<`)).toBeLessThan(at(`>${SETTINGS.sound}<`));
+        expect(at(`>${SETTINGS.sound}<`)).toBeLessThan(at(`>${GRAPHICS.label}<`));
+        const group = sheet.match(/<div role="group"[^>]*>[\s\S]*?<\/div>/)[0];
+        expect(group).toContain('aria-labelledby="settings-graphics-label"');
+        expect(group).toContain('aria-describedby="settings-graphics-help"');
+        const buttons = [...group.matchAll(/<button[^>]*>([^<]*)<\/button>/g)];
+        expect(buttons.map((m) => m[1])).toEqual(Object.values(GRAPHICS.options));
+        expect(buttons.map((m) => m[0].includes('aria-pressed="true"'))).toEqual(Object.keys(GRAPHICS.options).map((k) => k === graphics));
+        expect(buttons.every((m) => /aria-pressed="(true|false)"/.test(m[0]))).toBe(true);
+        expect(sheet).toContain('id="settings-graphics-label"');
+        expect(count(sheet, 'id="settings-graphics-help"')).toBe(1);
+        expect(sheet).toContain(`>${GRAPHICS.helper}</p>`);
+        expect(sheet).toContain(`aria-live="off"`);
+        expect(sheet).toContain(`>${GRAPHICS.nowShowing(GRAPHICS.options[tier])}</p>`);
+      }
+    }
+  });
+
+  // UI Considerations, long text and overflow (E4): the helper and status wrap and never cut; the grid wraps to 2 by 2.
+  it('lets the Graphics helper wrap and its row grow, and wraps the four buttons with an auto-fit grid', () => {
+    for (const layout of LAYOUTS) {
+      for (const large of [false, true]) {
+        const text = decoded(render(afterDraw, layout, { sheet: 'settings', large, graphics: 'auto', tier: 'high' }).html);
+        const sheet = text.slice(text.indexOf('data-sheet="settings"'));
+        const start = sheet.indexOf('id="settings-graphics-label"');
+        const control = sheet.slice(start, sheet.indexOf(GRAPHICS.nowShowing(GRAPHICS.options.high)) + 80);
+        const help = control.match(/<p id="settings-graphics-help" style="([^"]*)"/)[1];
+        expect(prop(help, 'overflow-wrap')).toBe('break-word');
+        expect(prop(help, 'height')).toBeNull();
+        expect(prop(help, 'max-height')).toBeNull();
+        expect(control).not.toMatch(/text-overflow|white-space:nowrap|line-clamp|height:calc\(\d+ \* var\(--u\)\);overflow/);
+        expect(control).toContain('grid-template-columns:repeat(auto-fit, minmax(calc(88 * var(--u)), 1fr))');
+        expect(control).toContain('gap:calc(8 * var(--u))');
+        for (const m of control.matchAll(/<button[^>]*style="([^"]*)"/g)) expect(prop(m[1], 'min-height')).toBe('calc(44 * var(--u))');
+      }
+    }
+  });
+
+  it('shows Classic as the tier when the session draws none (a caller that passes no tier)', () => {
+    const text = decoded(render(afterDraw, 'wide-full', { sheet: 'settings', sound: 'on' }).html);
+    expect(text).toContain(`>${GRAPHICS.nowShowing(GRAPHICS.options.classic)}</p>`);
+    expect(text).toMatch(/aria-pressed="true"[^>]*>Auto</);
   });
 
   it('keeps the four type sizes and the text colors inside the sheet', () => {
