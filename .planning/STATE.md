@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: "06.1"
 current_phase_name: The Cinematic Road
 status: executing
-stopped_at: Completed 06.1-17-PLAN.md
-last_updated: "2026-12-10T20:50:00.226Z"
+stopped_at: Completed 06.1-18-PLAN.md
+last_updated: "2026-12-10T21:37:21.072Z"
 last_activity: 2026-12-10
 last_activity_desc: Phase 06.1 execution started
-state_head: 8c895272898a1a6255bc0cc02273837acc6beace
+state_head: 2a7077d58eb10f3e051164151356f70fd0185f3c
 progress:
   total_phases: 8
   completed_phases: 6
   total_plans: 119
-  completed_plans: 112
+  completed_plans: 113
   percent: 75
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-12-07)
 ## Current Position
 
 Phase: 06.1 (The Cinematic Road) — EXECUTING
-Plan: 21 of 26
+Plan: 22 of 26
 Status: Ready to execute
 Last activity: 2026-12-10 — Phase 06.1 execution started
 
@@ -176,6 +176,7 @@ Progress: [████████████████████] 93/93 p
 | Phase 06.1 P15 | 3h | 2 tasks | 11 files |
 | Phase 06.1 P16 | 1h25m | 3 tasks | 7 files |
 | Phase 06.1 P17 | 2h10m | 2 tasks | 5 files |
+| Phase 06.1 P18 | 50min | 2 tasks | 7 files |
 
 ## Accumulated Context
 
@@ -391,6 +392,8 @@ Recent decisions affecting current work:
 - [Phase 06.1]: 06.1-16 (D-21): the opening shot is 2000 ms, waits for the pass-the-device screen, plays once per game from Board3D refs, is skipped by any tap and cut under reduced motion
 - [Phase 06.1]: Plan 17: bolts are precomputed from the weather seed as smooth envelopes (60 ms rise, 380 ms fall, one optional second pulse at 55%, 4 to 9 s apart); the flasher gates them by the light curve and reduced motion and the limit is proven on 10,000 seeds and on real canvas pixels
 - [Phase 06.1]: Plan 17: closing the lightning gate (daylight above 0.40, finale via setBusy) starts no new pulse and lets a bolt sounding fall away; reduced motion cancels it; data-flash-count lives in Board3D so it survives a tier step-down
+- [Phase 06.1]: 06.1-18: mix ceiling read as the loudest Phase 6 cue's simultaneous voices (S10 chord 0.576); bed 0.04 + thunder 0.20 + sub 0.10 = 0.34 below it
+- [Phase 06.1]: 06.1-18: one thunder per bolt (not the second pulse), delay 400 to 1600 ms from the bolt's seeded distance; rain density remembered across mute, hidden tab and first tap
 
 ### Pending Todos
 
@@ -429,6 +432,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-10T20:49:53.947Z
-Stopped at: Completed 06.1-17-PLAN.md
+Last session: 2026-12-10T21:37:14.621Z
+Stopped at: Completed 06.1-18-PLAN.md
 Resume file: None

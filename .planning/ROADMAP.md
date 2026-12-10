@@ -430,7 +430,7 @@ Plans:
 **Goal:** As a player, I want the road to look and feel like a cinematic game, dark with trial until the light of Glorification, and to answer each card as multiple choice, so that the game is exciting to play and the wrong answers teach something.
 **Requirements**: GFX-01, GFX-02, GFX-03, GFX-04, GFX-05, GFX-06, GFX-07, QUIZ-06, QUIZ-07 (QUIZ-01 amended; IDs recorded in REQUIREMENTS.md by plan 06.1-26)
 **Depends on:** Phase 6
-**Plans:** 19/26 plans executed
+**Plans:** 20/26 plans executed
 
 Plans:
 
@@ -473,7 +473,7 @@ Plans:
 
 **Wave 11** *(blocked on Wave 10)*
 
-- [ ] 06.1-18-PLAN.md - Tracer: synthesized rain bed and thunder inside the Phase 6 mix and mute
+- [x] 06.1-18-PLAN.md - Tracer: synthesized rain bed and thunder inside the Phase 6 mix and mute
 - [ ] 06.1-19-PLAN.md - Tracer: contrast walker judges text over the scene at the worst case, lightning frames sampled
 
 **Wave 12** *(blocked on Wave 11)*
