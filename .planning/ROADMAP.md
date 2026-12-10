@@ -430,7 +430,7 @@ Plans:
 **Goal:** As a player, I want the road to look and feel like a cinematic game, dark with trial until the light of Glorification, and to answer each card as multiple choice, so that the game is exciting to play and the wrong answers teach something.
 **Requirements**: GFX-01, GFX-02, GFX-03, GFX-04, GFX-05, GFX-06, GFX-07, QUIZ-06, QUIZ-07 (QUIZ-01 amended; IDs recorded in REQUIREMENTS.md by plan 06.1-26)
 **Depends on:** Phase 6
-**Plans:** 11/26 plans executed
+**Plans:** 12/26 plans executed
 
 Plans:
 
@@ -456,7 +456,7 @@ Plans:
 
 - [x] 06.1-07-PLAN.md - Tracer: question card, sheets and handoff in cinematic glass
 - [x] 06.1-09-PLAN.md - Tracer: Graphics control in setup and Settings, loading backdrop, idle prefetch, graphics notes
-- [ ] 06.1-10-PLAN.md - Tracer: follow camera framed on the board rectangle; drag, wheel and keys pan along the road
+- [x] 06.1-10-PLAN.md - Tracer: follow camera framed on the board rectangle; drag, wheel and keys pan along the road
 
 **Wave 5** *(blocked on Wave 4)*
 

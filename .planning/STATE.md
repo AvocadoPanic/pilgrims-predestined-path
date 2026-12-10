@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: "06.1"
 current_phase_name: The Cinematic Road
 status: executing
-stopped_at: Completed 06.1-09-PLAN.md
-last_updated: "2026-12-10T13:13:55.649Z"
+stopped_at: Completed 06.1-10-PLAN.md
+last_updated: "2026-12-10T13:52:29.696Z"
 last_activity: 2026-12-10
 last_activity_desc: Phase 06.1 execution started
-state_head: 12f46d99a36093f20719554c8312c7c01b3009da
+state_head: ab103a214115ad89b1c5db9d0114b78e182639b1
 progress:
   total_phases: 8
   completed_phases: 6
   total_plans: 119
-  completed_plans: 104
+  completed_plans: 105
   percent: 75
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-12-07)
 ## Current Position
 
 Phase: 06.1 (The Cinematic Road) — EXECUTING
-Plan: 13 of 26
+Plan: 14 of 26
 Status: Ready to execute
 Last activity: 2026-12-10 — Phase 06.1 execution started
 
@@ -168,6 +168,7 @@ Progress: [████████████████████] 93/93 p
 | Phase 06.1 P25 | 20min | 2 tasks | 4 files |
 | Phase 06.1 P07 | 40min | 2 tasks | 10 files |
 | Phase 06.1 P09 | 50min | 3 tasks | 15 files |
+| Phase 06.1 P10 | 50min | 2 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -368,6 +369,8 @@ Recent decisions affecting current work:
 - [Phase 06.1]: 06.1-07: question card learns its space color by a spaceColor prop passed from the play screen (the card imports nothing from the game engine); option-row hover rule is !important because the row styles are inline
 - [Phase 06.1]: 06.1-09: setup Now showing previews the tier a Start would pick (setupTier); the wide setup arrangement uses 8u gaps and a 1.1 to 1 column split so the Graphics rows fit without scrolling
 - [Phase 06.1]: 06.1-09: the Board3D chunk is idle-prefetched from setup only when a Start would draw High or Low, once, never under Save-Data; a chunk aborted in e2e now logs two network lines (prefetch and board)
+- [Phase 06.1]: 06.1-10: camera pitch and distance are the eye's elevation and distance from the pilgrim while the aim is 3 ahead (tiltDeg reports the axis); the rig faces the chord to the space 3 ahead; Large text scales the aim with the distance
+- [Phase 06.1]: 06.1-10: drag follows the finger (dragging down looks ahead); drag and wheel cut, arrow keys and Home glide; the canvas is fixed behind the root content and the view is framed on the board rectangle with setViewOffset
 
 ### Pending Todos
 
@@ -406,6 +409,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-10T13:13:47.104Z
-Stopped at: Completed 06.1-09-PLAN.md
+Last session: 2026-12-10T13:52:22.669Z
+Stopped at: Completed 06.1-10-PLAN.md
 Resume file: None
