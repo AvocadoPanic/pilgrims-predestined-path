@@ -478,14 +478,20 @@ async function shortWide(ctx, game, report) {
       await tapInView(`${preset} ${name} opener`, page.locator(opener));
       await page.waitForSelector(`dialog[data-sheet="${name}"][open]`, { timeout: 5000 });
       await settle(page);
-      const inSheet = await page.evaluate((n) => {
+      // A sheet's body scrolls inside the dialog (the Settings sheet gained the Graphics rows in plan 06.1-09 and is taller than
+      // a 375px window), so each control is brought into view first, as a player would scroll to it; its footer is pinned,
+      // so the close button must be inside the window without any scrolling at all.
+      const inSheet = await page.evaluate(({ n, closeLabel }) => {
         const d = document.querySelector(`dialog[data-sheet="${n}"]`);
-        return [...d.querySelectorAll('button')].map((b) => {
+        const inWindow = (b) => {
           const r = b.getBoundingClientRect();
-          return { text: b.textContent.trim().slice(0, 32), ok: r.left >= -0.5 && r.top >= -0.5 && r.right <= window.innerWidth + 0.5 && r.bottom <= window.innerHeight + 0.5 };
-        });
-      }, name);
-      ctx.check(`${preset} ${name} sheet: every control in the sheet is inside the window`, inSheet.length > 0 && inSheet.every((b) => b.ok), JSON.stringify(inSheet));
+          return r.left >= -0.5 && r.top >= -0.5 && r.right <= window.innerWidth + 0.5 && r.bottom <= window.innerHeight + 0.5;
+        };
+        const buttons = [...d.querySelectorAll('button')];
+        const closeAtRest = buttons.filter((b) => b.textContent.trim() === closeLabel).map(inWindow);
+        return { closeAtRest, controls: buttons.map((b) => { b.scrollIntoView({ block: 'nearest', inline: 'nearest' }); return { text: b.textContent.trim().slice(0, 32), ok: inWindow(b) }; }) };
+      }, { n: name, closeLabel: PLAY.closeSheet });
+      ctx.check(`${preset} ${name} sheet: every control in the sheet can be scrolled inside the window, and the pinned close button is inside it at rest`, inSheet.controls.length > 0 && inSheet.controls.every((b) => b.ok) && inSheet.closeAtRest.length === 1 && inSheet.closeAtRest[0], JSON.stringify(inSheet));
       await page.locator(`dialog[data-sheet="${name}"]`).getByRole('button', { name: PLAY.closeSheet, exact: true }).click();
       await page.waitForSelector(`dialog[data-sheet="${name}"]`, { state: 'detached', timeout: 5000 });
     }
