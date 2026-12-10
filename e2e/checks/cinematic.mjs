@@ -71,6 +71,15 @@
 // none by itself and the view is on the active space, with reduced motion data-shot never leaves "none", and it does not play
 // again on the next pilgrim's turn.
 //
+// Storm (plan 06.1-17, D-06, GFX-04, the three-flash limit): at High with motion on, a seeded first turn (daylight 0.08)
+// is watched for 20 seconds on the phone and the projector. Every animation frame the page reads data-flash-count and the mean
+// luminance of the canvas (the whole frame and the top fifth of the board rectangle), and in parallel the harness takes
+// screenshots of the sky band as fast as it can. The largest rise of the counter in any one second, and the largest number
+// of flashes (WCAG 2.3.1: opposing changes of 10 percent of the maximum, the darker side under 0.8) in any one second of each
+// luminance series, are at most 3 (they are expected to be 2 or fewer), lightning was seen at least once, the frame never goes
+// white, and the sample rates achieved go into the group's JSON detail. With reduced motion the counter stays 0 for 10
+// seconds and the frames do not change by 10 percent.
+//
 // Fallbacks (D-01): with the 3D chunk request aborted, and with the board's WebGL context lost for good, the session
 // ends on the Classic board with no message, no error but the network lines of the aborted URL, and the same game state.
 import { startGame, samplePixels, unitPx, dismissHandoff } from '../lib/harness.mjs';
@@ -82,6 +91,7 @@ import { TEXT, TEXT_MUTED, ACCENT, SETBACK, MOTION } from '../../src/ui/tokens.j
 import { SPACES, QUESTION_IDX } from '../../src/game/board.js';
 import { plateText } from '../../src/board3d/plates.js';
 import { followPose, projectPoint, roadDirection, CITY_BIAS } from '../../src/board3d/cameraRig.js';
+import { opposingTransitions } from '../../src/board3d/lightning.js';
 import { spaceXZ, tangentAt, cityPoint } from '../../src/board3d/roadMap.js';
 
 const WRAPPER = '[data-camera-target]';
@@ -1704,6 +1714,196 @@ export async function opening(ctx, preset) {
   }
 }
 
+// ─── The storm (plan 06.1-17, task 1 and 2) ───
+
+// Installed on the page once the board is up: every animation frame (after the world's own, which runs first) it draws the
+// canvas down to a small 2D canvas and records the time, data-flash-count and the mean luminance (Rec. 709 of the linear
+// value) of the whole frame and of the top fifth of the board rectangle. A frame that comes back blank is counted, not used.
+const STORM_SAMPLER = ({ sel }) => {
+  const wrap = document.querySelector(sel);
+  const canvas = wrap.querySelector(':scope > canvas');
+  const W = 64;
+  const H = 36;
+  const small = document.createElement('canvas');
+  small.width = W;
+  small.height = H;
+  const g = small.getContext('2d', { willReadFrequently: true });
+  const r = wrap.getBoundingClientRect();
+  const c = canvas.getBoundingClientRect();
+  const x0 = Math.max(0, Math.floor(((r.left - c.left) / c.width) * W));
+  const x1 = Math.min(W, Math.ceil(((r.right - c.left) / c.width) * W));
+  const y0 = Math.max(0, Math.floor(((r.top - c.top) / c.height) * H));
+  const y1 = Math.min(H, Math.max(y0 + 1, Math.ceil(((r.top - c.top + r.height * 0.2) / c.height) * H)));
+  const lut = new Float64Array(256);
+  for (let v = 0; v < 256; v++) {
+    const s = v / 255;
+    lut[v] = s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+  }
+  const rec = { t: [], n: [], full: [], band: [], blank: 0, stop: false, daylight: [] };
+  window.__storm = rec;
+  const tick = (now) => {
+    if (rec.stop) return;
+    requestAnimationFrame(tick);
+    g.drawImage(canvas, 0, 0, W, H);
+    const d = g.getImageData(0, 0, W, H).data;
+    let sum = 0;
+    let top = 0;
+    let topN = 0;
+    let any = 0;
+    for (let y = 0; y < H; y++) {
+      for (let x = 0; x < W; x++) {
+        const i = (y * W + x) * 4;
+        const l = 0.2126 * lut[d[i]] + 0.7152 * lut[d[i + 1]] + 0.0722 * lut[d[i + 2]];
+        any += d[i] + d[i + 1] + d[i + 2];
+        sum += l;
+        if (y >= y0 && y < y1 && x >= x0 && x < x1) {
+          top += l;
+          topN += 1;
+        }
+      }
+    }
+    if (any === 0) {
+      rec.blank += 1;
+      return;
+    }
+    rec.t.push(now);
+    rec.n.push(Number(wrap.getAttribute('data-flash-count') ?? '0'));
+    rec.full.push(sum / (W * H));
+    rec.band.push(top / Math.max(1, topN));
+  };
+  requestAnimationFrame(tick);
+};
+
+const median = (a) => {
+  const s = [...a].sort((x, y) => x - y);
+  return s.length === 0 ? 0 : s[s.length >> 1];
+};
+
+// A series sampled at irregular times, as the screen shows it (each sample holds until the next), on a regular grid.
+function holdSeries(ts, vals, stepMs) {
+  if (ts.length === 0) return new Float64Array(0);
+  const total = ts[ts.length - 1] - ts[0];
+  const out = new Float64Array(Math.max(0, Math.floor(total / stepMs)));
+  let j = 0;
+  for (let i = 0; i < out.length; i++) {
+    const at = ts[0] + i * stepMs;
+    while (j + 1 < ts.length && ts[j + 1] <= at) j++;
+    out[i] = vals[j];
+  }
+  return out;
+}
+
+// The largest rise of a counter inside any window of ms.
+function mostIn(ts, ns, ms) {
+  let most = 0;
+  let j = 0;
+  for (let i = 0; i < ts.length; i++) {
+    while (j < ts.length && ts[j] <= ts[i] + ms) j++;
+    most = Math.max(most, ns[j - 1] - ns[i]);
+  }
+  return most;
+}
+
+// Starts the sampler, lets it run for ms, and returns what it saw.
+async function watchStorm(page, ms, between = null) {
+  await page.evaluate(STORM_SAMPLER, { sel: WRAPPER });
+  const out = between === null ? await page.waitForTimeout(ms) : await between(ms);
+  const rec = await page.evaluate(() => {
+    window.__storm.stop = true;
+    return window.__storm;
+  });
+  return { rec, out };
+}
+
+// What the sampler's series say, in numbers for the JSON line and the checks.
+function stormFacts(rec) {
+  const seconds = rec.t.length > 1 ? (rec.t[rec.t.length - 1] - rec.t[0]) / 1000 : 0;
+  const full = holdSeries(rec.t, rec.full, 10);
+  const band = holdSeries(rec.t, rec.band, 10);
+  const fmax = full.length ? Math.max(...full) : 0;
+  const fmed = median(rec.full);
+  return {
+    frames: rec.t.length,
+    blank: rec.blank,
+    fps: seconds > 0 ? Number((rec.t.length / seconds).toFixed(1)) : 0,
+    pulses: rec.n.length ? rec.n[rec.n.length - 1] - rec.n[0] : 0,
+    counterPerSecond: mostIn(rec.t, rec.n, 1000),
+    fullFlashes: opposingTransitions(full, { sampleMs: 10 }),
+    bandFlashes: opposingTransitions(band, { sampleMs: 10 }),
+    fullMedian: Number(fmed.toFixed(4)),
+    fullMax: Number(fmax.toFixed(4)),
+    bandMedian: Number(median(rec.band).toFixed(4)),
+    bandMax: Number((band.length ? Math.max(...band) : 0).toFixed(4)),
+    lift: fmed > 0 ? Number((fmax / fmed).toFixed(2)) : 0,
+    spread: fmax > 0 ? Number(((fmax - Math.min(...rec.full)) / fmax).toFixed(4)) : 0,
+  };
+}
+
+// The storm on one preset: the first turn with motion on, then with reduced motion, then a late game with motion on.
+export async function storm(ctx, preset, game) {
+  const label = `${preset} storm`;
+  const WATCH_MS = 20000;
+  // 1) the first turn, motion on
+  {
+    const { page, context, errors } = await ctx.openPage(ctx, preset, { seed: game.code, graphics: 'high', motion: true });
+    try {
+      await startGame(page, { pilgrims: game.numP, quiz: game.quiz });
+      await page.waitForFunction((sel) => document.querySelector(sel)?.hasAttribute('data-daylight'), WRAPPER, { timeout: 10000 }).catch(() => {});
+      // the opening shot (2 s) and the first frames are over, and the page is quiet
+      await page.waitForFunction(() => document.querySelector('[data-camera-target]')?.getAttribute('data-shot') === 'none', null, { timeout: 8000 }).catch(() => {});
+      await page.waitForTimeout(1500);
+      const b = await page.locator(WRAPPER).boundingBox();
+      // screenshots of the top fifth of the board as fast as the harness allows, beside the in-page sampler
+      const shotsAt = [];
+      const shotsLuma = [];
+      const { rec } = await watchStorm(page, WATCH_MS, async (ms) => {
+        const t0 = Date.now();
+        while (Date.now() - t0 < ms) {
+          const px = await samplePixels(page, { x: b.x, y: b.y, width: b.width, height: b.height * 0.2 });
+          shotsAt.push(Date.now() - t0);
+          shotsLuma.push(px.mean);
+        }
+      });
+      const f = stormFacts(rec);
+      const shot = holdSeries(shotsAt, shotsLuma, 10);
+      const shotFlashes = opposingTransitions(shot, { sampleMs: 10 });
+      const shotRate = Number((shotsAt.length / (WATCH_MS / 1000)).toFixed(1));
+      ctx.detail[`storm ${preset}`] = { ...f, screenshotSamples: shotsAt.length, screenshotHz: shotRate, screenshotFlashes: shotFlashes, screenshotMax: shotsLuma.length ? Number(Math.max(...shotsLuma).toFixed(4)) : 0, screenshotMedian: Number(median(shotsLuma).toFixed(4)) };
+      ctx.check(`${label}: the sampler read real frames (${f.frames} frames, ${f.blank} blank, ${f.fps} per second)`, f.frames >= 100 && f.blank <= f.frames * 0.1, JSON.stringify(f));
+      ctx.check(`${label}: lightning struck at least once in ${WATCH_MS / 1000} s (${f.pulses} pulse(s) counted)`, f.pulses >= 1, JSON.stringify(f));
+      ctx.check(`${label}: data-flash-count never rises by more than 3 in any one second (${f.counterPerSecond})`, f.counterPerSecond <= 3, JSON.stringify(f));
+      ctx.check(`${label}: the canvas shows the flash (the brightest frame is ${f.lift} times the median)`, f.pulses < 1 || f.lift >= 1.1, JSON.stringify(f));
+      ctx.check(`${label}: no one-second window of the canvas has more than 3 flashes (whole frame ${f.fullFlashes}, top fifth ${f.bandFlashes})`, f.fullFlashes <= 3 && f.bandFlashes <= 3, JSON.stringify(f));
+      ctx.check(`${label}: no one-second window of the screenshots has more than 3 flashes (${shotFlashes} in ${shotsAt.length} samples, ${shotRate} per second)`, shotFlashes <= 3 && shotsAt.length >= 10, JSON.stringify(ctx.detail[`storm ${preset}`]));
+      ctx.check(`${label}: the frame never goes white (the brightest mean luminance is ${f.fullMax})`, f.fullMax < 0.7, JSON.stringify(f));
+      ctx.check(`${label}: no page or console error`, errors.length === 0, errors.join(' | '));
+    } finally {
+      await context.close();
+    }
+  }
+
+  // 2) the same turn with reduced motion: no flash, a still frame
+  {
+    const { page, context, errors } = await ctx.openPage(ctx, preset, { seed: game.code, graphics: 'high', motion: false });
+    try {
+      await startGame(page, { pilgrims: game.numP, quiz: game.quiz });
+      await page.waitForFunction((sel) => document.querySelector(sel)?.hasAttribute('data-daylight'), WRAPPER, { timeout: 10000 }).catch(() => {});
+      await page.waitForTimeout(2500);
+      const { rec } = await watchStorm(page, 10000);
+      const f = stormFacts(rec);
+      ctx.detail[`storm reduced ${preset}`] = f;
+      ctx.check(`${label} reduced: the sampler read real frames (${f.frames} frames, ${f.blank} blank)`, f.frames >= 50 && f.blank <= f.frames * 0.1, JSON.stringify(f));
+      ctx.check(`${label} reduced: data-flash-count stays 0 for 10 s (${rec.n.length ? rec.n[rec.n.length - 1] : 'none'})`, rec.n.length > 0 && rec.n.every((n) => n === 0), JSON.stringify(f));
+      ctx.check(`${label} reduced: the frames do not change by 10 percent (spread ${f.spread}, ${f.fullFlashes} flashes)`, f.spread < 0.1 && f.fullFlashes === 0 && f.bandFlashes === 0, JSON.stringify(f));
+      ctx.check(`${label} reduced: the rain layer is a still picture (the frames are the same)`, f.spread < 0.001, JSON.stringify(f));
+      ctx.check(`${label} reduced: no page or console error`, errors.length === 0, errors.join(' | '));
+    } finally {
+      await context.close();
+    }
+  }
+
+}
+
 export default async function cinematic(ctx) {
   const game = findScenario('firstQuestion');
   ctx.check('a seeded game that reaches a question was found', game !== null);
@@ -1728,6 +1928,7 @@ export default async function cinematic(ctx) {
     await celebrate(ctx, preset);
     await shots(ctx, preset);
     await opening(ctx, preset);
+    await storm(ctx, preset, game);
   }
   await pan(ctx, 'projector', game, true);
   await labels(ctx, 'phone', game, false, false);

@@ -97,6 +97,10 @@ function panBy(world, panRef, dx, dy) {
    decimals).
    The Celestial City (plan 06.1-13): the camera leans toward it, and the wrapper says data-city-visible and
    data-city-in-frame (see showCity).
+   The storm (plan 06.1-17, D-06): while the light allows (daylight 0.40 or lower, never in the finale, never under reduced
+   motion) the world strikes seeded lightning under the three-flash limit (lightning.js). The wrapper says data-flash-count,
+   every pulse of lightning fired this game (it starts over with a new game and goes on across a tier step-down). The
+   world's onBolt is told each pulse with { at, distance, second } for the thunder of plan 06.1-18.
    Directed shots (plan 06.1-16, D-11): the world plays a shot for a shortcut ride, a character-card flight and a trap
    landing from the props above, and the wrapper says which one plays in data-shot ("none", "shortcut", "flight" or
    "trap"). Any tap or key press ends it at once; reduced motion has none. D-21 adds the opening shot ("opening") on the
@@ -119,6 +123,9 @@ export default function Board3D({ tier, layout, large, reduced, players, cur, sh
   const beaconRef = useRef(null);
   const cityRef = useRef({ at: 0, x: Number.NaN, y: Number.NaN, inFrame: null });
   const daylightRef = useRef(daylight(0));
+  /* Every pulse of lightning fired this game (data-flash-count). It is the wrapper's, not the world's: a new world after a
+     tier step-down carries on from it, and a new game starts it over. */
+  const flashesRef = useRef(0);
   /* The opening shot (D-21) is given once per game: openingRef is true once this game has had its chance (it played, was
      refused for reduced motion, or the game moved on), startedRef once any pilgrim has left the start. */
   const openingRef = useRef(false);
@@ -145,6 +152,10 @@ export default function Board3D({ tier, layout, large, reduced, players, cur, sh
       onFocus: (index) => wrap.setAttribute('data-view-focus', String(index)),
       onMoving: (flag) => wrap.setAttribute('data-moving', flag ? 'true' : 'false'),
       onShot: (kind) => wrap.setAttribute('data-shot', kind),
+      onBolt: () => {
+        flashesRef.current += 1;
+        wrap.setAttribute('data-flash-count', String(flashesRef.current));
+      },
       onFrame: (data) => {
         if (frameRef.current !== null) frameRef.current(data);
         showCity(wrap, beaconRef.current, cityRef.current, data.city);
@@ -166,6 +177,7 @@ export default function Board3D({ tier, layout, large, reduced, players, cur, sh
     wrap.setAttribute('data-shot', 'none');
     wrap.setAttribute('data-fx', '');
     wrap.setAttribute('data-at', '');
+    wrap.setAttribute('data-flash-count', String(flashesRef.current));
     wrap.removeAttribute('data-city-visible');
     wrap.removeAttribute('data-city-in-frame');
     worldRef.current = world;
@@ -359,7 +371,14 @@ export default function Board3D({ tier, layout, large, reduced, players, cur, sh
   /* The light follows the leader. A game where every pilgrim stands on the start is a new game: the mark starts over. */
   useEffect(() => {
     const wrap = wrapRef.current;
-    if (players.every((p) => p.position === 0) && !shownPositions) leaderRef.current = 0;
+    if (players.every((p) => p.position === 0) && !shownPositions) {
+      // a game that was under way and is over: its flashes start over with it
+      if (leaderRef.current > 0) {
+        flashesRef.current = 0;
+        wrap.setAttribute('data-flash-count', '0');
+      }
+      leaderRef.current = 0;
+    }
     leaderRef.current = Math.max(leaderRef.current, highest(players, shownPositions));
     const d = daylight(leaderRef.current, leaderRef.current >= FINAL_IDX);
     daylightRef.current = d;

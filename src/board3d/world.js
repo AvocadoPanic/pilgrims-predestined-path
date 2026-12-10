@@ -9,6 +9,7 @@ import {
   AdditiveBlending,
   BufferAttribute,
   BoxGeometry,
+  BackSide,
   BufferGeometry,
   CatmullRomCurve3,
   Color,
@@ -32,6 +33,7 @@ import {
   PerspectiveCamera,
   PlaneGeometry,
   PMREMGenerator,
+  PointLight,
   Points,
   PointsMaterial,
   RepeatWrapping,
@@ -40,6 +42,7 @@ import {
   Scene,
   ShaderMaterial,
   Sphere,
+  SphereGeometry,
   Sprite,
   SpriteMaterial,
   SRGBColorSpace,
@@ -59,7 +62,8 @@ import { spaceXZ, tangentAt, cityXZ, cityPoint, WORLD_SCALE } from './roadMap.js
 import { CAMERA, CITY_BIAS, SHOTS, followPose, roadDirection, viewOffset, easeGlide, glideMs, cityMark, shotMs, shotPose, trapSink } from './cameraRig.js';
 import { PLATE_SPACES } from './plates.js';
 import { createMeterState, meterStep, rollingMedian, RESOLUTION_STEPS, OUTLIER_MS } from './tier.js';
-import { lightState, DAYLIGHT_MIN, DAYLIGHT_SPAN, EASE_MS } from './lightCurve.js';
+import { lightState, boltsAllowed, DAYLIGHT_MIN, DAYLIGHT_SPAN, EASE_MS } from './lightCurve.js';
+import { boltSchedule, createFlasher, STORM_LOOP_MS } from './lightning.js';
 import { cobbleMaps, softDot, waterNormals, TILE_LENGTH } from './textures.js';
 import { placeScenery, landmarkSpots, STRIDE } from './scenery.js';
 import { treeGeometry, grassBladeGeometry, rockGeometry } from './geometry/foliage.js';
@@ -127,6 +131,20 @@ const SKIP_REMAINING_MS = 120;
 const RIPPLE_MS = 1100;
 const RIPPLE_GAP = 450;
 const RIPPLE_COLOR = '#8a7650';
+
+/* The storm (plan 06.1-17, D-06). The lights' own intensities at rest; at the peak of a bolt the hemisphere light gains
+   FLASH_HEMI times its own, the key light FLASH_SUN times, the fog and the mist go FLASH_FOG of the way to the flash color (a
+   cool white, never red), a flat dome over the sky takes FLASH_SKY of the color as its opacity, and one point light pops
+   FLASH_POP (candela, 12 or so world units from the road) near the bolt. The frame never goes to white: the lifts below
+   are what the browser check measured as the peak. */
+const HEMI_BASE = 2.4;
+const SUN_BASE = 2.4;
+const FLASH_COLOR = '#dfe8ff';
+const FLASH_HEMI = 1.1;
+const FLASH_SUN = 0.9;
+const FLASH_FOG = 0.5;
+const FLASH_SKY = 0.4;
+const FLASH_POP = 900;
 
 /* How long a lost WebGL context is waited on before the world gives up and reports it lost, how many recent frame
    intervals the data-frame-ms readout takes its median over, and how often that readout is refreshed. */
@@ -206,6 +224,10 @@ function ribbonGeometry(points, half, y, uvLength = 1) {
    waited on for RESTORE_WAIT_MS; if it does not come back, or the rebuild throws, onLost is called. onReady is called
    once, after the first frame is drawn; onFrameMs gets the median recent frame time a couple of times a second.
    setBusy(true) marks the finale: the meter ignores frames while it is set (a directed shot sets it by itself).
+   The storm (plan 06.1-17, D-06): seeded lightning that is only ever the schedule of lightning.js read through its
+   flasher: no bolt while the daylight asked for is above 0.40 or setBusy is set (the finale), none under reduced motion.
+   onBolt({ at, distance, second }) is told as each pulse of lightning starts (at is performance.now, distance 0 close to 1
+   far, second whether it is a bolt's second pulse); the thunder reads it.
    Directed shots (plan 06.1-16, D-11): update starts them from the same props, a ride the shortcut shot, a flight the flight
    arc, a pulse on a trap space the push-in with the figurine sinking 0.15 wu and two slow mud ripples. onShot(kind) is told
    when the shot playing changes, 'none' when it ends; shotNow() says which one plays and endShot() ends it at once on the
@@ -229,7 +251,7 @@ export function createWorld(canvas, options = {}) {
   }
 }
 
-function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, onFrameMs, onFocus, onFrame, onMoving, onShot }) {
+function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, onFrameMs, onFocus, onFrame, onMoving, onShot, onBolt }) {
   renderer.outputColorSpace = SRGBColorSpace;
   renderer.toneMapping = ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1;
@@ -264,8 +286,9 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
   };
 
   /* One hemisphere and one directional light, enough to read the road and the figurines in the dark. */
-  scene.add(new HemisphereLight('#9fb0cf', '#3a3a30', 2.4));
-  const sun = new DirectionalLight('#c4cee4', 2.4);
+  const hemi = new HemisphereLight('#9fb0cf', '#3a3a30', HEMI_BASE);
+  scene.add(hemi);
+  const sun = new DirectionalLight('#c4cee4', SUN_BASE);
   sun.position.set(-6, 14, 8);
   scene.add(sun);
 
@@ -1637,6 +1660,57 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
     dirty = true;
   };
 
+  /* The storm (plan 06.1-17, D-06): lightning from the seeded schedule of lightning.js. Nothing here is random in the
+     frame: a bolt's level comes from the flasher, which walks a schedule made ahead of time and is gated by the light curve
+     (no bolt once the daylight is above 0.40, none in the finale) and by reduced motion (no bolt at all). A bolt lifts the
+     hemisphere and key lights, the fog and mist color and a dome over the sky toward a cool white, and pops one point
+     light near the bolt. */
+  const flashColor = new Color(FLASH_COLOR);
+  const flashDome = new Mesh(
+    geo(new SphereGeometry(250, 16, 8)),
+    mat(new MeshBasicMaterial({ color: flashColor, transparent: true, opacity: 0, depthWrite: false, side: BackSide, fog: false, toneMapped: false })),
+  );
+  // drawn (at no opacity) for its first frames so its shader is built with the rest, then hidden until a bolt
+  let domeWarm = 2;
+  flashDome.renderOrder = -1;
+  scene.add(flashDome);
+  const pop = new PointLight(FLASH_COLOR, 0, 0, 2);
+  scene.add(pop);
+  const aim = new Vector3();
+  const flasher = createFlasher(boltSchedule(SEEDS.weather, STORM_LOOP_MS), STORM_LOOP_MS);
+  let storm = 0;
+  let stormAt = 0;
+  /* A pulse starts: tell the owner (the thunder, the flash count), and put the point light near the bolt (nearer for a
+     close bolt, to a side that depends on its distance). Allocates only the event object, a few times a minute. */
+  const pulseStarts = (bolt, second) => {
+    camera.getWorldDirection(aim);
+    const reach = 5 + 9 * bolt.distance;
+    const side = (bolt.distance - 0.5) * 14;
+    pop.position.set(camera.position.x + aim.x * reach - aim.z * side, 9, camera.position.z + aim.z * reach + aim.x * side);
+    if (typeof onBolt === 'function') onBolt({ at: globalThis.performance.now(), distance: bolt.distance, second });
+  };
+
+  /* One step of the storm before a frame is drawn: a bolt, if one is
+     sounding, lifts the lights, fog and sky by its level. When the level is 0 and was already 0 nothing is touched. */
+  const stepStorm = (now) => {
+    const dt = stormAt > 0 ? now - stormAt : 0;
+    stormAt = now;
+    const allowed = boltsAllowed(Math.max(shownLight, lightEasing ? lightTo : shownLight), busy);
+    const level = flasher.step(dt, allowed, view.reduced, pulseStarts);
+    if (level === 0 && storm === 0) {
+      if (domeWarm > 0 && --domeWarm === 0) flashDome.visible = false;
+      return;
+    }
+    storm = level;
+    hemi.intensity = HEMI_BASE * (1 + FLASH_HEMI * level);
+    sun.intensity = SUN_BASE * (1 + FLASH_SUN * level);
+    scene.fog.color.copy(fogColor).lerp(flashColor, FLASH_FOG * level);
+    if (mistBank !== null) mistBank.color.copy(scene.fog.color);
+    flashDome.material.opacity = FLASH_SKY * level;
+    flashDome.visible = level > 0;
+    pop.intensity = FLASH_POP * level;
+  };
+
   /* The world's own frame loop. It draws nothing while the page is hidden or the context is lost, allocates nothing per
      frame while the view is at rest, and feeds each interval between frames to the meter. The interval of the first frame, of a frame after the
      page was hidden and of the first after a restore is not measured. */
@@ -1695,6 +1769,7 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
     try {
       uTime.value = view.reduced ? 0 : now / 1000;
       stepLight(now);
+      stepStorm(now);
       stepShot(now);
       stepMotion(now);
       stepScenery();
