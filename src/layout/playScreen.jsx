@@ -1,7 +1,7 @@
-import { Fragment, useEffect, useRef } from "react";
+import { Fragment, Suspense, lazy, useEffect, useRef } from "react";
 import { PLAY, END, SETTINGS, QUIZ_UI } from "../content/copy.js";
 import { encodeSeed } from "../game/seedCode.js";
-import { CHX, SIZE, t, u, RADIUS, SURFACE, SURFACE_LOW, SURFACE_HIGH, HATCH, DIVIDER, EDGE_LIGHT, ELEV_1, GLOW_GOLD, GOLD_FILL, CTA_INK, MESSAGE, TEXT, TEXT_MUTED, ACCENT, VISUALLY_HIDDEN, journalStyle } from "../ui/tokens.js";
+import { BG, CHX, SIZE, t, u, RADIUS, SURFACE, SURFACE_LOW, SURFACE_HIGH, HATCH, DIVIDER, EDGE_LIGHT, ELEV_1, GLOW_GOLD, GOLD_FILL, CTA_INK, MESSAGE, TEXT, TEXT_MUTED, ACCENT, VISUALLY_HIDDEN, journalStyle } from "../ui/tokens.js";
 import { rootProps } from "./shell.js";
 import { VIEW_SPACES } from "./viewModel.js";
 import BoardViewport from "./BoardViewport.jsx";
@@ -13,6 +13,11 @@ import { GearIcon } from "./icons.jsx";
 import SoundButton, { ICON_BUTTON } from "./SoundButton.jsx";
 import { switchRow } from "./controls.jsx";
 import QuestionCard from "../QuestionCard.jsx";
+
+/* The 3D road (GFX-01, D-04): its own lazily loaded chunk, so three.js is fetched only when the tier is High or Low.
+   Nothing under src/layout, src/ui or App.jsx imports three or board3d/world.js statically; this dynamic import is
+   the only way in. */
+const Board3D=lazy(()=>import("../board3d/Board3D.jsx"));
 
 /* ═══════════════════ SMALL PARTS ═══════════════════ */
 /* The numbered token disc at the start of a standings row: the pilgrim's board color with the number in its ink.
@@ -115,11 +120,22 @@ function board(game,ui,actions,style){
   const glide=moving&&mo.tokenMs>0?mo.tokenMs*(Math.abs(mo.focus-at)+1):null;
   /* The deck waits for the active pilgrim: the game is in play, nothing is drawn yet and no move is being shown (M9). */
   const waiting=game.phase==="play"&&game.ts==="draw"&&!mo.holding;
+  const grow={flex:"1 1 auto",minWidth:0,minHeight:0};
+  /* High and Low draw the 3D road with the same values the Classic board gets; every other tier, and a caller that
+     passes none (the render tests, renderToString in Node), draws the Phase 6 board unchanged (D-13). While the chunk
+     loads the area is a plain dark field (plan 06.1-09 puts the storm backdrop there). */
+  const road=ui.tier==="high"||ui.tier==="low";
   return(
     <div style={{position:"relative",display:"flex",...style}}>
-      <BoardViewport target={BOARD_POINTS[target]} targetIndex={target} snapKey={ui.snapKey} glide={glide} label={PLAY.boardLabel} style={{flex:"1 1 auto",minWidth:0,minHeight:0}}>
-        <SVGBoard spaces={VIEW_SPACES} players={game.players} cur={cur} pts={BOARD_POINTS} shownPositions={shown} tokenMs={mo.tokenMs} lift={mo.lift} ride={mo.ride} focus={moving?mo.focus:null} pulse={waiting} effects={mo.effects}/>
-      </BoardViewport>
+      {road?(
+        <Suspense fallback={<div data-board-loading="" style={{...grow,background:BG}}/>}>
+          <Board3D tier={ui.tier} players={game.players} cur={cur} shownPositions={shown} tokenMs={mo.tokenMs} lift={mo.lift} ride={mo.ride} focus={moving?mo.focus:null} pulse={waiting} effects={mo.effects} snapKey={ui.snapKey} glide={glide} targetIndex={target} label={PLAY.boardLabel} style={grow}/>
+        </Suspense>
+      ):(
+        <BoardViewport target={BOARD_POINTS[target]} targetIndex={target} snapKey={ui.snapKey} glide={glide} label={PLAY.boardLabel} style={grow}>
+          <SVGBoard spaces={VIEW_SPACES} players={game.players} cur={cur} pts={BOARD_POINTS} shownPositions={shown} tokenMs={mo.tokenMs} lift={mo.lift} ride={mo.ride} focus={moving?mo.focus:null} pulse={waiting} effects={mo.effects}/>
+        </BoardViewport>
+      )}
       {boardButtons(ui,actions)}
     </div>
   );
@@ -323,7 +339,8 @@ function compactScreen({game,ui,actions}){
 /* A plain function that App calls and returns, like setupScreen: the hook harness and the recorded games read
    every element it builds straight from App's element tree, so the turn message, the standings rows, the journal
    and the turn button must be built here and never inside a child component's own render.
-   game is viewModel(g). ui is { layout, quiz, large, sound, snapKey, sheet, handoff, motion }; sheet is null, "journal" or
+   game is viewModel(g). ui is { layout, quiz, large, sound, graphics, tier, snapKey, sheet, handoff, motion }; graphics is the
+   stored choice and tier is "high", "low" or "classic" (a caller that passes none gets the Classic board); sheet is null, "journal" or
    "settings"; sound is the sound store's snapshot, "on", "off" or "none"; motion (optional) is
    { holding, shown, focus, tokenMs, lift, ride, flip, effects, endHold, active } from App's presenter.
    actions is { onDraw, onNext, onContinue, onAnswer, onPlayAgain, onOpenSheet, onCloseSheet, onDismissHandoff,

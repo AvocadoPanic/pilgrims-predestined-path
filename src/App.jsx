@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useCallback, useMemo, useReducer, useSyncExternalStore } from "react";
 import { updates, installs } from "./pwa/store.js";
-import { layoutStore, wake, soundStore, motionStore, presenter } from "./ui/store.js";
+import { layoutStore, wake, soundStore, motionStore, presenter, graphicsStore } from "./ui/store.js";
 import { uiCues } from "./ui/presenter.js";
 import { finishAnimations } from "./ui/motion.js";
 import { setupScreen } from "./layout/setupScreen.jsx";
@@ -27,6 +27,10 @@ export default function App(){
   const[quiz,setQuiz]=useState(true);
   /* Big type (LAY-03, D-15, D-16): view state outside the reducer, so switching it never touches the game. */
   const[large,setLarge]=useState(false);
+  /* Graphics (D-02): the stored choice, read once. The tier the board draws is the choice when it is High or Low and
+     Classic otherwise; detection for Auto arrives with the tier module (plan 06.1-06). In Node the choice reads auto. */
+  const[graphics]=useState(()=>graphicsStore.readGraphics());
+  const tier=graphics==="high"||graphics==="low"?graphics:"classic";
   const[replaySeed,setReplaySeed]=useState(()=>readSeedParam(globalThis.location?.search));
   /* Everything the play and end screens show, derived from the reducer state alone. */
   const game=useMemo(()=>viewModel(g),[g]);
@@ -56,7 +60,7 @@ export default function App(){
     for(let i=Math.min(pres.done,g.events.length)-1;i>=0&&mover===null;i--)if(g.events[i].type==="turn")mover=g.events[i].player;
     if(mover===null)mover=0;
   }
-  const ui={layout,large,sound,motion:{holding,shown,focus:holding?pres.focus:null,tokenMs:pres.tokenMs,lift:pres.lift,ride:pres.ride,flip:pres.flip,effects:pres.effects,endHold:pres.endHold,active:mover}};
+  const ui={layout,large,sound,graphics,tier,motion:{holding,shown,focus:holding?pres.focus:null,tokenMs:pres.tokenMs,lift:pres.lift,ride:pres.ride,flip:pres.flip,effects:pres.effects,endHold:pres.endHold,active:mover}};
   /* The open sheet on the play and end screens: null or "journal". The Journal sheet belongs to the phone and the
      short wide layouts, so a window that becomes wide at full density closes it. */
   const[sheet,setSheet]=useState(null);

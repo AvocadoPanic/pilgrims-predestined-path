@@ -93,10 +93,15 @@ export const PRESETS = {
 // init: a function or script source run in the page before any of its own scripts (addInitScript), applied before
 // the first navigation.
 // serviceWorkers: 'block' (the default, so every group tests the page and not a cached copy) or 'allow' (update checks).
-export async function openPage(ctx, presetName, { seed, motion = false, query = '', init, serviceWorkers = 'block' } = {}) {
+// graphics: the stored Graphics choice (ppp:graphics) the app finds on its first load. 'classic' by default, because
+// the existing groups assert the SVG board and the Phase 6 camera; a group that wants the 3D road passes 'high' or
+// 'low', and 'auto' removes the key. The value is written once per page (the page's own sessionStorage remembers that
+// it was), so a reload inside the same page keeps whatever the app stored since.
+export async function openPage(ctx, presetName, { seed, motion = false, query = '', init, serviceWorkers = 'block', graphics = 'classic' } = {}) {
   const preset = PRESETS[presetName];
   if (!preset) throw new Error(`unknown preset: ${presetName}`);
   if (serviceWorkers !== 'block' && serviceWorkers !== 'allow') throw new Error(`serviceWorkers must be 'block' or 'allow': ${serviceWorkers}`);
+  if (!['auto', 'high', 'low', 'classic'].includes(graphics)) throw new Error(`graphics must be auto, high, low or classic: ${graphics}`);
   const context = await ctx.browser.newContext({
     viewport: { width: preset.width, height: preset.height },
     deviceScaleFactor: preset.deviceScaleFactor,
@@ -106,6 +111,16 @@ export async function openPage(ctx, presetName, { seed, motion = false, query = 
     serviceWorkers,
   });
   const page = await context.newPage();
+  await page.addInitScript((choice) => {
+    try {
+      if (sessionStorage.getItem('ppp-e2e-graphics-pinned')) return;
+      sessionStorage.setItem('ppp-e2e-graphics-pinned', '1');
+      if (choice === 'auto') localStorage.removeItem('ppp:graphics');
+      else localStorage.setItem('ppp:graphics', choice);
+    } catch {
+      // storage blocked: the app reads auto
+    }
+  }, graphics);
   if (init !== undefined) await page.addInitScript(init);
   const errors = [];
   page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
@@ -186,6 +201,43 @@ export async function passTurn(page) {
 export async function continueCard(page) {
   await page.locator('dialog[open]').getByRole('button', { name: QUESTION_UI.continue }).click();
   await dismissHandoff(page);
+}
+
+// Relative luminance (0 black to 1 white) of the pixels in a clip of the page: { mean, variance, min, max }. The clip is
+// a page.screenshot (the composited page, so a WebGL canvas is included without preserveDrawingBuffer), decoded inside
+// the page with createImageBitmap and a 2D canvas; no new dependency. clip is { x, y, width, height } in CSS px.
+export async function samplePixels(page, clip) {
+  const png = await page.screenshot({ clip, type: 'png' });
+  return page.evaluate(async (b64) => {
+    const bin = atob(b64);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    const bitmap = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
+    const canvas = document.createElement('canvas');
+    canvas.width = bitmap.width;
+    canvas.height = bitmap.height;
+    const g = canvas.getContext('2d', { willReadFrequently: true });
+    g.drawImage(bitmap, 0, 0);
+    const data = g.getImageData(0, 0, canvas.width, canvas.height).data;
+    const lin = (v) => {
+      const c = v / 255;
+      return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+    };
+    let sum = 0;
+    let sumSq = 0;
+    let min = 1;
+    let max = 0;
+    const n = data.length / 4;
+    for (let i = 0; i < data.length; i += 4) {
+      const y = 0.2126 * lin(data[i]) + 0.7152 * lin(data[i + 1]) + 0.0722 * lin(data[i + 2]);
+      sum += y;
+      sumSq += y * y;
+      if (y < min) min = y;
+      if (y > max) max = y;
+    }
+    const mean = sum / n;
+    return { mean, variance: Math.max(0, sumSq / n - mean * mean), min, max };
+  }, png.toString('base64'));
 }
 
 // Pixel value of one --u or --t unit, measured with a hidden probe child of [data-screen] (body when there is none).
