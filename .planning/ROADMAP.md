@@ -430,14 +430,14 @@ Plans:
 **Goal:** As a player, I want the road to look and feel like a cinematic game, dark with trial until the light of Glorification, and to answer each card as multiple choice, so that the game is exciting to play and the wrong answers teach something.
 **Requirements**: GFX-01, GFX-02, GFX-03, GFX-04, GFX-05, GFX-06, GFX-07, QUIZ-06, QUIZ-07 (QUIZ-01 amended; IDs recorded in REQUIREMENTS.md by plan 06.1-26)
 **Depends on:** Phase 6
-**Plans:** 1/26 plans executed
+**Plans:** 2/26 plans executed
 
 Plans:
 
 **Wave 1**
 
 - [x] 06.1-01-PLAN.md - Tracer: Quiz mode on by default, explicit off through the start handoff, Quiz switch in Settings
-- [ ] 06.1-02-PLAN.md - Tracer: self-hosted Cinzel and Alegreya Sans behind a blocking package approval; cinematic palette under the worst-case contrast rule
+- [x] 06.1-02-PLAN.md - Tracer: self-hosted Cinzel and Alegreya Sans behind a blocking package approval; cinematic palette under the worst-case contrast rule
 
 **Wave 2** *(blocked on Wave 1)*
 

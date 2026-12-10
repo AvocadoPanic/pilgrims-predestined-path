@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: "06.1"
 current_phase_name: The Cinematic Road
 status: executing
-stopped_at: Completed 06.1-01-PLAN.md
-last_updated: "2026-12-10T06:18:12.360Z"
+stopped_at: Completed 06.1-02-PLAN.md
+last_updated: "2026-12-10T07:25:13.651Z"
 last_activity: 2026-12-10
 last_activity_desc: Phase 06.1 execution started
-state_head: 6f1424d39b8f6ce4cf6f7065198a9dc672407a99
+state_head: 62698b5932aafe14c2d3740c552a50bc3fa7311a
 progress:
   total_phases: 8
   completed_phases: 6
   total_plans: 119
-  completed_plans: 94
+  completed_plans: 95
   percent: 75
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-12-07)
 ## Current Position
 
 Phase: 06.1 (The Cinematic Road) — EXECUTING
-Plan: 2 of 26
+Plan: 3 of 26
 Status: Ready to execute
 Last activity: 2026-12-10 — Phase 06.1 execution started
 
@@ -158,6 +158,7 @@ Progress: [████████████████████] 93/93 p
 | Phase 06 P28 | 81min | 3 tasks | 4 files |
 | Phase 06 P29 | 75 min plus billing hold | 3 tasks | 6 files |
 | Phase 06.1 P01 | 38 min | 2 tasks | 20 files |
+| Phase 06.1 P02 | 60 min | 3 tasks | 18 files |
 
 ## Accumulated Context
 
@@ -342,6 +343,7 @@ Recent decisions affecting current work:
 - [Phase 06]: 06-29: the two-deploy update check is a script (e2e two-deploy on two local builds; live-update holds the live build and pushes once only with --push)
 - [Phase 06]: 06-29: released with one push 6619b0d..7a0986d (user reply 'Push'); the blocked first deploy was rerun as attempt 2 of run 47792678330 after the user's 'redeploy', with no second push
 - [Phase 06.1]: Quiz mode defaults on; handoff carries explicit boolean quiz read as on unless exactly false; SET_QUIZ reducer action (no event, no RNG read) drives the Settings Quiz switch
+- [Phase 06.1]: 06.1-02: pair ids over glass end in -scene; fonts Cinzel and Alegreya Sans pinned 5.3.1 after the user's Approve at the blocking legitimacy gate; GOLD_FILL uses the three stops the contrast table names; answer-tag pairs stay with plan 06.1-03
 
 ### Pending Todos
 
@@ -380,6 +382,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-10T06:17:55.936Z
-Stopped at: Completed 06.1-01-PLAN.md
+Last session: 2026-12-10T07:25:03.138Z
+Stopped at: Completed 06.1-02-PLAN.md
 Resume file: None
