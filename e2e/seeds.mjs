@@ -10,7 +10,7 @@ import { reducer, initialState } from '../src/game/engine.js';
 import { encodeSeed, decodeSeed } from '../src/game/seedCode.js';
 import { QUESTIONS, POOL, POOL_CORE, CITES, citeLabel } from '../src/content/questions.js';
 
-export const SCENARIOS = ['firstQuestion', 'quizBonus', 'shortcut', 'trap', 'shortGame', 'longestCard', 'adamCard'];
+export const SCENARIOS = ['firstQuestion', 'quizBonus', 'shortcut', 'trap', 'shortGame', 'longestCard', 'adamCard', 'lateLeader'];
 
 const SEARCH_FROM = 1;
 const SEARCH_TO = 5000;
@@ -159,6 +159,8 @@ const RULES = {
     cost: (r) => drawCount(r.steps),
     card: (m) => LONGEST.find((c) => c.key === recordKey(m.state.question)),
   },
+  // The fewest draws until a pilgrim stands past space 100, where the light of the road is far up its curve (plan 06.1-13).
+  lateLeader: { quiz: false, answerRight: false, stop: (m) => m.state.players.some((p) => p.position > 100), cost: (r) => drawCount(r.steps) },
   // A first landing, in Quiz mode, on Brother Adam's card (space 8): its "No grace needed" option is the Named heresy
   // of plan 06.1-03, so the answer tags can be read on a real reveal (D-15).
   adamCard: {

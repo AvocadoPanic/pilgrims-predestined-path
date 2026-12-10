@@ -1,12 +1,25 @@
 import { useEffect, useRef } from 'react';
 import { isTap, panByDrag, panByKey } from './cameraRig.js';
 import { createWorld } from './world.js';
+import { daylight } from './lightCurve.js';
+import { FINAL_IDX } from '../game/board.js';
 import PlateLayer from './PlateLayer.jsx';
 
 /* A wheel in lines counts this many CSS px (the Classic board's value). */
 const LINE_PX = 16;
 /* The world fades in over this long on its first frame (instant when reduced). */
 const WORLD_FADE_MS = 400;
+
+/* The highest space any pilgrim stands on, taken from the spaces a move is showing while one plays (so the light never
+   runs ahead of the walk) and else from the true positions. */
+function highest(players, shown) {
+  let top = 0;
+  players.forEach((p, k) => {
+    const at = shown && typeof shown[k] === 'number' ? shown[k] : p.position;
+    if (at > top) top = at;
+  });
+  return top;
+}
 
 /* Moves the view by a drag of dx, dy CSS px along the road (D-10): the part of the drag along the road's screen direction
    at the current focus, cut with no glide. panRef holds the focus the view was last asked to take while it is off the
@@ -44,7 +57,12 @@ function panBy(world, panRef, dx, dy) {
    It takes the same inputs the Classic board gets (plus the viewport ones: layout, large, reduced); the ones the world
    does not draw yet (token timing, flights, rides, pulses and effects) are accepted and left for the plans that add them.
    onSlow and onLost tell the session the world cannot keep up or cannot run (plan 06.1-06): the session steps the tier
-   down, which gives this component a new tier and so a new world. data-frame-ms is the median recent frame time. */
+   down, which gives this component a new tier and so a new world. data-frame-ms is the median recent frame time.
+   The light follows the leader (plan 06.1-13, D-05): the highest space any pilgrim has reached this game (a high-water
+   mark, so a card that sends someone back never darkens the sky; it starts at 0 on mount and when a new game puts every
+   pilgrim on the start) gives the daylight of lightCurve.js, which the world eases in over 2 s (at once when reduced).
+   Reaching Glorification is the win and the full light. The wrapper says the daylight it asked for in data-daylight (2
+   decimals). */
 export default function Board3D({ tier, layout, large, reduced, players, cur, shownPositions, targetIndex, snapKey, glide, label, style, onSlow, onLost }) {
   const wrapRef = useRef(null);
   const canvasRef = useRef(null);
@@ -59,6 +77,8 @@ export default function Board3D({ tier, layout, large, reduced, players, cur, sh
   const grab = useRef(null);
   const live = useRef(null);
   const frameRef = useRef(null);
+  const leaderRef = useRef(0);
+  const daylightRef = useRef(daylight(0));
   live.current = { viewport, large: large === true, reduced: reduced === true, targetIndex, glide };
 
   /* One world per mount and per tier (the canvas is keyed by the tier, so each world gets a fresh context). Creating it
@@ -95,6 +115,8 @@ export default function Board3D({ tier, layout, large, reduced, players, cur, sh
     wrap.removeAttribute('data-frame-ms');
     wrap.removeAttribute('data-view-focus');
     worldRef.current = world;
+    /* A new world (the first, or one for a lower tier) starts on the light the game has now, at once. */
+    world.setLight(daylightRef.current, { reduced: true });
     /* The canvas is the screen and the wrapper is the board rectangle in it: tell the world both, and put the view on the
        active pilgrim at once (a resize or a rotation never glides). */
     const fit = () => {
@@ -209,6 +231,17 @@ export default function Board3D({ tier, layout, large, reduced, players, cur, sh
       shown: shownPositions,
     });
   }, [tier, players, cur, shownPositions]);
+
+  /* The light follows the leader. A game where every pilgrim stands on the start is a new game: the mark starts over. */
+  useEffect(() => {
+    const wrap = wrapRef.current;
+    if (players.every((p) => p.position === 0) && !shownPositions) leaderRef.current = 0;
+    leaderRef.current = Math.max(leaderRef.current, highest(players, shownPositions));
+    const d = daylight(leaderRef.current, leaderRef.current >= FINAL_IDX);
+    daylightRef.current = d;
+    wrap.setAttribute('data-daylight', d.toFixed(2));
+    if (worldRef.current) worldRef.current.setLight(d, { reduced: live.current.reduced });
+  }, [tier, players, shownPositions]);
 
   return (
     <div

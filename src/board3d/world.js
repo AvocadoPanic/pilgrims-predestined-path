@@ -24,12 +24,14 @@ import {
   OctahedronGeometry,
   PerspectiveCamera,
   PlaneGeometry,
+  PMREMGenerator,
   Scene,
   SphereGeometry,
   SRGBColorSpace,
   Vector3,
   WebGLRenderer,
 } from 'three';
+import { Sky } from 'three/addons/objects/Sky.js';
 import { SPACES } from '../game/board.js';
 import { BG, CHX, PILGRIMS } from '../ui/tokens.js';
 import { makeRng, SEEDS } from './prng.js';
@@ -37,6 +39,7 @@ import { spaceXZ, tangentAt, WORLD_SCALE } from './roadMap.js';
 import { CAMERA, followPose, roadDirection, viewOffset, easeGlide, glideMs } from './cameraRig.js';
 import { PLATE_SPACES } from './plates.js';
 import { createMeterState, meterStep, rollingMedian, RESOLUTION_STEPS, OUTLIER_MS } from './tier.js';
+import { lightState, DAYLIGHT_MIN, DAYLIGHT_SPAN, EASE_MS } from './lightCurve.js';
 
 /* The jewel color of every space, exactly the board's color for that space (the same table the Classic board paints
    its stones with). */
@@ -44,6 +47,15 @@ export const JEWEL_HEX = SPACES.map((s) => CHX[s.color]);
 
 const ROAD_HALF = 0.6;
 const FOG = '#10141f';
+/* The fog and the overcast at their lightest (daylight 1), and how the sky dome and its environment copy are sized. The
+   dome must sit inside the camera's far plane (400); the environment copy inside the far plane of the map render. */
+const FOG_LIFTED = '#9aa6bb';
+const SKY_SCALE = 340;
+const ENV_SKY_SCALE = 200;
+/* How strongly the sky's environment map lights the stones and figurines, and how far daylight must move before it is
+   rebuilt. */
+const ENV_INTENSITY = 0.55;
+const ENV_STEP = 0.02;
 const LANTERN = '#ffcf80';
 /* The camera is the pure rig of cameraRig.js; the world only feeds it the view's focus and applies its pose. The road's
    direction at the focus is the chord to the space this many spaces ahead (steadier than one stone's tangent). */
@@ -174,6 +186,106 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
   const sun = new DirectionalLight('#c4cee4', 2.4);
   sun.position.set(-6, 14, 8);
   scene.add(sun);
+
+  /* The sky (D-05): a Preetham sky dome around the whole road, and the same sky rendered into an environment map that
+     lights the figurines and stones. Its sun stands behind the city (the final tangent) at the elevation the light curve
+     gives. The map is rebuilt only when daylight has moved by more than ENV_STEP since the last one (T-06.1-21). */
+  const sky = new Sky();
+  sky.scale.setScalar(SKY_SCALE);
+  geo(sky.geometry);
+  mat(sky.material);
+  scene.add(sky);
+  const envSky = new Sky();
+  envSky.scale.setScalar(ENV_SKY_SCALE);
+  geo(envSky.geometry);
+  mat(envSky.material);
+  envSky.material.uniforms.showSunDisc.value = 0;
+  const envScene = new Scene();
+  envScene.add(envSky);
+  const pmrem = new PMREMGenerator(renderer);
+  let envTarget = null;
+  let envAt = Number.NEGATIVE_INFINITY;
+  scene.environmentIntensity = ENV_INTENSITY;
+
+  /* The light: the daylight the world shows now (eased toward the one it was last told), and the numbers it gives. */
+  const light = lightState(DAYLIGHT_MIN);
+  let shownLight = DAYLIGHT_MIN;
+  let lightFrom = DAYLIGHT_MIN;
+  let lightTo = DAYLIGHT_MIN;
+  let lightStart = 0;
+  let lightEasing = false;
+  const fogColor = new Color();
+  const FOG_DARK = new Color(FOG);
+  const FOG_LIGHT = new Color(FOG_LIFTED);
+  const sunDir = new Vector3();
+  const finalTangent = tangentAt(LAST);
+
+  /* Paints a sky's uniforms for a daylight d: storm and mist at the dark end (low rayleigh, thick turbidity, heavy cloud),
+     clearing as d rises. */
+  const paintSky = (target, d) => {
+    const u = target.material.uniforms;
+    const t = Math.min(1, Math.max(0, (d - DAYLIGHT_MIN) / DAYLIGHT_SPAN));
+    u.turbidity.value = 14 - 8 * t;
+    u.rayleigh.value = 0.25 + 1.4 * t;
+    u.mieCoefficient.value = 0.006 - 0.003 * t;
+    u.mieDirectionalG.value = 0.8;
+    u.cloudCoverage.value = 0.8 - 0.3 * t;
+    u.cloudDensity.value = 0.55 - 0.15 * t;
+    u.sunPosition.value.copy(sunDir);
+  };
+
+  /* Puts every light-driven part of the scene where daylight d says. */
+  const applyLight = (d) => {
+    lightState(d, light);
+    const el = (light.sunElevationDeg * Math.PI) / 180;
+    sunDir.set(finalTangent.x * Math.cos(el), Math.sin(el), finalTangent.z * Math.cos(el));
+    renderer.toneMappingExposure = light.exposure;
+    scene.fog.density = light.fogDensity;
+    fogColor.copy(FOG_DARK).lerp(FOG_LIGHT, light.cloudBrightness);
+    scene.fog.color.copy(fogColor);
+    paintSky(sky, d);
+    if (Math.abs(d - envAt) > ENV_STEP) {
+      envAt = d;
+      paintSky(envSky, d);
+      const next = pmrem.fromScene(envScene, 0, 0.1, 1000);
+      scene.environment = next.texture;
+      if (envTarget !== null) envTarget.dispose();
+      envTarget = next;
+    }
+  };
+  applyLight(DAYLIGHT_MIN);
+
+  /* Tells the world the daylight to show. It eases there over EASE_MS, or takes it at once when reduced is set or nothing
+     has been drawn yet. */
+  const setLight = (d, { reduced = false } = {}) => {
+    const target = Number.isFinite(d) ? Math.min(1, Math.max(DAYLIGHT_MIN, d)) : DAYLIGHT_MIN;
+    if (target === (lightEasing ? lightTo : shownLight)) return;
+    if (reduced === true || !ready) {
+      lightEasing = false;
+      shownLight = target;
+      lightTo = target;
+      applyLight(target);
+      return;
+    }
+    lightFrom = shownLight;
+    lightTo = target;
+    lightStart = globalThis.performance.now();
+    lightEasing = true;
+  };
+
+  /* One step of the light before a frame is drawn: while an ease runs, moves the shown daylight along it. */
+  const stepLight = (now) => {
+    if (!lightEasing) return;
+    const t = (now - lightStart) / EASE_MS;
+    if (t >= 1) {
+      lightEasing = false;
+      shownLight = lightTo;
+    } else {
+      const s = t <= 0 ? 0 : t * t * (3 - 2 * t);
+      shownLight = lightFrom + (lightTo - lightFrom) * s;
+    }
+    applyLight(shownLight);
+  };
 
   /* The ground, the road and its worn center line. */
   const ground = new Mesh(geo(new PlaneGeometry(260, 260).rotateX(-Math.PI / 2)), mat(new MeshStandardMaterial({ color: '#2d3a24', roughness: 1 })));
@@ -530,6 +642,7 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
       }
     }
     try {
+      stepLight(now);
       stepView(now);
       renderer.render(scene, camera);
     } catch {
@@ -585,10 +698,13 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
     for (const m of meshes) m.dispose();
     for (const g of geometries) g.dispose();
     for (const m of materials) m.dispose();
+    if (envTarget !== null) envTarget.dispose();
+    pmrem.dispose();
     renderer.dispose();
   };
 
+  const rainDensity = () => light.rain;
   const currentFocus = () => shownFocus;
 
-  return { update, resize, setView, currentFocus, screenTangent, setResolution, setBusy, dispose };
+  return { update, resize, setView, setLight, rainDensity, currentFocus, screenTangent, setResolution, setBusy, dispose };
 }

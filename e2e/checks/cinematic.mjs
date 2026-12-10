@@ -31,6 +31,10 @@
 // stack in 4u steps without covering each other, and after each of six draws (and after a drag and one more draw) the active
 // pilgrim's marker is in the central 40 percent across and between 35 and 75 percent down the board rectangle.
 //
+// Light follows the leader (plan 06.1-13, D-05, GFX-03): the wrapper says data-daylight (2 decimals); on the first turn it
+// reads 0.08, in a seeded game where a pilgrim lands past space 100 it reaches at least 0.44 and never decreases over the
+// draws that follow, and the top fifth of the board rectangle is brighter in that late game than on the first turn.
+//
 // Fallbacks (D-01): with the 3D chunk request aborted, and with the board's WebGL context lost for good, the session
 // ends on the Classic board with no message, no error but the network lines of the aborted URL, and the same game state.
 import { startGame, samplePixels, unitPx } from '../lib/harness.mjs';
@@ -718,10 +722,70 @@ async function framing(ctx, preset, game) {
   }
 }
 
+// The data-daylight of the wrapper as a number (null when absent).
+const readDaylight = (page) =>
+  page.evaluate((sel) => {
+    const el = document.querySelector(sel);
+    return el && el.hasAttribute('data-daylight') ? el.getAttribute('data-daylight') : null;
+  }, WRAPPER);
+
+// The mean luminance of the top fifth of the board rectangle, once the view has settled.
+async function topBand(page) {
+  const v = await settledView(page, 4000);
+  await page.waitForTimeout(700);
+  const r = v.wrapper;
+  return samplePixels(page, { x: r.x, y: r.y, width: r.width, height: r.height * 0.2 });
+}
+
+// The light curve in the browser: dark on the first turn, lifted in a late game, and never darker as the game goes on.
+export async function sky(ctx, preset, game) {
+  const label = `${preset} sky`;
+  const { page, context, errors } = await ctx.openPage(ctx, preset, { seed: game.code, graphics: 'high', motion: false });
+  const m = mirror({ code: game.code, numP: game.numP, quiz: game.quiz });
+  try {
+    await startGame(page, { pilgrims: game.numP, quiz: game.quiz });
+    // The 3D chunk loads after Start; the attribute is there once the board has mounted.
+    await page.waitForFunction((sel) => document.querySelector(sel)?.hasAttribute('data-daylight'), WRAPPER, { timeout: 10000 }).catch(() => {});
+    const first = await readDaylight(page);
+    const early = await topBand(page);
+    ctx.check(`${label}: on the first turn data-daylight reads 0.08`, first === '0.08', String(first));
+    const seen = [];
+    let reached = false;
+    for (let n = 0; n < 400 && m.state.phase === 'play'; n++) {
+      await tap(page, m);
+      const d = await readDaylight(page);
+      if (d !== null) seen.push(Number(d));
+      if (m.state.players.some((p) => p.position > 100)) {
+        reached = true;
+        break;
+      }
+    }
+    ctx.check(`${label}: a pilgrim passed space 100 in the seeded game`, reached, `positions ${JSON.stringify(m.state.players.map((p) => p.position))}`);
+    // a few more draws after it: the light never goes back down
+    let more = 0;
+    for (let n = 0; n < 40 && m.state.phase === 'play' && more < 3; n++) {
+      if ((await tap(page, m)) === 'draw') more += 1;
+      const d = await readDaylight(page);
+      if (d !== null) seen.push(Number(d));
+    }
+    const late = await topBand(page);
+    const last = seen.length > 0 ? seen[seen.length - 1] : null;
+    ctx.check(`${label}: data-daylight reaches at least 0.44 once a pilgrim is past space 100 (${last})`, last !== null && last >= 0.44 && last < 1, JSON.stringify(seen));
+    ctx.check(`${label}: data-daylight never decreases across the draws (${seen.join(', ')})`, seen.every((d, k) => k === 0 || d >= seen[k - 1]), JSON.stringify(seen));
+    ctx.detail[`sky luminance ${preset}`] = `first turn ${early.mean.toFixed(4)}, late game ${late.mean.toFixed(4)}`;
+    ctx.check(`${label}: the top fifth of the board is brighter in the late game than on the first turn (${early.mean.toFixed(4)} then ${late.mean.toFixed(4)})`, late.mean > early.mean, JSON.stringify({ early, late }));
+    ctx.check(`${label}: no page or console error`, errors.length === 0, errors.join(' | '));
+  } finally {
+    await context.close();
+  }
+}
+
 export default async function cinematic(ctx) {
   const game = findScenario('firstQuestion');
   ctx.check('a seeded game that reaches a question was found', game !== null);
   if (game === null) return;
+  const lateGame = findScenario('lateLeader');
+  ctx.check('a seeded game where a pilgrim passes space 100 was found', lateGame !== null);
   for (const preset of ['phone', 'projector']) {
     const classicTarget = await classic(ctx, preset, game);
     await high(ctx, preset, game, classicTarget);
@@ -732,6 +796,7 @@ export default async function cinematic(ctx) {
     await labels(ctx, preset, game, true, true);
     await stacked(ctx, preset, game);
     await framing(ctx, preset, game);
+    if (lateGame !== null) await sky(ctx, preset, lateGame);
   }
   await pan(ctx, 'projector', game, true);
   await labels(ctx, 'phone', game, false, false);
