@@ -1,8 +1,10 @@
 import { describe, it, expect } from 'vitest';
+import { readFileSync } from 'node:fs';
 import { renderToString } from 'react-dom/server';
 import Sheet from './Sheet.jsx';
 import { openDialog } from '../ui/dialog.js';
 import { PLAY } from '../content/copy.js';
+import { CARD, EDGE_GOLD, ELEV_2, SCRIM_BG, FONT_DISPLAY, SIZE, ACCENT } from '../ui/tokens.js';
 
 // The Sheet surface (UI-SPEC "Sheets and Overlays") and the openDialog helper. renderToString shows a dialog closed
 // (RESEARCH Pitfall 11), so these pins check content and attributes; the phone e2e group checks the open state,
@@ -69,6 +71,51 @@ describe('Sheet', () => {
     const html = sheetHtml({ extra: <button type="button">extra control</button> });
     expect(html.indexOf('>extra control<')).toBeGreaterThan(html.indexOf(`>${PLAY.closeSheet}<`));
     expect(html.indexOf('>extra control<')).toBeLessThan(html.lastIndexOf('</dialog>'));
+  });
+
+  // Plan 06.1-07 (D-07): the sheets share the world's glass and type.
+  const frameStyle = (html) => {
+    const at = html.indexOf('data-frame=""');
+    return (html.slice(at, html.indexOf('>', at)).match(/style="([^"]*)"/) || [])[1];
+  };
+  const titleStyle = (html) => {
+    const at = html.indexOf('<h2');
+    return (html.slice(at, html.indexOf('>', at)).match(/style="([^"]*)"/) || [])[1];
+  };
+
+  it('the frame is CARD glass with a 1px EDGE_GOLD border, ELEV_2 and the panel radius (top corners only on the bottom sheet)', () => {
+    const center = frameStyle(sheetHtml({ variant: 'center' }));
+    expect(center).toContain(`background:${CARD}`);
+    expect(center).toContain(`border:1px solid ${EDGE_GOLD}`);
+    expect(center).toContain('border-radius:calc(16 * var(--u))');
+    expect(center).toContain(ELEV_2);
+    const bottom = frameStyle(sheetHtml());
+    expect(bottom).toContain(`background:${CARD}`);
+    expect(bottom).toContain(`border-top:1px solid ${EDGE_GOLD}`);
+    expect(bottom).toContain('border-bottom:none');
+    expect(bottom).toContain('border-radius:calc(16 * var(--u)) calc(16 * var(--u)) 0 0');
+    [bottom, center].forEach((f) => expect(f).not.toContain('2px solid'));
+  });
+
+  it('the scrim stays SCRIM_BG and the frame holds no hatch overlay', () => {
+    ['bottom', 'center'].forEach((variant) => {
+      const html = sheetHtml({ variant });
+      const at = html.indexOf('data-scrim=""');
+      expect(html.slice(at, html.indexOf('>', at))).toContain(`background:${SCRIM_BG}`);
+      expect(html).not.toContain('repeating-linear-gradient');
+      expect(html).not.toContain('aria-hidden="true"');
+    });
+    expect(readFileSync(new URL('./Sheet.jsx', import.meta.url), 'utf8')).not.toContain('HATCH');
+  });
+
+  it('the title is Cinzel Heading 700 in ACCENT with 1u letter-spacing', () => {
+    const t = titleStyle(sheetHtml());
+    expect(t).toContain(`font-family:${FONT_DISPLAY}`);
+    expect(t).toContain(`font-size:${SIZE.heading}`);
+    expect(t).toContain('font-weight:700');
+    expect(t).toContain(`color:${ACCENT}`);
+    expect(t).toContain('letter-spacing:calc(1 * var(--u))');
+    expect(t).not.toContain('text-transform');
   });
 
   it('never sets an outline', () => {

@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef } from 'react';
-import { FONT, SIZE, u, RADIUS, SURFACE, SURFACE_LOW, SCRIM_BG, DIVIDER, EDGE_LIGHT, ELEV_2, HATCH, TEXT, TEXT_MUTED, ACCENT } from '../ui/tokens.js';
+import { FONT, FONT_DISPLAY, SIZE, u, RADIUS, CARD, SURFACE_LOW, SCRIM_BG, DIVIDER, EDGE_GOLD, EDGE_LIGHT, ELEV_2, TEXT, TEXT_MUTED, ACCENT } from '../ui/tokens.js';
 import { openDialog } from '../ui/dialog.js';
 
 /* ═══════════════════ SHEET ═══════════════════ */
@@ -14,7 +14,7 @@ import { openDialog } from '../ui/dialog.js';
    The test harness never calls this component, so it may use any hook. */
 
 const DIALOG_RESET = { position: 'fixed', inset: 0, width: '100%', height: '100%', maxWidth: 'none', maxHeight: 'none', margin: 0, padding: 0, border: 'none', background: 'transparent', color: 'inherit', overflow: 'hidden', fontFamily: FONT };
-const GOLD_EDGE = '2px solid rgba(218,165,32,0.5)';
+const GOLD_EDGE = `1px solid ${EDGE_GOLD}`;
 
 /* The scrim lays the frame at the bottom edge (bottom) or in the middle (center). A centered frame keeps 16u from the
    window's left, right and bottom edges and 60u from its top (the dialog's Sound button: 8u from the top, 44u tall,
@@ -26,12 +26,12 @@ const SCRIM = {
   bottom: { width: '100%', height: '100%', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', alignItems: 'stretch', padding: 0, background: SCRIM_BG },
   center: { width: '100%', height: '100%', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', padding: CENTER_PAD, background: SCRIM_BG },
 };
-const FRAME_BASE = { position: 'relative', isolation: 'isolate', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', overflow: 'hidden', background: SURFACE, boxShadow: `${ELEV_2}, ${EDGE_LIGHT}`, overflowWrap: 'break-word' };
+const FRAME_BASE = { position: 'relative', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', overflow: 'hidden', background: CARD, boxShadow: `${ELEV_2}, ${EDGE_LIGHT}`, overflowWrap: 'break-word' };
 const FRAME = {
-  bottom: { ...FRAME_BASE, width: '100%', maxHeight: '85dvh', borderTop: GOLD_EDGE, borderLeft: GOLD_EDGE, borderRight: GOLD_EDGE, borderRadius: `${RADIUS.card} ${RADIUS.card} 0 0` },
-  center: { ...FRAME_BASE, width: `min(${u(480)}, calc(100vw - ${u(64)}))`, maxHeight: CENTER_MAX_HEIGHT, border: GOLD_EDGE, borderRadius: RADIUS.card },
+  bottom: { ...FRAME_BASE, width: '100%', maxHeight: '85dvh', borderTop: GOLD_EDGE, borderLeft: GOLD_EDGE, borderRight: GOLD_EDGE, borderBottom: 'none', borderRadius: `${RADIUS.panel} ${RADIUS.panel} 0 0` },
+  center: { ...FRAME_BASE, width: `min(${u(480)}, calc(100vw - ${u(64)}))`, maxHeight: CENTER_MAX_HEIGHT, border: GOLD_EDGE, borderRadius: RADIUS.panel },
 };
-const TITLE = { margin: 0, padding: `${u(24)} ${u(24)} 0`, fontSize: SIZE.label, fontWeight: 700, lineHeight: 1.4, color: ACCENT, letterSpacing: u(2), textTransform: 'uppercase' };
+const TITLE = { margin: 0, padding: `${u(24)} ${u(24)} 0`, fontFamily: FONT_DISPLAY, fontSize: SIZE.heading, fontWeight: 700, lineHeight: 1.2, color: ACCENT, letterSpacing: u(1) };
 const BODY = { flex: '1 1 auto', minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain', padding: `${u(16)} ${u(24)} ${u(24)}`, display: 'flex', flexDirection: 'column' };
 const FOOTER = { flex: '0 0 auto', background: SURFACE_LOW, borderTop: `1px solid ${DIVIDER}`, padding: `${u(8)} ${u(16)}`, paddingBottom: `max(${u(8)}, env(safe-area-inset-bottom))` };
 const CLOSE = { width: '100%', boxSizing: 'border-box', minHeight: u(48), padding: `${u(8)} ${u(16)}`, borderRadius: RADIUS.button, background: 'transparent', border: `1px solid ${TEXT_MUTED}`, color: TEXT, fontFamily: 'inherit', fontSize: SIZE.body, lineHeight: 1.5, cursor: 'pointer', whiteSpace: 'normal', overflowWrap: 'break-word' };
@@ -71,7 +71,6 @@ export default function Sheet({ name, title, variant = 'bottom', openerId, onClo
     <dialog ref={dialogRef} data-sheet={name} data-variant={shape} aria-labelledby={titleId} onClose={onDialogClose} style={DIALOG_RESET}>
       <div data-scrim="" onClick={onScrim} style={SCRIM[shape]}>
         <div ref={frameRef} data-frame="" style={FRAME[shape]}>
-          <div aria-hidden="true" style={{ position: 'absolute', inset: 0, zIndex: -1, opacity: 0.04, background: HATCH, pointerEvents: 'none' }} />
           <h2 id={titleId} style={TITLE}>{title}</h2>
           <div data-sheet-body="" style={BODY}>{children}</div>
           <div style={FOOTER}>

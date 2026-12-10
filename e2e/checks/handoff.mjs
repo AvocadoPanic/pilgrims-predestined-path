@@ -97,6 +97,17 @@ const readHandoff = (page) =>
       const recap = d.querySelector('[data-recap]');
       const disc = d.querySelector('[data-disc]');
       const spans = [...d.querySelectorAll('span')];
+      // Plan 06.1-07: Cinzel on "Pass to" and the disc numeral, and the 1px inner frame inset 16u.
+      const heading = d.querySelector('[id$="-heading"]');
+      const frame = d.querySelector('[data-handoff-frame]');
+      const probe = document.createElement('div');
+      probe.style.cssText = 'position:absolute;visibility:hidden;height:0;width:calc(100 * var(--u))';
+      d.appendChild(probe);
+      const unit = probe.getBoundingClientRect().width / 100;
+      probe.remove();
+      const dr = d.getBoundingClientRect();
+      const fr = frame ? frame.getBoundingClientRect() : null;
+      const fcs = frame ? getComputedStyle(frame) : null;
       return {
         open: true,
         count: document.querySelectorAll('dialog[data-handoff]').length,
@@ -107,6 +118,12 @@ const readHandoff = (page) =>
         recap: recap ? recap.lastElementChild.textContent : null,
         focusOnButton: button !== null && document.activeElement === button,
         disc: disc ? disc.textContent : null,
+        headingFamily: heading ? getComputedStyle(heading).fontFamily : null,
+        headingWeight: heading ? getComputedStyle(heading).fontWeight : null,
+        headingSpacing: heading ? getComputedStyle(heading).letterSpacing : null,
+        discFamily: disc ? getComputedStyle(disc).fontFamily : null,
+        unit,
+        frame: fr ? { left: fr.left - dr.left, top: fr.top - dr.top, right: dr.right - fr.right, bottom: dr.bottom - fr.bottom, border: fcs.borderTopWidth + ' ' + fcs.borderTopColor, hidden: frame.getAttribute('aria-hidden'), text: frame.textContent, events: fcs.pointerEvents } : null,
         anyCardOpen: document.querySelector('dialog[data-shell][open]') !== null,
       };
     },
@@ -208,6 +225,9 @@ function checkShown(ctx, label, h, mm, id, { recap }) {
   ctx.check(`${label}: the handoff for ${p.name} is open and alone`, h.open && h.id === String(id) && h.count === 1, `open ${h.open}, data-handoff ${h.id}, ${h.count} handoff dialog(s)`);
   if (!h.open) return;
   ctx.check(`${label}: the handoff is filled with ${p.name}'s field color`, h.bg === rgb(PILGRIMS[id].field), `background ${h.bg}, want ${rgb(PILGRIMS[id].field)}`);
+  ctx.check(`${label}: "Pass to" and the disc numeral are Cinzel, and the heading has no letter-spacing`, /^"?Cinzel/.test(h.headingFamily || '') && h.headingWeight === '700' && h.headingSpacing === 'normal' && /^"?Cinzel/.test(h.discFamily || ''), `heading ${h.headingFamily} ${h.headingWeight} spacing ${h.headingSpacing}, disc ${h.discFamily}`);
+  const f = h.frame;
+  ctx.check(`${label}: a 1px rgba(243,235,221,0.25) inner frame is inset 16u on every side, decorative and never hit by a tap`, f !== null && [f.left, f.top, f.right, f.bottom].every((v) => Math.abs(v - 16 * h.unit) <= 0.6) && f.border === '1px rgba(243, 235, 221, 0.25)' && f.hidden === 'true' && f.text === '' && f.events === 'none', JSON.stringify(f));
   ctx.check(`${label}: the token disc shows ${id + 1}`, h.disc === String(id + 1), `disc ${JSON.stringify(h.disc)}`);
   ctx.check(`${label}: the handoff says ${JSON.stringify(PLAY.passTo(p.name))} and the hint`, h.text.includes(PLAY.passTo(p.name)) && h.text.includes(PLAY.handoffHint), JSON.stringify(h.text));
   ctx.check(`${label}: the new current pilgrim in the mirror is ${p.name}`, mm.state.cur === id, `mirror cur ${mm.state.cur}`);

@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef } from 'react';
 import { PLAY } from '../content/copy.js';
-import { FONT, SIZE, u, RADIUS, TEXT } from '../ui/tokens.js';
+import { FONT, FONT_DISPLAY, SIZE, u, RADIUS, TEXT } from '../ui/tokens.js';
 import { openDialog } from '../ui/dialog.js';
 import { createPaintedTapGuard } from '../ui/turnView.js';
 
@@ -16,6 +16,8 @@ import { createPaintedTapGuard } from '../ui/turnView.js';
    called once. extra, when given, is rendered after the button as its sibling (06-26 passes the Sound button), so a
    tap on it never dismisses the handoff.
    Only TEXT and the token ink appear on the field (contrast pairs text-on-pilgrim-N-field and pilgrim-N-ink-on-fill).
+   Plan 06.1-07 (D-07): the heading line and the disc numeral are set in Cinzel 700, and a 1px inner frame inset 16u (a
+   decoration with no text, aria-hidden, never hit by a tap) sits in the dialog before the button.
    The test harness never calls this component, so it may use any hook. */
 
 const DIALOG_RESET = { position: 'fixed', inset: 0, width: '100%', height: '100%', maxWidth: 'none', maxHeight: 'none', margin: 0, padding: 0, border: 'none', color: TEXT, overflow: 'hidden', fontFamily: FONT };
@@ -31,7 +33,8 @@ const COLUMN = { display: 'flex', flexDirection: 'column', alignItems: 'center',
 const BLOCK = { display: 'block', maxWidth: '100%', overflowWrap: 'break-word' };
 const LABEL = { ...BLOCK, fontSize: SIZE.label, fontWeight: 400, lineHeight: 1.4, color: TEXT };
 const BODY = { ...BLOCK, fontSize: SIZE.body, fontWeight: 400, lineHeight: 1.5, color: TEXT };
-const HEADING = { ...BLOCK, fontSize: SIZE.display, fontWeight: 700, lineHeight: 1.2, color: TEXT, marginTop: u(32) };
+const HEADING = { ...BLOCK, fontFamily: FONT_DISPLAY, fontSize: SIZE.display, fontWeight: 700, lineHeight: 1.2, color: TEXT, marginTop: u(32) };
+const FRAME = { position: 'absolute', inset: u(16), border: '1px solid rgba(243,235,221,0.25)', pointerEvents: 'none' };
 const HINT = { ...BODY, boxSizing: 'border-box', marginTop: u(16), padding: `${u(8)} ${u(24)}`, border: `1px solid ${TEXT}`, borderRadius: RADIUS.full };
 
 export default function Handoff({ player, recap, onDismiss, extra = null }) {
@@ -74,6 +77,7 @@ export default function Handoff({ player, recap, onDismiss, extra = null }) {
 
   return (
     <dialog ref={dialogRef} data-handoff={player.id} aria-labelledby={`${ids}-heading`} onCancel={onCancel} onClose={onClose} style={{ ...DIALOG_RESET, background: player.field }}>
+      <div aria-hidden="true" data-handoff-frame="" style={FRAME} />
       <button ref={buttonRef} type="button" onClick={onClick} aria-labelledby={`${ids}-heading ${ids}-hint`} aria-describedby={recap ? `${ids}-recap` : undefined} style={SURFACE_BUTTON}>
         <span style={COLUMN}>
           {recap && (
@@ -82,7 +86,7 @@ export default function Handoff({ player, recap, onDismiss, extra = null }) {
               <span style={BODY}>{recap}</span>
             </span>
           )}
-          <span data-disc="" aria-hidden="true" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', flex: '0 0 auto', width: u(96), height: u(96), borderRadius: '50%', background: player.color, boxShadow: `0 0 0 ${u(4)} #ffffff`, color: player.ink, fontSize: SIZE.display, fontWeight: 700, lineHeight: 1 }}>{player.id + 1}</span>
+          <span data-disc="" aria-hidden="true" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', flex: '0 0 auto', width: u(96), height: u(96), borderRadius: '50%', background: player.color, boxShadow: `0 0 0 ${u(4)} #ffffff`, color: player.ink, fontFamily: FONT_DISPLAY, fontSize: SIZE.display, fontWeight: 700, lineHeight: 1 }}>{player.id + 1}</span>
           <span id={`${ids}-heading`} style={HEADING}>{PLAY.passTo(player.name)}</span>
           <span id={`${ids}-hint`} style={HINT}>{PLAY.handoffHint}</span>
         </span>

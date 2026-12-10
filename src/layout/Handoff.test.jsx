@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { renderToString } from 'react-dom/server';
 import { reducer, initialState } from '../game/engine.js';
 import { PLAY } from '../content/copy.js';
-import { TEXT, PILGRIMS, FONT_SIZES } from '../ui/tokens.js';
+import { TEXT, PILGRIMS, FONT_SIZES, FONT_DISPLAY } from '../ui/tokens.js';
 import { viewModel } from './viewModel.js';
 import Handoff from './Handoff.jsx';
 
@@ -26,6 +26,12 @@ const styles = (html) => [...html.matchAll(/style="([^"]*)"/g)].map((m) => m[1])
 const prop = (style, name) => {
   const m = style.match(new RegExp(`(?:^|;)${name}:([^;]+)`));
   return m ? m[1] : null;
+};
+// The style attribute of the first element that starts with the given text.
+const styleOf = (h, open) => {
+  const at = h.indexOf(open);
+  expect(at, open).toBeGreaterThan(-1);
+  return (h.slice(at, h.indexOf('>', at)).match(/style="([^"]*)"/) || [])[1] || '';
 };
 const html = (player, { recap = null, extra = null } = {}) => decoded(renderToString(<Handoff player={player} recap={recap} onDismiss={NOOP} extra={extra} />));
 
@@ -90,10 +96,45 @@ describe.each(PLAYERS.map((p) => [p.name, p]))('the handoff for %s', (name, play
 
   it('wraps long text and lets the surface scroll inside the dialog', () => {
     const h = html(player, { recap: RECAP });
-    const button = styles(h)[1];
+    const button = styleOf(h, '<button');
     expect(prop(button, 'overflow-y')).toBe('auto');
     expect(prop(styles(h)[0], 'overflow')).toBe('hidden');
     expect(count(h, 'overflow-wrap:break-word')).toBeGreaterThanOrEqual(4);
+  });
+
+  it('sets \"Pass to {name}\" and the disc numeral in Cinzel 700, with no letter-spacing on the heading', () => {
+    const h = html(player);
+    const heading = styleOf(h, `<span id="handoff-${player.id}-heading"`);
+    expect(prop(heading, 'font-family')).toBe(FONT_DISPLAY);
+    expect(prop(heading, 'font-weight')).toBe('700');
+    expect(prop(heading, 'letter-spacing')).toBeNull();
+    expect(prop(heading, 'color')).toBe(TEXT);
+    const disc = styleOf(h, '<span data-disc=""');
+    expect(prop(disc, 'font-family')).toBe(FONT_DISPLAY);
+    expect(prop(disc, 'font-weight')).toBe('700');
+    expect(prop(disc, 'color')).toBe(player.ink);
+  });
+
+  it('adds a 1px inner frame inset 16u: aria-hidden, no text, never hit by a tap, before the button, no color property', () => {
+    const h = html(player, { recap: RECAP });
+    expect(count(h, 'data-handoff-frame')).toBe(1);
+    const open = h.indexOf('<div aria-hidden="true" data-handoff-frame=""');
+    expect(open).toBeGreaterThan(-1);
+    expect(open).toBeLessThan(h.indexOf('<button'));
+    expect(h.slice(open, h.indexOf('</div>', open) + 6)).toMatch(/^<div[^>]*><\/div>$/);
+    const frame = styleOf(h, '<div aria-hidden="true" data-handoff-frame=""');
+    expect(prop(frame, 'position')).toBe('absolute');
+    expect(prop(frame, 'inset')).toBe('calc(16 * var(--u))');
+    expect(prop(frame, 'border')).toBe('1px solid rgba(243,235,221,0.25)');
+    expect(prop(frame, 'pointer-events')).toBe('none');
+    expect(prop(frame, 'color')).toBeNull();
+  });
+
+  it('keeps the field solid, with no gold and no TEXT_MUTED anywhere on it', () => {
+    const h = html(player, { recap: RECAP });
+    expect(h).not.toContain('218,165,32');
+    expect(h).not.toContain('#d9b46a');
+    expect(h).not.toContain('#c3b8a2');
   });
 });
 
