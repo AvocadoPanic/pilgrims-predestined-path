@@ -2,9 +2,9 @@
 schema_version: 1
 open_count: 5
 waived_count: 2
-fixed_count: 8
-total_count: 15
-last_updated: 2026-12-10T09:16:15.170Z
+fixed_count: 9
+total_count: 16
+last_updated: 2026-12-10T11:06:20.707Z
 ---
 
 # Broken Windows Ledger
@@ -29,7 +29,8 @@ last_updated: 2026-12-10T09:16:15.170Z
 | 12 | 06 | todo | src/layout/Handoff.jsx |  | Compact density (844x390): the compact handoff's own Sound button (placement dialog-wide, fixed top 8u, x 402 to 446) sits over the handoff's centered text. Measured by the signoff e2e group (06-28): normal text, the 'Last turn' label (y 34 to 52, x 397 to 447) is under the button (y 8 to 52) at rest; Large text, the label (y 24 to 49) is under it at rest, and the content (407px in a 390px window) scrolls 17px, so the recap line passes under the button while scrolling. The button stays on top and works; the label is partly hidden (screenshots 27 and 28). Phones are clear (button y 103 to 147, handoff text starts at y 241 or lower). Recorded, not redesigned: needs a user decision (06-SIGNOFF.md Q19). | waived | accepted by the user at the 06-28 sign-off (reply "approve", 2026-12-07, Q19 default): known limit, no change. At 844x390 the handoff's own Sound button covers the 'Last turn' label at rest, and with Large text the recap line passes under it while scrolling; the button stays on top and works. | 2026-12-07T06:49:02.481Z | 2026-12-07T07:31:24.065Z |
 | 13 | 06 | unrun-verify | e2e/checks/live-update.mjs |  | 06-29 live checks after B-LIVE (offer, Start, untouched game, seeded deck, live phone and 1080p layout) and the deploy smoke step did not run: deploy job blocked by GitHub account billing lock | fixed |  | 2026-12-07T09:52:34.187Z | 2026-12-08T01:26:41.520Z |
 | 14 | 06.1 | stub | src/board3d/Board3D.jsx |  | Board3D accepts tokenMs, lift, ride, focus, pulse, effects, snapKey and glide but the world does not draw them yet; plans 06.1-10 and 06.1-14 add the camera and the motion | open |  | 2026-12-10T09:16:11.247Z |  |
-| 15 | 06.1 | stub | src/board3d/Board3D.jsx |  | If WebGL creation fails the wrapper only sets data-world failed and shows an empty field; plan 06.1-06 switches the session to Classic | open |  | 2026-12-10T09:16:15.170Z |  |
+| 15 | 06.1 | stub | src/board3d/Board3D.jsx |  | If WebGL creation fails the wrapper only sets data-world failed and shows an empty field; plan 06.1-06 switches the session to Classic | fixed |  | 2026-12-10T09:16:15.170Z | 2026-12-10T11:06:20.707Z |
+| 16 | 06.1 | stub | src/board3d/Board3D.jsx |  | Board3D accepts layout, large and reduced (plan 06.1-06) and does not use them yet; plan 06.1-10 adds the camera rig that reads layout and large, plan 06.1-14 the reduced-motion world | open |  | 2026-12-10T11:05:55.139Z |  |
 
 ````json
 [
@@ -222,9 +223,22 @@ last_updated: 2026-12-10T09:16:15.170Z
     "file": "src/board3d/Board3D.jsx",
     "line": null,
     "description": "If WebGL creation fails the wrapper only sets data-world failed and shows an empty field; plan 06.1-06 switches the session to Classic",
-    "status": "open",
+    "status": "fixed",
     "reason": "",
     "recorded_at": "2026-12-10T09:16:15.170Z",
+    "resolved_at": "2026-12-10T11:06:20.707Z",
+    "milestone": null
+  },
+  {
+    "id": 16,
+    "kind": "stub",
+    "phase": "06.1",
+    "file": "src/board3d/Board3D.jsx",
+    "line": null,
+    "description": "Board3D accepts layout, large and reduced (plan 06.1-06) and does not use them yet; plan 06.1-10 adds the camera rig that reads layout and large, plan 06.1-14 the reduced-motion world",
+    "status": "open",
+    "reason": "",
+    "recorded_at": "2026-12-10T11:05:55.139Z",
     "resolved_at": null,
     "milestone": null
   }

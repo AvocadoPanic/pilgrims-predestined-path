@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: "06.1"
 current_phase_name: The Cinematic Road
 status: executing
-stopped_at: Completed 06.1-05-PLAN.md
-last_updated: "2026-12-10T10:14:10.856Z"
+stopped_at: Completed 06.1-06-PLAN.md
+last_updated: "2026-12-10T11:09:05.450Z"
 last_activity: 2026-12-10
 last_activity_desc: Phase 06.1 execution started
-state_head: 5ab2100886845590fc53d8dcc381093747f1e9f6
+state_head: 945925d77c439f641434ff05d58e3252ac50dc74
 progress:
   total_phases: 8
   completed_phases: 6
   total_plans: 119
-  completed_plans: 99
+  completed_plans: 100
   percent: 75
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-12-07)
 ## Current Position
 
 Phase: 06.1 (The Cinematic Road) — EXECUTING
-Plan: 7 of 26
+Plan: 8 of 26
 Status: Ready to execute
 Last activity: 2026-12-10 — Phase 06.1 execution started
 
@@ -163,6 +163,7 @@ Progress: [████████████████████] 93/93 p
 | Phase 06.1 P04 | 47min | 2 tasks | 14 files |
 | Phase 06.1 P26 | 6 min | 2 tasks | 2 files |
 | Phase 06.1 P05 | 25min | 2 tasks | 7 files |
+| Phase 06.1 P06 | 54 min | 3 tasks | 9 files |
 
 ## Accumulated Context
 
@@ -356,6 +357,9 @@ Recent decisions affecting current work:
 - [Phase 06.1]: Camera in plan 04 is a snap-to-pose with a 1.5 wu look-ahead; the full rig (glide, drag, shots, framing) is plan 06.1-10
 - [Phase 06.1]: 06.1-05: the setup rain is a 98 degree repeating gradient slid one 12px period over 900ms linear, so it loops seamlessly with no luminance change and stands still under reduced motion
 - [Phase 06.1]: 06.1-05: the focus-ring box-shadow is !important because controls carry inline shadows; the tab-stop selector excludes tabindex -1 so code-focused result lines get no halo
+- [Phase 06.1]: 06.1-06: a slow start-up probe steps the render resolution at once; after that two consecutive slow 90-frame windows are needed per step, and an ignored window counts as neither slow nor fast
+- [Phase 06.1]: 06.1-06: forced High and Low probe without the performance caveat, only Auto uses failIfMajorPerformanceCaveat and a software renderer name sends Auto to Classic
+- [Phase 06.1]: 06.1-06: e2e slow frames come from a requestAnimationFrame spin shim because a CPU throttle left the GPU-bound scene at 17 ms frames
 
 ### Pending Todos
 
@@ -394,6 +398,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-10T10:14:02.123Z
-Stopped at: Completed 06.1-05-PLAN.md
+Last session: 2026-12-10T11:08:54.633Z
+Stopped at: Completed 06.1-06-PLAN.md
 Resume file: None
