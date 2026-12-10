@@ -15,6 +15,13 @@
 // opaque is found. The lowest ratio over the candidates is the element's ratio. Opacity on the element or an
 // ancestor fades the text toward its backdrop, so dimming text with opacity fails here too.
 //
+// Over the scene (plan 06.1-19, GFX-05): when the chain reaches no opaque layer but the page itself, and the outermost
+// translucent layer (or the text itself, when it has none) lies over the 3D canvas, or over the board's rectangle on the
+// Classic board, the page color is NOT what is behind the text: the scene is, and the scene can be a white lightning frame
+// or black night. The candidates are then the chain composited over #ffffff and over #000000, and the lower ratio is the
+// answer, the same worst case as worstCase() in src/ui/contrast.js. The walk runs at High and at Classic on every screen,
+// and a second part samples the real canvas pixels behind the plates and panels during lightning frames.
+//
 // One more assertion reads the board itself on the phone: every board label (svg text with a letter or digit, outside
 // the pilgrim tokens) carries the dark halo in its computed style, not only in the markup: stroke HALO, 2.5 wide,
 // painted first (paint-order: stroke).
@@ -27,8 +34,11 @@ import { ORNAMENTS, BG, HALO } from '../../src/ui/tokens.js';
 
 const MIN = 4.5;
 // The group fails when it measured fewer elements or walked fewer screens than this: an empty walk cannot pass.
-const LEAST_ELEMENTS = 300;
-const LEAST_SCREENS = 36;
+// Both tiers were walked on the first passing run (plan 06.1-19): 90 screens, 2314 text elements, 1112 of them over the scene.
+// The minimums are those counts less 10 percent.
+const LEAST_ELEMENTS = 2082;
+const LEAST_SCREENS = 81;
+const LEAST_SCENE = 1000;
 
 // Two frames, so what is read afterwards belongs to the screen that was just rendered.
 const settle = (page) => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
@@ -86,7 +96,28 @@ function walkPage({ ornaments, min, fallback }) {
     return false;
   };
 
-  const out = { elements: 0, skipped: { svg: 0, ornament: 0, emoji: 0, hidden: 0, disabled: 0 }, lowest: null, failures: [], unreadable: [] };
+  // The scene: the 3D canvas when there is one, otherwise the Classic board's rectangle. Anything translucent over it is
+  // judged over a white pixel and over a black one.
+  const sceneEl = [...document.querySelectorAll('canvas')].find((c) => c.getBoundingClientRect().width > 1) || document.querySelector('[data-camera-target]');
+  const sr = sceneEl ? sceneEl.getBoundingClientRect() : null;
+  const scene = sr && sr.width > 1 && sr.height > 1 ? { left: sr.left, top: sr.top, right: sr.right, bottom: sr.bottom } : null;
+  const WHITE = { r: 255, g: 255, b: 255, a: 1 };
+  const BLACK = { r: 0, g: 0, b: 0, a: 1 };
+
+  const out = {
+    elements: 0,
+    scene: 0,
+    plates: 0,
+    markers: 0,
+    floaters: 0,
+    tagChips: 0,
+    loading: 0,
+    skipped: { svg: 0, ornament: 0, emoji: 0, hidden: 0, disabled: 0 },
+    lowest: null,
+    lowestScene: null,
+    failures: [],
+    unreadable: [],
+  };
   for (const el of document.querySelectorAll('body *')) {
     const text = ownText(el);
     if (text === '') continue;
@@ -121,10 +152,16 @@ function walkPage({ ornaments, min, fallback }) {
     let opacity = 1;
     for (let a = el; a; a = a.parentElement) opacity *= parseFloat(getComputedStyle(a).opacity);
     const ink = { ...fg, a: fg.a * opacity };
+    // A plate, marker or floater caught half way through its fade is not a steady state: the caller looks again.
+    const fadable = el.closest('[data-plate], [data-marker], [data-floater]') !== null;
+    const midFade = fadable && opacity < 0.98;
 
-    // The layers behind the text, nearest first, until one is opaque.
+    // The layers behind the text, nearest first, until one is opaque. layerEl is the outermost translucent layer's element
+    // (the text itself when there is none) and opaqueEl the element that ended the walk.
     const layers = [];
     let opaque = false;
+    let opaqueEl = null;
+    let layerEl = el;
     let bad = null;
     for (let a = el; a && !opaque; a = a.parentElement) {
       const s = getComputedStyle(a);
@@ -138,8 +175,10 @@ function walkPage({ ornaments, min, fallback }) {
         layers.push(stops);
         if (stops.every((c) => c.a === 1)) {
           opaque = true;
+          opaqueEl = a;
           break;
         }
+        layerEl = a;
       }
       const bc = parse(s.backgroundColor);
       if (bc === null) {
@@ -148,14 +187,26 @@ function walkPage({ ornaments, min, fallback }) {
       }
       if (bc.a > 0) {
         layers.push([bc]);
-        if (bc.a === 1) opaque = true;
+        if (bc.a === 1) {
+          opaque = true;
+          opaqueEl = a;
+        } else layerEl = a;
       }
     }
     if (bad !== null) {
       out.unreadable.push({ text: short, what: bad });
       continue;
     }
-    let backs = opaque ? [] : [hexToRgb(fallback)];
+    // Over the scene: the walk ended at the page itself, at the screen's own backdrop (an opaque element that holds the
+    // canvas, which is painted above it) or nowhere, and the outermost translucent layer lies over the canvas, so that
+    // backdrop is hidden and the scene's white or black is what is behind it.
+    let overScene = false;
+    if (scene !== null && (!opaque || opaqueEl === document.body || opaqueEl === document.documentElement || opaqueEl.contains(sceneEl))) {
+      const b = layerEl.getBoundingClientRect();
+      overScene = b.right > scene.left && b.left < scene.right && b.bottom > scene.top && b.top < scene.bottom;
+    }
+    if (overScene && opaque) layers.pop();
+    let backs = overScene ? [WHITE, BLACK] : opaque ? [] : [hexToRgb(fallback)];
     for (let i = layers.length - 1; i >= 0; i--) {
       const next = [];
       for (const stop of layers[i]) {
@@ -176,23 +227,71 @@ function walkPage({ ornaments, min, fallback }) {
       if (worst === null || r < worst.ratio) worst = { ratio: r, backdrop: hex(b) };
     }
     out.elements += 1;
-    if (out.lowest === null || worst.ratio < out.lowest.ratio) out.lowest = { ratio: Math.round(worst.ratio * 100) / 100, text: short, color: say(ink), backdrop: worst.backdrop };
-    if (worst.ratio < min) out.failures.push({ text: short, color: say(ink), backdrop: worst.backdrop, ratio: Math.round(worst.ratio * 100) / 100 });
+    const now = { ratio: Math.round(worst.ratio * 100) / 100, text: short, color: say(ink), backdrop: worst.backdrop };
+    if (overScene) {
+      out.scene += 1;
+      if (out.lowestScene === null || worst.ratio < out.lowestScene.ratio) out.lowestScene = now;
+    }
+    if (el.closest('[data-plate]')) out.plates += 1;
+    if (el.closest('[data-marker]')) out.markers += 1;
+    if (el.closest('[data-floater]')) out.floaters += 1;
+    if (el.closest('[data-tag-chip]')) out.tagChips += 1;
+    if (el.closest('[data-board-loading]')) out.loading += 1;
+    if (out.lowest === null || worst.ratio < out.lowest.ratio) out.lowest = now;
+    if (worst.ratio < min) out.failures.push({ ...now, scene: overScene, fading: midFade });
   }
   return out;
 }
 
-// Walks the page as it is now and records one screen. Exported for the live check in live-update.mjs.
-export async function walk(ctx, page, label, tally) {
+// At High the plates, markers and floaters fade in and out as the camera moves, and the opening shot and the walks of the
+// figurines change what is on the road. A walk waits for the shot to be over and for nothing to be half way through a fade;
+// on the Classic board there is nothing to wait for. Gives up after 4 s: the walker then judges what is there.
+async function quiet(page) {
   await settle(page);
-  const r = await page.evaluate(walkPage, { ornaments: ORNAMENTS, min: MIN, fallback: BG });
+  const high = await page.evaluate(() => document.querySelector('[data-camera-target]')?.getAttribute('data-tier') === 'high');
+  if (!high) return;
+  await page
+    .waitForFunction(
+      () => {
+        const w = document.querySelector('[data-camera-target]');
+        if (!w || w.getAttribute('data-shot') !== 'none') return false;
+        return ![...document.querySelectorAll('[data-plate], [data-marker], [data-floater]')].some((e) => {
+          const o = parseFloat(getComputedStyle(e).opacity);
+          return o > 0.02 && o < 0.98;
+        });
+      },
+      null,
+      { timeout: 4000, polling: 100 },
+    )
+    .catch(() => {});
+  await settle(page);
+}
+
+// Walks the page as it is now and records one screen. Exported for the live check in live-update.mjs.
+export async function walk(ctx, page, label, tally, { quick = false } = {}) {
+  if (quick) await settle(page);
+  else await quiet(page);
+  let r = null;
+  // A plate caught in a fade is looked at again (up to 5 times, 250 ms apart); a failure that is not a fade is final.
+  for (let i = 0; i < 5; i++) {
+    r = await page.evaluate(walkPage, { ornaments: ORNAMENTS, min: MIN, fallback: BG });
+    if (r.failures.length === 0 || !r.failures.every((f) => f.fading)) break;
+    await page.waitForTimeout(250);
+    await settle(page);
+  }
   tally.screens += 1;
   tally.elements += r.elements;
+  tally.scene += r.scene;
+  tally.plates += r.plates;
+  tally.markers += r.markers;
+  tally.floaters += r.floaters;
+  tally.tagChips += r.tagChips;
+  tally.loading += r.loading;
   tally.failures.push(...r.failures.map((f) => ({ screen: label, ...f })));
-  tally.lows.push({ screen: label, elements: r.elements, lowest: r.lowest, skipped: r.skipped });
+  tally.lows.push({ screen: label, elements: r.elements, scene: r.scene, lowest: r.lowest, lowestScene: r.lowestScene, skipped: r.skipped });
   ctx.check(`${label}: the walker measured some text`, r.elements > 0, `${r.elements} element(s)`);
   ctx.check(`${label}: every color and backdrop could be read`, r.unreadable.length === 0, JSON.stringify(r.unreadable));
-  ctx.check(`${label}: every word and number measures at least ${MIN}:1 (${r.elements} elements)`, r.failures.length === 0, JSON.stringify(r.failures));
+  ctx.check(`${label}: every word and number measures at least ${MIN}:1 (${r.elements} elements, ${r.scene} over the scene)`, r.failures.length === 0, JSON.stringify(r.failures));
   return r;
 }
 
@@ -239,8 +338,13 @@ async function tap(page, mm, { phone, onHandoff = null }) {
   await settle(page);
 }
 
+// At High: the 3D board has mounted and drawn (the wrapper says its daylight), so the plates and markers can show.
+async function worldUp(page) {
+  await page.waitForFunction(() => document.querySelector('[data-camera-target][data-tier="high"]')?.hasAttribute('data-daylight'), null, { timeout: 20000 });
+}
+
 // Opens the setup screen, sets the count, Quiz mode and Large text, walks setup when asked, and presses Start.
-async function begin(ctx, page, game, { label, large, tally, walkSetup, phone, onFirstHandoff = null }) {
+async function begin(ctx, page, game, { label, large, tally, walkSetup, phone, tier, onFirstHandoff = null }) {
   await page.getByRole('button', { name: String(game.numP), exact: true }).click();
   await setQuizMode(page, game.quiz === true);
   if (large) await page.getByRole('switch', { name: /large text/i }).click();
@@ -253,6 +357,7 @@ async function begin(ctx, page, game, { label, large, tally, walkSetup, phone, o
     if (onFirstHandoff) await onFirstHandoff();
     await dismissHandoff(page);
   }
+  if (tier === 'high') await worldUp(page);
   await settle(page);
 }
 
@@ -267,13 +372,13 @@ async function sheet(ctx, page, name, opener, label, tally) {
 
 // The short game: setup, the first handoff, the deck, a question card in its first state, the later handoff, a drawn
 // card with Pass to, the Journal sheet, the Settings sheet, then on to the end screen.
-async function shortGame(ctx, game, preset, large, tally) {
+async function shortGame(ctx, game, preset, large, tier, tally) {
   const phone = preset === 'phone';
-  const label = `${preset} large ${large ? 'on' : 'off'}`;
-  const { page, context, errors } = await ctx.openPage(ctx, preset, { seed: game.code });
+  const label = `${tier} ${preset} large ${large ? 'on' : 'off'}`;
+  const { page, context, errors } = await ctx.openPage(ctx, preset, { seed: game.code, graphics: tier });
   try {
     const mm = mirror({ code: game.code, numP: game.numP, quiz: game.quiz });
-    await begin(ctx, page, game, { label, large, tally, walkSetup: true, phone, onFirstHandoff: () => walk(ctx, page, `${label} handoff first turn`, tally) });
+    await begin(ctx, page, game, { label, large, tally, walkSetup: true, phone, tier, onFirstHandoff: () => walk(ctx, page, `${label} handoff first turn`, tally) });
     const t = await unitPx(page, 't');
     const u = await unitPx(page, 'u');
     ctx.check(`${label}: the text unit is ${large ? '1.3333' : '1'} layout units`, Math.abs(t / u - (large ? 1.3333 : 1)) < 0.01, `t ${t}px, u ${u}px`);
@@ -310,13 +415,13 @@ async function shortGame(ctx, game, preset, large, tally) {
 }
 
 // The trap game: play on until the trapped pilgrim's turn comes round, then walk the deck with its trapped line.
-async function trappedDeck(ctx, game, preset, large, tally) {
+async function trappedDeck(ctx, game, preset, large, tier, tally) {
   const phone = preset === 'phone';
-  const label = `${preset} large ${large ? 'on' : 'off'}`;
-  const { page, context, errors } = await ctx.openPage(ctx, preset, { seed: game.code });
+  const label = `${tier} ${preset} large ${large ? 'on' : 'off'}`;
+  const { page, context, errors } = await ctx.openPage(ctx, preset, { seed: game.code, graphics: tier });
   try {
     const mm = mirror({ code: game.code, numP: game.numP, quiz: game.quiz });
-    await begin(ctx, page, game, { label, large, tally, walkSetup: false, phone });
+    await begin(ctx, page, game, { label, large, tally, walkSetup: false, phone, tier });
     for (let n = 0; !(mm.state.ts === 'draw' && mm.state.stuck[mm.state.cur]); n++) {
       if (n > 60 || mm.state.phase !== 'play') throw new Error('no trapped deck was reached');
       await tap(page, mm, { phone });
@@ -331,13 +436,13 @@ async function trappedDeck(ctx, game, preset, large, tally) {
 }
 
 // Quiz mode: the first quiz card in its pick state, then answered right with Go deeper open.
-async function quiz(ctx, game, preset, large, tally) {
+async function quiz(ctx, game, preset, large, tier, tally) {
   const phone = preset === 'phone';
-  const label = `${preset} large ${large ? 'on' : 'off'}`;
-  const { page, context, errors } = await ctx.openPage(ctx, preset, { seed: game.code });
+  const label = `${tier} ${preset} large ${large ? 'on' : 'off'}`;
+  const { page, context, errors } = await ctx.openPage(ctx, preset, { seed: game.code, graphics: tier });
   try {
     const mm = mirror({ code: game.code, numP: game.numP, quiz: game.quiz });
-    await begin(ctx, page, game, { label, large, tally, walkSetup: false, phone });
+    await begin(ctx, page, game, { label, large, tally, walkSetup: false, phone, tier });
     for (const step of game.steps) {
       if (step.a !== 'draw' && step.a !== 'pass' && step.a !== 'cont') throw new Error(`the contrast group cannot play step ${JSON.stringify(step)}`);
       await tap(page, mm, { phone });
@@ -350,8 +455,65 @@ async function quiz(ctx, game, preset, large, tally) {
     await page.waitForSelector('dialog[data-shell][data-quiz-result="correct"]', { timeout: 5000 });
     await page.locator('dialog[open]').getByRole('button', { name: QUESTION_UI.goDeeper }).click();
     await page.waitForSelector('dialog[data-shell][data-card-state="deeper"]', { timeout: 5000 });
-    await walk(ctx, page, `${label} quiz reveal with Go deeper open`, tally);
+    const reveal = await walk(ctx, page, `${label} quiz reveal with Go deeper open`, tally);
+    ctx.check(`${label} quiz reveal: the tag chips were measured (${reveal.tagChips} element(s))`, reveal.tagChips > 0, `${reveal.tagChips} element(s)`);
     ctx.check(`${label} quiz: no page error`, errors.length === 0, errors.join(' | '));
+  } finally {
+    await context.close();
+  }
+}
+
+// The loading plate (plan 06.1-09, D-02): at High with the 3D chunk held back, the board area shows the storm backdrop
+// and, 800 ms after it, a plate saying the board is coming. The plate is walked while it is up.
+async function loadingPlate(ctx, preset, large, tally) {
+  const label = `high ${preset} large ${large ? 'on' : 'off'}`;
+  const HELD_MS = 6000;
+  const hold = async (page) => {
+    await page.route(/Board3D/, async (route) => {
+      await new Promise((done) => setTimeout(done, HELD_MS));
+      await route.continue().catch(() => {});
+    });
+  };
+  const { page, context, errors } = await ctx.openPage(ctx, preset, { graphics: 'high', beforeGoto: hold });
+  try {
+    await page.waitForSelector('[data-screen="setup"]');
+    if (large) await page.getByRole('switch', { name: /large text/i }).click();
+    await page.getByRole('button', { name: SETUP.start }).click();
+    await page.waitForSelector('[data-board-loading] [role="status"]', { timeout: 5000 });
+    const r = await walk(ctx, page, `${label} loading plate`, tally);
+    ctx.check(`${label} loading plate: the plate's words were measured (${r.loading} element(s))`, r.loading > 0, `${r.loading} element(s)`);
+    ctx.check(`${label} loading plate: no page error`, errors.length === 0, errors.join(' | '));
+  } finally {
+    await context.close();
+  }
+}
+
+// The floater (plan 06.1-14): the "+n" of a right quiz answer's bonus, ACCENT on a LOW plate above the marker. It lives
+// 900 ms while it rises and fades, so the page's animations are switched off (it stands at full opacity) and it is walked.
+async function floater(ctx, game, preset, tally) {
+  const phone = preset === 'phone';
+  const label = `high ${preset} large off`;
+  const { page, context, errors } = await ctx.openPage(ctx, preset, { seed: game.code, graphics: 'high', motion: true });
+  try {
+    const mm = mirror({ code: game.code, numP: game.numP, quiz: game.quiz });
+    await begin(ctx, page, game, { label, large: false, tally, walkSetup: false, phone, tier: 'high' });
+    for (const step of game.steps) {
+      if (step.a !== 'draw' && step.a !== 'pass' && step.a !== 'cont') throw new Error(`the contrast group cannot play step ${JSON.stringify(step)}`);
+      await tap(page, mm, { phone });
+    }
+    await page.waitForSelector('dialog[data-shell][data-card-state="pick"]', { timeout: 5000 });
+    const right = mm.rightOption();
+    await page.locator('dialog[open] [role="group"] button').nth(right).click();
+    mm.answer(right);
+    await page.waitForSelector('dialog[data-shell][data-quiz-result="correct"]', { timeout: 5000 });
+    // Every animation and transition is cut to its end state first, so the floater stands at full opacity and no dialog is
+    // caught half open; only the page's own styles are changed, never what the walker measures.
+    await page.addStyleTag({ content: '*, *::before, *::after { animation: none !important; transition: none !important; }' });
+    await page.locator('dialog[open]').getByRole('button', { name: QUESTION_UI.continue }).click();
+    await page.waitForSelector('[data-floater]', { state: 'attached', timeout: 8000 });
+    const r = await walk(ctx, page, `${label} floater`, tally, { quick: true });
+    ctx.check(`${label} floater: the floater's words were measured (${r.floaters} element(s))`, r.floaters > 0, `${r.floaters} element(s)`);
+    ctx.check(`${label} floater: no page error`, errors.length === 0, errors.join(' | '));
   } finally {
     await context.close();
   }
@@ -398,17 +560,26 @@ export default async function contrast(ctx) {
   const trap = findScenario('trap');
   const bonus = findScenario('quizBonus');
   if (!short || !trap || !bonus) throw new Error('a scenario was not found');
-  const tally = { screens: 0, elements: 0, failures: [], lows: [] };
-  for (const preset of ['phone', 'projector']) {
-    for (const large of [false, true]) {
-      await shortGame(ctx, short, preset, large, tally);
-      await trappedDeck(ctx, trap, preset, large, tally);
-      await quiz(ctx, bonus, preset, large, tally);
+  const tally = { screens: 0, elements: 0, scene: 0, plates: 0, markers: 0, floaters: 0, tagChips: 0, loading: 0, failures: [], lows: [] };
+  for (const tier of ['classic', 'high']) {
+    for (const preset of ['phone', 'projector']) {
+      for (const large of [false, true]) {
+        await shortGame(ctx, short, preset, large, tier, tally);
+        await trappedDeck(ctx, trap, preset, large, tier, tally);
+        await quiz(ctx, bonus, preset, large, tier, tally);
+      }
     }
+  }
+  for (const preset of ['phone', 'projector']) {
+    for (const large of [false, true]) await loadingPlate(ctx, preset, large, tally);
+    await floater(ctx, bonus, preset, tally);
   }
   ctx.check(`the walk covered at least ${LEAST_SCREENS} screens`, tally.screens >= LEAST_SCREENS, `${tally.screens} screens`);
   ctx.check(`the walk measured at least ${LEAST_ELEMENTS} text elements`, tally.elements >= LEAST_ELEMENTS, `${tally.elements} elements`);
+  ctx.check(`the walk judged at least ${LEAST_SCENE} text elements over the scene`, tally.scene >= LEAST_SCENE, `${tally.scene} elements`);
+  ctx.check(`the walk measured space plates, pilgrim markers, a floater and the loading plate`, tally.plates > 0 && tally.markers > 0 && tally.floaters > 0 && tally.loading > 0, `${tally.plates} plate, ${tally.markers} marker, ${tally.floaters} floater, ${tally.loading} loading element(s)`);
   const lowest = tally.lows.filter((l) => l.lowest !== null).sort((a, b) => a.lowest.ratio - b.lowest.ratio)[0] || null;
-  console.log(JSON.stringify({ contrast: { screens: tally.screens, elements: tally.elements, min: MIN, failed: tally.failures.length, lowest, failures: tally.failures } }));
+  const lowestScene = tally.lows.filter((l) => l.lowestScene !== null).sort((a, b) => a.lowestScene.ratio - b.lowestScene.ratio)[0] || null;
+  console.log(JSON.stringify({ contrast: { tiers: ['classic', 'high'], screens: tally.screens, elements: tally.elements, overScene: tally.scene, plates: tally.plates, markers: tally.markers, floaters: tally.floaters, tagChips: tally.tagChips, loading: tally.loading, min: MIN, failed: tally.failures.length, lowest, lowestScene, failures: tally.failures } }));
   if (process.env.CONTRAST_NOTES) console.log(JSON.stringify({ notes: tally.lows }));
 }
