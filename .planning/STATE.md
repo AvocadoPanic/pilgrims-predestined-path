@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: "06.1"
 current_phase_name: The Cinematic Road
 status: executing
-stopped_at: Completed 06.1-18-PLAN.md
-last_updated: "2026-12-10T21:37:21.072Z"
+stopped_at: Completed 06.1-19-PLAN.md
+last_updated: "2026-12-10T22:11:33.146Z"
 last_activity: 2026-12-10
 last_activity_desc: Phase 06.1 execution started
-state_head: 2a7077d58eb10f3e051164151356f70fd0185f3c
+state_head: 9644518fd2c10f96ee1e53aa5dfa6420fd4466a2
 progress:
   total_phases: 8
   completed_phases: 6
   total_plans: 119
-  completed_plans: 113
+  completed_plans: 114
   percent: 75
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-12-07)
 ## Current Position
 
 Phase: 06.1 (The Cinematic Road) — EXECUTING
-Plan: 22 of 26
+Plan: 23 of 26
 Status: Ready to execute
 Last activity: 2026-12-10 — Phase 06.1 execution started
 
@@ -177,6 +177,7 @@ Progress: [████████████████████] 93/93 p
 | Phase 06.1 P16 | 1h25m | 3 tasks | 7 files |
 | Phase 06.1 P17 | 2h10m | 2 tasks | 5 files |
 | Phase 06.1 P18 | 50min | 2 tasks | 7 files |
+| Phase 06.1 P19 | 1h40m | 2 tasks | 1 files |
 
 ## Accumulated Context
 
@@ -394,6 +395,7 @@ Recent decisions affecting current work:
 - [Phase 06.1]: Plan 17: closing the lightning gate (daylight above 0.40, finale via setBusy) starts no new pulse and lets a bolt sounding fall away; reduced motion cancels it; data-flash-count lives in Board3D so it survives a tier step-down
 - [Phase 06.1]: 06.1-18: mix ceiling read as the loudest Phase 6 cue's simultaneous voices (S10 chord 0.576); bed 0.04 + thunder 0.20 + sub 0.10 = 0.34 below it
 - [Phase 06.1]: 06.1-18: one thunder per bolt (not the second pulse), delay 400 to 1600 ms from the bolt's seeded distance; rain density remembered across mute, hidden tab and first tap
+- [Phase 06.1]: 06.1-19: contrast walker judges a translucent layer over the canvas (or Classic board) at the worst case over white and black, ending the chain at html, body or an opaque element holding the scene; lightning pixels read from the canvas in the frame the world drew
 
 ### Pending Todos
 
@@ -432,6 +434,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-10T21:37:14.621Z
-Stopped at: Completed 06.1-18-PLAN.md
+Last session: 2026-12-10T22:11:26.331Z
+Stopped at: Completed 06.1-19-PLAN.md
 Resume file: None
