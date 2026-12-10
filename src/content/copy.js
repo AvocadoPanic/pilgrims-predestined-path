@@ -190,6 +190,18 @@ export const SETTINGS = {
   soundHelper: 'Soft sound effects. No music.',
 };
 
+// The Graphics choice on the setup screen and in Settings (Phase 6.1, D-02). nowShowing takes the name of the tier the
+// session draws (one of the three options after Auto), so the line reads the same wherever it shows.
+export const GRAPHICS = {
+  label: 'Graphics',
+  options: { auto: 'Auto', high: 'High', low: 'Low', classic: 'Classic' },
+  helper: 'Auto picks what suits this device. Classic is the flat map.',
+  nowShowing: (tierName) => 'Now showing: ' + tierName,
+};
+
+// The plate that shows when the 3D road takes more than a moment to load (Phase 6.1). Three plain periods, no ellipsis glyph.
+export const BOARD_LOADING = 'Laying the road...';
+
 // Labels on the question card (Phase 4). Strings only. The card text itself lives in questions.js.
 export const QUESTION_UI = {
   continue: 'Continue',

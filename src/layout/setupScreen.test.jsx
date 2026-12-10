@@ -96,7 +96,8 @@ describe('the setup screen', () => {
       counts.forEach((tag) => expect(tag).toMatch(/aria-pressed="(true|false)"/));
       const want = name === 'three' ? 1 : 0;
       expect(counts.map((tag) => tag.includes('aria-pressed="true"'))).toEqual([0, 1, 2].map((i) => i === want));
-      expect(html.match(/aria-pressed="true"/g)).toHaveLength(1);
+      // The Graphics group (plan 06.1-09) has one pressed button of its own, so the page holds two.
+      expect(html.match(/aria-pressed="true"/g)).toHaveLength(2);
     }
   });
 

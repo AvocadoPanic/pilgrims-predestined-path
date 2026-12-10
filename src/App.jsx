@@ -47,8 +47,11 @@ export default function App(){
      session draws: picked on each Start (pickSessionTier), lowered one step at a time by the board when frames stay slow
      (onSlowBoard) or to Classic when the 3D road cannot run (onLostBoard), and never raised inside a game. Before the
      first Start, and in Node, it is Classic. */
-  const[graphics]=useState(()=>graphicsStore.readGraphics());
+  const[graphics,setGraphicsChoice]=useState(()=>graphicsStore.readGraphics());
   const[tier,setTier]=useState("classic");
+  /* The tier a Start would draw on, for the Graphics control on the setup screen (its status line). Worked out once
+     per choice, in a browser only; the session tier itself is still picked in begin(). */
+  const setupTier=useMemo(()=>pickSessionTier(graphics),[graphics]);
   const onSlowBoard=useCallback(()=>setTier(v=>stepDown(v)),[]);
   const onLostBoard=useCallback(()=>setTier("classic"),[]);
   const[replaySeed,setReplaySeed]=useState(()=>readSeedParam(globalThis.location?.search));
@@ -80,7 +83,7 @@ export default function App(){
     for(let i=Math.min(pres.done,g.events.length)-1;i>=0&&mover===null;i--)if(g.events[i].type==="turn")mover=g.events[i].player;
     if(mover===null)mover=0;
   }
-  const ui={layout,large,sound,graphics,tier,reduced:motion!=="full",motion:{holding,shown,focus:holding?pres.focus:null,tokenMs:pres.tokenMs,lift:pres.lift,ride:pres.ride,flip:pres.flip,effects:pres.effects,endHold:pres.endHold,active:mover}};
+  const ui={layout,large,sound,graphics,tier:phase==='setup'?setupTier:tier,reduced:motion!=="full",motion:{holding,shown,focus:holding?pres.focus:null,tokenMs:pres.tokenMs,lift:pres.lift,ride:pres.ride,flip:pres.flip,effects:pres.effects,endHold:pres.endHold,active:mover}};
   /* The open sheet on the play and end screens: null or "journal". The Journal sheet belongs to the phone and the
      short wide layouts, so a window that becomes wide at full density closes it. */
   const[sheet,setSheet]=useState(null);
@@ -120,6 +123,10 @@ export default function App(){
   const toggleQuiz=()=>{settleMotion();const on=!quiz;setQuiz(on);if(phase==="play"||phase==="end")dispatch({type:"SET_QUIZ",on});};
   const toggleLarge=()=>{settleMotion();setLarge(v=>!v);};
   const toggleSound=()=>{settleMotion();soundStore.toggle();};
+  /* A Graphics pick (D-02) is stored and applies at once: on the setup screen it changes what the next Start draws; on a game
+     on screen it sets the session tier now, from the same props, so nothing in the game changes. Only the four exact
+     values are ever written; an unknown one leaves the stored choice as it was. */
+  const setGraphics=(choice)=>{settleMotion();graphicsStore.writeGraphics(choice);const now=graphicsStore.readGraphics();setGraphicsChoice(now);if(phase==="play"||phase==="end")setTier(pickSessionTier(now));};
   const openSheet=(name)=>{settleMotion();setSheet(name);};
   const closeSheet=()=>{settleMotion();setSheet(null);};
 
@@ -156,7 +163,7 @@ export default function App(){
      The setup root and the play and end root have different keys so a new screen mounts a fresh element and
      opens at its own start (one shared element would keep the scroll position of the screen before it). */
   /* ─── SETUP ─── */
-  if(phase==="setup")return setupScreen({ui,setup:{numP,quiz,large,applying,updateWaiting,installMode,replaySeed},actions:{setNumP,toggleQuiz,toggleLarge,toggleSound,onStart,promptInstall:installs.promptInstall}});
+  if(phase==="setup")return setupScreen({ui,setup:{numP,quiz,large,applying,updateWaiting,installMode,replaySeed},actions:{setNumP,toggleQuiz,toggleLarge,toggleSound,setGraphics,onStart,promptInstall:installs.promptInstall}});
 
   /* ─── PLAY/END ─── */
   return playScreen({game,ui:{...ui,quiz,snapKey:snap+":"+cur,sheet,handoff},actions:{onDraw,onToggleQuiz:toggleQuiz,onNext:next,onContinue:settle,onAnswer:answer,onPlayAgain:playAgain,onOpenSheet:openSheet,onCloseSheet:closeSheet,onDismissHandoff:dismissHandoff,onToggleLarge:toggleLarge,onToggleSound:toggleSound,onSlowBoard,onLostBoard},refs:{journal:lr}});

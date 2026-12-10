@@ -3,7 +3,7 @@ import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { COLORS, NAMED_IDX, DOT_IDX, SHORTCUT_IDX, LANDMARK_IDX, QUESTION_IDX, SPACES } from '../game/board.js';
 import * as copy from './copy.js';
-import { PLAYER_NAMES, SPACE_TEXT, FLAVORS, CARD, BOARD, SETUP, UPDATE, INSTALL, PLAY, SETTINGS, END, QUESTION_UI, QUIZ_UI, WAYSIDE, ANCHORS, narrate, cardLabel } from './copy.js';
+import { PLAYER_NAMES, SPACE_TEXT, FLAVORS, CARD, BOARD, SETUP, UPDATE, INSTALL, PLAY, SETTINGS, GRAPHICS, BOARD_LOADING, END, QUESTION_UI, QUIZ_UI, WAYSIDE, ANCHORS, narrate, cardLabel } from './copy.js';
 import { QUESTIONS } from './questions.js';
 import { TAGS } from './tags.js';
 import { BANNED_PHRASES, OLD_PLAYER_NAMES, STATUS_WORDS, normalize } from '../test-utils/bannedPhrases.js';
@@ -66,6 +66,11 @@ describe('copy module owns the words', () => {
     'Bigger words',
     'Soft sound effects',
     'Game board.',
+    // Phase 6.1 (D-02): the Graphics choice and the loading plate.
+    'Auto picks what suits',
+    'Classic is the flat map',
+    'Now showing',
+    'Laying the road',
   ];
 
   it('reads App.jsx and every non-test file under src/layout and src/ui', () => {
@@ -258,6 +263,8 @@ const FUNCTION_SAMPLES = {
   trapped: (f) => Object.values(DOT_IDX).map((c) => f(c)),
   chipName: (f) => PLAYER_NAMES.flatMap((n) => Object.entries(DOT_IDX).flatMap(([at, c]) => [f(n, Number(at)), f(n, Number(at), c)])),
   floater: (f) => [f(1), f(2)],
+  // Phase 6.1: the Graphics status line, for each tier name it can show.
+  nowShowing: (f) => ['High', 'Low', 'Classic'].map((n) => f(n)),
 };
 
 // Every string reachable from a copy export. Functions are called with sample arguments; a function with
@@ -814,5 +821,50 @@ describe('the play screen and the card hold none of the quiz labels', () => {
     expect(card).toContain('QUIZ_UI.');
     expect(app).toContain('QUIZ_UI.');
     expect(card).toContain("from './content/copy.js'");
+  });
+});
+
+describe('the Graphics wording and the loading plate (Phase 6.1, D-02)', () => {
+  const strings = () => {
+    const out = [];
+    collect(GRAPHICS, out);
+    out.push(BOARD_LOADING);
+    return out;
+  };
+
+  it('holds the UI-SPEC wording', () => {
+    const { nowShowing, ...plain } = GRAPHICS;
+    expect(plain).toEqual({
+      label: 'Graphics',
+      options: { auto: 'Auto', high: 'High', low: 'Low', classic: 'Classic' },
+      helper: 'Auto picks what suits this device. Classic is the flat map.',
+    });
+    expect(Object.keys(GRAPHICS.options)).toEqual(['auto', 'high', 'low', 'classic']);
+    expect(nowShowing('High')).toBe('Now showing: High');
+    expect(nowShowing(GRAPHICS.options.classic)).toBe('Now showing: Classic');
+    expect(BOARD_LOADING).toBe('Laying the road...');
+  });
+
+  it('writes the three dots of the plate as plain periods, never the ellipsis glyph', () => {
+    expect(BOARD_LOADING.endsWith('...')).toBe(true);
+    expect(BOARD_LOADING).not.toContain('…');
+  });
+
+  it('has no em-dash, en-dash, curly quote or exclamation mark, no retired phrase and no status word', () => {
+    const all = strings();
+    expect(all.filter((s) => /[—–‘’“”…!]/.test(s))).toEqual([]);
+    expect(offenders(all)).toEqual([]);
+    expect(all.filter((s) => STATUS_WORDS.test(s))).toEqual([]);
+  });
+
+  it('holds the helper and the status line to the reading level', () => {
+    expect(gradeRounded(GRAPHICS.helper)).toBeLessThanOrEqual(READABILITY_MAX);
+    expect(gradeRounded(GRAPHICS.nowShowing('Classic'))).toBeLessThanOrEqual(READABILITY_MAX);
+  });
+
+  it('is part of what the copy-wide scan reads', () => {
+    expect(flattenCopy()).toContain(GRAPHICS.helper);
+    expect(flattenCopy()).toContain(BOARD_LOADING);
+    expect(flattenCopy()).toContain('Now showing: Low');
   });
 });

@@ -1,4 +1,5 @@
-import { SIZE, FONT, MOTION, u, TEXT, TEXT_MUTED, ACCENT } from "../ui/tokens.js";
+import { SIZE, FONT, MOTION, RADIUS, u, TEXT, TEXT_MUTED, ACCENT } from "../ui/tokens.js";
+import { GRAPHICS } from "../content/copy.js";
 
 /* ═══════════════════ SHARED CONTROLS ═══════════════════ */
 /* Plain functions that return elements, never components: the hook harness and the recorded screen baselines walk
@@ -9,6 +10,7 @@ import { SIZE, FONT, MOTION, u, TEXT, TEXT_MUTED, ACCENT } from "../ui/tokens.js
 const DISABLED_OPACITY = 0.6;
 const SELECTED_TINT = "rgba(218,165,32,0.2)";
 const OFF_TRACK = "rgba(255,255,255,0.03)";
+const GRAPHICS_TINT = "rgba(218,165,32,0.14)";
 
 /* One switch row (UI-SPEC "Controls", Switch): the whole row is one button with role switch, holding the track,
    the label (Body, TEXT) and the state word (Label; gold when on, muted when off; hidden from assistive technology,
@@ -65,4 +67,33 @@ export function countButtons({ value, disabled, onPick }) {
         style={{flex:"0 0 auto",width:u(44),height:u(44),boxSizing:"border-box",padding:0,borderRadius:"50%",background:picked?SELECTED_TINT:OFF_TRACK,border:picked?`2px solid ${ACCENT}`:`1px solid ${TEXT_MUTED}`,color:picked?ACCENT:TEXT_MUTED,fontFamily:FONT,fontSize:SIZE.body,fontWeight:700,lineHeight:1,cursor:disabled?"default":"pointer",opacity:disabled?DISABLED_OPACITY:1}}>{n}</button>
     );
   });
+}
+
+/* The Graphics choice (UI-SPEC "Settings sheet and the Graphics control", D-02): a label, a role group named by it, four
+   equal 44u buttons (Auto, High, Low, Classic) with aria-pressed, a helper linked to the group by aria-describedby, and a
+   status line naming the tier the session draws. The grid is auto-fit with an 88u minimum, so it becomes 2 by 2 on a
+   narrow screen and with big type. The helper and the status wrap (overflow-wrap break-word) and have no fixed
+   height, so a long line grows its row and is never cut. The status line is aria-live off: a step-down is never announced.
+   value is the stored choice (an unknown value reads as auto); tier is the tier the session draws ('high', 'low' or
+   'classic'; anything else reads as classic). idPrefix keeps the ids of the setup and Settings copies apart.
+   Returns an array: [label, group, helper, status]. */
+export function graphicsControl({ value, tier, idPrefix, onPick, disabled = false }) {
+  const choice = Object.prototype.hasOwnProperty.call(GRAPHICS.options, value) ? value : "auto";
+  const shown = tier === "high" || tier === "low" ? tier : "classic";
+  const labelId = `${idPrefix}-graphics-label`;
+  const helpId = `${idPrefix}-graphics-help`;
+  return [
+    <p key="label" id={labelId} style={{margin:0,fontSize:SIZE.body,fontWeight:400,lineHeight:1.5,color:TEXT,overflowWrap:"break-word"}}>{GRAPHICS.label}</p>,
+    <div key="group" role="group" aria-labelledby={labelId} aria-describedby={helpId} data-graphics-group="" style={{display:"grid",gridTemplateColumns:`repeat(auto-fit, minmax(${u(88)}, 1fr))`,gap:u(8)}}>
+      {Object.keys(GRAPHICS.options).map((k) => {
+        const picked = choice === k;
+        return (
+          <button key={k} type="button" data-graphics-option={k} aria-pressed={picked ? "true" : "false"} disabled={disabled} onClick={() => onPick(k)}
+            style={{minWidth:0,minHeight:u(44),boxSizing:"border-box",padding:`${u(4)} ${u(8)}`,borderRadius:RADIUS.button,background:picked?GRAPHICS_TINT:"transparent",border:picked?`2px solid ${ACCENT}`:`1px solid ${TEXT_MUTED}`,color:picked?ACCENT:TEXT,fontFamily:FONT,fontSize:SIZE.body,fontWeight:700,lineHeight:1.2,overflowWrap:"break-word",cursor:disabled?"default":"pointer",opacity:disabled?DISABLED_OPACITY:1}}>{GRAPHICS.options[k]}</button>
+        );
+      })}
+    </div>,
+    <p key="help" id={helpId} style={{margin:0,fontSize:SIZE.label,fontWeight:400,lineHeight:1.4,color:TEXT_MUTED,overflowWrap:"break-word"}}>{GRAPHICS.helper}</p>,
+    <p key="status" aria-live="off" data-graphics-status="" style={{margin:0,fontSize:SIZE.label,fontWeight:400,lineHeight:1.4,color:TEXT_MUTED,overflowWrap:"break-word"}}>{GRAPHICS.nowShowing(GRAPHICS.options[shown])}</p>,
+  ];
 }

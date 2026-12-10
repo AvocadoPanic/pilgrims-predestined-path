@@ -27,7 +27,7 @@ vi.mock('./game/rng.js', async (importOriginal) => {
 });
 
 import App from './App.jsx';
-import { PLAYER_NAMES, END, PLAY, SETUP, SPACE_TEXT, WAYSIDE, QUIZ_UI, SETTINGS, narrate } from './content/copy.js';
+import { PLAYER_NAMES, END, PLAY, SETUP, SPACE_TEXT, WAYSIDE, QUIZ_UI, SETTINGS, GRAPHICS, narrate } from './content/copy.js';
 
 // Characterization of the legacy App (commit 04ee760). The recorder only runs while src/App.jsx
 // is the untouched legacy file, so the fixture can never be re-recorded from refactored code.
@@ -108,6 +108,13 @@ export const INTENTIONAL_COPY_CHANGES = [
     where: 'screen',
     legacy: null,
     current: new RegExp('^(' + [SETTINGS.large, SETTINGS.largeHelper, SETTINGS.on, SETTINGS.off].map(escapeRe).join('|') + ')$'),
+  },
+  // D-02, plan 06.1-09: the Graphics choice on setup adds its label, the four option names, its helper and its status line.
+  {
+    id: 'setup-graphics-control',
+    where: 'screen',
+    legacy: null,
+    current: new RegExp('^(' + [GRAPHICS.label, ...Object.values(GRAPHICS.options), GRAPHICS.helper, ...['High', 'Low', 'Classic'].map((n) => GRAPHICS.nowShowing(n))].map(escapeRe).join('|') + ')$'),
   },
   // LAY-05, D-11: the turn button names the pilgrim who plays next. LAY-02, D-10: a trapped pilgrim's standings row
   // adds the line that says which color frees them.

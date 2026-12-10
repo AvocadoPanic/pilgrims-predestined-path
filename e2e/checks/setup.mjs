@@ -6,7 +6,11 @@
 // Small phone (320 by 568): Start stays on screen and every control in the column scrolls into view above the bar.
 // Laptop (1366 by 650) and projector (1920 by 1080): two columns, the controls and Start on the right in a column that
 // does not scroll, the reading column on the left scrolling on its own; body text 19.5px and 32.4px.
-import { SETUP, QUIZ_UI } from '../../src/content/copy.js';
+// Graphics (plan 06.1-09, D-02): on the phone a pick stores ppp:graphics, sets the root's data-graphics and the pressed
+// button, survives a reload, and the Start that follows draws on that tier (High: the 3D board wrapper says data-tier high;
+// Classic: the root says classic and the board is an svg).
+import { SETUP, QUIZ_UI, GRAPHICS } from '../../src/content/copy.js';
+import { startGame } from '../lib/harness.mjs';
 
 const ROOT = '[data-screen="setup"]';
 const MIN_TARGET = 44;
@@ -118,7 +122,8 @@ async function phone(ctx) {
     const three = page.getByRole('button', { name: '3', exact: true });
     await three.click();
     ctx.check(`${label}: a tap on 3 presses it`, (await three.getAttribute('aria-pressed')) === 'true');
-    const pressed = await page.locator(`${ROOT} button[aria-pressed="true"]`).count();
+    // The Graphics group has a pressed button of its own, so only the round count buttons are counted here.
+    const pressed = await page.locator(`${ROOT} button[aria-pressed="true"]:not([data-graphics-option])`).count();
     ctx.check(`${label}: exactly one count button is pressed`, pressed === 1, `${pressed} pressed`);
 
     const sw = page.locator(`${ROOT} button[role="switch"]`).first();
@@ -323,6 +328,71 @@ async function storm(ctx, preset) {
   }
 }
 
+const GROUP = (page) => page.getByRole('group', { name: GRAPHICS.label });
+const option = (page, key) => GROUP(page).getByRole('button', { name: GRAPHICS.options[key], exact: true });
+const readChoice = (page) =>
+  page.evaluate(() => {
+    const root = document.querySelector('[data-screen]');
+    const status = document.querySelector('[data-graphics-status]');
+    return {
+      stored: localStorage.getItem('ppp:graphics'),
+      graphics: root ? root.getAttribute('data-graphics') : null,
+      tier: root ? root.getAttribute('data-tier') : null,
+      status: status ? status.textContent : null,
+      pressed: [...document.querySelectorAll('[data-graphics-option]')].map((b) => [b.getAttribute('data-graphics-option'), b.getAttribute('aria-pressed')]),
+    };
+  });
+const pressedKeys = (c) => c.pressed.filter(([, v]) => v === 'true').map(([k]) => k);
+
+async function graphicsChoice(ctx) {
+  // High: pick it, see it stored and pressed, reload, then Start and find the 3D board.
+  const a = await ctx.openPage(ctx, 'phone', { graphics: 'auto' });
+  try {
+    await a.page.waitForSelector(ROOT);
+    const start = await readChoice(a.page);
+    ctx.check('graphics: with nothing stored Auto is the one pressed button and nothing is stored', pressedKeys(start).join() === 'auto' && start.stored === null && start.graphics === 'auto', JSON.stringify(start));
+    const groupOk = await GROUP(a.page).evaluate((el, help) => {
+      const ids = (el.getAttribute('aria-describedby') || '').split(' ');
+      const helper = ids.map((id) => document.getElementById(id)).find(Boolean);
+      return { buttons: el.querySelectorAll('button').length, helper: helper ? helper.textContent : null, helpWrap: helper ? getComputedStyle(helper).overflowWrap : null, expected: help };
+    }, GRAPHICS.helper);
+    ctx.check('graphics: the group holds four buttons and its helper is linked by aria-describedby and wraps', groupOk.buttons === 4 && groupOk.helper === GRAPHICS.helper && groupOk.helpWrap === 'break-word', JSON.stringify(groupOk));
+    await option(a.page, 'high').click();
+    await settle(a.page);
+    const picked = await readChoice(a.page);
+    ctx.check('graphics: High is stored under ppp:graphics, set on the root and the one pressed button', picked.stored === 'high' && picked.graphics === 'high' && pressedKeys(picked).join() === 'high', JSON.stringify(picked));
+    ctx.check('graphics: the status line names a tier', Object.values(GRAPHICS.options).slice(1).some((n) => picked.status === GRAPHICS.nowShowing(n)), String(picked.status));
+    await a.page.reload({ waitUntil: 'load' });
+    await a.page.waitForSelector(ROOT);
+    const again = await readChoice(a.page);
+    ctx.check('graphics: after a reload High is still pressed', again.stored === 'high' && again.graphics === 'high' && pressedKeys(again).join() === 'high', JSON.stringify(again));
+    await startGame(a.page);
+    const wrapper = await a.page.waitForSelector('[data-camera-target][data-tier="high"]', { timeout: 20000 }).then(() => true, () => false);
+    const playing = await readChoice(a.page);
+    ctx.check('graphics: Start after picking High draws the 3D board (wrapper data-tier high, root data-tier high)', wrapper && playing.tier === 'high', JSON.stringify({ wrapper, playing }));
+    ctx.check('graphics: no page error on the High path', a.errors.length === 0, a.errors.join(' | '));
+  } finally {
+    await a.context.close();
+  }
+
+  // Classic: a fresh page, pick it before Start; the root says classic and the board is the svg.
+  const b = await ctx.openPage(ctx, 'phone', { graphics: 'auto' });
+  try {
+    await b.page.waitForSelector(ROOT);
+    await option(b.page, 'classic').click();
+    await settle(b.page);
+    const picked = await readChoice(b.page);
+    ctx.check('graphics: Classic is stored and its status line reads Now showing: Classic', picked.stored === 'classic' && picked.status === GRAPHICS.nowShowing(GRAPHICS.options.classic), JSON.stringify(picked));
+    await startGame(b.page);
+    const playing = await readChoice(b.page);
+    const svgs = await b.page.evaluate(() => document.querySelectorAll('[data-camera-target] svg').length);
+    ctx.check('graphics: Start after picking Classic draws the svg board (root data-tier classic)', playing.tier === 'classic' && svgs > 0, JSON.stringify({ playing, svgs }));
+    ctx.check('graphics: no page error on the Classic path', b.errors.length === 0, b.errors.join(' | '));
+  } finally {
+    await b.context.close();
+  }
+}
+
 export default async function setup(ctx) {
   await phone(ctx);
   await phoneSmall(ctx);
@@ -330,4 +400,5 @@ export default async function setup(ctx) {
   await wide(ctx, 'projector');
   await storm(ctx, 'phone');
   await storm(ctx, 'projector');
+  await graphicsChoice(ctx);
 }

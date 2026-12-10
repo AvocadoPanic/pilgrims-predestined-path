@@ -1,7 +1,7 @@
 import { SETUP, UPDATE, INSTALL, WAYSIDE, QUIZ_UI, SETTINGS } from "../content/copy.js";
 import { SIZE, FONT, FONT_DISPLAY, u, RADIUS, SURFACE, SURFACE_LOW, EDGE_GOLD, EDGE_LIGHT, ELEV_2, GLOW_GOLD, GOLD_FILL, CTA_INK, TEXT, TEXT_MUTED, ACCENT, MESSAGE } from "../ui/tokens.js";
 import { rootProps } from "./shell.js";
-import { switchRow, countButtons } from "./controls.jsx";
+import { switchRow, countButtons, graphicsControl } from "./controls.jsx";
 import SoundButton from "./SoundButton.jsx";
 import SetupBackdrop from "./SetupBackdrop.jsx";
 
@@ -22,9 +22,10 @@ const BAR={position:"relative",flex:"0 0 auto",boxSizing:"border-box",background
 /* ═══════════════════ SETUP SCREEN ═══════════════════ */
 /* A plain function that App calls and returns; it is never rendered as a component, so the hook harness
    and the recorded screen baselines read every text run of it straight from App's element tree.
-   ui is { layout, large, sound }. setup is { numP, quiz, large, applying, updateWaiting, installMode, replaySeed }.
-   actions is { setNumP, toggleQuiz, toggleLarge, toggleSound, onStart, promptInstall }.
-   The controls block holds three switch rows, the quiz switch first; the third (Sound) and, on a phone, the round Sound
+   ui is { layout, large, sound, graphics, tier }; tier here is the tier a Start would draw on. setup is { numP, quiz, large,
+   applying, updateWaiting, installMode, replaySeed }.
+   actions is { setNumP, toggleQuiz, toggleLarge, toggleSound, setGraphics, onStart, promptInstall }.
+   The controls block holds three switch rows, the quiz switch first, then the Graphics choice; the third (Sound) and, on a phone, the round Sound
    button floating at the top right of the screen show only while ui.sound is on or off. Both flip the one sound
    store, so they always agree. The floating button comes last in the document, after the bar, so it never becomes
    the first switch of the screen.
@@ -36,11 +37,14 @@ const BAR={position:"relative",flex:"0 0 auto",boxSizing:"border-box",background
    update line, when an update waits) on screen. Wide: two columns; the reading column on the left scrolls on its own,
    the controls column on the right holds Start at the bottom of the controls block and does not scroll. The wide
    order (title, epigraph, rules, TULIP, controls, Start, footer) is the order the recorded baselines read.
+   The Graphics choice made the controls column about 130u taller, and it must still fit a 650px high laptop window and a
+   1080p projector without scrolling, so the wide arrangement spends less on air: 8u gaps in the controls block and the
+   controls column, 8u above and below the columns, and a reading column only 1.1 times the controls column.
    The root keeps overflowY auto as a last resort and "safe center", so the start of the screen is never out of
    reach. Its key is its own, so the screen mounts a fresh element and opens at its start. */
 export function setupScreen({ui,setup,actions}){
   const{numP,quiz,large=false,applying,updateWaiting,installMode,replaySeed}=setup;
-  const{setNumP,toggleQuiz,toggleLarge,toggleSound,onStart,promptInstall}=actions;
+  const{setNumP,toggleQuiz,toggleLarge,toggleSound,setGraphics,onStart,promptInstall}=actions;
   const root=rootProps("setup",ui);
   const wide=ui.layout!=="phone";
   /* The Sound controls exist only while the sound store reports on or off; with no Web Audio ('none', and always in
@@ -61,7 +65,7 @@ export function setupScreen({ui,setup,actions}){
   );
 
   const controls=(
-    <div key="controls" data-setup-block="controls" style={{...BLOCK,display:"flex",flexDirection:"column",gap:u(16)}}>
+    <div key="controls" data-setup-block="controls" style={{...BLOCK,display:"flex",flexDirection:"column",gap:wide?u(8):u(16)}}>
       <div style={{display:"flex",alignItems:"center",flexWrap:"wrap",gap:u(8)}}>
         <span style={{...BODY,color:TEXT,marginRight:u(8)}}>{SETUP.pilgrims}</span>
         {countButtons({value:numP,disabled:applying,onPick:setNumP})}
@@ -77,6 +81,9 @@ export function setupScreen({ui,setup,actions}){
           {switchRow({label:SETTINGS.sound,on:ui.sound==="on",onWord:SETTINGS.on,offWord:SETTINGS.off,helper:SETTINGS.soundHelper,helperId:"sound-help",onToggle:toggleSound})}
         </div>
       )}
+      <div style={{display:"flex",flexDirection:"column",gap:u(4)}}>
+        {graphicsControl({value:ui.graphics,tier:ui.tier,idPrefix:"setup",disabled:applying,onPick:setGraphics})}
+      </div>
       {wide&&start}
     </div>
   );
@@ -146,13 +153,13 @@ export function setupScreen({ui,setup,actions}){
   }
 
   return(
-    <div key="setup" {...root} style={{...root.style,overflowY:"auto",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"safe center",padding:u(32),paddingLeft:`calc(${u(32)} + env(safe-area-inset-left))`,paddingRight:`calc(${u(32)} + env(safe-area-inset-right))`}}>
+    <div key="setup" {...root} style={{...root.style,overflowY:"auto",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"safe center",padding:`${u(8)} ${u(32)}`,paddingLeft:`calc(${u(32)} + env(safe-area-inset-left))`,paddingRight:`calc(${u(32)} + env(safe-area-inset-right))`}}>
       <SetupBackdrop/>
       <div data-setup-columns="" style={{position:"relative",flex:"0 1 auto",minHeight:0,width:"100%",maxWidth:u(1120),display:"flex",flexDirection:"row",gap:u(48)}}>
-        <div data-setup-reading="" style={{flex:"1.3 1 0",minWidth:0,overflowY:"auto",overscrollBehavior:"contain",display:"flex",flexDirection:"column",gap:u(16)}}>
+        <div data-setup-reading="" style={{flex:"1.1 1 0",minWidth:0,overflowY:"auto",overscrollBehavior:"contain",display:"flex",flexDirection:"column",gap:u(16)}}>
           {title}{epigraph}{howToPlay}{tulip}
         </div>
-        <div data-setup-side="" style={{flex:"1 1 0",minWidth:0,display:"flex",flexDirection:"column",gap:u(16)}}>
+        <div data-setup-side="" style={{flex:"1 1 0",minWidth:0,display:"flex",flexDirection:"column",gap:u(8)}}>
           {controls}{footer}
         </div>
       </div>
