@@ -56,6 +56,11 @@
 // moving and no effect two frames later with the walker on its destination (data-at), and with reduced motion a walk is
 // placed at once (the marker takes one new place, never data-moving), a bonus draws one still ring and no floater.
 //
+// Directed shots (plan 06.1-16, D-11): at High with motion on, a shortcut ride shows data-shot "shortcut" from the ride's
+// first frame and "none" within 2000 ms of it, a tap on an enabled control (the Sound button) sets "none" within two
+// frames, the view ends on the active space, and with reduced motion data-shot never leaves "none". The group's JSON
+// detail records when the shot started and ended.
+//
 // Fallbacks (D-01): with the 3D chunk request aborted, and with the board's WebGL context lost for good, the session
 // ends on the Classic board with no message, no error but the network lines of the aborted URL, and the same game state.
 import { startGame, samplePixels, unitPx, dismissHandoff } from '../lib/harness.mjs';
@@ -63,7 +68,7 @@ import { findScenario, mirror } from '../seeds.mjs';
 import { tap } from './camera.mjs';
 import { playSteps } from './motion.mjs';
 import { PLAY, QUESTION_UI, WAYSIDE } from '../../src/content/copy.js';
-import { TEXT, TEXT_MUTED, ACCENT, SETBACK } from '../../src/ui/tokens.js';
+import { TEXT, TEXT_MUTED, ACCENT, SETBACK, MOTION } from '../../src/ui/tokens.js';
 import { SPACES, QUESTION_IDX } from '../../src/game/board.js';
 import { plateText } from '../../src/board3d/plates.js';
 import { followPose, projectPoint, roadDirection, CITY_BIAS } from '../../src/board3d/cameraRig.js';
@@ -1405,6 +1410,133 @@ export async function celebrate(ctx, preset) {
   }
 }
 
+// Records, from now, every value the wrapper's data-shot takes with its time in ms, the time of every pointer press, and
+// the time the first question card (a dialog) is open, all in window.__shot. A press is noted in the capture phase, before the
+// page's own handlers.
+const WATCH_SHOT = (sel) => {
+  const wrap = document.querySelector(sel);
+  const t0 = performance.now();
+  const rec = { log: [], presses: [], openAt: null };
+  window.__shot = rec;
+  const note = () => rec.log.push({ t: Math.round(performance.now() - t0), shot: wrap.getAttribute('data-shot') });
+  note();
+  new MutationObserver(note).observe(wrap, { attributes: true, attributeFilter: ['data-shot'] });
+  document.addEventListener(
+    'pointerdown',
+    () => {
+      rec.presses.push(Math.round(performance.now() - t0));
+    },
+    true,
+  );
+  const seeCard = () => {
+    if (rec.openAt === null && document.querySelector('dialog[data-shell][open]')) rec.openAt = Math.round(performance.now() - t0);
+  };
+  new MutationObserver(seeCard).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['open'] });
+};
+
+// What the data-shot log of WATCH_SHOT says: the kinds seen, and for the first shot (the first value other than none) when it
+// started, when the next none came and how long it was shown.
+function shotFacts(rec) {
+  const seen = [...new Set(rec.log.map((e) => e.shot))].filter((k) => k !== 'none');
+  const first = rec.log.findIndex((e) => e.shot !== 'none');
+  if (first < 0) return { seen, start: null, end: null, ms: null, kind: null };
+  const after = rec.log.slice(first + 1).find((e) => e.shot === 'none');
+  const start = rec.log[first].t;
+  return { seen, kind: rec.log[first].shot, start, end: after ? after.t : null, ms: after ? after.t - start : null };
+}
+
+const readShot = (page) => page.evaluate((sel) => document.querySelector(sel)?.getAttribute('data-shot') ?? null, WRAPPER);
+
+// The three shots on one preset (plan 06.1-16). Each scenario is played to the draw or Continue before the shot with
+// reduced motion (fast), then motion is turned on and the shot's own tap is made.
+export async function shots(ctx, preset) {
+  const label = `${preset} shots`;
+  const shortcut = findScenario('shortcut');
+  ctx.check('the shortcut scenario was found', shortcut !== null);
+  if (shortcut === null) return;
+  const FLOOR = 950;
+  const LIMIT = 2000;
+  const cases = [
+    { name: 'shortcut', game: shortcut, steps: shortcut.steps, act: (page, mm) => continueBtn(page).click().then(() => mm.cont()) },
+  ];
+
+  // Motion on: the shot plays for its time, ends on its own and the view is home.
+  for (const c of cases) {
+    const { page, context, errors, mm } = await openAtHigh(ctx, preset, c.game, c.steps);
+    try {
+      await setMotion(page, true);
+      ctx.check(`${label} ${c.name}: before the move data-shot reads none`, (await readShot(page)) === 'none');
+      await page.evaluate(WATCH_SHOT, WRAPPER);
+      await c.act(page, mm);
+      await page.waitForTimeout(3000);
+      const rec = await page.evaluate(() => window.__shot);
+      const f = shotFacts(rec);
+      ctx.detail[`shot ${preset} ${c.name}`] = { startMs: f.start, endMs: f.end, shownMs: f.ms, seen: f.seen, cardOpenMs: rec.openAt };
+      ctx.check(`${label} ${c.name}: data-shot said ${c.name} and nothing else (${f.seen.join(', ') || 'none seen'})`, f.seen.length === 1 && f.seen[0] === c.name, JSON.stringify(rec.log));
+      ctx.check(`${label} ${c.name}: it ended with none within ${LIMIT} ms of starting (${f.ms} ms)`, f.ms !== null && f.ms <= LIMIT, JSON.stringify(rec.log));
+      if (c.name === 'shortcut') ctx.check(`${label} shortcut: it was shown for at least ${FLOOR} ms (${f.ms} ms), the ride's 1200 ms shot less a poll`, f.ms !== null && f.ms >= FLOOR, JSON.stringify(rec.log));
+      if (c.name === 'flight') ctx.check(`${label} flight: it was shown for at least ${FLOOR} ms (${f.ms} ms), the 1000 ms floor less a poll`, f.ms !== null && f.ms >= FLOOR, JSON.stringify(rec.log));
+      if (c.name === 'trap') {
+        ctx.check(`${label} trap: it was shown for at least ${FLOOR} ms (${f.ms} ms)`, f.ms !== null && f.ms >= FLOOR, JSON.stringify(rec.log));
+        const late = MOTION.cardWait + 400;
+        ctx.check(`${label} trap: the question card opened ${rec.openAt} ms after the Draw tap, within ${MOTION.cardWait} ms and the motion group's slack`, rec.openAt !== null && rec.presses.length > 0 && rec.openAt - rec.presses[0] <= late, JSON.stringify({ presses: rec.presses, openAt: rec.openAt }));
+      }
+      const view = await settledView(page, 4000);
+      ctx.check(`${label} ${c.name}: after the shot the view is on the active space (data-view-focus equals data-camera-target)`, view !== null && view.focus !== null && view.focus === view.target, JSON.stringify(view));
+      ctx.check(`${label} ${c.name}: no page or console error`, errors.length === 0, errors.join(' | '));
+    } finally {
+      await context.close();
+    }
+  }
+
+  // A tap on an enabled control (the Sound button) during a shot ends it within two frames.
+  for (const c of cases) {
+    const { page, context, errors, mm } = await openAtHigh(ctx, preset, c.game, c.steps);
+    try {
+      await setMotion(page, true);
+      await page.evaluate(WATCH_SHOT, WRAPPER);
+      // The Sound button's place is read first: the question card that opens at the end of a flight or a trap landing is
+      // heavy to draw and makes the box inert, so the press is a mouse click at that place the moment the shot is seen.
+      const box = await page.locator('#sound-button').boundingBox();
+      await c.act(page, mm);
+      const playing = await page
+        .waitForFunction((sel) => document.querySelector(sel)?.getAttribute('data-shot') !== 'none', WRAPPER, { timeout: 4000, polling: 10 })
+        .then(() => true, () => false);
+      ctx.check(`${label} ${c.name} skip: the shot started`, playing);
+      if (!playing) continue;
+      await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+      await page.waitForTimeout(250);
+      const rec = await page.evaluate(() => window.__shot);
+      const f = shotFacts(rec);
+      const pressAt = rec.presses.length > 1 ? rec.presses[rec.presses.length - 1] : null;
+      const cut = pressAt !== null && f.end !== null ? f.end - pressAt : null;
+      ctx.detail[`skip ${preset} ${c.name}`] = { pressMs: pressAt, endMs: f.end, shownMs: f.ms };
+      ctx.check(`${label} ${c.name} skip: a tap on an enabled control set data-shot none within two frames of the press (${cut} ms)`, cut !== null && cut >= 0 && cut <= 100, JSON.stringify(rec.log));
+      ctx.check(`${label} ${c.name} skip: the shot was cut short (shown ${f.ms} ms, under its length)`, f.ms !== null && f.ms < FLOOR, JSON.stringify(rec.log));
+      ctx.check(`${label} ${c.name} skip: no page or console error`, errors.length === 0, errors.join(' | '));
+    } finally {
+      await context.close();
+    }
+  }
+
+  // Reduced motion: no shot on any of the three.
+  for (const c of cases) {
+    const { page, context, errors, mm } = await openAtHigh(ctx, preset, c.game, c.steps);
+    try {
+      await page.evaluate(WATCH_SHOT, WRAPPER);
+      await c.act(page, mm);
+      await page.waitForTimeout(2500);
+      const rec = await page.evaluate(() => window.__shot);
+      ctx.check(`${label} ${c.name} reduced: data-shot never leaves none (${rec.log.length} value(s) seen)`, rec.log.every((e) => e.shot === 'none'), JSON.stringify(rec.log));
+      const view = await settledView(page, 4000);
+      ctx.check(`${label} ${c.name} reduced: the view is on the active space`, view !== null && view.focus !== null && view.focus === view.target, JSON.stringify(view));
+      ctx.check(`${label} ${c.name} reduced: no page or console error`, errors.length === 0, errors.join(' | '));
+    } finally {
+      await context.close();
+    }
+  }
+}
+
 export default async function cinematic(ctx) {
   const game = findScenario('firstQuestion');
   ctx.check('a seeded game that reaches a question was found', game !== null);
@@ -1427,6 +1559,7 @@ export default async function cinematic(ctx) {
     if (lateGame !== null) await sky(ctx, preset, lateGame);
     await city(ctx, preset, game);
     await celebrate(ctx, preset);
+    await shots(ctx, preset);
   }
   await pan(ctx, 'projector', game, true);
   await labels(ctx, 'phone', game, false, false);

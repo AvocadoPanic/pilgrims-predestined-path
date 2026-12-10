@@ -96,7 +96,10 @@ function panBy(world, panRef, dx, dy) {
    Reaching Glorification is the win and the full light. The wrapper says the daylight it asked for in data-daylight (2
    decimals).
    The Celestial City (plan 06.1-13): the camera leans toward it, and the wrapper says data-city-visible and
-   data-city-in-frame (see showCity). */
+   data-city-in-frame (see showCity).
+   Directed shots (plan 06.1-16, D-11): the world plays a shot for a shortcut ride, a character-card flight and a trap
+   landing from the props above, and the wrapper says which one plays in data-shot ("none", "shortcut", "flight" or
+   "trap"). Any tap or key press ends it at once; reduced motion has none. */
 export default function Board3D({ tier, layout, large, reduced, players, cur, shownPositions, tokenMs, lift, ride, focus, pulse, effects, targetIndex, snapKey, glide, label, style, onSlow, onLost }) {
   const wrapRef = useRef(null);
   const canvasRef = useRef(null);
@@ -136,6 +139,7 @@ export default function Board3D({ tier, layout, large, reduced, players, cur, sh
       onFrameMs: (ms) => wrap.setAttribute('data-frame-ms', String(Math.round(ms))),
       onFocus: (index) => wrap.setAttribute('data-view-focus', String(index)),
       onMoving: (flag) => wrap.setAttribute('data-moving', flag ? 'true' : 'false'),
+      onShot: (kind) => wrap.setAttribute('data-shot', kind),
       onFrame: (data) => {
         if (frameRef.current !== null) frameRef.current(data);
         showCity(wrap, beaconRef.current, cityRef.current, data.city);
@@ -147,12 +151,14 @@ export default function Board3D({ tier, layout, large, reduced, players, cur, sh
     });
     if (world === null) {
       wrap.setAttribute('data-world', 'failed');
+      wrap.setAttribute('data-shot', 'none');
       return undefined;
     }
     wrap.removeAttribute('data-world');
     wrap.removeAttribute('data-frame-ms');
     wrap.removeAttribute('data-view-focus');
     wrap.setAttribute('data-moving', 'false');
+    wrap.setAttribute('data-shot', 'none');
     wrap.setAttribute('data-fx', '');
     wrap.setAttribute('data-at', '');
     wrap.removeAttribute('data-city-visible');
@@ -200,6 +206,26 @@ export default function Board3D({ tier, layout, large, reduced, players, cur, sh
     if (!worldRef.current) return;
     worldRef.current.setView({ focus: targetIndex, glideMs: live.current.glide });
   }, [tier, targetIndex, snapKey]);
+
+  /* Any tap or key press ends the directed shot playing, at once, on the follow pose for its target (D-11, Phase 6's
+     settleMotion rule: a tap on an enabled control finishes every motion, and the shot is the camera's part of it). It is
+     heard in the capture phase, before the control acts, so the camera is already home when the move it settles is shown
+     as finished; a press that settles nothing (a disabled control, the board itself) ends the shot too, which is harmless.
+     A bare modifier key is not a press. */
+  useEffect(() => {
+    const stop = () => {
+      if (worldRef.current) worldRef.current.endShot();
+    };
+    const key = (e) => {
+      if (e.key !== 'Shift' && e.key !== 'Control' && e.key !== 'Alt' && e.key !== 'Meta') stop();
+    };
+    document.addEventListener('pointerdown', stop, true);
+    document.addEventListener('keydown', key, true);
+    return () => {
+      document.removeEventListener('pointerdown', stop, true);
+      document.removeEventListener('keydown', key, true);
+    };
+  }, []);
 
   /* The wheel pans along the road on the wide layout. The listener is not passive so a wheel the board used does not also
      scroll the page; a wheel that moved nothing (at a road end, on the phone layout) and a pinch (ctrlKey) are left to the

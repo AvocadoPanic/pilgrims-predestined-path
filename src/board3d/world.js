@@ -56,7 +56,7 @@ import { EFFECT_MS as FX_MS } from '../ui/presenter.js';
 import { makeRng, SEEDS } from './prng.js';
 import { effectProgress, figurinePose, hopOffset, ribbonPath, walkPath } from './beats.js';
 import { spaceXZ, tangentAt, cityXZ, cityPoint, WORLD_SCALE } from './roadMap.js';
-import { CAMERA, CITY_BIAS, followPose, roadDirection, viewOffset, easeGlide, glideMs, cityMark } from './cameraRig.js';
+import { CAMERA, CITY_BIAS, SHOTS, followPose, roadDirection, viewOffset, easeGlide, glideMs, cityMark, shotMs, shotPose } from './cameraRig.js';
 import { PLATE_SPACES } from './plates.js';
 import { createMeterState, meterStep, rollingMedian, RESOLUTION_STEPS, OUTLIER_MS } from './tier.js';
 import { lightState, DAYLIGHT_MIN, DAYLIGHT_SPAN, EASE_MS } from './lightCurve.js';
@@ -120,6 +120,9 @@ const RIBBON_HALF = 0.13;
 const RIBBON_Y = 0.035;
 const RIBBON_REST = 0.3;
 const RIBBON_EASE_MS = 200;
+/* A directed shot (plan 06.1-16): a settled move that arrives with this much of its time still to run was cut short by a
+   tap, and ends the shot at once; one with less left has simply come to its end. */
+const SKIP_REMAINING_MS = 120;
 
 /* How long a lost WebGL context is waited on before the world gives up and reports it lost, how many recent frame
    intervals the data-frame-ms readout takes its median over, and how often that readout is refreshed. */
@@ -198,7 +201,11 @@ function ribbonGeometry(points, half, y, uvLength = 1) {
    it calls onSlow once (the caller steps the tier down, which replaces this world). A lost context is prevented and
    waited on for RESTORE_WAIT_MS; if it does not come back, or the rebuild throws, onLost is called. onReady is called
    once, after the first frame is drawn; onFrameMs gets the median recent frame time a couple of times a second.
-   setBusy(true) marks a directed shot or the finale: the meter ignores frames while it is set. */
+   setBusy(true) marks the finale: the meter ignores frames while it is set (a directed shot sets it by itself).
+   Directed shots (plan 06.1-16, D-11): update starts them from the same props, a ride the shortcut shot. onShot(kind) is told
+   when the shot playing changes, 'none' when it ends; shotNow() says which one plays and endShot() ends it at once on the
+   follow pose for its target (a tap, a key, a drag; the wrapper calls it). startShot(kind, opts) starts one by hand. While
+   one plays a move of the view waits for its end, a cut ends it, and reduced motion has none. */
 export function createWorld(canvas, options = {}) {
   const { tier = 'high', onLost } = options;
   let renderer = null;
@@ -216,7 +223,7 @@ export function createWorld(canvas, options = {}) {
   }
 }
 
-function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, onFrameMs, onFocus, onFrame, onMoving }) {
+function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, onFrameMs, onFocus, onFrame, onMoving, onShot }) {
   renderer.outputColorSpace = SRGBColorSpace;
   renderer.toneMapping = ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1;
@@ -899,9 +906,30 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
   /* Where the city is in the picture this frame (cameraRig.cityMark; set whenever the camera is placed). */
   const cityOut = { inFrame: false, shown: false, x: 0, y: 0, front: false, cx: 0, cy: 0 };
 
-  /* Puts the camera where the follow shot for shownFocus stands, with the principal point in the board rectangle. */
+  /* The directed shots (plan 06.1-16, D-11). A shot is a pure camera pose over its time (cameraRig.shotPose), played from
+     the presenter's own props: a ride starts the shortcut shot. It starts on the follow pose the camera has and ends on the
+     follow pose for its target, where the view's glide would have ended, so a shot that ends or is cut short hands the
+     camera back with no jump. While it plays the view's own glide waits (a move asked for meanwhile is kept and glides when
+     the shot is done) and the frame meter ignores the frames. Its clock starts at the first frame drawn after it starts, so
+     a first frame that is slow to compile does not eat the shot. Reduced motion has no shots: everything cuts. */
+  const shot = { active: false, kind: 'none', start: -1, ms: 0, ctx: null, from: 0, target: 0, travel: 1, t: 0 };
+  let pendingMove = null;
+  const shotOut = { position: { x: 0, y: 0, z: 0 }, lookAt: { x: 0, y: 0, z: 0 }, fov: 0, pitchDeg: 0, distance: 0, tiltDeg: 0 };
+  const tellShot = () => {
+    if (typeof onShot === 'function') onShot(shot.active ? shot.kind : 'none');
+  };
+  /* The follow shot's inputs at a focus, as a shot's context reads them: the point on the road, the direction the road runs
+     from it and the direction of the city. */
+  const placeCtx = (f) => {
+    const focus = roadAt(f, { x: 0, z: 0 });
+    const tangent = roadDir(f);
+    return { focus, tangent, cityDir: roadDirection(focus, cityPt, tangent) };
+  };
+
+  /* Puts the camera where the follow shot for shownFocus stands, or where the shot playing has it, with the principal
+     point in the board rectangle. */
   const applyPose = () => {
-    const pose = poseAtFocus(shownFocus);
+    const pose = shot.active ? shotPose(shot.kind, shot.t, shot.ctx, shotOut) : poseAtFocus(shownFocus);
     const rect = boardRect();
     const o = viewOffset(rect, width, height);
     camera.fov = pose.fov;
@@ -946,6 +974,13 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
 
   const moveTo = (target, ms) => {
     const cut = !placed || view.reduced || ms === 0;
+    if (shot.active) {
+      if (!cut) {
+        pendingMove = { target, ms };
+        return;
+      }
+      closeShot(false);
+    }
     if (cut) {
       gliding = false;
       shownFocus = target;
@@ -973,7 +1008,10 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
       view.large = v.large;
       dirty = true;
     }
-    if (typeof v.reduced === 'boolean') view.reduced = v.reduced;
+    if (typeof v.reduced === 'boolean') {
+      view.reduced = v.reduced;
+      if (v.reduced) closeShot(false);
+    }
     const i = v.inset;
     if (i && i.width > 0 && i.height > 0 && [i.left, i.top, i.width, i.height].every(Number.isFinite)) {
       const same = view.inset && view.inset.left === i.left && view.inset.top === i.top && view.inset.width === i.width && view.inset.height === i.height;
@@ -983,6 +1021,64 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
       }
     }
     if (typeof v.focus === 'number' && Number.isFinite(v.focus)) moveTo(clampFocus(v.focus), v.glideMs);
+  };
+
+  /* Ends the shot playing: the camera is on the follow pose for the shot's target, the figurine is back on its stone and the
+     mud is still. A shot that ran its time (natural) then lets the glide that waited start; one that was cut short drops it
+     (a tap settles the motion, and the view takes the new target from the props that follow). True when a shot was playing. */
+  const closeShot = (natural) => {
+    if (!shot.active) return false;
+    shot.active = false;
+    shot.t = 0;
+    shownFocus = shot.target;
+    gliding = false;
+    dirty = true;
+    tellShot();
+    const later = pendingMove;
+    pendingMove = null;
+    if (natural && later !== null) moveTo(later.target, later.ms);
+    return true;
+  };
+
+  /* Starts a directed shot of `kind` ('shortcut', 'flight' or 'trap') from the view where it is now to where its glide was
+     going (opts.target when given), over opts.durationMs (shotMs by default; opts.flightMs is the flight's own time).
+     opts.travel is the share of the shot in which the pilgrim moves. False, and nothing changes, under reduced motion, before the first placement and for any other kind. */
+  const startShot = (kind, opts = {}) => {
+    if (kind !== 'shortcut' && kind !== 'flight' && kind !== 'trap') return false;
+    if (view.reduced || !placed) return false;
+    closeShot(false);
+    const from = shownFocus;
+    const target = typeof opts.target === 'number' && Number.isFinite(opts.target) ? clampFocus(opts.target) : gliding ? glideTo : shownFocus;
+    gliding = false;
+    shot.kind = kind;
+    shot.ms = opts.durationMs > 0 ? opts.durationMs : shotMs(kind, { flightMs: opts.flightMs });
+    shot.from = from;
+    shot.target = target;
+    shot.travel = opts.travel > 0 ? Math.min(1, opts.travel) : 1;
+    shot.ctx = { ...placeCtx(from), target: placeCtx(target), viewport: view.viewport, large: view.large, cityBias: CITY_BIAS, travel: shot.travel };
+    shot.start = -1;
+    shot.t = 0;
+    shot.active = true;
+    pendingMove = null;
+    dirty = true;
+    tellShot();
+    return true;
+  };
+
+  /* One step of the shot playing, before a frame is drawn: its time and where the view's focus is along it (so the grass
+     around the pilgrim stays drawn). */
+  const stepShot = (now) => {
+    if (!shot.active) return;
+    if (shot.start < 0) shot.start = now;
+    const t = (now - shot.start) / shot.ms;
+    if (t >= 1) {
+      closeShot(true);
+      return;
+    }
+    shot.t = t > 0 ? t : 0;
+    const k = Math.min(1, shot.t / shot.travel);
+    shownFocus = shot.from + (shot.target - shot.from) * (k * k * (3 - 2 * k));
+    dirty = true;
   };
 
   /* The road's direction on the board rectangle at a focus, as the camera shows it from there: { x, y } a unit vector in
@@ -1301,6 +1397,7 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
      over tokenMs; everything else, and every state when nothing is shown or motion is reduced, is placed at once, which
      is what a tap that settles the motion and a new game do. */
   const restSpot = { x: 0, z: 0 };
+  let wasRiding = false;
   const update = (state) => {
     const players = Array.isArray(state.players) ? state.players : [];
     const shown = Array.isArray(state.shown) ? state.shown : null;
@@ -1311,6 +1408,16 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
     const play = shown !== null && !view.reduced;
     const stepMs = typeof state.tokenMs === 'number' && state.tokenMs > 0 ? state.tokenMs : 0;
     const now = globalThis.performance.now();
+    /* A state with nothing shown that arrives while a move still has time to run is a tap that settled it: the shot ends
+       with the move, on the final follow pose. A move that is at its end is the presenter finishing, and the shot plays on. */
+    if (shot.active && shown === null) {
+      for (const f of figures) {
+        if (f.anim.active && f.anim.start + f.anim.ms - now > SKIP_REMAINING_MS) {
+          closeShot(false);
+          break;
+        }
+      }
+    }
     players.forEach((p, k) => {
       while (figures.length <= k) figures.push(figure(figures.length));
       const f = figures[k];
@@ -1385,6 +1492,11 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
         paintRibbon(r);
       }
     }
+    /* The directed shots start with the beats that the presenter's props announce (D-11): a ride starts the shortcut shot,
+       with the ride's first frame, as the world cannot know a ride 200 ms ahead. */
+    const riding = typeof state.ride === 'number';
+    if (play && stepMs > 0 && riding && !wasRiding) startShot('shortcut', { travel: stepMs / SHOTS.shortcut.ms });
+    wasRiding = riding;
   };
 
   /* Where the DOM labels go (plates.js, PlateLayer.jsx): the plate anchors and the figurine heads, projected through the
@@ -1478,7 +1590,7 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
     const interval = lastNow > 0 ? now - lastNow : -1;
     lastNow = hidden ? 0 : now;
     if (interval >= 0 && !slowSent) {
-      const r = meterStep(meter, interval, { hidden, busy: busy || moving });
+      const r = meterStep(meter, interval, { hidden, busy: busy || moving || shot.active });
       if (r.action === 'resolution') {
         scale = RESOLUTION_STEPS[meter.res];
         applyRatio();
@@ -1500,6 +1612,7 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
     try {
       uTime.value = view.reduced ? 0 : now / 1000;
       stepLight(now);
+      stepShot(now);
       stepMotion(now);
       stepScenery();
       stepEffects(now);
@@ -1581,5 +1694,10 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
   /* Where every figurine stands or is walking to, as "id:space" words (data-at on the wrapper). */
   const figureSpaces = () => figures.filter((f) => f.group.visible).map((f) => `${f.id}:${f.at}`).join(' ');
 
-  return { update, resize, setView, setLight, rainDensity, cityVisible, cityInFrame, currentFocus, screenTangent, setResolution, setBusy, effectsNow, figureSpaces, dispose };
+  /* The kind of the directed shot playing ('shortcut', 'flight', 'trap') or 'none'. */
+  const shotNow = () => (shot.active ? shot.kind : 'none');
+  /* Ends the shot playing at once, on the follow pose for its target (a tap, a key, a drag). True when one was playing. */
+  const endShot = () => closeShot(false);
+
+  return { update, resize, setView, setLight, rainDensity, cityVisible, cityInFrame, currentFocus, screenTangent, setResolution, setBusy, startShot, endShot, shotNow, effectsNow, figureSpaces, dispose };
 }

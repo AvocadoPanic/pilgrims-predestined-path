@@ -223,3 +223,163 @@ export function cityMark({ pose, aspect, point, out = {} }) {
   out.y = dy * k;
   return out;
 }
+
+/* ═══════════════════ DIRECTED SHOTS (D-11) ═══════════════════ */
+/* The numbers of the UI-SPEC "Directed shots" row. A shot is a pure camera pose over the share t01 (0 to 1) of its length:
+   it starts on the follow pose the camera has now and ends on the follow pose for its target, so a shot that is skipped or
+   that ends can hand the camera back with no jump. ms is the length; shortcut: the side view stands yawDeg off the way the
+   ride goes, at pitchDeg, and starts lead ms before the ride (when the world cannot start it earlier it starts with the
+   ride's first frame); flight: the camera climbs climb (a share of the follow height) at the middle, and the length is the
+   flight's time plus extra, never under minMs nor over maxMs; trap: the push-in comes to distanceFactor of the follow
+   distance at pitchDeg, and the figurine sinks sink world units. */
+export const SHOTS = {
+  shortcut: { ms: 1200, lead: 200, yawDeg: 60, pitchDeg: 30 },
+  flight: { extra: 200, minMs: 1000, maxMs: 1200, climb: 0.25 },
+  trap: { ms: 1400, distanceFactor: 0.65, pitchDeg: 38, sink: 0.15 },
+};
+
+/* The share of a trap shot at which the push-in is closest (it comes in slowly, then eases back out to the follow pose, so
+   the shot ends where every shot ends). */
+export const TRAP_APEX = 0.6;
+/* The share of a shortcut shot spent swinging out to the side view, and the same again swinging back. */
+const SIDE_RAMP = 0.25;
+
+const TAU = Math.PI * 2;
+const smooth = (t) => t * t * (3 - 2 * t);
+const unit = (t) => (t > 0 ? (t < 1 ? t : 1) : 0);
+
+/* The length of a shot in ms. flightMs is the flight's own time (the presenter's tokenMs). 0 for a kind that is not a shot. */
+export function shotMs(kind, { flightMs } = {}) {
+  if (kind === 'shortcut') return SHOTS.shortcut.ms;
+  if (kind === 'trap') return SHOTS.trap.ms;
+  if (kind === 'flight') {
+    const f = SHOTS.flight;
+    const own = Number.isFinite(flightMs) ? flightMs : 0;
+    return Math.min(f.maxMs, Math.max(f.minMs, own + f.extra));
+  }
+  return 0;
+}
+
+/* How deep the figurine has sunk (world units, 0 to SHOTS.trap.sink) at the share t01 of a trap shot: it goes down slowly
+   over the push-in, stays, and comes back up as the camera eases out. */
+export function trapSink(t01) {
+  const t = unit(t01);
+  const down = smooth(unit(t / TRAP_APEX));
+  const up = smooth(unit((t - 0.8) / 0.2));
+  return SHOTS.trap.sink * down * (1 - up);
+}
+
+/* The angle (radians) between the +x axis and a horizontal direction, and the shortest turn from angle a to b. */
+const angleOf = (x, z) => Math.atan2(z, x);
+const turn = (a, b) => {
+  const d = b - a;
+  return d - TAU * Math.round(d / TAU);
+};
+const lerp = (a, b, w) => a + (b - a) * w;
+
+/* Everything a shot reads from its context, worked out once per context object (a frame then allocates nothing): the
+   follow pose's numbers at the start and at the target, and what each kind needs besides. */
+const plans = new WeakMap();
+function planOf(kind, ctx) {
+  const known = plans.get(ctx);
+  if (known !== undefined && known.kind === kind) return known;
+  const v = ctx.viewport === 'phone' ? CAMERA.phone : CAMERA.wide;
+  const k = ctx.large ? CAMERA.largeFactor : 1;
+  const bias = ctx.cityBias > 0 ? ctx.cityBias : 0;
+  const end = ctx.target || { focus: ctx.focus, tangent: ctx.tangent, cityDir: ctx.cityDir };
+  const d0 = facing(ctx.tangent, ctx.cityDir, bias);
+  const d1 = facing(end.tangent || ctx.tangent, end.cityDir || ctx.cityDir, bias);
+  const dx = end.focus.x - ctx.focus.x;
+  const dz = end.focus.z - ctx.focus.z;
+  const chord = Math.hypot(dx, dz);
+  const course = chord >= MIN_CHORD ? angleOf(dx, dz) : angleOf(ctx.tangent.x, ctx.tangent.z);
+  let side = 1;
+  if (ctx.cityDir) {
+    const c = Math.cos(course) * ctx.cityDir.z - Math.sin(course) * ctx.cityDir.x;
+    if (c < 0) side = -1;
+  }
+  const plan = {
+    kind,
+    fov: v.fov,
+    distance: v.distance * k,
+    ahead: CAMERA.lookAhead * k,
+    pitch: v.pitch * DEG,
+    x0: ctx.focus.x,
+    z0: ctx.focus.z,
+    x1: end.focus.x,
+    z1: end.focus.z,
+    a0: angleOf(d0.x, d0.z),
+    a1: angleOf(d1.x, d1.z),
+    course,
+    side,
+    travel: ctx.travel > 0 ? Math.min(1, ctx.travel) : 1,
+  };
+  plans.set(ctx, plan);
+  return plan;
+}
+
+const newPose = () => ({ position: { x: 0, y: 0, z: 0 }, lookAt: { x: 0, y: 0, z: 0 }, fov: 0, pitchDeg: 0, distance: 0, tiltDeg: 0 });
+
+/* Writes the pose of an eye that stands `back` behind the point (sx, sz) along the heading `ang` and `height` above the
+   ground, looking at the ground `ahead` in front of the point. */
+function put(out, fov, sx, sz, ang, back, height, ahead) {
+  const c = Math.cos(ang);
+  const s = Math.sin(ang);
+  out.position.x = sx - c * back;
+  out.position.y = height;
+  out.position.z = sz - s * back;
+  out.lookAt.x = sx + c * ahead;
+  out.lookAt.y = 0;
+  out.lookAt.z = sz + s * ahead;
+  out.fov = fov;
+  out.pitchDeg = Math.atan2(height, back) / DEG;
+  out.distance = Math.hypot(back, height);
+  out.tiltDeg = Math.atan2(height, back + ahead) / DEG;
+  return out;
+}
+
+/* The camera's pose at the share t01 (0 to 1) of a directed shot, a pose like followPose's.
+   kind: 'shortcut' | 'flight' | 'trap'.
+   ctx: { focus, tangent, cityDir?, target?: { focus, tangent, cityDir? }, viewport, large?, cityBias?, travel? }
+     focus and tangent are where the follow shot stands now (the point on the road, { x, z }, and the direction the road runs
+     from it); target is the same for where it must end (the focus alone when absent); cityDir and cityBias lean the yaw
+     as followPose does. travel (0 to 1, default 1) is the share of the shot in which what the camera follows is moving:
+     the ride or the flight, which then lies still while the camera settles.
+   out, when given, is written and returned, so a frame allocates nothing; a ctx object is read once, so make a new one for
+   each shot.
+   At 0 the pose is followPose for the start and at 1 it is followPose for the target. In between:
+     shortcut: the camera swings out to stand yawDeg to the side of the way the ride goes (the straight line from focus to
+       target, the tangent when they are the same place), at pitchDeg, tracks the pilgrim along it and swings back;
+     flight: the camera follows the pilgrim along the line and rises by climb of its height at the middle;
+     trap: the camera comes in to distanceFactor of its distance at pitchDeg (at TRAP_APEX) and eases back out. */
+export function shotPose(kind, t01, ctx, out = newPose()) {
+  const p = planOf(kind, ctx);
+  const t = unit(t01);
+  const move = smooth(unit(t / p.travel));
+  const sx = lerp(p.x0, p.x1, move);
+  const sz = lerp(p.z0, p.z1, move);
+  const base = p.a0 + turn(p.a0, p.a1) * smooth(t);
+  const back0 = p.distance * Math.cos(p.pitch);
+  const height0 = p.distance * Math.sin(p.pitch);
+  let ang = base;
+  let back = back0;
+  let height = height0;
+  if (kind === 'shortcut') {
+    const s = SHOTS.shortcut;
+    const w = smooth(unit(t / SIDE_RAMP)) * smooth(unit((1 - t) / SIDE_RAMP));
+    const pitch = s.pitchDeg * DEG;
+    ang = base + turn(base, p.course + p.side * s.yawDeg * DEG) * w;
+    back = lerp(back0, p.distance * Math.cos(pitch), w);
+    height = lerp(height0, p.distance * Math.sin(pitch), w);
+  } else if (kind === 'flight') {
+    height = height0 * (1 + SHOTS.flight.climb * Math.sin(Math.PI * t));
+  } else if (kind === 'trap') {
+    const q = SHOTS.trap;
+    const w = t < TRAP_APEX ? smooth(t / TRAP_APEX) : 1 - smooth((t - TRAP_APEX) / (1 - TRAP_APEX));
+    const dist = p.distance * lerp(1, q.distanceFactor, w);
+    const pitch = lerp(p.pitch, q.pitchDeg * DEG, w);
+    back = dist * Math.cos(pitch);
+    height = dist * Math.sin(pitch);
+  }
+  return put(out, p.fov, sx, sz, ang, back, height, p.ahead * (Math.hypot(back, height) / p.distance));
+}

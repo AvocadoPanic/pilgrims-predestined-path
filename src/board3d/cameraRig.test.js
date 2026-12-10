@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { PerspectiveCamera, Vector3 } from 'three';
-import { CAMERA, CITY_BIAS, followPose, roadDirection, easeGlide, viewOffset, panByDrag, panByKey, projectPoint, cityMark } from './cameraRig.js';
+import { CAMERA, CITY_BIAS, SHOTS, TRAP_APEX, followPose, roadDirection, easeGlide, viewOffset, panByDrag, panByKey, projectPoint, cityMark, shotMs, shotPose, trapSink } from './cameraRig.js';
 import { glideMs, isTap } from '../ui/camera.js';
 import { MOTION } from '../ui/tokens.js';
 import { spaceXZ, tangentAt, cityPoint } from './roadMap.js';
@@ -523,5 +523,320 @@ describe('cityMark: the Celestial City is always marked in the picture (UI-SPEC 
     expect(mark.inFrame).toBe(false);
     expect(mark.shown).toBe(true);
     expect(Math.max(Math.abs(mark.x), Math.abs(mark.y))).toBeLessThanOrEqual(1);
+  });
+});
+
+/* ═══════════════════ the directed shots (D-11) ═══════════════════ */
+/* A shot context as the world builds it: the follow shot's inputs at the place the camera stands now, and at the place it
+   must end, with the yaw leaning toward the city. travel is the share of the shot in which the pilgrim moves. */
+const followCtx = (fromIndex, toIndex, viewport, { large = false, travel = 1 } = {}) => {
+  const city = cityPoint();
+  const at = (i) => {
+    const focus = spaceXZ(i);
+    const tangent = dirAt(i);
+    return { focus, tangent, cityDir: roadDirection(focus, city, tangent) };
+  };
+  const a = at(fromIndex);
+  return { ...a, target: at(toIndex), viewport, large, cityBias: CITY_BIAS, travel };
+};
+const endPose = (ctx) => followPose({ focus: ctx.target.focus, tangent: ctx.target.tangent, viewport: ctx.viewport, large: ctx.large, cityBias: ctx.cityBias, cityDir: ctx.target.cityDir });
+const startPose = (ctx) => followPose({ focus: ctx.focus, tangent: ctx.tangent, viewport: ctx.viewport, large: ctx.large, cityBias: ctx.cityBias, cityDir: ctx.cityDir });
+const POSE_KEYS = ['x', 'y', 'z'];
+const samePose = (a, b, say, eps = 1e-6) => {
+  for (const k of POSE_KEYS) {
+    expect(a.position[k], `${say} position.${k}`).toBeCloseTo(b.position[k], 6);
+    expect(a.lookAt[k], `${say} lookAt.${k}`).toBeCloseTo(b.lookAt[k], 6);
+  }
+  expect(a.fov, say).toBe(b.fov);
+  expect(Math.abs(a.pitchDeg - b.pitchDeg), say).toBeLessThan(eps * 10);
+  expect(Math.abs(a.distance - b.distance), say).toBeLessThan(eps * 10);
+  expect(Math.abs(a.tiltDeg - b.tiltDeg), say).toBeLessThan(eps * 10);
+};
+/* The three shots, each as a context a world could build: the Narrow Way's ride (48 to 60), a flight (8 to 40) and a trap
+   landing (35, where the camera is already on the pilgrim). */
+const SHOT_CASES = [
+  ['shortcut', 48, 60, 0.5],
+  ['flight', 8, 40, 0.9],
+  ['trap', 35, 35, 1],
+];
+
+describe('SHOTS and shotMs (D-11)', () => {
+  it('holds the UI-SPEC numbers', () => {
+    expect(SHOTS.shortcut).toEqual({ ms: 1200, lead: 200, yawDeg: 60, pitchDeg: 30 });
+    expect(SHOTS.flight).toEqual({ extra: 200, minMs: 1000, maxMs: 1200, climb: 0.25 });
+    expect(SHOTS.trap).toEqual({ ms: 1400, distanceFactor: 0.65, pitchDeg: 38, sink: 0.15 });
+  });
+
+  it('gives the shortcut 1200 ms and the trap 1400 ms', () => {
+    expect(shotMs('shortcut')).toBe(1200);
+    expect(shotMs('trap')).toBe(1400);
+  });
+
+  it('gives a flight its time plus 200 ms, never under 1000 ms and never over 1200 ms', () => {
+    expect(shotMs('flight', { flightMs: 500 })).toBe(1000);
+    expect(shotMs('flight', { flightMs: 900 })).toBe(1100);
+    expect(shotMs('flight', { flightMs: 1000 })).toBe(1200);
+    expect(shotMs('flight', { flightMs: 5000 })).toBe(1200);
+    expect(shotMs('flight', { flightMs: 0 })).toBe(1000);
+    expect(shotMs('flight')).toBe(1000);
+  });
+
+  it('is 0 for a kind that is not a shot', () => {
+    expect(shotMs('finale')).toBe(0);
+    expect(shotMs('none')).toBe(0);
+  });
+
+  it('keeps every shot between 1 and 2 seconds, a flight at every flight time the presenter can give', () => {
+    for (const kind of ['shortcut', 'trap']) {
+      expect(shotMs(kind)).toBeGreaterThanOrEqual(1000);
+      expect(shotMs(kind)).toBeLessThanOrEqual(2000);
+    }
+    for (let ms = MOTION.flight.min; ms <= MOTION.flight.max; ms += 10) {
+      const n = shotMs('flight', { flightMs: ms });
+      expect(n, `flight ${ms}`).toBeGreaterThanOrEqual(1000);
+      expect(n, `flight ${ms}`).toBeLessThanOrEqual(2000);
+    }
+  });
+
+  it('keeps a shot after a Continue inside the 1400 ms turn-end cap, and lets a flight shot, which a draw group plays, outlast its flight by at most 500 ms (the 1000 ms floor over the shortest flight)', () => {
+    expect(shotMs('shortcut')).toBeLessThanOrEqual(MOTION.turnEndCap);
+    expect(shotMs('trap')).toBeLessThanOrEqual(MOTION.turnEndCap);
+    for (let ms = MOTION.flight.min; ms <= MOTION.flight.max; ms += 10) expect(shotMs('flight', { flightMs: ms }) - ms).toBeLessThanOrEqual(500);
+  });
+});
+
+describe('shotPose: every shot starts on the follow pose it leaves and ends on the follow pose for its target (D-11)', () => {
+  for (const viewport of VIEWPORTS) {
+    for (const large of [false, true]) {
+      for (const [kind, from, to] of SHOT_CASES) {
+        it(`${kind}, ${viewport}, Large text ${large ? 'on' : 'off'}: t 0 is the start follow pose and t 1 the target's, within 1e-6`, () => {
+          const ctx = followCtx(from, to, viewport, { large });
+          samePose(shotPose(kind, 0, ctx), startPose(ctx), `${kind} t0`);
+          samePose(shotPose(kind, 1, ctx), endPose(ctx), `${kind} t1`);
+          samePose(shotPose(kind, 7, ctx), endPose(ctx), `${kind} past the end`);
+          samePose(shotPose(kind, -3, ctx), startPose(ctx), `${kind} before the start`);
+        });
+      }
+    }
+  }
+
+  it('is finite and continuous: no step of 1/120 of a shot moves the eye or the aim by more than 0.9 world units', () => {
+    for (const viewport of VIEWPORTS) {
+      for (const [kind, from, to] of SHOT_CASES) {
+        const ctx = followCtx(from, to, viewport, { travel: kind === 'trap' ? 1 : 0.6 });
+        let last = shotPose(kind, 0, ctx);
+        let prev = { p: { ...last.position }, l: { ...last.lookAt } };
+        for (let i = 1; i <= 120; i++) {
+          const now = shotPose(kind, i / 120, ctx);
+          for (const k of POSE_KEYS) {
+            expect(Number.isFinite(now.position[k]) && Number.isFinite(now.lookAt[k])).toBe(true);
+          }
+          const dp = Math.hypot(now.position.x - prev.p.x, now.position.y - prev.p.y, now.position.z - prev.p.z);
+          const dl = Math.hypot(now.lookAt.x - prev.l.x, now.lookAt.y - prev.l.y, now.lookAt.z - prev.l.z);
+          expect(dp, `${kind} ${viewport} step ${i} eye`).toBeLessThan(0.9);
+          expect(dl, `${kind} ${viewport} step ${i} aim`).toBeLessThan(0.9);
+          prev = { p: { ...now.position }, l: { ...now.lookAt } };
+          last = now;
+        }
+      }
+    }
+  });
+
+  it('writes into the pose it is given and returns it, so a frame allocates no pose', () => {
+    const ctx = followCtx(48, 60, 'phone');
+    const out = { position: { x: 0, y: 0, z: 0 }, lookAt: { x: 0, y: 0, z: 0 }, fov: 0, pitchDeg: 0, distance: 0, tiltDeg: 0 };
+    const got = shotPose('shortcut', 0.4, ctx, out);
+    expect(got).toBe(out);
+    expect(got.position).toBe(out.position);
+    expect(out.fov).toBe(CAMERA.phone.fov);
+    expect(out.position.y).toBeGreaterThan(0);
+  });
+
+  it('is pure: the context is not changed and the same input gives the same pose', () => {
+    const ctx = followCtx(48, 60, 'wide');
+    const before = JSON.stringify(ctx);
+    const a = JSON.parse(JSON.stringify(shotPose('shortcut', 0.37, ctx)));
+    const b = JSON.parse(JSON.stringify(shotPose('shortcut', 0.37, ctx)));
+    expect(a).toEqual(b);
+    expect(JSON.stringify(ctx)).toBe(before);
+  });
+});
+
+describe('the shortcut shot: a side tracking shot (D-11)', () => {
+  /* The ride's direction in the world, from the context's focus to its target. */
+  const courseOf = (ctx) => yawOfVector(ctx.target.focus.x - ctx.focus.x, ctx.target.focus.z - ctx.focus.z);
+  function yawOfVector(x, z) {
+    return (Math.atan2(z, x) * 180) / Math.PI;
+  }
+
+  for (const viewport of VIEWPORTS) {
+    it(`${viewport}: at the middle the pitch is 30 degrees and the camera faces 60 degrees off the ride, within 1 degree`, () => {
+      for (const [from, to] of [
+        [48, 60],
+        [85, 97],
+      ]) {
+        const ctx = followCtx(from, to, viewport);
+        const pose = shotPose('shortcut', 0.5, ctx);
+        const say = `${viewport} ${from} to ${to}`;
+        expect(Math.abs(pose.pitchDeg - 30), say).toBeLessThan(1);
+        const off = Math.abs(wrap(yawOf(pose) - courseOf(ctx)));
+        expect(Math.abs(off - 60), `${say} yaw ${off.toFixed(2)}`).toBeLessThan(1);
+      }
+    });
+  }
+
+  it('measures the yaw from the tangent when the ride is no longer than the road under it', () => {
+    const ctx = { ...followCtx(48, 60, 'phone'), target: undefined };
+    const pose = shotPose('shortcut', 0.5, ctx);
+    expect(Math.abs(Math.abs(wrap(yawOf(pose) - yawOfVector(ctx.tangent.x, ctx.tangent.z))) - 60)).toBeLessThan(1);
+  });
+
+  it('swings toward the side the city lies on', () => {
+    const ctx = followCtx(48, 60, 'wide');
+    const pose = shotPose('shortcut', 0.5, ctx);
+    const toCity = yawOfVector(ctx.cityDir.x, ctx.cityDir.z);
+    const course = courseOf(ctx);
+    const camera = wrap(yawOf(pose) - course);
+    const city = wrap(toCity - course);
+    expect(Math.sign(camera)).toBe(Math.sign(city));
+  });
+
+  it('keeps the camera on the pilgrim: the ride stays in the picture from start to end', () => {
+    for (const viewport of VIEWPORTS) {
+      const ctx = followCtx(48, 60, viewport, { travel: 0.5 });
+      for (let i = 0; i <= 20; i++) {
+        const t = i / 20;
+        const pose = shotPose('shortcut', t, ctx);
+        const k = Math.min(1, t / 0.5);
+        const e = k * k * (3 - 2 * k);
+        const at = { x: ctx.focus.x + (ctx.target.focus.x - ctx.focus.x) * e, y: 0.4, z: ctx.focus.z + (ctx.target.focus.z - ctx.focus.z) * e };
+        const seen = projectInRect(pose, FRAMES[viewport], at);
+        expect(seen.front, `${viewport} t ${t}`).toBe(true);
+        expect(seen.x, `${viewport} t ${t}`).toBeGreaterThan(0.05);
+        expect(seen.x, `${viewport} t ${t}`).toBeLessThan(0.95);
+        expect(seen.y, `${viewport} t ${t}`).toBeGreaterThan(0.05);
+        expect(seen.y, `${viewport} t ${t}`).toBeLessThan(0.95);
+      }
+    }
+  });
+});
+
+describe('the flight shot: a rising arc (D-11)', () => {
+  it('peaks 25% above the follow height at the middle, and is at the follow height at both ends', () => {
+    for (const viewport of VIEWPORTS) {
+      for (const large of [false, true]) {
+        const ctx = followCtx(8, 40, viewport, { large, travel: 0.85 });
+        const follow = endPose(ctx);
+        const mid = shotPose('flight', 0.5, ctx);
+        expect(mid.position.y / follow.position.y, `${viewport} large ${large}`).toBeCloseTo(1.25, 6);
+        expect(shotPose('flight', 0, ctx).position.y).toBeCloseTo(follow.position.y, 6);
+        expect(shotPose('flight', 1, ctx).position.y).toBeCloseTo(follow.position.y, 6);
+      }
+    }
+  });
+
+  it('rises and falls once: the height never goes down on the way up nor up on the way down', () => {
+    const ctx = followCtx(8, 40, 'phone', { travel: 0.9 });
+    let last = shotPose('flight', 0, ctx).position.y;
+    for (let i = 1; i <= 50; i++) {
+      const y = shotPose('flight', i / 100, ctx).position.y;
+      expect(y).toBeGreaterThanOrEqual(last - 1e-9);
+      last = y;
+    }
+    for (let i = 51; i <= 100; i++) {
+      const y = shotPose('flight', i / 100, ctx).position.y;
+      expect(y).toBeLessThanOrEqual(last + 1e-9);
+      last = y;
+    }
+  });
+
+  it('follows the flying pilgrim: it stays in the picture along the whole flight', () => {
+    for (const viewport of VIEWPORTS) {
+      const ctx = followCtx(8, 40, viewport, { travel: 0.85 });
+      for (let i = 0; i <= 20; i++) {
+        const t = i / 20;
+        const k = Math.min(1, t / 0.85);
+        const e = k * k * (3 - 2 * k);
+        const at = { x: ctx.focus.x + (ctx.target.focus.x - ctx.focus.x) * e, y: 1.2 * 4 * k * (1 - k), z: ctx.focus.z + (ctx.target.focus.z - ctx.focus.z) * e };
+        const seen = projectInRect(shotPose('flight', t, ctx), FRAMES[viewport], at);
+        expect(seen.front, `${viewport} t ${t}`).toBe(true);
+        expect(seen.x, `${viewport} t ${t}`).toBeGreaterThan(0.05);
+        expect(seen.x, `${viewport} t ${t}`).toBeLessThan(0.95);
+        expect(seen.y, `${viewport} t ${t}`).toBeGreaterThan(0.05);
+        expect(seen.y, `${viewport} t ${t}`).toBeLessThan(0.95);
+      }
+    }
+  });
+});
+
+describe('the trap shot: a slow push-in (D-11)', () => {
+  it('comes to 65% of the follow distance at pitch 38 degrees at its closest, and is back on the follow pose at the end', () => {
+    for (const viewport of VIEWPORTS) {
+      for (const large of [false, true]) {
+        const ctx = followCtx(35, 35, viewport, { large });
+        const follow = endPose(ctx);
+        const close = shotPose('trap', TRAP_APEX, ctx);
+        const say = `${viewport} large ${large}`;
+        expect(close.distance / follow.distance, say).toBeCloseTo(0.65, 6);
+        expect(close.pitchDeg, say).toBeCloseTo(38, 6);
+        samePose(shotPose('trap', 1, ctx), follow, say);
+      }
+    }
+  });
+
+  it('comes in slowly and never goes back out before the closest point, nor in again after it', () => {
+    const ctx = followCtx(65, 65, 'phone');
+    let last = Infinity;
+    for (let i = 0; i <= 60; i++) {
+      const d = shotPose('trap', (i / 60) * TRAP_APEX, ctx).distance;
+      expect(d).toBeLessThanOrEqual(last + 1e-9);
+      last = d;
+    }
+    for (let i = 1; i <= 40; i++) {
+      const d = shotPose('trap', TRAP_APEX + (i / 40) * (1 - TRAP_APEX), ctx).distance;
+      expect(d).toBeGreaterThanOrEqual(last - 1e-9);
+      last = d;
+    }
+  });
+
+  it('never shakes: the yaw is the follow yaw all the way, and the aim point never moves', () => {
+    const ctx = followCtx(98, 98, 'wide');
+    const follow = endPose(ctx);
+    for (let i = 0; i <= 20; i++) {
+      const pose = shotPose('trap', i / 20, ctx);
+      expect(Math.abs(wrap(yawOf(pose) - yawOf(follow))), `t ${i / 20}`).toBeLessThan(1e-6);
+    }
+  });
+
+  it('keeps the pilgrim inside the picture at its closest', () => {
+    for (const viewport of VIEWPORTS) {
+      const ctx = followCtx(35, 35, viewport);
+      const pose = shotPose('trap', TRAP_APEX, ctx);
+      const at = pilgrimAt(35, 0.45);
+      const seen = projectInRect(pose, FRAMES[viewport], at);
+      expect(seen.front).toBe(true);
+      expect(seen.x).toBeGreaterThan(0.3);
+      expect(seen.x).toBeLessThan(0.7);
+      expect(seen.y).toBeGreaterThan(0.2);
+      expect(seen.y).toBeLessThan(0.85);
+    }
+  });
+});
+
+describe('trapSink: the figurine sinks 0.15 world units (D-11)', () => {
+  it('starts and ends at the surface and is 0.15 deep at the closest point', () => {
+    expect(trapSink(0)).toBe(0);
+    expect(trapSink(1)).toBe(0);
+    expect(trapSink(TRAP_APEX)).toBeCloseTo(SHOTS.trap.sink, 9);
+    expect(SHOTS.trap.sink).toBe(0.15);
+  });
+
+  it('never goes below the surface or deeper than 0.15, and sinks slowly (under 0.15 in the first 10% of the shot)', () => {
+    for (let i = 0; i <= 100; i++) {
+      const s = trapSink(i / 100);
+      expect(s).toBeGreaterThanOrEqual(0);
+      expect(s).toBeLessThanOrEqual(0.15 + 1e-12);
+    }
+    expect(trapSink(0.1)).toBeLessThan(0.15 / 4);
   });
 });
