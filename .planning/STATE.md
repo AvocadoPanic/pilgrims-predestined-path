@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: "06.1"
 current_phase_name: The Cinematic Road
 status: executing
-stopped_at: Phase 06.1 UI-SPEC approved
-last_updated: "2026-12-10T04:23:50.684Z"
-last_activity: "2026-12-08: Plan 06-29 completed: Phase 6 released with one push 6619b0d..7a0986d (user reply 'Push'); the deploy, first blocked by a GitHub billing lock, ran as attempt 2 of run 47792678330 after the user's 'redeploy' (smoke passed); the live update check passed 42/42 (no reload mid-game, offer on setup, seeded deck on B, phone and 1080p layout); WINDOWS 13 fixed"
-last_activity_desc: Phase 06 complete, transitioned to Phase 7
-state_head: e459fca602376649f9340aff287e4f549796cc8b
+stopped_at: Completed 06.1-01-PLAN.md
+last_updated: "2026-12-10T06:18:12.360Z"
+last_activity: 2026-12-10
+last_activity_desc: Phase 06.1 execution started
+state_head: 6f1424d39b8f6ce4cf6f7065198a9dc672407a99
 progress:
   total_phases: 8
   completed_phases: 6
   total_plans: 119
-  completed_plans: 93
+  completed_plans: 94
   percent: 75
 ---
 
@@ -27,10 +27,10 @@ See: .planning/PROJECT.md (updated 2026-12-07)
 
 ## Current Position
 
-Phase: 06.1 (The Cinematic Road) — READY TO EXECUTE
-Plan: Not started
+Phase: 06.1 (The Cinematic Road) — EXECUTING
+Plan: 2 of 26
 Status: Ready to execute
-Last activity: 2026-12-07 — Phase 06 complete, transitioned to Phase 7
+Last activity: 2026-12-10 — Phase 06.1 execution started
 
 Progress: [████████████████████] 93/93 plans ([████████░░] 75%)
 
@@ -157,6 +157,7 @@ Progress: [████████████████████] 93/93 p
 | Phase 06 P27 | 26min | 1 tasks | 3 files |
 | Phase 06 P28 | 81min | 3 tasks | 4 files |
 | Phase 06 P29 | 75 min plus billing hold | 3 tasks | 6 files |
+| Phase 06.1 P01 | 38 min | 2 tasks | 20 files |
 
 ## Accumulated Context
 
@@ -340,6 +341,7 @@ Recent decisions affecting current work:
 - [Phase 06]: 06-28 D-24 sign-off: the user replied 'approve' (2026-12-07); every default stands, WINDOWS 12 (compact handoff text under its Sound button) waived as a known limit, screenshots stay committed
 - [Phase 06]: 06-29: the two-deploy update check is a script (e2e two-deploy on two local builds; live-update holds the live build and pushes once only with --push)
 - [Phase 06]: 06-29: released with one push 6619b0d..7a0986d (user reply 'Push'); the blocked first deploy was rerun as attempt 2 of run 47792678330 after the user's 'redeploy', with no second push
+- [Phase 06.1]: Quiz mode defaults on; handoff carries explicit boolean quiz read as on unless exactly false; SET_QUIZ reducer action (no event, no RNG read) drives the Settings Quiz switch
 
 ### Pending Todos
 
@@ -378,6 +380,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-09T18:59:01.945Z
-Stopped at: Phase 06.1 UI-SPEC approved
-Resume file: .planning/phases/06.1-the-cinematic-road/06.1-UI-SPEC.md
+Last session: 2026-12-10T06:17:55.936Z
+Stopped at: Completed 06.1-01-PLAN.md
+Resume file: None
