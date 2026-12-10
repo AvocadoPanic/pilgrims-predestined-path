@@ -11,7 +11,8 @@ import { startGame, draw, passTurn, continueCard, dismissHandoff, unitPx } from 
 import { findScenario, mirror } from '../seeds.mjs';
 import { PLAY, QUESTION_UI, QUIZ_UI } from '../../src/content/copy.js';
 import { QUESTIONS, citeLabel } from '../../src/content/questions.js';
-import { TAG, RIGHT_ROW_BORDER } from '../../src/ui/tokens.js';
+import { TAG, RIGHT_ROW_BORDER, CHX, ACCENT, EDGE_GOLD } from '../../src/ui/tokens.js';
+import { SPACES } from '../../src/game/board.js';
 import { viewModel } from '../../src/layout/viewModel.js';
 
 const EDGE = 0.5;
@@ -304,6 +305,83 @@ const neutral = (css) => {
   return Math.max(r, g, b) - Math.min(r, g, b) <= 25;
 };
 
+// Plan 06.1-07 (D-07): the card is glass, its 3px top bar is the space's color, the three option rows are at least 56u
+// high with 12u corners, a faint fill, a 1px EDGE_GOLD border and a round letter chip with a 1px ACCENT border and a
+// Cinzel letter; hover turns the border ACCENT and the fill gold and leaves the text color alone.
+const cssColor = (css) => (css.match(/[\d.]+/g) || []).map(Number);
+const sameColor = (a, b) => {
+  const x = cssColor(a);
+  const y = cssColor(b);
+  return x.length >= 3 && y.length >= 3 && x.slice(0, 3).every((v, i) => v === y[i]) && (x[3] ?? 1) === (y[3] ?? 1);
+};
+const toRgb = (hex) => rgbOf(hex);
+// EDGE_GOLD and the gold fill as the browser reports them.
+const EDGE_GOLD_CSS = EDGE_GOLD.replace(/,/g, ', ');
+async function glass(ctx, label, page, q) {
+  const unit = await unitPx(page, 'u');
+  const spaceColor = SPACES[q.at].color;
+  const read = await page.evaluate(() => {
+    const d = document.querySelector('dialog[open][data-shell]');
+    const frame = d ? d.querySelector('[data-card-state]') : null;
+    const bar = frame ? frame.querySelector('[data-top-bar]') : null;
+    const fcs = frame ? getComputedStyle(frame) : null;
+    const bcs = bar ? getComputedStyle(bar) : null;
+    const rows = [...(d ? d.querySelectorAll('[data-option-row]') : [])].map((b) => {
+      const cs = getComputedStyle(b);
+      const chip = b.firstElementChild;
+      const ccs = chip ? getComputedStyle(chip) : null;
+      return {
+        minHeight: parseFloat(cs.minHeight),
+        height: b.getBoundingClientRect().height,
+        radius: parseFloat(cs.borderTopLeftRadius),
+        borderWidth: cs.borderTopWidth,
+        borderColor: cs.borderTopColor,
+        fill: cs.backgroundColor,
+        color: cs.color,
+        chipW: chip ? chip.getBoundingClientRect().width : 0,
+        chipH: chip ? chip.getBoundingClientRect().height : 0,
+        chipRadius: ccs ? ccs.borderTopLeftRadius : null,
+        chipBorder: ccs ? ccs.borderTopWidth + ' ' + ccs.borderTopColor : null,
+        chipFamily: ccs ? ccs.fontFamily : null,
+        chipWeight: ccs ? ccs.fontWeight : null,
+      };
+    });
+    const h2 = frame ? frame.querySelector('h2') : null;
+    const hcs = h2 ? getComputedStyle(h2) : null;
+    const hatch = frame ? [...frame.children].some((c) => c.getAttribute('aria-hidden') === 'true' && !c.hasAttribute('data-top-bar') && getComputedStyle(c).backgroundImage !== 'none') : false;
+    return {
+      frameBorder: fcs ? fcs.borderTopWidth + ' ' + fcs.borderTopColor : null,
+      frameRadius: fcs ? fcs.borderTopLeftRadius : null,
+      frameBg: fcs ? fcs.backgroundColor : null,
+      barWidth: bcs ? bcs.borderTopWidth : null,
+      barColor: bcs ? bcs.borderTopColor : null,
+      barTop: bar && frame ? Math.abs(bar.getBoundingClientRect().top - frame.getBoundingClientRect().top - parseFloat(fcs.borderTopWidth)) : null,
+      rows,
+      nameFamily: hcs ? hcs.fontFamily : null,
+      nameColor: hcs ? hcs.color : null,
+      hatch,
+    };
+  });
+  ctx.check(`${label}: the frame is glass with a 1px EDGE_GOLD border and 16u corners (top corners only on a sheet)`, read.frameBorder === `1px ${EDGE_GOLD_CSS}` && Math.abs(parseFloat(read.frameRadius) - 16 * unit) <= 0.6, `${read.frameBorder} radius ${read.frameRadius}`);
+  ctx.check(`${label}: the frame is CARD glass (alpha 0.94) and carries no hatch layer`, sameColor(read.frameBg, 'rgba(12, 10, 16, 0.94)') && read.hatch === false, `${read.frameBg} hatch ${read.hatch}`);
+  ctx.check(`${label}: the 3px top bar is the space's color (${spaceColor}) at the top edge of the frame`, read.barWidth === '3px' && read.barColor === toRgb(CHX[spaceColor]) && read.barTop !== null && read.barTop <= 0.6, `${read.barWidth} ${read.barColor}, offset ${read.barTop}`);
+  ctx.check(`${label}: the space name is Cinzel in ACCENT`, read.nameFamily !== null && /^"?Cinzel/.test(read.nameFamily) && read.nameColor === toRgb(ACCENT), `${read.nameFamily} ${read.nameColor}`);
+  ctx.check(`${label}: there are three option rows`, read.rows.length === 3, `${read.rows.length}`);
+  ctx.check(`${label}: each option row is at least 56u high with 12u corners, a faint fill and a 1px EDGE_GOLD border`, read.rows.length === 3 && read.rows.every((r) => r.minHeight >= 56 * unit - 0.6 && r.height >= 56 * unit - 0.6 && Math.abs(r.radius - 12 * unit) <= 0.6 && r.borderWidth === '1px' && r.borderColor === EDGE_GOLD_CSS && sameColor(r.fill, 'rgba(255, 255, 255, 0.04)')), JSON.stringify(read.rows.map((r) => [r.minHeight, r.height, r.radius, r.borderWidth, r.borderColor, r.fill])));
+  ctx.check(`${label}: each letter chip is 32u round with a 1px ACCENT border and a Cinzel 700 letter`, read.rows.length === 3 && read.rows.every((r) => Math.abs(r.chipW - 32 * unit) <= 0.6 && Math.abs(r.chipH - 32 * unit) <= 0.6 && r.chipBorder === `1px ${toRgb(ACCENT)}` && /^"?Cinzel/.test(r.chipFamily || '') && r.chipWeight === '700' && (r.chipRadius === '50%' || parseFloat(r.chipRadius) >= 16 * unit - 0.6)), JSON.stringify(read.rows.map((r) => [r.chipW, r.chipH, r.chipBorder, r.chipFamily, r.chipRadius])));
+  // Hover: the border goes to ACCENT and the fill to gold 0.12; the text color does not move.
+  const row = page.locator('dialog[open] [data-option-row]').first();
+  const before = await row.evaluate((b) => getComputedStyle(b).color);
+  await row.hover();
+  await settle(page);
+  const hot = await row.evaluate((b) => {
+    const cs = getComputedStyle(b);
+    return { border: cs.borderTopColor, fill: cs.backgroundColor, color: cs.color };
+  });
+  ctx.check(`${label}: hovering an option row turns its border ACCENT and its fill gold 0.12 and leaves the text color`, hot.border === toRgb(ACCENT) && sameColor(hot.fill, 'rgba(217, 180, 106, 0.12)') && hot.color === before, JSON.stringify(hot));
+  await page.mouse.move(0, 0);
+}
+
 async function tags(ctx, game, preset) {
   const label = `${preset} answer tags`;
   const adam = QUESTIONS[8].quiz.options;
@@ -316,6 +394,7 @@ async function tags(ctx, game, preset) {
     const q = mm.state.question;
     ctx.check(`${label}: the game is on Brother Adam's card`, mm.state.ts === 'question' && q && q.kind !== 'pool' && q.at === 8, `ts ${mm.state.ts}, at ${q && q.at}`);
     ctx.check(`${label}: in the pick state, nothing is tagged`, (await page.locator('dialog[open] [data-tag], dialog[open] [data-tag-chip]').count()) === 0);
+    await glass(ctx, label, page, q);
 
     const texts = await page.evaluate(() => [...document.querySelectorAll('dialog[open] [role="group"] button')].map((b) => b.textContent));
     const pick = texts.findIndex((t) => t.includes(pelagian.text));

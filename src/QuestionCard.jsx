@@ -3,7 +3,7 @@ import { QUESTIONS, POOL, CITES, citeLabel } from './content/questions.js';
 import { SPACE_TEXT, QUESTION_UI, QUIZ_UI, WAYSIDE } from './content/copy.js';
 import { tagOf } from './content/tags.js';
 import TagChip from './layout/TagChip.jsx';
-import { FONT, SIZE, u, SURFACE, SURFACE_LOW, TEXT, TEXT_MUTED, ACCENT, CTA_INK, SCRIM_BG, HATCH, GOLD_FILL, ELEV_2, DIVIDER as DIVIDER_COLOR, ROW_TINT, RIGHT_ROW_TINT, RIGHT_ROW_BORDER, PICKED_ROW_TINT, PICKED_BORDER } from './ui/tokens.js';
+import { FONT, FONT_DISPLAY, SIZE, u, RADIUS, CARD, SURFACE_LOW, TEXT, TEXT_MUTED, ACCENT, CTA_INK, SCRIM_BG, GOLD_FILL, ELEV_2, EDGE_GOLD, EDGE_LIGHT, CHX, DIVIDER as DIVIDER_COLOR, ROW_TINT, RIGHT_ROW_TINT, RIGHT_ROW_BORDER, PICKED_ROW_TINT, PICKED_BORDER } from './ui/tokens.js';
 
 /* The question card (Phase 4, D-01 to D-04). Self-contained: it takes its render model by props, reads its colors
    and sizes from the tokens module, and imports nothing from the game engine, so a later phase can swap the outer
@@ -15,7 +15,7 @@ import { FONT, SIZE, u, SURFACE, SURFACE_LOW, TEXT, TEXT_MUTED, ACCENT, CTA_INK,
 const FOOTER_BG = SURFACE_LOW;
 const MUTED = TEXT_MUTED;
 const DIVIDER = '1px solid ' + DIVIDER_COLOR;
-const CARD_BORDER = '2px solid rgba(218,165,32,0.5)';
+const CARD_BORDER = '1px solid ' + EDGE_GOLD;
 const SIZE_BODY = SIZE.body;
 const SIZE_LABEL = SIZE.label;
 const SIZE_HEADING = SIZE.heading;
@@ -33,8 +33,10 @@ const LABEL_TEXT = { ...WRAP, fontSize: SIZE_LABEL, lineHeight: 1.4, color: MUTE
 const SECONDARY_BUTTON = { ...WRAP, minHeight: u(44), padding: PAD_BUTTON, background: 'transparent', border: '1px solid ' + MUTED, borderRadius: u(8), color: TEXT, fontFamily: FONT, fontSize: SIZE_BODY, lineHeight: 1.5, cursor: 'pointer', textAlign: 'center' };
 const CONTINUE_BUTTON = { ...WRAP, width: '100%', minHeight: u(48), padding: PAD_BUTTON, background: GOLD_FILL, border: 'none', borderRadius: u(8), color: CTA_INK, fontFamily: FONT, fontSize: SIZE_BODY, fontWeight: 700, letterSpacing: u(2), textTransform: 'uppercase', cursor: 'pointer' };
 const DIALOG_RESET = { position: 'fixed', inset: 0, width: '100%', height: '100%', maxWidth: 'none', maxHeight: 'none', margin: 0, padding: 0, border: 'none', background: 'transparent', color: 'inherit', overflow: 'hidden', fontFamily: FONT };
-const OPTION_BUTTON = { ...SECONDARY_BUTTON, width: '100%', minHeight: u(56), padding: u(16), textAlign: 'left', display: 'flex', gap: u(16), alignItems: 'flex-start' };
-const LETTER_CHIP = { flex: '0 0 auto', width: u(32), height: u(32), boxSizing: 'border-box', borderRadius: '50%', border: '1px solid ' + MUTED, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: SIZE_LABEL, lineHeight: 1, fontWeight: 700, color: TEXT };
+// An option row (plan 06.1-07, D-07): a faint fill, a 1px EDGE_GOLD border and 12u corners. The hover and press rule in
+// app.css keys on data-option-row and turns the border ACCENT and the fill gold, never the text.
+const OPTION_BUTTON = { ...SECONDARY_BUTTON, width: '100%', minHeight: u(56), padding: u(16), textAlign: 'left', display: 'flex', gap: u(16), alignItems: 'flex-start', background: ROW_TINT, border: '1px solid ' + EDGE_GOLD, borderRadius: RADIUS.card };
+const LETTER_CHIP = { flex: '0 0 auto', width: u(32), height: u(32), boxSizing: 'border-box', borderRadius: '50%', border: '1px solid ' + ACCENT, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: FONT_DISPLAY, fontSize: SIZE_LABEL, lineHeight: 1, fontWeight: 700, color: TEXT };
 const PASS_BUTTON = { ...SECONDARY_BUTTON, width: '100%', minHeight: u(48) };
 const SCRIM = { width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: u(60) + ' ' + u(16) + ' ' + u(16), boxSizing: 'border-box', background: SCRIM_BG };
 
@@ -43,8 +45,8 @@ const SCRIM = { width: '100%', height: '100%', display: 'flex', alignItems: 'cen
    stays in sight. Elsewhere it is the centered overlay. */
 const SHEET_SCRIM = { ...SCRIM, alignItems: 'flex-end', padding: 0 };
 const SHEET_MAX_HEIGHT = 'min(85dvh, calc(100dvh - env(safe-area-inset-top) - ' + u(108) + '))';
-const SHEET_FRAME = { width: '100%', maxHeight: SHEET_MAX_HEIGHT, borderTop: CARD_BORDER, borderLeft: CARD_BORDER, borderRight: CARD_BORDER, borderBottom: 'none', borderRadius: u(12) + ' ' + u(12) + ' 0 0' };
-const OVERLAY_FRAME = { width: CARD_WIDTH, maxHeight: CARD_MAX_HEIGHT, border: CARD_BORDER, borderRadius: u(12) };
+const SHEET_FRAME = { width: '100%', maxHeight: SHEET_MAX_HEIGHT, borderTop: CARD_BORDER, borderLeft: CARD_BORDER, borderRight: CARD_BORDER, borderBottom: 'none', borderRadius: RADIUS.panel + ' ' + RADIUS.panel + ' 0 0' };
+const OVERLAY_FRAME = { width: CARD_WIDTH, maxHeight: CARD_MAX_HEIGHT, border: CARD_BORDER, borderRadius: RADIUS.panel };
 const SHEET_FOOTER_BOTTOM = 'max(' + u(16) + ', env(safe-area-inset-bottom))';
 
 /* ═══════════════════ HELPERS ═══════════════════ */
@@ -129,8 +131,10 @@ function paragraphs(list) {
 // kind is 'fixed' (default) or 'pool'; a pool card swaps the space icon and name for the shared name (D-06). The quiz
 // props (quiz, order, pick, result, trapped, bonus, onAnswer, resultRef) matter only when quizActive() holds for the
 // record. bonus is the reducer's preview of the right-answer move; the view only chooses a note for it and computes nothing.
-export function QuestionView({ at, card, again, shortcut, revealed, deeperOpen, onReveal, onToggleDeeper, onContinue, answerRef, kind = 'fixed', quiz = false, order = null, pick = null, result = null, trapped = false, bonus = null, onAnswer = () => {}, resultRef, firstRef, layout = 'overlay' }) {
+export function QuestionView({ at, card, again, shortcut, revealed, deeperOpen, onReveal, onToggleDeeper, onContinue, answerRef, kind = 'fixed', quiz = false, order = null, pick = null, result = null, trapped = false, bonus = null, onAnswer = () => {}, resultRef, firstRef, layout = 'overlay', spaceColor = null }) {
   const sheet = layout === 'sheet';
+  // The 3px top bar takes the space's color from CHX; a card shown without a known color draws no bar.
+  const barColor = typeof spaceColor === 'string' && Object.hasOwn(CHX, spaceColor) ? CHX[spaceColor] : null;
   const pool = kind === 'pool';
   const sp = pool ? null : spaceText(at);
   const name = pool ? WAYSIDE.name : ((sp && sp.name) || '#' + at).replace(/\n/g, ' ');
@@ -165,7 +169,7 @@ export function QuestionView({ at, card, again, shortcut, revealed, deeperOpen, 
       </p>
       <div role="group" aria-labelledby={promptId} style={{ marginTop: u(16), display: 'flex', flexDirection: 'column', gap: u(8) }}>
         {order.map((src, i) => (
-          <button key={i} ref={i === 0 ? firstRef : undefined} type="button" onClick={() => onAnswer(i)} style={OPTION_BUTTON}>
+          <button key={i} ref={i === 0 ? firstRef : undefined} type="button" data-option-row="" onClick={() => onAnswer(i)} style={OPTION_BUTTON}>
             <span style={LETTER_CHIP}>{QUIZ_UI.letters[i]}</span>
             <span style={{ ...WRAP, minWidth: 0, flex: '1 1 auto' }}>{card.quiz.options[src].text}</span>
           </button>
@@ -194,18 +198,18 @@ export function QuestionView({ at, card, again, shortcut, revealed, deeperOpen, 
           const rowStyle = right ? { border: '2px solid ' + RIGHT_ROW_BORDER, background: RIGHT_ROW_TINT } : mine ? { border: '1px solid ' + PICKED_BORDER, background: PICKED_ROW_TINT } : { border: DIVIDER, background: ROW_TINT };
           const hasNote = !right && Array.isArray(opt.note) && opt.note.length > 0;
           return (
-            <li key={i} data-tag={tag} data-correct={right ? 'true' : undefined} style={{ marginTop: i === 0 ? 0 : u(16), padding: u(16), borderRadius: u(8), boxSizing: 'border-box', ...rowStyle }}>
+            <li key={i} data-tag={tag} data-correct={right ? 'true' : undefined} style={{ marginTop: i === 0 ? 0 : u(16), padding: u(16), borderRadius: RADIUS.card, boxSizing: 'border-box', ...rowStyle }}>
               <div style={{ display: 'flex', gap: u(16), alignItems: 'flex-start' }}>
                 <span style={LETTER_CHIP}>{QUIZ_UI.letters[i]}</span>
                 <span style={{ ...WRAP, minWidth: 0, flex: '1 1 auto', fontSize: SIZE_BODY, lineHeight: 1.5, color: TEXT }}>{opt.text}</span>
               </div>
-              <div style={{ marginLeft: u(48), marginTop: u(4), display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: u(8) }}>
+              <div style={{ ...WRAP, marginLeft: u(48), marginTop: u(4), display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: u(8) }}>
                 <TagChip tag={tag} />
                 {pickChip}
                 {name ? <span style={{ ...WRAP, fontSize: SIZE_LABEL, lineHeight: 1.4, fontWeight: 700, color: TEXT }}>{name}</span> : null}
                 {cite ? <span style={{ ...WRAP, fontSize: SIZE_LABEL, lineHeight: 1.4, color: MUTED }}>{'(' + cite + ')'}</span> : null}
               </div>
-              {right ? <p style={{ ...BODY_TEXT, marginLeft: u(48), marginTop: u(8), fontStyle: 'italic' }}>{card.quip}</p> : null}
+              {right ? <p style={{ ...BODY_TEXT, marginLeft: u(48), marginTop: u(8), fontStyle: 'italic', color: MUTED }}>{card.quip}</p> : null}
               {hasNote ? <p style={{ ...BODY_TEXT, marginLeft: u(48), marginTop: u(8) }}>{segments(opt.note)}</p> : null}
             </li>
           );
@@ -218,8 +222,8 @@ export function QuestionView({ at, card, again, shortcut, revealed, deeperOpen, 
   );
 
   return (
-    <div data-question-space={at} data-question-kind={pool ? 'pool' : 'fixed'} data-card-state={state} data-quiz-result={answered ? result : undefined} data-bonus={bonusHook} style={{ ...(sheet ? SHEET_FRAME : OVERLAY_FRAME), display: 'flex', flexDirection: 'column', background: SURFACE, boxShadow: ELEV_2, position: 'relative', overflow: 'hidden', fontFamily: FONT, color: TEXT, boxSizing: 'border-box' }}>
-      <div aria-hidden="true" style={{ position: 'absolute', inset: 0, opacity: 0.04, background: HATCH, pointerEvents: 'none' }} />
+    <div data-question-space={at} data-question-kind={pool ? 'pool' : 'fixed'} data-card-state={state} data-quiz-result={answered ? result : undefined} data-bonus={bonusHook} style={{ ...(sheet ? SHEET_FRAME : OVERLAY_FRAME), display: 'flex', flexDirection: 'column', background: CARD, boxShadow: ELEV_2 + ', ' + EDGE_LIGHT, position: 'relative', overflow: 'hidden', fontFamily: FONT, color: TEXT, boxSizing: 'border-box' }}>
+      {barColor ? <div aria-hidden="true" data-top-bar="" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 0, borderTop: '3px solid ' + barColor, pointerEvents: 'none' }} /> : null}
       <div style={{ position: 'relative', flex: '1 1 auto', minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain', padding: u(24) }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: u(8) }}>
           {pool ? (
@@ -231,7 +235,7 @@ export function QuestionView({ at, card, again, shortcut, revealed, deeperOpen, 
               {sp.icon}
             </span>
           ) : null}
-          <h2 id={titleId} style={{ ...WRAP, margin: 0, fontSize: SIZE_LABEL, lineHeight: 1.4, fontWeight: 700, color: ACCENT, textTransform: 'uppercase', letterSpacing: u(2) }}>
+          <h2 id={titleId} style={{ ...WRAP, margin: 0, fontFamily: FONT_DISPLAY, fontSize: SIZE_HEADING, lineHeight: 1.2, fontWeight: 700, color: ACCENT, letterSpacing: u(1) }}>
             {name}
           </h2>
         </div>
@@ -247,7 +251,7 @@ export function QuestionView({ at, card, again, shortcut, revealed, deeperOpen, 
               )
             ) : (
               <>
-                <p style={{ ...BODY_TEXT, marginTop: u(16), fontStyle: 'italic' }}>{card.quip}</p>
+                <p style={{ ...BODY_TEXT, marginTop: u(16), fontStyle: 'italic', color: MUTED }}>{card.quip}</p>
                 {revealed ? (
                   <p ref={answerRef} tabIndex={-1} style={{ ...BODY_TEXT, marginTop: u(24), outline: 'none' }}>
                     {card.answer}
@@ -315,7 +319,7 @@ export function QuestionView({ at, card, again, shortcut, revealed, deeperOpen, 
 // record (ANSWER), never here: the view reads them from props, so a re-render shows the same card.
 // layout is 'sheet' on a phone and 'overlay' everywhere else. extra is rendered last inside the dialog, after the
 // scrim, so a control the caller owns stays reachable while the card is open.
-export default function QuestionCard({ question, onContinue, onNext, onAnswer = () => {}, layout = 'overlay', extra = null }) {
+export default function QuestionCard({ question, onContinue, onNext, onAnswer = () => {}, layout = 'overlay', extra = null, spaceColor = null }) {
   const shell = layout === 'sheet' ? 'sheet' : 'overlay';
   const [revealed, setRevealed] = useState(false);
   const [deeperOpen, setDeeperOpen] = useState(false);
@@ -388,6 +392,7 @@ export default function QuestionCard({ question, onContinue, onNext, onAnswer = 
           resultRef={resultRef}
           firstRef={firstRef}
           layout={shell}
+          spaceColor={spaceColor}
         />
       </div>
       {extra}

@@ -100,6 +100,10 @@ dialog[data-handoff][open] [data-disc] { animation: ppp-grow 300ms ease-out both
 @keyframes ppp-rain { from { background-position: 0 0; } to { background-position: 12px 0; } }
 [data-backdrop-rain] { animation: ppp-rain 900ms linear infinite; }
 
+/* Plan 06.1-07, a quiz option row (D-07): hover and press turn the border ACCENT and the fill gold at 0.12; the text color
+   never changes. The row's own border and fill are inline, so these two declarations are important or they would lose. */
+[data-option-row]:hover, [data-option-row]:active { border-color: #d9b46a !important; background-color: rgba(217,180,106,0.12) !important; }
+
 /* With reduced motion the presenter draws still effects (a ring at its end size, rays at 0.5 opacity): no motion. */
 [data-still] { animation: none; }
 

@@ -5,7 +5,7 @@ import { renderToString } from 'react-dom/server';
 import QuestionCard, { QuestionView, cardState, continueTurn, openCard, quizReady } from './QuestionCard.jsx';
 import { QUESTIONS, CITES, citeLabel } from './content/questions.js';
 import { QUESTION_UI, QUIZ_UI, WAYSIDE, SPACE_TEXT } from './content/copy.js';
-import { ACCENT, FONT_SIZES, TEXT_COLORS, TEXT_MUTED, RETIRED_TEXT_COLORS, RIGHT_ROW_BORDER, RIGHT_ROW_TINT, PICKED_BORDER, PICKED_ROW_TINT, TAG } from './ui/tokens.js';
+import { ACCENT, SIZE, ELEV_2, EDGE_LIGHT, CARD as CARD_GLASS, CHX, EDGE_GOLD, FONT_DISPLAY, ROW_TINT, FONT_SIZES, TEXT_COLORS, TEXT_MUTED, RETIRED_TEXT_COLORS, RIGHT_ROW_BORDER, RIGHT_ROW_TINT, PICKED_BORDER, PICKED_ROW_TINT, TAG } from './ui/tokens.js';
 
 // The quiz options every test-local record in this file carries: authored index 0 is right, then an error named
 // 'Fatalism' and a position the Arminians hold. They are test data, not content.
@@ -322,7 +322,7 @@ describe('the sheet and overlay shells (D-05, D-09)', () => {
     expect(f).toContain('width:100%');
     expect(f).toContain('max-height:min(85dvh, calc(100dvh - env(safe-area-inset-top) - calc(108 * var(--u))))');
     expect(f).toContain('border-bottom:none');
-    expect(f).toContain('border-radius:calc(12 * var(--u)) calc(12 * var(--u)) 0 0');
+    expect(f).toContain('border-radius:calc(16 * var(--u)) calc(16 * var(--u)) 0 0');
     expect(footer(html)).toContain('padding-bottom:max(calc(16 * var(--u)), env(safe-area-inset-bottom))');
   });
 
@@ -1302,13 +1302,13 @@ describe('the card is on the scale units', () => {
     });
   });
 
-  it('the overlay frame is min(640u, 100vw - 64u) wide and at most 100dvh - 76u tall, with 12u corners (decision 1A)', () => {
+  it('the overlay frame is min(640u, 100vw - 64u) wide and at most 100dvh - 76u tall, with 16u corners (decision 1A, plan 06.1-07)', () => {
     const frame = decoded(view());
     const tag = frame.slice(0, frame.indexOf('>'));
     expect(tag).toContain('width:min(calc(640 * var(--u)), calc(100vw - calc(64 * var(--u))))');
     expect(tag).toContain('max-height:calc(100dvh - calc(76 * var(--u)))');
-    expect(tag).toContain('border-radius:calc(12 * var(--u))');
-    expect(tag).toContain('border:2px solid rgba(218,165,32,0.5)');
+    expect(tag).toContain('border-radius:calc(16 * var(--u))');
+    expect(tag).toContain('border:1px solid ' + EDGE_GOLD);
     expect(tag).not.toContain('560px');
   });
 
@@ -1319,13 +1319,13 @@ describe('the card is on the scale units', () => {
     expect(html.slice(i, html.indexOf('>', i))).toContain('padding:calc(60 * var(--u)) calc(16 * var(--u)) calc(16 * var(--u))');
   });
 
-  // The hatch texture is the shared HATCH token from the tokens module, a pattern rather than a layout size.
+  // The frame's shadow ends in EDGE_LIGHT, a 1px inner hairline of light. The top bar is a 3px border of the space's color on an empty element, a decoration rather than a layout size.
   it('no padding, margin, gap, width, height, radius or letter-spacing is in pixels; only 1px and 2px borders are', () => {
     ['first', 'revealed with Go deeper open', 'quiz pick', 'quiz reveal with Go deeper open'].forEach((name) => {
       const html = view(STATES[name]);
       const px = [...decoded(html).matchAll(/([a-z-]+):([^;"]*\dpx[^;"]*)/g)].map((m) => m[1] + ':' + m[2]);
       // 'border-radius:9999px' is RADIUS.full, the pill of an answer tag chip, a shape and not a layout size.
-      expect(px.filter((d) => !/^border(-top|-left|-right|-bottom)?:[12]px solid /.test(d) && !d.startsWith('background:repeating-linear-gradient(') && d !== 'border-radius:9999px')).toEqual([]);
+      expect(px.filter((d) => !/^border(-top|-left|-right|-bottom)?:[12]px solid /.test(d) && !/^border-top:3px solid #[0-9A-Fa-f]{6}$/.test(d) && d !== 'border-radius:9999px' && d !== 'box-shadow:' + ELEV_2 + ', ' + EDGE_LIGHT)).toEqual([]);
     });
   });
 
@@ -1344,5 +1344,130 @@ describe('the card is on the scale units', () => {
     expect(src).toContain("from './ui/tokens.js'");
     expect(src).not.toContain('560px');
     expect(/'\d+px'/.test(src.replace(/'[12]px solid [^']*'/g, ''))).toBe(false);
+  });
+});
+
+// ─── Plan 06.1-07: the card in cinematic glass (D-07) ───
+
+describe('the card shell in cinematic glass (plan 06.1-07, D-07)', () => {
+  const css = read('./app.css');
+  const src = read('./QuestionCard.jsx');
+  const frameTag = (html) => {
+    const d = decoded(html);
+    return d.slice(0, d.indexOf('>'));
+  };
+
+  it('the frame is CARD glass with the panel radius, a 1px EDGE_GOLD border and no hatch overlay', () => {
+    [view(), view({ layout: 'sheet' })].forEach((html) => {
+      const tag = frameTag(html);
+      expect(tag).toContain('background:' + CARD_GLASS);
+      expect(tag).toContain('1px solid ' + EDGE_GOLD);
+      expect(tag).not.toContain('2px solid');
+      expect(decoded(html)).not.toContain('repeating-linear-gradient');
+    });
+    expect(src).not.toContain('HATCH');
+  });
+
+  it('draws a 3px top bar in the space color, and none when no color is known', () => {
+    Object.entries(CHX).forEach(([name, hex]) => {
+      const html = decoded(view({ spaceColor: name }));
+      expect(count(html, 'data-top-bar=""')).toBe(1);
+      const bar = html.slice(html.indexOf('data-top-bar=""'));
+      expect(bar.slice(0, bar.indexOf('>'))).toContain('border-top:3px solid ' + hex);
+    });
+    expect(decoded(view())).not.toContain('data-top-bar');
+    expect(decoded(view({ spaceColor: 'chartreuse' }))).not.toContain('data-top-bar');
+    expect(decoded(view({ spaceColor: '__proto__' }))).not.toContain('data-top-bar');
+  });
+
+  it('the top bar is the first child of the frame, so the body stays its second child', () => {
+    const html = decoded(view({ spaceColor: 'green' }));
+    const afterFrame = html.slice(html.indexOf('>') + 1);
+    expect(afterFrame.startsWith('<div aria-hidden="true" data-top-bar=""')).toBe(true);
+  });
+
+  it('the space name is Cinzel Heading in ACCENT, the question stays in the body family, the quip is italic TEXT_MUTED', () => {
+    const html = decoded(view());
+    const h2 = html.slice(html.indexOf('<h2'), html.indexOf('</h2>'));
+    expect(h2).toContain('font-family:' + FONT_DISPLAY);
+    expect(h2).toContain('font-size:' + SIZE.heading);
+    expect(h2).toContain('font-weight:700');
+    expect(h2).toContain('color:' + ACCENT);
+    expect(h2).not.toContain('text-transform');
+    const h3 = html.slice(html.indexOf('<h3'), html.indexOf('</h3>'));
+    expect(h3).not.toContain('font-family');
+    expect(h3).toContain('font-weight:700');
+    const quip = html.slice(html.lastIndexOf('<p', html.indexOf(CARD.quip)), html.indexOf(CARD.quip));
+    expect(quip).toContain('font-style:italic');
+    expect(quip).toContain('color:' + TEXT_MUTED);
+  });
+
+  it('every quiz option row is 56u high at least, 12u round, faint fill, 1px EDGE_GOLD border and marked data-option-row', () => {
+    const html = decoded(view({ ...Q }));
+    const rows = [...html.matchAll(/<button[^>]*data-option-row=""[^>]*>/g)].map((m) => m[0]);
+    expect(rows).toHaveLength(3);
+    rows.forEach((tag) => {
+      expect(tag).toContain('min-height:calc(56 * var(--u))');
+      expect(tag).toContain('border-radius:calc(12 * var(--u))');
+      expect(tag).toContain('background:' + ROW_TINT);
+      expect(tag).toContain('border:1px solid ' + EDGE_GOLD);
+      expect(tag).not.toMatch(/(^|[;"\s])height:/);
+    });
+    expect(count(html, 'data-option-row')).toBe(3);
+    // Pass and Show the answer are not option rows.
+    expect(count(decoded(view({ ...Q })), '>' + QUIZ_UI.pass + '<')).toBe(1);
+  });
+
+  it('the letter chip is 32u round with a 1px ACCENT border and a Cinzel numeral', () => {
+    const html = decoded(view({ ...Q }));
+    const chips = [...html.matchAll(/<span style="[^"]*width:calc\(32 \* var\(--u\)\)[^"]*">/g)].map((m) => m[0]);
+    expect(chips).toHaveLength(3);
+    chips.forEach((tag) => {
+      expect(tag).toContain('border-radius:50%');
+      expect(tag).toContain('border:1px solid ' + ACCENT);
+      expect(tag).toContain('font-family:' + FONT_DISPLAY);
+      expect(tag).toContain('font-weight:700');
+      expect(tag).toContain('height:calc(32 * var(--u))');
+    });
+  });
+
+  it('app.css gives an option row its hover and press rule before the reduced-motion block, changing no text color', () => {
+    const rule = css.match(/\[data-option-row\]:hover, \[data-option-row\]:active \{([^}]*)\}/);
+    expect(rule).not.toBeNull();
+    expect(rule[1]).toContain('border-color: #d9b46a');
+    expect(rule[1]).toContain('background-color: rgba(217,180,106,0.12)');
+    expect(rule[1]).not.toMatch(/(^|[\s;])color:/);
+    expect(css.indexOf('[data-option-row]:hover')).toBeLessThan(css.indexOf('@media (prefers-reduced-motion'));
+  });
+
+  it('a revealed option with a long name and a long citation wraps and never truncates', () => {
+    const LONG_NAME = 'Antidisestablishmentarianistic'.repeat(4);
+    const CITE_ID = 'dort-III/IV.10-pelagius';
+    const reveal = (options) => decoded(view({ card: quizCard({ quiz: { options } }), quiz: true, order: [0, 1, 2], pick: 1, result: 'wrong' }));
+    const common = reveal([OPT[0], { text: 'A wrong answer.', kind: 'error', label: LONG_NAME, note: ['x'] }, OPT[2]]);
+    const named = reveal([OPT[0], { text: 'A wrong answer.', kind: 'error', tag: 'heresy', name: LONG_NAME, cite: CITE_ID, note: ['x'] }, OPT[2]]);
+    // The span that carries the long name and the span that carries the citation each wrap on any character run.
+    const spanOf = (html, needle) => {
+      const at = html.indexOf(needle);
+      expect(at, needle).toBeGreaterThan(-1);
+      const open = html.lastIndexOf('<span', at);
+      return html.slice(open, html.indexOf('>', open));
+    };
+    expect(spanOf(common, LONG_NAME)).toContain('overflow-wrap:break-word');
+    expect(spanOf(named, LONG_NAME)).toContain('overflow-wrap:break-word');
+    expect(spanOf(named, '(' + citeLabel(CITE_ID) + ')')).toContain('overflow-wrap:break-word');
+    // The tag line that holds them wraps too, and the chips and rows set only a minimum height.
+    const lineOf = (html) => {
+      const chip = html.indexOf('data-tag-chip');
+      const open = html.lastIndexOf('<div', chip);
+      return html.slice(open, html.indexOf('>', open));
+    };
+    expect(lineOf(common)).toContain('overflow-wrap:break-word');
+    expect(lineOf(named)).toContain('overflow-wrap:break-word');
+    [common, named].forEach((h) => {
+      expect(/text-overflow|white-space:nowrap|line-clamp|ellipsis/i.test(h)).toBe(false);
+      expect([...h.matchAll(/<li [^>]*style="([^"]*)"/g)].every((m) => !/(^|;)height:/.test(m[1]))).toBe(true);
+      expect([...h.matchAll(/data-tag-chip="[a-z]+"\s+style="([^"]*)"/g)].every((m) => /min-height:/.test(m[1]) && !/(^|;)height:/.test(m[1]))).toBe(true);
+    });
   });
 });

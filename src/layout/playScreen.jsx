@@ -179,7 +179,7 @@ function settingsSheet(ui,actions,variant){
    the token to arrive (UI-SPEC "Motion" rule 1, at most 1250ms after the tap); until then the bar or panel shows the
    drawn card. Nothing else waits: the deck, the turn button and the chips show the new state at once. */
 function question(game,ui,actions,phone){
-  return game.question&&!motionOf(ui).holding&&<QuestionCard key={"q"+game.question.qn} question={game.question} onContinue={actions.onContinue} onNext={actions.onNext} onAnswer={actions.onAnswer} layout={phone?"sheet":"overlay"} extra={dialogSound(ui,actions)}/>;
+  return game.question&&!motionOf(ui).holding&&<QuestionCard key={"q"+game.question.qn} question={game.question} onContinue={actions.onContinue} onNext={actions.onNext} onAnswer={actions.onAnswer} layout={phone?"sheet":"overlay"} spaceColor={VIEW_SPACES[game.question.at]?.color} extra={dialogSound(ui,actions)}/>;
 }
 
 /* The handoff (D-11 to D-13): on a phone and in compact density, at the start of every turn. ui.handoff is null or
