@@ -15,6 +15,10 @@
 // low, then classic, while the turn message and the pilgrim chips stay the same and the stored choice still reads high.
 // The wrapper carries data-frame-ms, the rolling median frame time.
 //
+// Camera (plan 06.1-10, D-09 and D-12): the canvas fills the whole screen behind the app and the wrapper covers only the board
+// rectangle; after each draw the view's focus (data-view-focus, the rounded space the camera is on) settles on the active
+// pilgrim's space (data-camera-target), gliding there under motion and cutting under reduced motion.
+//
 // Fallbacks (D-01): with the 3D chunk request aborted, and with the board's WebGL context lost for good, the session
 // ends on the Classic board with no message, no error but the network lines of the aborted URL, and the same game state.
 import { startGame, samplePixels } from '../lib/harness.mjs';
@@ -300,6 +304,93 @@ async function contextLost(ctx, preset, game) {
   }
 }
 
+// The wrapper's data-camera-target and data-view-focus as numbers (null when absent), and the boxes the camera contract is
+// about: the canvas against the viewport, and the wrapper (the board rectangle) against the canvas.
+const readView = (page) =>
+  page.evaluate((sel) => {
+    const el = document.querySelector(sel);
+    if (!el) return null;
+    const canvas = el.querySelector(':scope > canvas');
+    const num = (name) => (el.hasAttribute(name) ? Number(el.getAttribute(name)) : null);
+    const box = (n) => {
+      const r = n.getBoundingClientRect();
+      return { x: r.x, y: r.y, width: r.width, height: r.height };
+    };
+    return {
+      target: num('data-camera-target'),
+      focus: num('data-view-focus'),
+      wrapper: box(el),
+      canvas: canvas ? box(canvas) : null,
+      viewport: { width: window.innerWidth, height: window.innerHeight },
+    };
+  }, WRAPPER);
+
+// Waits until data-view-focus equals data-camera-target and has for 150 ms; returns the view then (or the last view read).
+async function settledView(page, ms) {
+  const end = Date.now() + ms;
+  let v = await readView(page);
+  let since = 0;
+  while (Date.now() < end) {
+    v = await readView(page);
+    if (v !== null && v.focus !== null && v.focus === v.target) {
+      if (since === 0) since = Date.now();
+      if (Date.now() - since >= 150) return v;
+    } else {
+      since = 0;
+    }
+    await page.waitForTimeout(50);
+  }
+  return v;
+}
+
+// Records every value data-view-focus takes from now on, in window.__focusSeen.
+const WATCH_FOCUS = (sel) => {
+  if (window.__focusWatch) window.__focusWatch.disconnect();
+  window.__focusSeen = [];
+  const el = document.querySelector(sel);
+  window.__focusSeen.push(el.getAttribute('data-view-focus'));
+  window.__focusWatch = new MutationObserver(() => window.__focusSeen.push(el.getAttribute('data-view-focus')));
+  window.__focusWatch.observe(el, { attributes: true, attributeFilter: ['data-view-focus'] });
+};
+
+async function follow(ctx, preset, game, motion) {
+  const mode = motion ? 'motion' : 'reduced';
+  const { page, context, errors } = await ctx.openPage(ctx, preset, { seed: game.code, graphics: 'high', motion });
+  const m = mirror({ code: game.code, numP: game.numP, quiz: game.quiz });
+  try {
+    await startGame(page, { pilgrims: game.numP, quiz: game.quiz });
+    const first = await settledView(page, 4000);
+    ctx.check(`${preset} follow (${mode}): the canvas box is the viewport box`, first !== null && first.canvas !== null && Math.abs(first.canvas.x) < 1 && Math.abs(first.canvas.y) < 1 && Math.abs(first.canvas.width - first.viewport.width) < 1 && Math.abs(first.canvas.height - first.viewport.height) < 1, JSON.stringify(first));
+    ctx.check(`${preset} follow (${mode}): the wrapper covers only the board rectangle, a part of the canvas, inside the screen`, first !== null && first.canvas !== null && first.wrapper.width * first.wrapper.height < first.canvas.width * first.canvas.height && first.wrapper.x >= -1 && first.wrapper.y >= -1 && first.wrapper.x + first.wrapper.width <= first.viewport.width + 1 && first.wrapper.y + first.wrapper.height <= first.viewport.height + 1, JSON.stringify(first));
+    ctx.check(`${preset} follow (${mode}): at the start the view is on the active pilgrim's space`, first !== null && first.focus !== null && first.focus === first.target, JSON.stringify(first));
+    let draws = 0;
+    let glided = 0;
+    for (let n = 0; n < 40 && m.state.phase === 'play' && draws < 3; n++) {
+      const before = await readView(page);
+      await page.evaluate(WATCH_FOCUS, WRAPPER);
+      const kind = await tap(page, m);
+      if (kind !== 'draw') continue;
+      draws += 1;
+      const v = await settledView(page, 4000);
+      const seen = await page.evaluate(() => window.__focusSeen);
+      const jump = v !== null && before !== null ? Math.abs(v.target - before.focus) : 0;
+      ctx.check(`${preset} follow (${mode}): after draw ${draws} data-view-focus equals data-camera-target (${v === null ? 'none' : `${before.focus} to ${v.target}`})`, v !== null && v.focus !== null && v.focus === v.target, JSON.stringify({ before, v, seen }));
+      if (motion && jump >= 4) {
+        glided += 1;
+        ctx.check(`${preset} follow (motion): a jump of ${jump} spaces glides, so data-view-focus passes through a space between (${seen.join(', ')})`, seen.length >= 3 || ctx.args.gl === 'swiftshader', JSON.stringify(seen));
+      }
+      if (!motion && v !== null && before !== null && jump >= 2) {
+        ctx.check(`${preset} follow (reduced): a jump of ${jump} spaces cuts, so data-view-focus goes straight to the new space (${seen.join(', ')})`, seen.length <= 2, JSON.stringify(seen));
+      }
+    }
+    ctx.check(`${preset} follow (${mode}): three draws were played`, draws === 3, `${draws} draw(s)`);
+    if (motion && glided === 0) ctx.detail[`follow ${preset} motion`] = 'no draw jumped 4 or more spaces, so no glide was sampled';
+    ctx.check(`${preset} follow (${mode}): no page or console error`, errors.length === 0, errors.join(' | '));
+  } finally {
+    await context.close();
+  }
+}
+
 export default async function cinematic(ctx) {
   const game = findScenario('firstQuestion');
   ctx.check('a seeded game that reaches a question was found', game !== null);
@@ -307,6 +398,8 @@ export default async function cinematic(ctx) {
   for (const preset of ['phone', 'projector']) {
     const classicTarget = await classic(ctx, preset, game);
     await high(ctx, preset, game, classicTarget);
+    await follow(ctx, preset, game, false);
+    await follow(ctx, preset, game, true);
   }
   await auto(ctx, 'phone', game);
   await auto(ctx, 'projector', game);

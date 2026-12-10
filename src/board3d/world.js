@@ -33,7 +33,8 @@ import {
 import { SPACES } from '../game/board.js';
 import { BG, CHX, PILGRIMS } from '../ui/tokens.js';
 import { makeRng, SEEDS } from './prng.js';
-import { spaceXZ, tangentAt } from './roadMap.js';
+import { spaceXZ, tangentAt, WORLD_SCALE } from './roadMap.js';
+import { CAMERA, followPose, roadDirection, viewOffset, easeGlide, glideMs } from './cameraRig.js';
 import { createMeterState, meterStep, rollingMedian, RESOLUTION_STEPS, OUTLIER_MS } from './tier.js';
 
 /* The jewel color of every space, exactly the board's color for that space (the same table the Classic board paints
@@ -43,12 +44,11 @@ export const JEWEL_HEX = SPACES.map((s) => CHX[s.color]);
 const ROAD_HALF = 0.6;
 const FOG = '#10141f';
 const LANTERN = '#ffcf80';
-/* How far ahead of the space under the pilgrim the camera looks, how far it stands from that point, and how steeply it
-   looks down. Phone and wide values follow the UI-SPEC starting points; plan 06.1-10 owns the full rig. */
-const LOOK_AHEAD = 1.5;
-const PITCH = (50 * Math.PI) / 180;
-const VIEW = { phone: { dist: 7.5, fov: 58 }, wide: { dist: 11, fov: 40 } };
-const PHONE_ASPECT = 0.8;
+/* The camera is the pure rig of cameraRig.js; the world only feeds it the view's focus and applies its pose. The road's
+   direction at the focus is the chord to the space this many spaces ahead (steadier than one stone's tangent). */
+const CHORD_SPACES = 3;
+const LAST = SPACES.length - 1;
+const ROAD = SPACES.map((s) => spaceXZ(s.i));
 /* Pilgrims sharing a space stand across the road ahead of its stone, this far apart. */
 const SHARE_GAP = 0.5;
 const STAND_AHEAD = 0.5;
@@ -95,9 +95,15 @@ function ribbonGeometry(points, half, y) {
 /* createWorld(canvas, { tier, onSlow, onLost, onReady, onFrameMs }) returns { update(state), resize(width, height),
    setResolution(scale), setBusy(flag), dispose() }, or null when the world cannot be made (the renderer or the scene
    throws): onLost is called in that case and nothing is thrown, so the session can fall back to the Classic board.
-   state = { tier, players: [{ id, position, color }], active, shown, targetIndex }: shown is null or the spaces the
-   pilgrims stand on while a move plays, in pilgrim order. dispose is idempotent (StrictMode mounts effects twice in
-   development).
+   state = { tier, players: [{ id, position, color }], active, shown }: shown is null or the spaces the pilgrims stand on
+   while a move plays, in pilgrim order. The camera is not part of the state: setView({ viewport, large, reduced, inset,
+   focus, glideMs }) frames the follow shot (cameraRig.js) on the board rectangle inset ({ left, top, width, height } in
+   CSS px inside the canvas, which fills the whole screen) and moves the view's focus along the road. A focus is a
+   (fractional) space index; it glides there over glideMs (a number of ms, 0 to cut, or absent to take the time from the
+   distance), and always cuts when reduced is set or before the first placement. currentFocus() is where the view is now;
+   screenTangent(focus) is the road's direction on the board rectangle at that focus and the pixels one space spans there.
+   onFocus(index) is told the rounded focus whenever it changes. dispose is idempotent (StrictMode mounts effects twice
+   in development).
    The loop feeds every frame interval to the frame meter (tier.js): on 'resolution' it lowers the pixel ratio, on 'tier'
    it calls onSlow once (the caller steps the tier down, which replaces this world). A lost context is prevented and
    waited on for RESTORE_WAIT_MS; if it does not come back, or the rebuild throws, onLost is called. onReady is called
@@ -120,7 +126,7 @@ export function createWorld(canvas, options = {}) {
   }
 }
 
-function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, onFrameMs }) {
+function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, onFrameMs, onFocus }) {
   renderer.outputColorSpace = SRGBColorSpace;
   renderer.toneMapping = ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1;
@@ -139,7 +145,7 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
   scene.background = new Color(BG);
   scene.fog = new FogExp2(FOG, 0.03);
 
-  const camera = new PerspectiveCamera(VIEW.wide.fov, 1, 0.1, 400);
+  const camera = new PerspectiveCamera(CAMERA.wide.fov, 1, 0.1, 400);
 
   /* Everything that needs freeing, in one list. */
   const geometries = [];
@@ -239,21 +245,153 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
     return { group, cloak, lantern };
   };
 
-  /* Where the pilgrims stand and where the camera looks, from the latest state. */
-  const look = new Vector3();
-  const eye = new Vector3();
-  const aim = (index) => {
-    const at = spaceXZ(index);
-    const t = tangentAt(index);
-    const view = width / height < PHONE_ASPECT ? VIEW.phone : VIEW.wide;
-    look.set(at.x + t.x * LOOK_AHEAD, 0, at.z + t.z * LOOK_AHEAD);
-    const back = view.dist * Math.cos(PITCH);
-    eye.set(look.x - t.x * back, view.dist * Math.sin(PITCH), look.z - t.z * back);
-    camera.position.copy(eye);
-    camera.lookAt(look);
-  };
-  let focus = 0;
+  /* The view: the class of screen and Large text the shot is framed for, the board rectangle inside the canvas, and where
+     the camera looks. The focus is a fractional space index; shownFocus is where the camera is this frame. A move glides
+     from glideFrom to glideTo over glideDur ms from glideStart (performance.now, the clock requestAnimationFrame uses). */
+  const view = { viewport: 'wide', large: false, reduced: false, inset: null };
+  let shownFocus = 0;
+  let glideFrom = 0;
+  let glideTo = 0;
+  let glideStart = 0;
+  let glideDur = 0;
+  let gliding = false;
+  let placed = false;
+  let dirty = true;
+  let reported = -1;
+  const pA = { x: 0, z: 0 };
+  const pB = { x: 0, z: 0 };
+  const pC = { x: 0, z: 0 };
+  const clampFocus = (f) => (f < 0 ? 0 : f > LAST ? LAST : f);
 
+  /* The road's point at a fractional space index, written into out. */
+  const roadAt = (f, out) => {
+    const c = clampFocus(f);
+    const i = Math.floor(c);
+    const j = Math.min(LAST, i + 1);
+    const k = c - i;
+    out.x = ROAD[i].x + (ROAD[j].x - ROAD[i].x) * k;
+    out.z = ROAD[i].z + (ROAD[j].z - ROAD[i].z) * k;
+    return out;
+  };
+  /* The direction the road runs from a focus: toward the point CHORD_SPACES ahead, or, at the very end where nothing is
+     ahead, the way the road arrived. */
+  const roadDir = (f) => {
+    const here = roadAt(f, pA);
+    const ahead = roadAt(f + CHORD_SPACES, pB);
+    const behind = roadAt(f - CHORD_SPACES, pC);
+    return roadDirection(here, ahead, roadDirection(behind, here, { x: 0, z: -1 }));
+  };
+  const poseAtFocus = (f) => {
+    const tangent = roadDir(f);
+    return followPose({ focus: roadAt(f, pA), tangent, viewport: view.viewport, large: view.large });
+  };
+  const boardRect = () => view.inset || { left: 0, top: 0, width, height };
+
+  /* Puts the camera where the follow shot for shownFocus stands, with the principal point in the board rectangle. */
+  const applyPose = () => {
+    const pose = poseAtFocus(shownFocus);
+    const rect = boardRect();
+    const o = viewOffset(rect, width, height);
+    camera.fov = pose.fov;
+    camera.aspect = rect.width / rect.height;
+    camera.setViewOffset(o.fullWidth, o.fullHeight, o.x, o.y, o.width, o.height);
+    camera.position.set(pose.position.x, pose.position.y, pose.position.z);
+    camera.lookAt(pose.lookAt.x, pose.lookAt.y, pose.lookAt.z);
+  };
+
+  /* One step of the view, before a frame is drawn: advance a glide, and if anything changed place the camera and tell the
+     owner when the rounded focus moved. Allocates only while the view is changing. */
+  const stepView = (now) => {
+    if (gliding) {
+      const t = glideDur > 0 ? (now - glideStart) / glideDur : 1;
+      if (t >= 1) {
+        shownFocus = glideTo;
+        gliding = false;
+      } else {
+        shownFocus = glideFrom + (glideTo - glideFrom) * easeGlide(t);
+      }
+      dirty = true;
+    }
+    if (!dirty) return;
+    dirty = false;
+    applyPose();
+    const r = Math.round(shownFocus);
+    if (r !== reported) {
+      reported = r;
+      if (typeof onFocus === 'function') onFocus(r);
+    }
+  };
+
+  const moveTo = (target, ms) => {
+    const cut = !placed || view.reduced || ms === 0;
+    if (cut) {
+      gliding = false;
+      shownFocus = target;
+      placed = true;
+      dirty = true;
+      return;
+    }
+    const from = shownFocus;
+    if (gliding ? Math.abs(target - glideTo) < 1e-9 : Math.abs(target - from) < 1e-9) return;
+    const a = roadAt(from, pA);
+    const b = roadAt(target, pB);
+    glideFrom = from;
+    glideTo = target;
+    glideStart = globalThis.performance.now();
+    glideDur = typeof ms === 'number' && ms > 0 ? ms : glideMs(Math.hypot(b.x - a.x, b.z - a.z) / WORLD_SCALE);
+    gliding = true;
+  };
+
+  const setView = (v = {}) => {
+    if ((v.viewport === 'phone' || v.viewport === 'wide') && v.viewport !== view.viewport) {
+      view.viewport = v.viewport;
+      dirty = true;
+    }
+    if (typeof v.large === 'boolean' && v.large !== view.large) {
+      view.large = v.large;
+      dirty = true;
+    }
+    if (typeof v.reduced === 'boolean') view.reduced = v.reduced;
+    const i = v.inset;
+    if (i && i.width > 0 && i.height > 0 && [i.left, i.top, i.width, i.height].every(Number.isFinite)) {
+      const same = view.inset && view.inset.left === i.left && view.inset.top === i.top && view.inset.width === i.width && view.inset.height === i.height;
+      if (!same) {
+        view.inset = { left: i.left, top: i.top, width: i.width, height: i.height };
+        dirty = true;
+      }
+    }
+    if (typeof v.focus === 'number' && Number.isFinite(v.focus)) moveTo(clampFocus(v.focus), v.glideMs);
+  };
+
+  /* The road's direction on the board rectangle at a focus, as the camera shows it from there: { x, y } a unit vector in
+     CSS px (y down) from a space toward the next, and pxPerSpace, how many px that step spans. Used to turn a drag on the
+     screen into a move along the road. */
+  const probe = new PerspectiveCamera(CAMERA.wide.fov, 1, 0.1, 400);
+  const probePoint = new Vector3();
+  const screenTangent = (f) => {
+    const pose = poseAtFocus(clampFocus(f));
+    const rect = boardRect();
+    probe.fov = pose.fov;
+    probe.aspect = rect.width / rect.height;
+    probe.updateProjectionMatrix();
+    probe.position.set(pose.position.x, pose.position.y, pose.position.z);
+    probe.lookAt(pose.lookAt.x, pose.lookAt.y, pose.lookAt.z);
+    probe.updateMatrixWorld(true);
+    const base = Math.min(clampFocus(f), LAST - 1);
+    const shot = (index) => {
+      const r = roadAt(index, pA);
+      probePoint.set(r.x, 0, r.z).project(probe);
+      return { x: ((probePoint.x + 1) / 2) * rect.width, y: ((1 - probePoint.y) / 2) * rect.height };
+    };
+    const a = shot(base);
+    const b = shot(base + 1);
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const len = Math.hypot(dx, dy);
+    return len > 1e-6 ? { x: dx / len, y: dy / len, pxPerSpace: len } : { x: 0, y: -1, pxPerSpace: 60 };
+  };
+
+  /* Where the pilgrims stand, from the latest state. */
   const update = (state) => {
     const players = Array.isArray(state.players) ? state.players : [];
     const shown = Array.isArray(state.shown) ? state.shown : null;
@@ -278,22 +416,18 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
       f.group.visible = true;
     });
     for (let k = players.length; k < figures.length; k++) figures[k].group.visible = false;
-    focus = typeof state.targetIndex === 'number' ? state.targetIndex : where[state.active] ?? 0;
-    aim(focus);
   };
 
+  /* The canvas fills the screen; the view re-frames on the board rectangle at the next frame. */
   const resize = (w, h) => {
     width = Math.max(1, Math.floor(w));
     height = Math.max(1, Math.floor(h));
     applyRatio();
-    camera.aspect = width / height;
-    camera.fov = (width / height < PHONE_ASPECT ? VIEW.phone : VIEW.wide).fov;
-    camera.updateProjectionMatrix();
-    aim(focus);
+    dirty = true;
   };
 
   /* The world's own frame loop. It draws nothing while the page is hidden or the context is lost, allocates nothing per
-     frame, and feeds each interval between frames to the meter. The interval of the first frame, of a frame after the
+     frame while the view is at rest, and feeds each interval between frames to the meter. The interval of the first frame, of a frame after the
      page was hidden and of the first after a restore is not measured. */
   const meter = createMeterState();
   const ring = new Float64Array(RING_FRAMES);
@@ -348,6 +482,7 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
       }
     }
     try {
+      stepView(now);
       renderer.render(scene, camera);
     } catch {
       fail();
@@ -380,7 +515,6 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
   };
   canvas.addEventListener('webglcontextlost', onContextLost);
   canvas.addEventListener('webglcontextrestored', onContextRestored);
-  aim(0);
   raf = globalThis.requestAnimationFrame(frame);
 
   const setResolution = (value) => {
@@ -404,5 +538,7 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
     renderer.dispose();
   };
 
-  return { update, resize, setResolution, setBusy, dispose };
+  const currentFocus = () => shownFocus;
+
+  return { update, resize, setView, currentFocus, screenTangent, setResolution, setBusy, dispose };
 }
