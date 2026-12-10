@@ -603,8 +603,10 @@ describe('the fatalism tracer card (P01)', () => {
     const card = POOL[0];
     const blocks = html.split('<li').slice(1);
     expect(blocks).toHaveLength(3);
-    const right = blocks.filter((b) => b.includes(QUIZ_UI.correct));
+    // The right block is the one tagged as the answer (D-15); the old right-answer heading is no longer on the card.
+    const right = blocks.filter((b) => b.includes('data-tag="answer"'));
     expect(right).toHaveLength(1);
+    expect(right[0]).toContain(QUIZ_UI.tags.answer);
     expect(right[0]).toContain(card.quiz.options[0].text);
     expect(right[0]).toContain(card.quip);
     expect(card.quiz.options[1].label).toBe('Fatalism');

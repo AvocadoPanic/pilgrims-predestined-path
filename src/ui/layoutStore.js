@@ -8,7 +8,7 @@ export const WIDE_QUERY = '(orientation: landscape) and (min-width: 700px)';
 /* A wide viewport under 540 CSS px high (a phone on its side) is compact density. */
 export const SHORT_QUERY = '(max-height: 539.98px)';
 
-/* The answer wherever the viewport cannot be asked: Node, the hook harness, renderToString. */
+/* What to use wherever the viewport cannot be asked: Node, the hook harness, renderToString. */
 const NO_MEDIA = 'wide-full';
 
 /* Closure variables only, so the methods can be passed around unbound (the three go straight to useSyncExternalStore). */

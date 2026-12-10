@@ -5,7 +5,7 @@ import { renderToString } from 'react-dom/server';
 import QuestionCard, { QuestionView, cardState, continueTurn, openCard, quizReady } from './QuestionCard.jsx';
 import { QUESTIONS, CITES, citeLabel } from './content/questions.js';
 import { QUESTION_UI, QUIZ_UI, WAYSIDE, SPACE_TEXT } from './content/copy.js';
-import { ACCENT, FONT_SIZES, TEXT_COLORS, TEXT_MUTED, RETIRED_TEXT_COLORS } from './ui/tokens.js';
+import { ACCENT, FONT_SIZES, TEXT_COLORS, TEXT_MUTED, RETIRED_TEXT_COLORS, RIGHT_ROW_BORDER, RIGHT_ROW_TINT, PICKED_BORDER, PICKED_ROW_TINT } from './ui/tokens.js';
 
 // The quiz options every test-local record in this file carries: authored index 0 is right, then an error named
 // 'Fatalism' and a position the Arminians hold. They are test data, not content.
@@ -517,23 +517,25 @@ describe('quiz views (QUIZ-02, QUIZ-03)', () => {
     expect(at(done, QUESTION_UI.shortcutNote)).toBeLessThan(at(done, '>' + QUESTION_UI.continue + '<'));
   });
 
-  it('reveal correct: the check icon, Correct answer and the quip in the right block, Your pick once', () => {
+  it('reveal correct: the answer chip and the quip in the right block, Your pick once', () => {
     const html = decoded(view({ ...Q, pick: 1, result: 'correct' }));
     expect(html).toContain('data-card-state="revealed"');
     expect(html).toContain('data-quiz-result="correct"');
     expect(html).toContain('>' + QUIZ_UI.result.correct + '<');
     expect(count(html, '<li')).toBe(3);
-    expect(count(html, '<svg')).toBe(1);
-    expect(html).toContain('aria-hidden="true"');
-    expect(count(html, QUIZ_UI.correct)).toBe(1);
+    // Every revealed row carries one chip, and each chip's shape is a decorative svg.
+    expect(count(html, '<svg')).toBe(3);
+    expect(count(html, '<svg aria-hidden="true"')).toBe(3);
+    expect(count(html, QUIZ_UI.tags.answer)).toBe(1);
     expect(count(html, QUIZ_UI.yourPick)).toBe(1);
-    expect(at(html, OPT[0].text)).toBeLessThan(at(html, QUIZ_UI.correct));
-    expect(at(html, QUIZ_UI.correct)).toBeLessThan(at(html, QUIZ_UI.yourPick));
+    expect(at(html, OPT[0].text)).toBeLessThan(at(html, QUIZ_UI.tags.answer));
+    expect(at(html, QUIZ_UI.tags.answer)).toBeLessThan(at(html, QUIZ_UI.yourPick));
     expect(at(html, QUIZ_UI.yourPick)).toBeLessThan(at(html, QCARD.quip));
     expect(at(html, QCARD.quip)).toBeLessThan(at(html, OPT[1].text));
     expect(count(html, QCARD.quip)).toBe(1);
-    expect(html).toContain(`border:2px solid ${ACCENT}`);
-    expect(count(html, `border:2px solid ${ACCENT}`)).toBe(1);
+    expect(html).toContain(`border:2px solid ${RIGHT_ROW_BORDER}`);
+    expect(count(html, `border:2px solid ${RIGHT_ROW_BORDER}`)).toBe(1);
+    expect(count(html, `background:${RIGHT_ROW_TINT}`)).toBe(1);
     expect(html).toContain(QCARD.answer);
     expect(html).toContain('>' + QUESTION_UI.goDeeper + '<');
     expect(html).toContain('>' + QUESTION_UI.continue + '<');
@@ -544,31 +546,37 @@ describe('quiz views (QUIZ-02, QUIZ-03)', () => {
   it('reveal correct has no wrong-heading row on the correct block', () => {
     const html = decoded(view({ ...Q, pick: 1, result: 'correct' }));
     const rightBlock = html.slice(at(html, OPT[0].text), at(html, OPT[1].text));
-    expect(rightBlock).not.toContain(QUIZ_UI.notReformed);
+    expect(rightBlock).not.toContain(QUIZ_UI.tags.tradition);
     expect(rightBlock).not.toContain('Fatalism');
   });
 
-  it('reveal wrong: the error heading and its note with the parenthesized citation, Your pick on the wrong block', () => {
+  it('reveal wrong: the common error chip and its label, its note with the parenthesized citation, Your pick on the wrong block', () => {
     const html = decoded(view({ ...Q, pick: 2, result: 'wrong' }));
     expect(html).toContain('data-quiz-result="wrong"');
     expect(html).toContain('>' + QUIZ_UI.result.wrong + '<');
     expect(count(html, QUIZ_UI.yourPick)).toBe(1);
-    expect(at(html, OPT[1].text)).toBeLessThan(at(html, QUIZ_UI.yourPick));
+    expect(at(html, OPT[1].text)).toBeLessThan(at(html, QUIZ_UI.tags.common));
+    expect(at(html, QUIZ_UI.tags.common)).toBeLessThan(at(html, QUIZ_UI.yourPick));
     expect(at(html, QUIZ_UI.yourPick)).toBeLessThan(at(html, 'Fatalism'));
     expect(at(html, 'Fatalism')).toBeLessThan(at(html, 'Scripture ties the end to the means. '));
     expect(plain(html)).toContain('Scripture ties the end to the means. (' + citeLabel('wcf-3.6') + ')');
-    expect(count(html, QUIZ_UI.correct)).toBe(1);
+    expect(count(html, QUIZ_UI.tags.answer)).toBe(1);
     expect(plain(html)).not.toContain('()');
+    // The picked wrong row has a neutral border and a neutral fill, never red.
+    expect(count(html, `border:1px solid ${PICKED_BORDER}`)).toBe(1);
+    expect(count(html, `background:${PICKED_ROW_TINT}`)).toBe(1);
   });
 
-  it('reveal of a tradition option: Not the Reformed answer, with the tag ahead of it when it was picked', () => {
+  it('reveal of a tradition option: the Another tradition chip and its name, with Your pick between them when it was picked', () => {
     const html = decoded(view({ ...Q, pick: 0, result: 'wrong' }));
-    expect(count(html, QUIZ_UI.notReformed)).toBe(1);
-    expect(at(html, OPT[2].text)).toBeLessThan(at(html, QUIZ_UI.yourPick));
-    expect(at(html, QUIZ_UI.yourPick)).toBeLessThan(at(html, QUIZ_UI.notReformed));
+    expect(count(html, QUIZ_UI.tags.tradition)).toBe(1);
+    expect(at(html, OPT[2].text)).toBeLessThan(at(html, QUIZ_UI.tags.tradition));
+    expect(at(html, QUIZ_UI.tags.tradition)).toBeLessThan(at(html, QUIZ_UI.yourPick));
+    expect(at(html, QUIZ_UI.yourPick)).toBeLessThan(at(html, '>' + QUIZ_UI.traditionName.arminian + '<'));
     expect(plain(html)).toContain('This is what Arminians teach. (' + citeLabel('remon-4') + ')');
     const noPick = decoded(view({ ...Q, pick: 2, result: 'wrong' }));
-    expect(count(noPick, QUIZ_UI.notReformed)).toBe(1);
+    expect(count(noPick, QUIZ_UI.tags.tradition)).toBe(1);
+    expect(count(noPick, '>' + QUIZ_UI.traditionName.arminian + '<')).toBe(1);
   });
 
   it('reveal after Pass: no Your pick, three blocks, the pass result line and the plain answer', () => {
@@ -1153,7 +1161,8 @@ describe('the card is on the scale units', () => {
     ['first', 'revealed with Go deeper open', 'quiz pick', 'quiz reveal with Go deeper open'].forEach((name) => {
       const html = view(STATES[name]);
       const px = [...decoded(html).matchAll(/([a-z-]+):([^;"]*\dpx[^;"]*)/g)].map((m) => m[1] + ':' + m[2]);
-      expect(px.filter((d) => !/^border(-top|-left|-right|-bottom)?:[12]px solid /.test(d) && !d.startsWith('background:repeating-linear-gradient('))).toEqual([]);
+      // 'border-radius:9999px' is RADIUS.full, the pill of an answer tag chip, a shape and not a layout size.
+      expect(px.filter((d) => !/^border(-top|-left|-right|-bottom)?:[12]px solid /.test(d) && !d.startsWith('background:repeating-linear-gradient(') && d !== 'border-radius:9999px')).toEqual([]);
     });
   });
 

@@ -10,7 +10,7 @@ import { reducer, initialState } from '../src/game/engine.js';
 import { encodeSeed, decodeSeed } from '../src/game/seedCode.js';
 import { QUESTIONS, POOL, POOL_CORE, CITES, citeLabel } from '../src/content/questions.js';
 
-export const SCENARIOS = ['firstQuestion', 'quizBonus', 'shortcut', 'trap', 'shortGame', 'longestCard'];
+export const SCENARIOS = ['firstQuestion', 'quizBonus', 'shortcut', 'trap', 'shortGame', 'longestCard', 'adamCard'];
 
 const SEARCH_FROM = 1;
 const SEARCH_TO = 5000;
@@ -158,6 +158,17 @@ const RULES = {
     },
     cost: (r) => drawCount(r.steps),
     card: (m) => LONGEST.find((c) => c.key === recordKey(m.state.question)),
+  },
+  // A first landing, in Quiz mode, on Brother Adam's card (space 8): its "No grace needed" option is the Named heresy
+  // of plan 06.1-03, so the answer tags can be read on a real reveal (D-15).
+  adamCard: {
+    quiz: true,
+    answerRight: true,
+    stop: (m) => {
+      const q = m.state.question;
+      return m.state.ts === 'question' && q.quiz === true && q.again === false && q.kind !== 'pool' && q.at === 8 && Array.isArray(q.order);
+    },
+    cost: (r) => drawCount(r.steps),
   },
 };
 

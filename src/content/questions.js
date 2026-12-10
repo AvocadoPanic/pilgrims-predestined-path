@@ -4,10 +4,11 @@
 // source texts in plan 04-02; the wording of every card is a draft until the user signs it off (D-15).
 
 // Where a citation comes from. The label and suffix are shown on the card; the pieces are joined by citeLabel.
+// `assembly` marks a record of a church council or synod: only such a record can back a Named heresy (check V12).
 export const SOURCES = {
   wcf: { label: 'WCF', suffix: '' },
   hc: { label: 'Heidelberg Catechism', suffix: '' },
-  dort: { label: 'Canons of Dort', suffix: '' },
+  dort: { label: 'Canons of Dort', suffix: '', assembly: 'synod' },
   fc: { label: 'Formula of Concord, Epitome', suffix: '' },
   sc: { label: 'Luther, Small Catechism', suffix: '' },
   inst: { label: 'Calvin, Institutes', suffix: '(Beveridge)' },
@@ -49,6 +50,9 @@ export const CITES = {
   'dort-I.3': { src: 'dort', loc: 'I.3' },
   'dort-III/IV.3': { src: 'dort', loc: 'III/IV.3', quote: 'neither able nor willing' },
   'dort-III/IV.10': { src: 'dort', loc: 'III/IV.10' },
+  // The Synod of Dort names the view that credits conversion to a will that sets itself above others. Backs the Named
+  // heresy tag on Brother Adam's "No grace needed" option (D-15, D-16).
+  'dort-III/IV.10-pelagius': { src: 'dort', loc: 'III/IV.10', quote: 'the proud heresy of Pelagius' },
   'wcf-11.1-gift': { src: 'wcf', loc: '11.1', quote: 'which faith they have not of themselves, it is the gift of God' },
   'wcf-11.2': { src: 'wcf', loc: '11.2' },
   'wcf-14.1': { src: 'wcf', loc: '14.1' },
@@ -805,6 +809,10 @@ export const QUESTIONS = {
           text: 'Yes. Anyone can choose God any time, with no help from him.',
           kind: 'error',
           label: 'No grace needed',
+          tag: 'heresy',
+          name: 'Pelagianism',
+          nameIn: 'Pelagius',
+          cite: 'dort-III/IV.10-pelagius',
           note: ['Jesus says that no one can come to him unless the Father draws them ', { cite: 'bsb-john-6-44-ref' }, '. The Confession says a fallen person has ', { quote: 'wcf-9.3-lost' }, '.'],
         },
       ],

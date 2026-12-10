@@ -10,6 +10,8 @@
 import { startGame, draw, passTurn, continueCard, dismissHandoff, unitPx } from '../lib/harness.mjs';
 import { findScenario, mirror } from '../seeds.mjs';
 import { PLAY, QUESTION_UI, QUIZ_UI } from '../../src/content/copy.js';
+import { QUESTIONS, citeLabel } from '../../src/content/questions.js';
+import { TAG, RIGHT_ROW_BORDER } from '../../src/ui/tokens.js';
 import { viewModel } from '../../src/layout/viewModel.js';
 
 const EDGE = 0.5;
@@ -288,9 +290,87 @@ export async function longest(ctx, game, preset, { large = false } = {}) {
   }
 }
 
+// The answer tags (D-15, D-16): Brother Adam's card in Quiz mode. Before a pick nothing is tagged; after a pick of the
+// "No grace needed" option every row wears one of the five tags, exactly one row is the answer, each chip reads its
+// tag's label, the picked wrong row is neutral and never red, and the pick shows its name and its Dort citation.
+const TAG_WORDS = ['answer', 'heresy', 'error', 'common', 'tradition'];
+const rgbOf = (hex) => {
+  const n = parseInt(hex.slice(1), 16);
+  return `rgb(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255})`;
+};
+const channels = (css) => (css.match(/[\d.]+/g) || []).slice(0, 3).map(Number);
+const neutral = (css) => {
+  const [r, g, b] = channels(css);
+  return Math.max(r, g, b) - Math.min(r, g, b) <= 25;
+};
+
+async function tags(ctx, game, preset) {
+  const label = `${preset} answer tags`;
+  const adam = QUESTIONS[8].quiz.options;
+  const pelagian = adam[2];
+  const { page, context, errors } = await ctx.openPage(ctx, preset, { seed: game.code });
+  try {
+    const mm = mirror({ code: game.code, numP: game.numP, quiz: game.quiz });
+    await startGame(page, { pilgrims: game.numP, quiz: game.quiz });
+    await playTo(page, game, mm);
+    const q = mm.state.question;
+    ctx.check(`${label}: the game is on Brother Adam's card`, mm.state.ts === 'question' && q && q.kind !== 'pool' && q.at === 8, `ts ${mm.state.ts}, at ${q && q.at}`);
+    ctx.check(`${label}: in the pick state, nothing is tagged`, (await page.locator('dialog[open] [data-tag], dialog[open] [data-tag-chip]').count()) === 0);
+
+    const texts = await page.evaluate(() => [...document.querySelectorAll('dialog[open] [role="group"] button')].map((b) => b.textContent));
+    const pick = texts.findIndex((t) => t.includes(pelagian.text));
+    ctx.check(`${label}: the "No grace needed" option is on the card`, pick >= 0, JSON.stringify(texts));
+    if (pick < 0) return;
+    await page.locator('dialog[open] [role="group"] button').nth(pick).click();
+    mm.answer(pick);
+    await page.locator('dialog[data-shell][data-quiz-result="wrong"]').waitFor({ state: 'attached', timeout: 5000 });
+    await settle(page);
+
+    const rows = await page.evaluate(() =>
+      [...document.querySelectorAll('dialog[open] li[data-tag]')].map((li) => {
+        const chip = li.querySelector('[data-tag-chip]');
+        const cs = getComputedStyle(li);
+        return {
+          tag: li.getAttribute('data-tag'),
+          correct: li.getAttribute('data-correct'),
+          chipTag: chip ? chip.getAttribute('data-tag-chip') : null,
+          chipText: chip ? chip.textContent : null,
+          chipColor: chip ? getComputedStyle(chip).color : null,
+          line: chip && chip.parentElement ? chip.parentElement.textContent : '',
+          text: li.textContent,
+          borderColor: cs.borderTopColor,
+          borderWidth: cs.borderTopWidth,
+          shapes: li.querySelectorAll('svg[aria-hidden="true"]').length,
+        };
+      }),
+    );
+    ctx.check(`${label}: all three options are revealed at once, each as a tagged row`, rows.length === 3, `${rows.length} rows`);
+    ctx.check(`${label}: every row has one of the five tags`, rows.length === 3 && rows.every((r) => TAG_WORDS.includes(r.tag)), JSON.stringify(rows.map((r) => r.tag)));
+    ctx.check(`${label}: exactly one row is the answer, and it is the right row`, rows.filter((r) => r.tag === 'answer').length === 1 && rows.every((r) => (r.tag === 'answer') === (r.correct === 'true')), JSON.stringify(rows.map((r) => [r.tag, r.correct])));
+    ctx.check(`${label}: each row has one chip, its label is QUIZ_UI.tags[data-tag], and its shape is aria-hidden`, rows.length === 3 && rows.every((r) => r.chipTag === r.tag && r.chipText === QUIZ_UI.tags[r.tag] && r.shapes === 1), JSON.stringify(rows.map((r) => [r.tag, r.chipText, r.shapes])));
+    const hers = rows.find((r) => r.text.includes(pelagian.text));
+    ctx.check(`${label}: "No grace needed" is a ${QUIZ_UI.tags.heresy}`, hers !== undefined && hers.tag === 'heresy' && hers.chipText === QUIZ_UI.tags.heresy, JSON.stringify(hers && [hers.tag, hers.chipText]));
+    ctx.check(`${label}: the heresy row names ${pelagian.name} and cites ${citeLabel(pelagian.cite)}`, hers !== undefined && hers.line.includes(pelagian.name) && hers.line.includes('(' + citeLabel(pelagian.cite) + ')'), hers ? hers.line : 'missing');
+    ctx.check(`${label}: the heresy chip text is the heresy color`, hers !== undefined && hers.chipColor === rgbOf(TAG.heresy.text), hers ? hers.chipColor : 'missing');
+    ctx.check(`${label}: the pick carries ${QUIZ_UI.yourPick} on that row and on no other`, hers !== undefined && hers.line.includes(QUIZ_UI.yourPick) && rows.filter((r) => r.line.includes(QUIZ_UI.yourPick)).length === 1);
+    ctx.check(`${label}: the picked wrong row has a neutral 1px border, never red`, hers !== undefined && hers.borderWidth === '1px' && neutral(hers.borderColor), hers ? `${hers.borderWidth} ${hers.borderColor}` : 'missing');
+    const right = rows.find((r) => r.correct === 'true');
+    ctx.check(`${label}: the right row has the 2px green border`, right !== undefined && right.borderWidth === '2px' && right.borderColor === rgbOf(RIGHT_ROW_BORDER), right ? `${right.borderWidth} ${right.borderColor}` : 'missing');
+    const trad = rows.find((r) => r.tag === 'tradition');
+    ctx.check(`${label}: the Arminian row reads ${QUIZ_UI.tags.tradition} and ${QUIZ_UI.traditionName.arminian}, never heresy or error`, trad !== undefined && trad.line.includes(QUIZ_UI.traditionName.arminian) && !/heresy|error/i.test(trad.line), trad ? trad.line : 'missing');
+    ctx.check(`${label}: no wrong row has a colored border, so none is red`, rows.filter((r) => !neutral(r.borderColor) && r.correct !== 'true').length === 0, JSON.stringify(rows.map((r) => r.borderColor)));
+    ctx.check(`${label}: no page error`, errors.length === 0, errors.join(' | '));
+  } finally {
+    await context.close();
+  }
+}
+
 export default async function card(ctx) {
   const first = findScenario('firstQuestion');
   if (!first) throw new Error('no firstQuestion scenario');
+  const adam = findScenario('adamCard');
+  if (!adam) throw new Error('no adamCard scenario');
+  for (const preset of ['laptop', 'phone']) await tags(ctx, adam, preset);
   await phoneSheet(ctx, first);
   for (const preset of ['laptop', 'projector', 'phoneWide']) await overlay(ctx, first, preset);
   const long = findScenario('longestCard');

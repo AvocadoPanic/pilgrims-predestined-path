@@ -1,7 +1,9 @@
 import { Fragment, useState, useEffect, useRef } from 'react';
 import { QUESTIONS, POOL, CITES, citeLabel } from './content/questions.js';
 import { SPACE_TEXT, QUESTION_UI, QUIZ_UI, WAYSIDE } from './content/copy.js';
-import { FONT, SIZE, u, SURFACE, SURFACE_LOW, TEXT, TEXT_MUTED, ACCENT, CTA_INK, SCRIM_BG, HATCH, GOLD_FILL, ELEV_2, DIVIDER as DIVIDER_COLOR } from './ui/tokens.js';
+import { tagOf } from './content/tags.js';
+import TagChip from './layout/TagChip.jsx';
+import { FONT, SIZE, u, SURFACE, SURFACE_LOW, TEXT, TEXT_MUTED, ACCENT, CTA_INK, SCRIM_BG, HATCH, GOLD_FILL, ELEV_2, DIVIDER as DIVIDER_COLOR, ROW_TINT, RIGHT_ROW_TINT, RIGHT_ROW_BORDER, PICKED_ROW_TINT, PICKED_BORDER } from './ui/tokens.js';
 
 /* The question card (Phase 4, D-01 to D-04). Self-contained: it takes its render model by props, reads its colors
    and sizes from the tokens module, and imports nothing from the game engine, so a later phase can swap the outer
@@ -31,7 +33,6 @@ const LABEL_TEXT = { ...WRAP, fontSize: SIZE_LABEL, lineHeight: 1.4, color: MUTE
 const SECONDARY_BUTTON = { ...WRAP, minHeight: u(44), padding: PAD_BUTTON, background: 'transparent', border: '1px solid ' + MUTED, borderRadius: u(8), color: TEXT, fontFamily: FONT, fontSize: SIZE_BODY, lineHeight: 1.5, cursor: 'pointer', textAlign: 'center' };
 const CONTINUE_BUTTON = { ...WRAP, width: '100%', minHeight: u(48), padding: PAD_BUTTON, background: GOLD_FILL, border: 'none', borderRadius: u(8), color: CTA_INK, fontFamily: FONT, fontSize: SIZE_BODY, fontWeight: 700, letterSpacing: u(2), textTransform: 'uppercase', cursor: 'pointer' };
 const DIALOG_RESET = { position: 'fixed', inset: 0, width: '100%', height: '100%', maxWidth: 'none', maxHeight: 'none', margin: 0, padding: 0, border: 'none', background: 'transparent', color: 'inherit', overflow: 'hidden', fontFamily: FONT };
-const CORRECT_TINT = 'rgba(218,165,32,0.08)';
 const OPTION_BUTTON = { ...SECONDARY_BUTTON, width: '100%', minHeight: u(56), padding: u(16), textAlign: 'left', display: 'flex', gap: u(16), alignItems: 'flex-start' };
 const LETTER_CHIP = { flex: '0 0 auto', width: u(32), height: u(32), boxSizing: 'border-box', borderRadius: '50%', border: '1px solid ' + MUTED, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: SIZE_LABEL, lineHeight: 1, fontWeight: 700, color: TEXT };
 const PASS_BUTTON = { ...SECONDARY_BUTTON, width: '100%', minHeight: u(48) };
@@ -183,31 +184,27 @@ export function QuestionView({ at, card, again, shortcut, revealed, deeperOpen, 
           const opt = card.quiz.options[src];
           const right = src === 0;
           const mine = pick === i;
-          const heading = opt.kind === 'tradition' ? QUIZ_UI.notReformed : typeof opt.label === 'string' && opt.label.length > 0 ? opt.label : null;
-          const tag = mine ? <span style={{ ...WRAP, fontSize: SIZE_LABEL, lineHeight: 1.4, fontWeight: 700, color: TEXT, border: '1px solid ' + MUTED, borderRadius: u(4), padding: u(4) + ' ' + u(8) }}>{QUIZ_UI.yourPick}</span> : null;
-          const status = right ? (
-            <>
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: u(4) }}>
-                <CheckIcon />
-                <span style={{ ...WRAP, fontSize: SIZE_LABEL, lineHeight: 1.4, fontWeight: 700, color: ACCENT }}>{QUIZ_UI.correct}</span>
-              </span>
-              {tag}
-            </>
-          ) : (
-            <>
-              {tag}
-              {heading ? <span style={{ ...WRAP, fontSize: SIZE_LABEL, lineHeight: 1.4, fontWeight: 700, color: TEXT }}>{heading}</span> : null}
-            </>
-          );
-          const hasStatus = right || mine || heading !== null;
+          // The tag decides the chip, the name line and the citation (D-15). A tag that needs a source reads Named only
+          // when the record carries one; anything less is a common error, and nothing here names a tradition's view as a heresy.
+          const tag = tagOf(opt);
+          const name = tag === 'heresy' || tag === 'error' ? opt.name : tag === 'common' ? (typeof opt.label === 'string' && opt.label.length > 0 ? opt.label : null) : tag === 'tradition' ? QUIZ_UI.traditionName[opt.tradition] || null : null;
+          const cite = (tag === 'heresy' || tag === 'error') && CITES[opt.cite] ? citeLabel(opt.cite) : null;
+          const pickChip = mine ? <span style={{ ...WRAP, fontSize: SIZE_LABEL, lineHeight: 1.4, fontWeight: 700, color: TEXT, border: '1px solid ' + MUTED, borderRadius: u(4), padding: u(4) + ' ' + u(8) }}>{QUIZ_UI.yourPick}</span> : null;
+          // The right row is green; a wrong pick is neutral, never red (UI-SPEC, ACC-06, ACC-08).
+          const rowStyle = right ? { border: '2px solid ' + RIGHT_ROW_BORDER, background: RIGHT_ROW_TINT } : mine ? { border: '1px solid ' + PICKED_BORDER, background: PICKED_ROW_TINT } : { border: DIVIDER, background: ROW_TINT };
           const hasNote = !right && Array.isArray(opt.note) && opt.note.length > 0;
           return (
-            <li key={i} data-correct={right ? 'true' : undefined} style={{ marginTop: i === 0 ? 0 : u(16), padding: u(16), borderRadius: u(8), boxSizing: 'border-box', border: right ? '2px solid ' + ACCENT : DIVIDER, background: right ? CORRECT_TINT : 'transparent' }}>
+            <li key={i} data-tag={tag} data-correct={right ? 'true' : undefined} style={{ marginTop: i === 0 ? 0 : u(16), padding: u(16), borderRadius: u(8), boxSizing: 'border-box', ...rowStyle }}>
               <div style={{ display: 'flex', gap: u(16), alignItems: 'flex-start' }}>
                 <span style={LETTER_CHIP}>{QUIZ_UI.letters[i]}</span>
                 <span style={{ ...WRAP, minWidth: 0, flex: '1 1 auto', fontSize: SIZE_BODY, lineHeight: 1.5, color: TEXT }}>{opt.text}</span>
               </div>
-              {hasStatus ? <div style={{ marginLeft: u(48), marginTop: u(4), display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: u(8) }}>{status}</div> : null}
+              <div style={{ marginLeft: u(48), marginTop: u(4), display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: u(8) }}>
+                <TagChip tag={tag} />
+                {pickChip}
+                {name ? <span style={{ ...WRAP, fontSize: SIZE_LABEL, lineHeight: 1.4, fontWeight: 700, color: TEXT }}>{name}</span> : null}
+                {cite ? <span style={{ ...WRAP, fontSize: SIZE_LABEL, lineHeight: 1.4, color: MUTED }}>{'(' + cite + ')'}</span> : null}
+              </div>
               {right ? <p style={{ ...BODY_TEXT, marginLeft: u(48), marginTop: u(8), fontStyle: 'italic' }}>{card.quip}</p> : null}
               {hasNote ? <p style={{ ...BODY_TEXT, marginLeft: u(48), marginTop: u(8) }}>{segments(opt.note)}</p> : null}
             </li>
@@ -308,15 +305,6 @@ export function QuestionView({ at, card, again, shortcut, revealed, deeperOpen, 
         )}
       </div>
     </div>
-  );
-}
-
-// The 16u check that marks the right option together with the correct-answer words; decorative, so aria-hidden.
-function CheckIcon() {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke={ACCENT} strokeWidth="2" style={{ flex: '0 0 auto', width: u(16), height: u(16) }}>
-      <polyline points="3,8.5 6.5,12 13,4.5" />
-    </svg>
   );
 }
 

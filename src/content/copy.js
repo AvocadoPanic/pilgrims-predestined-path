@@ -224,9 +224,17 @@ export const QUIZ_UI = {
     98: 'No bonus from the Valley, but give it a try.',
   },
   result: { correct: 'Correct.', wrong: 'Not this time. No penalty.', pass: 'Passed. No penalty.' },
+  // correct and notReformed left the reveal in Phase 6.1 (the tags below replace them). They stay here because
+  // scripts/signoff.mjs prints the signed-off Phase 5 sheets from them and src/content/signoff.test.js fails if that text changes.
   correct: 'Correct answer',
   yourPick: 'Your pick',
   notReformed: 'Not the Reformed answer',
+  // The answer tags (Phase 6.1, D-15). Every revealed option wears one. Another tradition is never called a heresy or
+  // an error (ACC-08). traditionName is the name line of a tradition option; tagLegend is the How to Play rule
+  // (UI-SPEC wording, set as short sentences so it holds grade 8, ACC-07).
+  tags: { answer: 'The answer', heresy: 'Named heresy', error: 'Named error', common: 'Common error', tradition: 'Another tradition' },
+  traditionName: { arminian: 'Arminian', catholic: 'Roman Catholic', lutheran: 'Lutheran' },
+  tagLegend: 'After you answer, each wrong choice wears a tag. Named heresy: a church council or synod condemned it. Named error: it has a well-known name. Common error: no famous name. Another tradition: never called a heresy.',
   // The bonus (QUIZ-04, D-13 to D-16): a game reward for a right answer, told only as steps on the road. The card
   // footer shows the note before Continue; the journal gets bonusLog after it.
   bonusNote: (steps, to) => (steps === 1 ? `Continue, and your pilgrim moves ahead 1 space, to space ${to}.` : `Continue, and your pilgrim moves ahead ${steps} spaces, to space ${to}.`),

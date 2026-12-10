@@ -60,6 +60,7 @@ function plainStringsOf(card) {
   quizOptions(card).forEach(({ i, option }) => {
     add(`quiz.${i}.text`, option.text);
     add(`quiz.${i}.label`, option.label);
+    add(`quiz.${i}.name`, option.name);
   });
   return out;
 }
@@ -320,6 +321,10 @@ export function segmentOffenders(ctx) {
       if (!hasOwn(ctx.cites, verse)) out.push(`V7 ${verse}: card ${k} deeper.verse names a cite that does not exist`);
       else used.add(verse);
     }
+    // An answer tag's cite (V12) is a use: the record backs a Named heresy or Named error and shows on the reveal row.
+    for (const { option } of quizOptions(card)) {
+      if (typeof option.cite === 'string' && hasOwn(ctx.cites, option.cite)) used.add(option.cite);
+    }
     for (const s of plainStringsOf(card)) {
       const f = fold(s.text);
       if (f.includes('"')) out.push(`V7 card ${k}: ${s.where} holds a double quote; quotation marks come only from a { quote } segment`);
@@ -451,5 +456,74 @@ export function anchorOffenders(anchors, loaded) {
     }
   }
   if (entries.length > 0 && seen === 0) out.push('V11 anchors: no entry names an anchor');
+  return sorted(out);
+}
+
+/* ═══════════════════ V12: answer tags carry checked sources ═══════════════════ */
+
+// A wrong quiz option is a Named heresy or a Named error only with a source (D-15, D-16). The fields, only on a
+// `kind: 'error'` option: tag ('heresy' or 'error'), name (shown), nameIn (the word the source uses when it differs
+// from name) and cite (a CITES id whose record carries a quote, which V3 proves against the stored extract). A Named
+// heresy must cite a record of a church council or synod (SOURCES[src].assembly). A Named error's quote must contain
+// nameIn, or name when there is no nameIn, ignoring case and typography. A wrong option with none of these fields is a
+// Common error and needs nothing. The right answer and a tradition option carry none of them. The check fails when it
+// reads no quiz option at all, and when it finds no tagged option, so it cannot pass by checking nothing.
+const TAG_FIELDS = ['tag', 'name', 'nameIn', 'cite'];
+const ASSEMBLIES = ['council', 'synod'];
+
+export function tagOffenders(ctx) {
+  const out = [];
+  const cites = isObject(ctx.cites) ? ctx.cites : {};
+  const sources = isObject(ctx.sources) ? ctx.sources : {};
+  let read = 0;
+  let tagged = 0;
+  for (const { key: k, card } of cardRecords(ctx)) {
+    for (const { i, option } of quizOptions(card)) {
+      read += 1;
+      const at = `V12 card ${k} quiz.${i}`;
+      const present = TAG_FIELDS.filter((f) => hasOwn(option, f));
+      if (option.kind === 'tradition' || option.kind === undefined) {
+        if (present.length > 0) out.push(`${at}: ${option.kind === 'tradition' ? 'a tradition option' : 'the right answer'} may not carry ${present.join(', ')}`);
+        continue;
+      }
+      if (option.kind !== 'error' || present.length === 0) continue;
+      if (!hasOwn(option, 'tag')) {
+        out.push(`${at}: ${present.join(', ')} without a tag; a wrong option with no verified source is a Common error`);
+        continue;
+      }
+      tagged += 1;
+      if (option.tag !== 'heresy' && option.tag !== 'error') {
+        out.push(`${at}: tag "${option.tag}" is not heresy or error`);
+        continue;
+      }
+      const word = option.tag === 'heresy' ? 'Named heresy' : 'Named error';
+      if (typeof option.name !== 'string' || !option.name.trim()) out.push(`${at}: a ${word} needs a name`);
+      if (hasOwn(option, 'nameIn') && (typeof option.nameIn !== 'string' || !option.nameIn.trim())) out.push(`${at}: nameIn must be a non-empty string`);
+      if (typeof option.cite !== 'string' || !option.cite) {
+        out.push(`${at}: a ${word} needs a cite`);
+        continue;
+      }
+      if (!hasOwn(cites, option.cite)) {
+        out.push(`${at}: cite "${option.cite}" does not exist`);
+        continue;
+      }
+      const c = cites[option.cite];
+      if (!hasQuote(c) || typeof c.quote !== 'string' || !c.quote.trim()) {
+        out.push(`${at}: cite "${option.cite}" has no quote, so the ${word} has no checkable source`);
+        continue;
+      }
+      if (option.tag === 'heresy') {
+        const assembly = hasOwn(sources, c.src) ? sources[c.src]?.assembly : undefined;
+        if (!ASSEMBLIES.includes(assembly)) out.push(`${at}: a Named heresy must cite a council or synod record, and "${c.src}" is not one`);
+      } else {
+        const sought = typeof option.nameIn === 'string' && option.nameIn.trim() ? option.nameIn : option.name;
+        if (typeof sought === 'string' && sought.trim() && !fold(c.quote).toLowerCase().includes(fold(sought).toLowerCase())) {
+          out.push(`${at}: the quote in "${option.cite}" does not contain "${sought}"`);
+        }
+      }
+    }
+  }
+  if (read === 0) out.push('V12 questions: there is no quiz option to read');
+  else if (tagged === 0) out.push('V12 tags: no tagged option was checked');
   return sorted(out);
 }

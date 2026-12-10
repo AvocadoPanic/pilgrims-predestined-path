@@ -315,6 +315,7 @@ function plainStrings(card) {
   for (const { i, option } of optionsOf(card)) {
     add(`quiz.${i}.text`, option.text);
     add(`quiz.${i}.label`, option.label);
+    add(`quiz.${i}.name`, option.name);
     if (Array.isArray(option.note)) option.note.forEach((s, j) => add(`quiz.${i}.note.${j}`, s));
   }
   return out;
@@ -572,7 +573,14 @@ export function retiredPhraseOffenders(questions, cites = {}, pool = []) {
 /* ═══════════════════ the quiz (QUIZ-03, D-11) ═══════════════════ */
 
 const ERROR_KEYS = ['text', 'kind', 'label', 'note'];
+// An error option may also carry an answer tag (Phase 6.1, D-15): the four fields come together, and check V12 in
+// src/test-utils/verify.js proves them. A tradition option and the right answer never carry them.
+const ERROR_TAG_KEYS = ['tag', 'name', 'nameIn', 'cite'];
 const TRADITION_KEYS = ['text', 'kind', 'tradition', 'note'];
+const keysFit = (o, required, optional) => {
+  const have = Object.keys(o);
+  return required.every((k) => have.includes(k)) && have.every((k) => required.includes(k) || optional.includes(k));
+};
 
 // A quiz is exactly three options. The first authored option is the right answer and holds only its text. Each
 // wrong option is either kind error (a named label of one to four words and a one-line note) or kind tradition (a
@@ -633,7 +641,7 @@ export function quizOffenders(questions, cites, pool = [], { fixedRequired = [] 
         bad(`${at}.kind`, `kind must be error or tradition (${JSON.stringify(option.kind)})`);
         return;
       }
-      if (!sameKeys(option, option.kind === 'error' ? ERROR_KEYS : TRADITION_KEYS)) {
+      if (!(option.kind === 'error' ? keysFit(option, ERROR_KEYS, ERROR_TAG_KEYS) : sameKeys(option, TRADITION_KEYS))) {
         bad(at, option.kind === 'error' ? 'an error option is { text, kind, label, note } only' : 'a tradition option is { text, kind, tradition, note } only');
       }
 

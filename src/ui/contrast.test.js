@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { parseColor, flatten, luminance, ratio, pairRatio, failingPairs, worstCase } from './contrast.js';
-import { CONTRAST_PAIRS, FORBIDDEN_PAIRS, GLASS, TEXT, TEXT_MUTED, MESSAGE, ACCENT } from './tokens.js';
+import { CONTRAST_PAIRS, FORBIDDEN_PAIRS, GLASS, TEXT, TEXT_MUTED, MESSAGE, ACCENT, TAG, ROW_TINT, RIGHT_ROW_TINT, RIGHT_ROW_BORDER, PICKED_ROW_TINT, PICKED_BORDER, SELECTED_ROW_TINT } from './tokens.js';
 
 // The LAY-04 and GFX-05 math gate: every text color and its backdrop in the design contract is data in the tokens
 // module, and this file fails the build when a pair computes under its minimum (D-17). A pair whose backdrop is glass
@@ -14,9 +14,20 @@ const pair = (id) => {
 
 // The ratios as the 06.1 UI-SPEC "Contrast contract" table prints them, one per pair id. A pair added to the
 // tokens module needs a row here, and a row here needs a pair, so the table and the data cannot drift apart.
-// Rows not in the UI-SPEC table: the trap dots on the deck back (plan 06-16, recomputed on the new deck stop).
-// The answer-tag rows of the table belong to plan 06.1-03, which adds their pairs and their rows here.
+// Rows not in the UI-SPEC table: the trap dots on the deck back (plan 06-16, recomputed on the new deck stop) and the
+// picked-row column of the answer tags (plan 06.1-03, see the note on the picked rows below).
+// The tag rows follow the table's order: answer, heresy, named error, common error, tradition; neutral, right, selected.
 const PRINTED = {
+  'tag-answer-on-neutral-scene': 8.36, 'tag-answer-on-right-scene': 7.29, 'tag-answer-on-selected-scene': 6.61,
+  'tag-heresy-on-neutral-scene': 7.8, 'tag-heresy-on-right-scene': 7.16, 'tag-heresy-on-selected-scene': 6.23,
+  'tag-error-on-neutral-scene': 8.26, 'tag-error-on-right-scene': 7.35, 'tag-error-on-selected-scene': 6.47,
+  'tag-common-on-neutral-scene': 6.74, 'tag-common-on-right-scene': 5.92, 'tag-common-on-selected-scene': 5.1,
+  'tag-tradition-on-neutral-scene': 8.15, 'tag-tradition-on-right-scene': 7.19, 'tag-tradition-on-selected-scene': 6.47,
+  // The picked wrong row. The table prints 7.71, 6.99, 7.42, 6.00 and 7.46 for it, which only a red-tinted row
+  // (about rgba(238,119,119,0.14)) reproduces. A picked wrong row is never red (UI-SPEC rule, ACC-06, ACC-08), so it
+  // takes the warm neutral PICKED_ROW_TINT and these are the ratios that fill computes. All sit within 0.2 of the table.
+  'tag-answer-on-picked-scene': 7.54, 'tag-heresy-on-picked-scene': 7.18, 'tag-error-on-picked-scene': 7.54,
+  'tag-common-on-picked-scene': 6.01, 'tag-tradition-on-picked-scene': 7.37,
   'text-on-surface-scene': 12.47, 'text-on-low-scene': 14.62, 'text-on-high-scene': 11.06, 'text-on-card-scene': 14.73,
   'muted-on-surface-scene': 7.52, 'muted-on-low-scene': 8.82, 'muted-on-high-scene': 6.67, 'muted-on-card-scene': 8.88,
   'accent-on-surface-scene': 7.51, 'accent-on-low-scene': 8.81, 'accent-on-high-scene': 6.66, 'accent-on-card-scene': 8.87,
@@ -88,6 +99,63 @@ describe('contrast contract (LAY-04)', () => {
   it('keeps the ruled-out pairs under 4.5', () => {
     expect(FORBIDDEN_PAIRS.map((p) => p.id).sort()).toEqual(['accent-on-pilgrim-0-field', 'muted-on-card-face', 'muted-on-pilgrim-0-field']);
     for (const p of FORBIDDEN_PAIRS) expect(pairRatio(p), p.id).toBeLessThan(4.5);
+  });
+});
+
+describe('answer tag chips on the reveal rows (D-15, GFX-05)', () => {
+  const TAGS = ['answer', 'heresy', 'error', 'common', 'tradition'];
+  const ROWS = ['neutral', 'right', 'picked', 'selected'];
+
+  it('has one pair for each tag on each of the four rows, all judged over the scene with a 4.5 minimum', () => {
+    const ids = TAGS.flatMap((t) => ROWS.map((r) => `tag-${t}-on-${r}-scene`));
+    expect(ids).toHaveLength(20);
+    for (const id of ids) {
+      expect(pair(id).min, id).toBe(4.5);
+      expect(pairRatio(pair(id)), id).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it('reproduces the UI-SPEC table to two decimals for the neutral, right and selected rows (card base white-behind)', () => {
+    const table = {
+      answer: [8.36, 7.29, 6.61],
+      heresy: [7.8, 7.16, 6.23],
+      error: [8.26, 7.35, 6.47],
+      common: [6.74, 5.92, 5.1],
+      tradition: [8.15, 7.19, 6.47],
+    };
+    for (const [tag, [neutral, right, selected]] of Object.entries(table)) {
+      expect(round2(pairRatio(pair(`tag-${tag}-on-neutral-scene`))), tag).toBe(neutral);
+      expect(round2(pairRatio(pair(`tag-${tag}-on-right-scene`))), tag).toBe(right);
+      expect(round2(pairRatio(pair(`tag-${tag}-on-selected-scene`))), tag).toBe(selected);
+    }
+  });
+
+  it('keeps the picked row neutral, never red, and within 0.2 of the ratios the table prints for it', () => {
+    const printed = { answer: 7.71, heresy: 6.99, error: 7.42, common: 6.0, tradition: 7.46 };
+    for (const [tag, want] of Object.entries(printed)) {
+      expect(Math.abs(pairRatio(pair(`tag-${tag}-on-picked-scene`)) - want), tag).toBeLessThan(0.2);
+    }
+    // The fill is a warm neutral (red, green and blue within 25 of each other) and so is the border.
+    const channels = (css) => css.match(/\d+(?:\.\d+)?/g).slice(0, 3).map(Number);
+    for (const css of [PICKED_ROW_TINT, PICKED_BORDER]) {
+      const [r, g, b] = channels(css);
+      expect(Math.max(r, g, b) - Math.min(r, g, b), css).toBeLessThanOrEqual(25);
+    }
+  });
+
+  it('puts red on the Named heresy chip only, and uses the UI-SPEC green for the right row', () => {
+    const red = (css) => {
+      const [r, g, b] = css.match(/\d+(?:\.\d+)?/g).slice(0, 3).map(Number);
+      return r > 150 && g < r * 0.5 && b < r * 0.55;
+    };
+    for (const tag of TAGS) {
+      const parts = [TAG[tag].text, TAG[tag].fill, TAG[tag].border].filter((c) => c.startsWith('rgb'));
+      expect(parts.some(red), tag).toBe(tag === 'heresy');
+    }
+    expect(TAG.heresy.text).toBe('#ffb3b8');
+    expect([ROW_TINT, RIGHT_ROW_TINT, RIGHT_ROW_BORDER, PICKED_ROW_TINT, PICKED_BORDER, SELECTED_ROW_TINT]).toEqual([
+      'rgba(255,255,255,0.04)', 'rgba(95,208,138,0.12)', '#5fd08a', 'rgba(243,235,221,0.08)', 'rgba(243,235,221,0.6)', 'rgba(217,180,106,0.18)',
+    ]);
   });
 });
 

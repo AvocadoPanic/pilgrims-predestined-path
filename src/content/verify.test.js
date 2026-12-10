@@ -16,6 +16,7 @@ import {
   misattributionOffenders,
   epigraphOffenders,
   anchorOffenders,
+  tagOffenders,
   BANNED_QUOTES,
 } from '../test-utils/verify.js';
 
@@ -62,6 +63,7 @@ const CHECKS = {
   V8: lengthOffenders,
   V9: misattributionOffenders,
   V10: epigraphOffenders,
+  V12: tagOffenders,
 };
 
 describe('the evidence is real (Edge ACC-01 empty)', () => {
@@ -438,6 +440,82 @@ describe('negative controls: every check fails on the mistake it exists to catch
     expect(epigraphOffenders(doctor((x) => delete x.cites.epigraph)).length).toBeGreaterThan(0);
   });
 
+  // The one tagged option today: Brother Adam's "No grace needed" is a Named heresy (D-15, D-16).
+  const heresy = (x) => x.questions[8].quiz.options[2];
+  const tradition = (x) => x.questions[8].quiz.options[1];
+
+  it('V12 reads the real tagged option: Pelagianism on Brother Adam, backed by the Dort quote', () => {
+    const o = QUESTIONS[8].quiz.options[2];
+    expect([o.tag, o.name, o.nameIn, o.cite]).toEqual(['heresy', 'Pelagianism', 'Pelagius', 'dort-III/IV.10-pelagius']);
+    expect(SOURCES.dort.assembly).toBe('synod');
+    expect(CITES[o.cite].quote).toBe('the proud heresy of Pelagius');
+    expect(tagOffenders(ctx)).toEqual([]);
+    // The quote itself is proved word for word against the stored Dort extract by V3.
+    expect(matchQuote(CITES[o.cite].quote, sectionOf(loaded, 'dort', 'III/IV.10').text).ok).toBe(true);
+    expect(names(quoteOffenders(doctor((x) => (x.cites[o.cite].quote = 'the proud heresy of Arius'))), o.cite)).toBe(true);
+  });
+
+  it('V12 fails a Named heresy that cites anything but a council or synod record', () => {
+    const c = doctor((x) => (heresy(x).cite = 'wcf-5.3'));
+    expect(names(tagOffenders(c), 'a Named heresy must cite a council or synod record')).toBe(true);
+    expect(names(tagOffenders(c), 'card 8 quiz.2')).toBe(true);
+    // Dropping the assembly mark from the source fails the same way.
+    expect(names(tagOffenders(doctor((x) => delete x.sources.dort.assembly)), 'a Named heresy must cite a council or synod record')).toBe(true);
+    expect(tagOffenders(doctor((x) => (x.sources.dort.assembly = 'council')))).toEqual([]);
+  });
+
+  it('V12 fails a Named error whose cited quote does not contain the name it shows, and passes one that does', () => {
+    const named = (name, nameIn) => doctor((x) => {
+      const o = heresy(x);
+      o.tag = 'error';
+      o.name = name;
+      o.cite = 'wcf-5.3';
+      if (nameIn === undefined) delete o.nameIn;
+      else o.nameIn = nameIn;
+    });
+    expect(names(tagOffenders(named('Fatalism')), 'does not contain "Fatalism"')).toBe(true);
+    expect(names(tagOffenders(named('Fatalism', 'Means Not Needed')), 'does not contain "Means Not Needed"')).toBe(true);
+    // The name the source uses decides: the shown name need not appear in the quote when nameIn does.
+    expect(tagOffenders(named('Means not needed', 'MAKETH USE OF MEANS'))).toEqual([]);
+    expect(tagOffenders(named('maketh use of means'))).toEqual([]);
+  });
+
+  it('V12 fails a tagged option with no name, no cite, an unknown cite, a cite without a quote, or a tag that is not heresy or error', () => {
+    expect(names(tagOffenders(doctor((x) => delete heresy(x).name)), 'a Named heresy needs a name')).toBe(true);
+    expect(names(tagOffenders(doctor((x) => (heresy(x).name = '  '))), 'a Named heresy needs a name')).toBe(true);
+    expect(names(tagOffenders(doctor((x) => delete heresy(x).cite)), 'a Named heresy needs a cite')).toBe(true);
+    expect(names(tagOffenders(doctor((x) => (heresy(x).cite = 'no-such-cite'))), 'cite "no-such-cite" does not exist')).toBe(true);
+    expect(names(tagOffenders(doctor((x) => (heresy(x).cite = 'dort-III/IV.10'))), 'has no quote')).toBe(true);
+    expect(names(tagOffenders(doctor((x) => (heresy(x).tag = 'schism'))), 'tag "schism" is not heresy or error')).toBe(true);
+    expect(names(tagOffenders(doctor((x) => (heresy(x).nameIn = ''))), 'nameIn must be a non-empty string')).toBe(true);
+  });
+
+  it('V12 fails a tag on a tradition option or on the right answer, and a name or cite with no tag', () => {
+    expect(names(tagOffenders(doctor((x) => (tradition(x).tag = 'heresy'))), 'a tradition option may not carry tag')).toBe(true);
+    expect(names(tagOffenders(doctor((x) => Object.assign(tradition(x), { tag: 'error', name: 'Arminianism', cite: 'remon-4-resist' }))), 'a tradition option may not carry tag, name, cite')).toBe(true);
+    expect(names(tagOffenders(doctor((x) => (x.questions[8].quiz.options[0].tag = 'heresy'))), 'the right answer may not carry tag')).toBe(true);
+    expect(names(tagOffenders(doctor((x) => delete heresy(x).tag)), 'name, nameIn, cite without a tag')).toBe(true);
+  });
+
+  it('V12 cannot pass by reading nothing', () => {
+    const noCards = doctor((x) => {
+      x.questions = {};
+      x.pool = [];
+    });
+    expect(names(tagOffenders(noCards), 'there is no quiz option to read')).toBe(true);
+    const noTags = doctor((x) => {
+      const o = heresy(x);
+      for (const f of ['tag', 'name', 'nameIn', 'cite']) delete o[f];
+    });
+    expect(names(tagOffenders(noTags), 'no tagged option was checked')).toBe(true);
+  });
+
+  it('V7 counts an option cite as a use, so the tag record is never an orphan', () => {
+    expect(segmentOffenders(ctx)).toEqual([]);
+    const c = doctor((x) => delete heresy(x).cite);
+    expect(names(segmentOffenders(c), 'V7 dort-III/IV.10-pelagius: orphan cite')).toBe(true);
+  });
+
   it('every check fails on empty input (Edge ACC-01 empty)', () => {
     expect(registryOffenders(doctor((x) => (x.registry = {}))).length).toBeGreaterThan(0);
     expect(sectionOffenders(doctor((x) => (x.extracts = {}))).length).toBeGreaterThan(0);
@@ -449,6 +527,7 @@ describe('negative controls: every check fails on the mistake it exists to catch
     });
     expect(segmentOffenders(noCards).length).toBeGreaterThan(0);
     expect(verseOffenders(noCards).length).toBeGreaterThan(0);
+    expect(tagOffenders(noCards).length).toBeGreaterThan(0);
   });
 
   it('V8 reports a quote longer than 40 words but exempts the verse block', () => {

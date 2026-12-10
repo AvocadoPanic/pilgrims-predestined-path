@@ -75,6 +75,30 @@ export const DIVIDER = 'rgba(243,235,221,0.15)';
 export const EDGE_GOLD = 'rgba(217,180,106,0.35)';
 export const RING_DARK = 'rgba(7,6,10,0.9)';
 
+/* ═══════════════════ ANSWER TAGS ═══════════════════ */
+/* UI-SPEC "Tag and answer-reveal colors": each tag chip's text, fill (over the row) and border. The shape and the
+   label carry the meaning and color is redundancy (WCAG 1.4.1); red appears only on the heresy chip. The five
+   keys are the tag words of src/content/tags.js and the data-tag values on a revealed row. */
+export const TAG = {
+  answer: { text: '#a8f0c2', fill: 'rgba(60,190,110,0.20)', border: 'rgba(110,220,150,0.5)' },
+  heresy: { text: '#ffb3b8', fill: 'rgba(200,50,60,0.22)', border: 'rgba(255,120,130,0.5)' },
+  error: { text: '#ffd59a', fill: 'rgba(230,150,40,0.18)', border: 'rgba(255,190,100,0.45)' },
+  common: { text: TEXT_MUTED, fill: 'rgba(255,255,255,0.06)', border: 'rgba(243,235,221,0.3)' },
+  tradition: { text: '#c2d7ff', fill: 'rgba(90,140,230,0.20)', border: 'rgba(140,180,255,0.45)' },
+};
+
+/* The reveal rows. ROW_TINT is a plain option row, RIGHT_ROW_TINT and RIGHT_ROW_BORDER mark the right option, and
+   PICKED_BORDER is the neutral border of the option the player picked when it was wrong (never red, so a picked
+   answer from another tradition is not shown as condemned, ACC-06 and ACC-08). PICKED_ROW_TINT is the fill the UI-SPEC
+   leaves open: its printed picked-row ratios only fit a red tint, which that rule forbids, so the picked row takes a
+   warm neutral lift instead (settled in plan 06.1-03). SELECTED_ROW_TINT is a pressed or selected row. */
+export const ROW_TINT = 'rgba(255,255,255,0.04)';
+export const RIGHT_ROW_TINT = 'rgba(95,208,138,0.12)';
+export const RIGHT_ROW_BORDER = '#5fd08a';
+export const PICKED_ROW_TINT = 'rgba(243,235,221,0.08)';
+export const PICKED_BORDER = 'rgba(243,235,221,0.6)';
+export const SELECTED_ROW_TINT = 'rgba(217,180,106,0.18)';
+
 /* ═══════════════════ FILLS ═══════════════════ */
 /* UI-SPEC "Color" (the page gradient, the scrim), "Layout and restyle" (the gold button, the deck back, the standings
    bar). DECK_LIGHT is the lightest stop the contrast contract judges the deck text against; it is a little lighter than
@@ -152,7 +176,18 @@ const CARD_FACE = { color: CHX.yellow, alpha: 0.2, over: GLASS.high };
 const GLASSES = [['surface', GLASS.surface], ['low', GLASS.low], ['high', GLASS.high], ['card', GLASS.card]];
 const onGlass = (name, fg) => GLASSES.map(([k, bg]) => ({ id: `${name}-on-${k}-scene`, fg, bg, min: 4.5 }));
 
-/* { id, fg, bg, min }: one entry per cell of the UI-SPEC contrast contract (the answer-tag rows join in plan 06.1-03).
+/* An answer tag's text sits on its chip, the chip on a reveal row, the row on the CARD glass judged over the scene (the
+   UI-SPEC's "card base white-behind"). A tint is read from its CSS string so the style and the gate share one value. */
+const tintOf = (css) => {
+  const m = /^rgba\((\d+),(\d+),(\d+),([\d.]+)\)$/.exec(css);
+  return { color: `rgb(${m[1]},${m[2]},${m[3]})`, alpha: Number(m[4]) };
+};
+const ROWS = [['neutral', ROW_TINT], ['right', RIGHT_ROW_TINT], ['picked', PICKED_ROW_TINT], ['selected', SELECTED_ROW_TINT]];
+const TAG_PAIRS = Object.keys(TAG).flatMap((tag) =>
+  ROWS.map(([row, css]) => ({ id: `tag-${tag}-on-${row}-scene`, fg: TAG[tag].text, bg: { ...tintOf(TAG[tag].fill), over: { ...tintOf(css), over: GLASS.card } }, min: 4.5 })),
+);
+
+/* { id, fg, bg, min }: one entry per cell of the UI-SPEC contrast contract (the answer-tag rows were added by plan 06.1-03).
    bg is a color or a tinted fill; an id ending in -scene is judged by its worst case over a white and a black pixel.
    min is 4.5 for every word and number. Only the marks that are not text (trap dot, focus ring, switch) are held to 3. */
 export const CONTRAST_PAIRS = [
@@ -168,6 +203,8 @@ export const CONTRAST_PAIRS = [
   { id: 'accent-on-selected-high-scene', fg: ACCENT, bg: SELECTED_ON_HIGH, min: 4.5 },
   { id: 'accent-on-selected-card-scene', fg: ACCENT, bg: SELECTED_ON_CARD, min: 4.5 },
   { id: 'muted-on-correct-tint-scene', fg: TEXT_MUTED, bg: CORRECT_TINT, min: 4.5 },
+  /* Each answer tag's text on its chip over a neutral, right, picked and selected reveal row. */
+  ...TAG_PAIRS,
   /* Opaque backdrops: the page color, and the Classic board label halo. */
   { id: 'text-on-bg', fg: TEXT, bg: BG, min: 4.5 },
   { id: 'muted-on-bg', fg: TEXT_MUTED, bg: BG, min: 4.5 },
@@ -219,7 +256,7 @@ export const FORBIDDEN_PAIRS = [
 export const ORNAMENTS = ['\u2720', '\u2726'];
 
 /* Every color a text style may use. */
-export const TEXT_COLORS = [...new Set([TEXT, TEXT_MUTED, ACCENT, MESSAGE, SETBACK, STUCK, CTA_INK, ...PILGRIMS.map((p) => p.tint), ...PILGRIMS.map((p) => p.ink)])];
+export const TEXT_COLORS = [...new Set([TEXT, TEXT_MUTED, ACCENT, MESSAGE, SETBACK, STUCK, CTA_INK, ...PILGRIMS.map((p) => p.tint), ...PILGRIMS.map((p) => p.ink), ...Object.values(TAG).map((t) => t.text)])];
 
 /* Retired as text colors everywhere; a source scan fails the build if one returns as a color or a text fill. */
 export const RETIRED_TEXT_COLORS = ['#3a2a1a', '#4a3a2a', '#5a4a3a', '#6a5a4a', '#7a6a5a', '#8a7a6a', '#8a6a4a', '#bbb', '#c0392b'];

@@ -693,6 +693,10 @@ describe('QUIZ_UI holds the UI-SPEC wording', () => {
       correct: 'Correct answer',
       yourPick: 'Your pick',
       notReformed: 'Not the Reformed answer',
+      // The answer tags of Phase 6.1 (D-15). correct and notReformed left the reveal but stay for scripts/signoff.mjs.
+      tags: { answer: 'The answer', heresy: 'Named heresy', error: 'Named error', common: 'Common error', tradition: 'Another tradition' },
+      traditionName: { arminian: 'Arminian', catholic: 'Roman Catholic', lutheran: 'Lutheran' },
+      tagLegend: 'After you answer, each wrong choice wears a tag. Named heresy: a church council or synod condemned it. Named error: it has a well-known name. Common error: no famous name. Another tradition: never called a heresy.',
     });
   });
 
@@ -702,8 +706,9 @@ describe('QUIZ_UI holds the UI-SPEC wording', () => {
 
   it('is strings only, with no exclamation mark, em-dash, en-dash or curly quote', () => {
     const strings = quizUiStrings();
-    // 18 labels, noRoom and trappedCorrect, then the sampled bonus lines: 2 notes, 2 shortcut notes, 8 messages, 8 journal lines.
-    expect(strings).toHaveLength(18 + 2 + 2 + 2 + 8 + 8);
+    // 27 labels (18 of Phase 5, then 5 tags, 3 tradition names and the tag legend), noRoom and trappedCorrect, then the
+    // sampled bonus lines: 2 notes, 2 shortcut notes, 8 messages, 8 journal lines.
+    expect(strings).toHaveLength(27 + 2 + 2 + 2 + 8 + 8);
     strings.forEach((s) => expect(typeof s).toBe('string'));
     expect(strings.filter((s) => /[—–‘’“”!]/.test(s))).toEqual([]);
   });
