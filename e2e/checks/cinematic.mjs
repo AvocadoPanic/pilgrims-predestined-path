@@ -10,6 +10,10 @@
 // Automatic tier (plan 06.1-06, D-02): with Graphics auto the root's data-tier is high or low on a hardware GPU (classic
 // on software GL, which the probe refuses) and the board wrapper says the same; with WebGL switched off in the page the
 // tier is classic, the board is an svg, and the page raises no error.
+//
+// Step-down (D-02, D-03): with Graphics high and every animation frame made slow, the root's data-tier reads high, then
+// low, then classic, while the turn message and the pilgrim chips stay the same and the stored choice still reads high.
+// The wrapper carries data-frame-ms, the rolling median frame time.
 import { startGame, samplePixels } from '../lib/harness.mjs';
 import { findScenario, mirror } from '../seeds.mjs';
 import { tap } from './camera.mjs';
@@ -22,8 +26,9 @@ const MIN_CANVAS_PX = 200;
 const VARIANCE_FLOOR = 0.0005;
 
 // Plays the first DRAWS draws of the game and returns the page state the checks read.
-async function play(ctx, preset, game, graphics, extra = {}) {
+async function play(ctx, preset, game, graphics, extra = {}, beforeStart = null) {
   const { page, context, errors, cdp } = await ctx.openPage(ctx, preset, { seed: game.code, graphics, ...extra });
+  if (beforeStart !== null) await beforeStart(page);
   const m = mirror({ code: game.code, numP: game.numP, quiz: game.quiz });
   await startGame(page, { pilgrims: game.numP, quiz: game.quiz });
   let draws = 0;
@@ -60,6 +65,7 @@ const readBoard = (page) =>
       canvas: canvas ? { hidden: canvas.getAttribute('aria-hidden'), width: c.width, height: c.height } : null,
       svgs: el.querySelectorAll('svg').length,
       failed: el.getAttribute('data-world'),
+      frameMs: el.getAttribute('data-frame-ms'),
     };
   }, WRAPPER);
 
@@ -96,6 +102,10 @@ async function high(ctx, preset, game, classicTarget) {
     ctx.check(`${preset} high: the canvas is not a flat color (variance above ${VARIANCE_FLOOR})`, px.variance > VARIANCE_FLOOR, JSON.stringify(px));
     const active = m.state.players[m.state.cur].position;
     ctx.check(`${preset} high: the view is centered on the active pilgrim's space and on the space the Classic board centers on`, String(active) === b.target && b.target === classicTarget, `3D ${b.target}, Classic ${classicTarget}, mirror ${active}`);
+    // The readout is refreshed twice a second; give the first one time to arrive.
+    await page.waitForFunction((sel) => document.querySelector(sel)?.hasAttribute('data-frame-ms'), WRAPPER, { timeout: 5000 }).catch(() => {});
+    const ms = Number((await readBoard(page)).frameMs);
+    ctx.check(`${preset} high: the wrapper carries data-frame-ms, a positive number of milliseconds`, Number.isFinite(ms) && ms > 0 && ms < 1000, String(ms));
     ctx.check(`${preset} high: no page or console error`, errors.length === 0, errors.join(' | '));
   } finally {
     await context.close();
@@ -159,6 +169,79 @@ async function noWebGL(ctx, preset, game, graphics) {
   }
 }
 
+// What the table sees of the game: the turn message and the name of every pilgrim chip (UI-SPEC "Layout: Phone").
+const readFacts = (page) =>
+  page.evaluate((pilgrims) => {
+    const live = document.querySelector('p[aria-live="polite"]');
+    return {
+      message: live ? live.textContent : null,
+      chips: [...document.querySelectorAll(`ul[aria-label="${pilgrims}"] > li[aria-label]`)].map((li) => li.getAttribute('aria-label')),
+    };
+  }, PLAY.pilgrims);
+
+// Waits until the root says this tier; false when it never does within ms.
+const reachesTier = (page, tier, ms) =>
+  page
+    .waitForFunction((t) => document.querySelector('[data-screen]')?.getAttribute('data-tier') === t, tier, { timeout: ms, polling: 250 })
+    .then(() => true, () => false);
+
+// Makes every animation frame slow on purpose: the callback of each requestAnimationFrame first spins for window.__spin ms
+// (0 until the test sets it). The scene is GPU bound, so a CPU throttle through the DevTools protocol does not slow its
+// frames on a real GPU (measured: a 20x throttle left them at 17 ms); a busy main thread does, on any machine.
+const SLOW_FRAMES = () => {
+  window.__spin = 0;
+  const real = window.requestAnimationFrame.bind(window);
+  window.requestAnimationFrame = (cb) =>
+    real((t) => {
+      const start = performance.now();
+      while (performance.now() - start < window.__spin) {
+        // spin
+      }
+      cb(t);
+    });
+};
+// 45 ms of spin makes every interval about 50 ms, over the 36 ms median that counts as slow.
+const SPIN_MS = 45;
+// Two steps of about 20 s each were measured on this machine; the limit leaves room for a slower one.
+const STEP_DOWN_LIMIT_MS = 120000;
+
+async function stepDownCase(ctx, preset, game) {
+  const { page, context, errors, m, draws } = await play(ctx, preset, game, 'high', { motion: true, init: SLOW_FRAMES });
+  try {
+    await page.waitForTimeout(1000);
+    const before = await readFacts(page);
+    const rootBefore = await readRoot(page);
+    ctx.check(`${preset} step-down: the session starts on high with the stored choice high and ${DRAWS} draws played`, rootBefore !== null && rootBefore.tier === 'high' && rootBefore.graphics === 'high' && draws === DRAWS, JSON.stringify({ rootBefore, draws }));
+    await page.evaluate((spin) => {
+      window.__tiers = [];
+      const root = document.querySelector('[data-screen]');
+      new MutationObserver(() => window.__tiers.push(root.getAttribute('data-tier'))).observe(root, { attributes: true, attributeFilter: ['data-tier'] });
+      window.__spin = spin;
+    }, SPIN_MS);
+    const started = Date.now();
+    const down = await reachesTier(page, 'classic', STEP_DOWN_LIMIT_MS);
+    const seconds = Math.round((Date.now() - started) / 1000);
+    const seq = await page.evaluate(() => window.__tiers);
+    ctx.detail[`step-down ${preset}`] = `${seq.join(' > ')} in ${seconds} s`;
+    ctx.check(`${preset} step-down: slow frames take data-tier from high to low to classic, one step at a time (${seconds} s)`, down && JSON.stringify(seq) === JSON.stringify(['low', 'classic']), JSON.stringify(seq));
+    await page.evaluate(() => {
+      window.__spin = 0;
+    });
+    await page.waitForTimeout(500);
+    const after = await readFacts(page);
+    ctx.check(`${preset} step-down: the turn message and the pilgrim chips are the same before and after`, before.message !== null && before.chips.length === game.numP && after.message === before.message && JSON.stringify(after.chips) === JSON.stringify(before.chips), JSON.stringify({ before, after }));
+    const b = await readBoard(page);
+    const active = m.state.players[m.state.cur].position;
+    ctx.check(`${preset} step-down: the Classic board is an svg centered on the same space as before`, b !== null && b.svgs > 0 && b.canvas === null && b.target === String(active), JSON.stringify(b));
+    const rootAfter = await readRoot(page);
+    const stored = await page.evaluate(() => localStorage.getItem('ppp:graphics'));
+    ctx.check(`${preset} step-down: the stored Graphics choice still reads high and the root still says data-graphics high`, stored === 'high' && rootAfter !== null && rootAfter.graphics === 'high', JSON.stringify({ stored, rootAfter }));
+    ctx.check(`${preset} step-down: no page or console error`, errors.length === 0, errors.join(' | '));
+  } finally {
+    await context.close();
+  }
+}
+
 export default async function cinematic(ctx) {
   const game = findScenario('firstQuestion');
   ctx.check('a seeded game that reaches a question was found', game !== null);
@@ -171,4 +254,11 @@ export default async function cinematic(ctx) {
   await auto(ctx, 'projector', game);
   await noWebGL(ctx, 'phone', game, 'auto');
   await noWebGL(ctx, 'projector', game, 'high');
+  // The step-down case judges frame times, so it is skipped on software GL, where the forced high board is too slow to be
+  // a fair subject (the run says so rather than passing silently).
+  if (ctx.args.gl === 'swiftshader') {
+    ctx.detail['step-down case'] = 'skipped on software GL';
+    return;
+  }
+  await stepDownCase(ctx, 'phone', game);
 }

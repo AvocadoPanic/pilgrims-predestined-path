@@ -34,6 +34,7 @@ import { SPACES } from '../game/board.js';
 import { BG, CHX, PILGRIMS } from '../ui/tokens.js';
 import { makeRng, SEEDS } from './prng.js';
 import { spaceXZ, tangentAt } from './roadMap.js';
+import { createMeterState, meterStep, rollingMedian, RESOLUTION_STEPS, OUTLIER_MS } from './tier.js';
 
 /* The jewel color of every space, exactly the board's color for that space (the same table the Classic board paints
    its stones with). */
@@ -51,6 +52,12 @@ const PHONE_ASPECT = 0.8;
 /* Pilgrims sharing a space stand across the road ahead of its stone, this far apart. */
 const SHARE_GAP = 0.5;
 const STAND_AHEAD = 0.5;
+
+/* How long a lost WebGL context is waited on before the world gives up and reports it lost, how many recent frame
+   intervals the data-frame-ms readout takes its median over, and how often that readout is refreshed. */
+const RESTORE_WAIT_MS = 3000;
+const RING_FRAMES = 30;
+const READOUT_MS = 500;
 
 const isSpecial = (s) => s.type !== 'normal';
 
@@ -85,16 +92,48 @@ function ribbonGeometry(points, half, y) {
   return g;
 }
 
-/* createWorld(canvas, { tier }) returns { update(state), resize(width, height), dispose() }.
+/* createWorld(canvas, { tier, onSlow, onLost, onReady, onFrameMs }) returns { update(state), resize(width, height),
+   setResolution(scale), setBusy(flag), dispose() }, or null when the world cannot be made (the renderer or the scene
+   throws): onLost is called in that case and nothing is thrown, so the session can fall back to the Classic board.
    state = { tier, players: [{ id, position, color }], active, shown, targetIndex }: shown is null or the spaces the
    pilgrims stand on while a move plays, in pilgrim order. dispose is idempotent (StrictMode mounts effects twice in
-   development). */
-export function createWorld(canvas, { tier = 'high' } = {}) {
-  const renderer = new WebGLRenderer({ canvas, antialias: tier === 'high', powerPreference: 'high-performance' });
+   development).
+   The loop feeds every frame interval to the frame meter (tier.js): on 'resolution' it lowers the pixel ratio, on 'tier'
+   it calls onSlow once (the caller steps the tier down, which replaces this world). A lost context is prevented and
+   waited on for RESTORE_WAIT_MS; if it does not come back, or the rebuild throws, onLost is called. onReady is called
+   once, after the first frame is drawn; onFrameMs gets the median recent frame time a couple of times a second.
+   setBusy(true) marks a directed shot or the finale: the meter ignores frames while it is set. */
+export function createWorld(canvas, options = {}) {
+  const { tier = 'high', onLost } = options;
+  let renderer = null;
+  try {
+    renderer = new WebGLRenderer({ canvas, antialias: tier === 'high', powerPreference: 'high-performance' });
+    return buildWorld(renderer, canvas, options);
+  } catch {
+    try {
+      if (renderer) renderer.dispose();
+    } catch {
+      // nothing left to free
+    }
+    if (typeof onLost === 'function') onLost();
+    return null;
+  }
+}
+
+function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, onFrameMs }) {
   renderer.outputColorSpace = SRGBColorSpace;
   renderer.toneMapping = ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1;
-  renderer.setPixelRatio(Math.min(globalThis.devicePixelRatio || 1, tier === 'high' ? 2 : 1.5));
+  /* The full pixel ratio for this tier, and the share of it the meter has settled on. */
+  const baseRatio = Math.min(globalThis.devicePixelRatio || 1, tier === 'high' ? 2 : 1.5);
+  let scale = 1;
+  let width = 1;
+  let height = 1;
+  const applyRatio = () => {
+    renderer.setPixelRatio(baseRatio * scale);
+    renderer.setSize(width, height, false);
+  };
+  renderer.setPixelRatio(baseRatio);
 
   const scene = new Scene();
   scene.background = new Color(BG);
@@ -203,8 +242,6 @@ export function createWorld(canvas, { tier = 'high' } = {}) {
   /* Where the pilgrims stand and where the camera looks, from the latest state. */
   const look = new Vector3();
   const eye = new Vector3();
-  let width = 1;
-  let height = 1;
   const aim = (index) => {
     const at = spaceXZ(index);
     const t = tangentAt(index);
@@ -248,36 +285,124 @@ export function createWorld(canvas, { tier = 'high' } = {}) {
   const resize = (w, h) => {
     width = Math.max(1, Math.floor(w));
     height = Math.max(1, Math.floor(h));
-    renderer.setSize(width, height, false);
+    applyRatio();
     camera.aspect = width / height;
     camera.fov = (width / height < PHONE_ASPECT ? VIEW.phone : VIEW.wide).fov;
     camera.updateProjectionMatrix();
     aim(focus);
   };
 
-  /* The world's own frame loop. It draws nothing while the page is hidden and allocates nothing per frame. */
+  /* The world's own frame loop. It draws nothing while the page is hidden or the context is lost, allocates nothing per
+     frame, and feeds each interval between frames to the meter. The interval of the first frame, of a frame after the
+     page was hidden and of the first after a restore is not measured. */
+  const meter = createMeterState();
+  const ring = new Float64Array(RING_FRAMES);
+  let ringAt = 0;
+  let ringCount = 0;
+  let lastNow = 0;
+  let lastReadout = 0;
+  let busy = false;
+  let slowSent = false;
+  let ready = false;
+  let contextLost = false;
+  let failed = false;
+  let disposed = false;
+  let restoreTimer = 0;
   let raf = 0;
-  const frame = () => {
-    raf = globalThis.requestAnimationFrame(frame);
-    if (typeof document !== 'undefined' && document.hidden) return;
-    renderer.render(scene, camera);
+
+  /* One way out for every failure after the world exists: tell the owner once. */
+  const fail = () => {
+    if (failed || disposed) return;
+    failed = true;
+    globalThis.clearTimeout(restoreTimer);
+    if (typeof onLost === 'function') onLost();
   };
-  const lost = (e) => e.preventDefault();
-  canvas.addEventListener('webglcontextlost', lost);
+
+  const frame = (now) => {
+    raf = globalThis.requestAnimationFrame(frame);
+    if (failed || contextLost) {
+      lastNow = 0;
+      return;
+    }
+    const hidden = typeof document !== 'undefined' && document.hidden === true;
+    const interval = lastNow > 0 ? now - lastNow : -1;
+    lastNow = hidden ? 0 : now;
+    if (interval >= 0 && !slowSent) {
+      const r = meterStep(meter, interval, { hidden, busy });
+      if (r.action === 'resolution') {
+        scale = RESOLUTION_STEPS[meter.res];
+        applyRatio();
+      } else if (r.action === 'tier') {
+        slowSent = true;
+        if (typeof onSlow === 'function') onSlow();
+      }
+    }
+    if (hidden) return;
+    if (interval >= 0 && interval <= OUTLIER_MS) {
+      ring[ringAt] = interval;
+      ringAt = (ringAt + 1) % RING_FRAMES;
+      if (ringCount < RING_FRAMES) ringCount += 1;
+      if (typeof onFrameMs === 'function' && now - lastReadout >= READOUT_MS) {
+        lastReadout = now;
+        onFrameMs(rollingMedian(ring, ringCount));
+      }
+    }
+    try {
+      renderer.render(scene, camera);
+    } catch {
+      fail();
+      return;
+    }
+    if (!ready) {
+      ready = true;
+      if (typeof onReady === 'function') onReady();
+    }
+  };
+
+  /* A lost context is prevented, so the browser may bring it back, and waited on. three.js re-creates its own GL state
+     when it is restored; the world only has to draw again. No restore in time, or a draw that throws after one, and
+     the owner is told the world is lost. */
+  const onContextLost = (e) => {
+    e.preventDefault();
+    contextLost = true;
+    globalThis.clearTimeout(restoreTimer);
+    restoreTimer = globalThis.setTimeout(fail, RESTORE_WAIT_MS);
+  };
+  const onContextRestored = () => {
+    globalThis.clearTimeout(restoreTimer);
+    try {
+      contextLost = false;
+      applyRatio();
+      renderer.render(scene, camera);
+    } catch {
+      fail();
+    }
+  };
+  canvas.addEventListener('webglcontextlost', onContextLost);
+  canvas.addEventListener('webglcontextrestored', onContextRestored);
   aim(0);
   raf = globalThis.requestAnimationFrame(frame);
 
-  let disposed = false;
+  const setResolution = (value) => {
+    scale = Math.max(0.25, Math.min(1, Number(value) || 1));
+    applyRatio();
+  };
+  const setBusy = (flag) => {
+    busy = flag === true;
+  };
+
   const dispose = () => {
     if (disposed) return;
     disposed = true;
     globalThis.cancelAnimationFrame(raf);
-    canvas.removeEventListener('webglcontextlost', lost);
+    globalThis.clearTimeout(restoreTimer);
+    canvas.removeEventListener('webglcontextlost', onContextLost);
+    canvas.removeEventListener('webglcontextrestored', onContextRestored);
     for (const m of meshes) m.dispose();
     for (const g of geometries) g.dispose();
     for (const m of materials) m.dispose();
     renderer.dispose();
   };
 
-  return { update, resize, dispose };
+  return { update, resize, setResolution, setBusy, dispose };
 }

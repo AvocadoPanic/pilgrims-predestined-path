@@ -7,25 +7,44 @@ import { createWorld } from './world.js';
    The wrapper carries what the Classic board's viewport carries, so the keyboard and the screen reader meet the same
    thing at every tier: role group, the board's accessible name, tab stop, and the space the view is centered on. The
    canvas is art and is hidden from assistive technology; the live message, the chips and the standings say what it shows.
-   It takes the same inputs the Classic board gets (plus the viewport ones); the ones the world does not draw yet
-   (token timing, flights, rides, pulses, effects, snap and glide) are accepted and left for the plans that add them. */
-export default function Board3D({ tier, players, cur, shownPositions, targetIndex, label, style }) {
+   It takes the same inputs the Classic board gets (plus the viewport ones: layout, large, reduced); the ones the world
+   does not draw yet (token timing, flights, rides, pulses, effects, snap and glide, layout, large and reduced) are
+   accepted and left for the plans that add them.
+   onSlow and onLost tell the session the world cannot keep up or cannot run (plan 06.1-06): the session steps the tier
+   down, which gives this component a new tier and so a new world. data-frame-ms is the median recent frame time. */
+export default function Board3D({ tier, players, cur, shownPositions, targetIndex, label, style, onSlow, onLost }) {
   const wrapRef = useRef(null);
   const canvasRef = useRef(null);
   const worldRef = useRef(null);
+  /* The latest callbacks, so a re-render never has to rebuild the world to change them. */
+  const slowRef = useRef(onSlow);
+  const lostRef = useRef(onLost);
+  slowRef.current = onSlow;
+  lostRef.current = onLost;
 
-  /* One world per mount (and per tier). Creating it can fail where WebGL is missing; the wrapper then says so in a
-     data attribute and the plan that adds detection (06.1-06) switches the session to Classic. */
+  /* One world per mount and per tier (the canvas is keyed by the tier, so each world gets a fresh context). Creating it
+     can fail where WebGL is missing or the scene throws; the world then calls onLost, and the wrapper says so in a data
+     attribute until the session has switched to the Classic board. */
   useEffect(() => {
     const wrap = wrapRef.current;
-    let world = null;
-    try {
-      world = createWorld(canvasRef.current, { tier });
-    } catch {
+    const tellSlow = () => {
+      if (typeof slowRef.current === 'function') slowRef.current();
+    };
+    const tellLost = () => {
+      if (typeof lostRef.current === 'function') lostRef.current();
+    };
+    const world = createWorld(canvasRef.current, {
+      tier,
+      onSlow: tellSlow,
+      onLost: tellLost,
+      onFrameMs: (ms) => wrap.setAttribute('data-frame-ms', String(Math.round(ms))),
+    });
+    if (world === null) {
       wrap.setAttribute('data-world', 'failed');
       return undefined;
     }
     wrap.removeAttribute('data-world');
+    wrap.removeAttribute('data-frame-ms');
     worldRef.current = world;
     const fit = () => world.resize(wrap.clientWidth, wrap.clientHeight);
     fit();
@@ -61,7 +80,7 @@ export default function Board3D({ tier, players, cur, shownPositions, targetInde
       data-camera-target={targetIndex}
       style={{ position: 'relative', overflow: 'hidden', background: BG, touchAction: 'pinch-zoom', userSelect: 'none', WebkitUserSelect: 'none', ...style }}
     >
-      <canvas ref={canvasRef} aria-hidden="true" style={{ position: 'absolute', left: 0, top: 0, width: '100%', height: '100%', display: 'block' }} />
+      <canvas key={tier} ref={canvasRef} aria-hidden="true" style={{ position: 'absolute', left: 0, top: 0, width: '100%', height: '100%', display: 'block' }} />
     </div>
   );
 }
