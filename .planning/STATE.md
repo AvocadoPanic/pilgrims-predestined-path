@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: "06.1"
 current_phase_name: The Cinematic Road
 status: executing
-stopped_at: Completed 06.1-25-PLAN.md
-last_updated: "2026-12-10T11:50:22.772Z"
+stopped_at: Completed 06.1-07-PLAN.md
+last_updated: "2026-12-10T12:18:12.530Z"
 last_activity: 2026-12-10
 last_activity_desc: Phase 06.1 execution started
-state_head: 18f95ad34ce4fdee23da24433837bf2f4401b21d
+state_head: 52590687f9be81e8e9c301b97b6f87f93f7769d4
 progress:
   total_phases: 8
   completed_phases: 6
   total_plans: 119
-  completed_plans: 102
+  completed_plans: 103
   percent: 75
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-12-07)
 ## Current Position
 
 Phase: 06.1 (The Cinematic Road) — EXECUTING
-Plan: 11 of 26
+Plan: 12 of 26
 Status: Ready to execute
 Last activity: 2026-12-10 — Phase 06.1 execution started
 
@@ -166,6 +166,7 @@ Progress: [████████████████████] 93/93 p
 | Phase 06.1 P06 | 54 min | 3 tasks | 9 files |
 | Phase 06.1 P08 | 75min | 2 tasks | 12 files |
 | Phase 06.1 P25 | 20min | 2 tasks | 4 files |
+| Phase 06.1 P07 | 40min | 2 tasks | 10 files |
 
 ## Accumulated Context
 
@@ -363,6 +364,7 @@ Recent decisions affecting current work:
 - [Phase 06.1]: 06.1-06: forced High and Low probe without the performance caveat, only Auto uses failIfMajorPerformanceCaveat and a software renderer name sends Auto to Classic
 - [Phase 06.1]: 06.1-06: e2e slow frames come from a requestAnimationFrame spin shim because a CPU throttle left the GPU-bound scene at 17 ms frames
 - [Phase 06.1]: Plan 08: tags ship only on pinned quotes; 6 Named heresy (Pelagianism), 12 Named error (Author of sin, Antinomianism, Hyper-Calvinism), 80 Common error; no semi-Pelagian, Fatalism or Universalism tag (no public-domain text pinned)
+- [Phase 06.1]: 06.1-07: question card learns its space color by a spaceColor prop passed from the play screen (the card imports nothing from the game engine); option-row hover rule is !important because the row styles are inline
 
 ### Pending Todos
 
@@ -401,6 +403,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-10T11:50:13.641Z
-Stopped at: Completed 06.1-25-PLAN.md
+Last session: 2026-12-10T12:18:03.585Z
+Stopped at: Completed 06.1-07-PLAN.md
 Resume file: None
