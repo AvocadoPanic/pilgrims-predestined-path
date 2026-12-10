@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: "06.1"
 current_phase_name: The Cinematic Road
 status: executing
-stopped_at: Completed 06.1-06-PLAN.md
-last_updated: "2026-12-10T11:09:05.450Z"
+stopped_at: Completed 06.1-08-PLAN.md
+last_updated: "2026-12-10T11:41:40.877Z"
 last_activity: 2026-12-10
 last_activity_desc: Phase 06.1 execution started
-state_head: 945925d77c439f641434ff05d58e3252ac50dc74
+state_head: ff169153be6495d78cb0242cea6198f68d905bcb
 progress:
   total_phases: 8
   completed_phases: 6
   total_plans: 119
-  completed_plans: 100
+  completed_plans: 101
   percent: 75
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-12-07)
 ## Current Position
 
 Phase: 06.1 (The Cinematic Road) — EXECUTING
-Plan: 8 of 26
+Plan: 9 of 26
 Status: Ready to execute
 Last activity: 2026-12-10 — Phase 06.1 execution started
 
@@ -164,6 +164,7 @@ Progress: [████████████████████] 93/93 p
 | Phase 06.1 P26 | 6 min | 2 tasks | 2 files |
 | Phase 06.1 P05 | 25min | 2 tasks | 7 files |
 | Phase 06.1 P06 | 54 min | 3 tasks | 9 files |
+| Phase 06.1 P08 | 75min | 2 tasks | 12 files |
 
 ## Accumulated Context
 
@@ -360,6 +361,7 @@ Recent decisions affecting current work:
 - [Phase 06.1]: 06.1-06: a slow start-up probe steps the render resolution at once; after that two consecutive slow 90-frame windows are needed per step, and an ignored window counts as neither slow nor fast
 - [Phase 06.1]: 06.1-06: forced High and Low probe without the performance caveat, only Auto uses failIfMajorPerformanceCaveat and a software renderer name sends Auto to Classic
 - [Phase 06.1]: 06.1-06: e2e slow frames come from a requestAnimationFrame spin shim because a CPU throttle left the GPU-bound scene at 17 ms frames
+- [Phase 06.1]: Plan 08: tags ship only on pinned quotes; 6 Named heresy (Pelagianism), 12 Named error (Author of sin, Antinomianism, Hyper-Calvinism), 80 Common error; no semi-Pelagian, Fatalism or Universalism tag (no public-domain text pinned)
 
 ### Pending Todos
 
@@ -398,6 +400,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-10T11:08:54.633Z
-Stopped at: Completed 06.1-06-PLAN.md
+Last session: 2026-12-10T11:41:34.240Z
+Stopped at: Completed 06.1-08-PLAN.md
 Resume file: None
