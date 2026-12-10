@@ -57,9 +57,11 @@
 // placed at once (the marker takes one new place, never data-moving), a bonus draws one still ring and no floater.
 //
 // Directed shots (plan 06.1-16, D-11): at High with motion on, a shortcut ride shows data-shot "shortcut" from the ride's
-// first frame and "none" within 2000 ms of it, a tap on an enabled control (the Sound button) sets "none" within two
-// frames, the view ends on the active space, and with reduced motion data-shot never leaves "none". The group's JSON
-// detail records when the shot started and ended.
+// first frame and "none" within 2000 ms of it, a character-card flight shows "flight" for at least 950 ms and then "none"
+// within 2000 ms, an arrival on a trap space shows "trap" while the question card still opens within the Phase 6 cap
+// (1250 ms after the Draw tap, the motion group's tolerance on top), a tap on an enabled control (the Sound button) sets
+// "none" within two frames, the view ends on the active space, and with reduced motion data-shot never leaves "none" on
+// any of the three. The group's JSON detail records when each shot started and ended.
 //
 // Fallbacks (D-01): with the 3D chunk request aborted, and with the board's WebGL context lost for good, the session
 // ends on the Classic board with no message, no error but the network lines of the aborted URL, and the same game state.
@@ -1452,12 +1454,16 @@ const readShot = (page) => page.evaluate((sel) => document.querySelector(sel)?.g
 export async function shots(ctx, preset) {
   const label = `${preset} shots`;
   const shortcut = findScenario('shortcut');
-  ctx.check('the shortcut scenario was found', shortcut !== null);
-  if (shortcut === null) return;
+  const flight = findScenario('flight');
+  const trap = findScenario('trap');
+  ctx.check('the shortcut, flight and trap scenarios were found', [shortcut, flight, trap].every((g) => g !== null));
+  if ([shortcut, flight, trap].some((g) => g === null)) return;
   const FLOOR = 950;
   const LIMIT = 2000;
   const cases = [
     { name: 'shortcut', game: shortcut, steps: shortcut.steps, act: (page, mm) => continueBtn(page).click().then(() => mm.cont()) },
+    { name: 'flight', game: flight, steps: flight.steps.slice(0, -1), act: (page, mm) => page.locator('#draw-card').click().then(() => mm.draw()) },
+    { name: 'trap', game: trap, steps: trap.steps.slice(0, -1), act: (page, mm) => page.locator('#draw-card').click().then(() => mm.draw()) },
   ];
 
   // Motion on: the shot plays for its time, ends on its own and the view is home.

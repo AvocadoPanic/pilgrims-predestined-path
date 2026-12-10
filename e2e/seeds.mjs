@@ -10,7 +10,7 @@ import { reducer, initialState } from '../src/game/engine.js';
 import { encodeSeed, decodeSeed } from '../src/game/seedCode.js';
 import { QUESTIONS, POOL, POOL_CORE, CITES, citeLabel } from '../src/content/questions.js';
 
-export const SCENARIOS = ['firstQuestion', 'quizBonus', 'shortcut', 'trap', 'shortGame', 'longestCard', 'adamCard', 'lateLeader'];
+export const SCENARIOS = ['firstQuestion', 'quizBonus', 'shortcut', 'trap', 'shortGame', 'longestCard', 'adamCard', 'lateLeader', 'flight'];
 
 const SEARCH_FROM = 1;
 const SEARCH_TO = 5000;
@@ -145,6 +145,13 @@ const RULES = {
     quiz: false,
     answerRight: false,
     stop: (m, before) => addedEvents(m, before).some((e) => e.type === 'trap' && [35, 65, 98].includes(e.at)),
+    cost: (r) => drawCount(r.steps),
+  },
+  // The fewest draws until a character card flies a pilgrim to another space (a jump event that moves it), plan 06.1-16.
+  flight: {
+    quiz: false,
+    answerRight: false,
+    stop: (m, before) => addedEvents(m, before).some((e) => e.type === 'jump' && e.to !== before.players[e.player].position),
     cost: (r) => drawCount(r.steps),
   },
   shortGame: { quiz: false, answerRight: false, stop: null, cost: (r) => r.steps.length },

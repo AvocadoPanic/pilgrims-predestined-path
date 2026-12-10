@@ -56,7 +56,7 @@ import { EFFECT_MS as FX_MS } from '../ui/presenter.js';
 import { makeRng, SEEDS } from './prng.js';
 import { effectProgress, figurinePose, hopOffset, ribbonPath, walkPath } from './beats.js';
 import { spaceXZ, tangentAt, cityXZ, cityPoint, WORLD_SCALE } from './roadMap.js';
-import { CAMERA, CITY_BIAS, SHOTS, followPose, roadDirection, viewOffset, easeGlide, glideMs, cityMark, shotMs, shotPose } from './cameraRig.js';
+import { CAMERA, CITY_BIAS, SHOTS, followPose, roadDirection, viewOffset, easeGlide, glideMs, cityMark, shotMs, shotPose, trapSink } from './cameraRig.js';
 import { PLATE_SPACES } from './plates.js';
 import { createMeterState, meterStep, rollingMedian, RESOLUTION_STEPS, OUTLIER_MS } from './tier.js';
 import { lightState, DAYLIGHT_MIN, DAYLIGHT_SPAN, EASE_MS } from './lightCurve.js';
@@ -121,8 +121,12 @@ const RIBBON_Y = 0.035;
 const RIBBON_REST = 0.3;
 const RIBBON_EASE_MS = 200;
 /* A directed shot (plan 06.1-16): a settled move that arrives with this much of its time still to run was cut short by a
-   tap, and ends the shot at once; one with less left has simply come to its end. */
+   tap, and ends the shot at once; one with less left has simply come to its end. Two slow mud ripples spread from a
+   trap space over RIPPLE_MS each, the second RIPPLE_GAP after the first (no shake, no red). */
 const SKIP_REMAINING_MS = 120;
+const RIPPLE_MS = 1100;
+const RIPPLE_GAP = 450;
+const RIPPLE_COLOR = '#8a7650';
 
 /* How long a lost WebGL context is waited on before the world gives up and reports it lost, how many recent frame
    intervals the data-frame-ms readout takes its median over, and how often that readout is refreshed. */
@@ -202,7 +206,8 @@ function ribbonGeometry(points, half, y, uvLength = 1) {
    waited on for RESTORE_WAIT_MS; if it does not come back, or the rebuild throws, onLost is called. onReady is called
    once, after the first frame is drawn; onFrameMs gets the median recent frame time a couple of times a second.
    setBusy(true) marks the finale: the meter ignores frames while it is set (a directed shot sets it by itself).
-   Directed shots (plan 06.1-16, D-11): update starts them from the same props, a ride the shortcut shot. onShot(kind) is told
+   Directed shots (plan 06.1-16, D-11): update starts them from the same props, a ride the shortcut shot, a flight the flight
+   arc, a pulse on a trap space the push-in with the figurine sinking 0.15 wu and two slow mud ripples. onShot(kind) is told
    when the shot playing changes, 'none' when it ends; shotNow() says which one plays and endShot() ends it at once on the
    follow pose for its target (a tap, a key, a drag; the wrapper calls it). startShot(kind, opts) starts one by hand. While
    one plays a move of the view waits for its end, a cut ends it, and reduced motion has none. */
@@ -562,7 +567,7 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
     /* at is the space the figurine is on (or walking to), rx and rz where it stands on it, ry how it faces there, and anim
        the move it is playing: { active, kind, from, to, path, ease, start, ms } plus the offsets between where it stood and
        where it will stand (ox0, oz0, ox1, oz1). One record per figurine for the whole game: nothing is made per frame. */
-    return { group, cloak, lantern, halo, id, placed: false, at: -1, rx: 0, rz: 0, ry: 0, hopStart: 0, hopMs: 0, anim: { active: false, kind: 'steps', from: 0, to: 0, path: null, ease: 'linear', start: 0, ms: 0, ox0: 0, oz0: 0, ox1: 0, oz1: 0 } };
+    return { group, cloak, lantern, halo, id, placed: false, at: -1, rx: 0, rz: 0, ry: 0, hopStart: 0, hopMs: 0, dropped: false, anim: { active: false, kind: 'steps', from: 0, to: 0, path: null, ease: 'linear', start: 0, ms: 0, ox0: 0, oz0: 0, ox1: 0, oz1: 0 } };
   };
 
   /* The soft ring on the ground under the active pilgrim, in the pilgrim's cloak color. One mesh for the whole game; it
@@ -906,13 +911,14 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
   /* Where the city is in the picture this frame (cameraRig.cityMark; set whenever the camera is placed). */
   const cityOut = { inFrame: false, shown: false, x: 0, y: 0, front: false, cx: 0, cy: 0 };
 
-  /* The directed shots (plan 06.1-16, D-11). A shot is a pure camera pose over its time (cameraRig.shotPose), played from
-     the presenter's own props: a ride starts the shortcut shot. It starts on the follow pose the camera has and ends on the
-     follow pose for its target, where the view's glide would have ended, so a shot that ends or is cut short hands the
-     camera back with no jump. While it plays the view's own glide waits (a move asked for meanwhile is kept and glides when
-     the shot is done) and the frame meter ignores the frames. Its clock starts at the first frame drawn after it starts, so
-     a first frame that is slow to compile does not eat the shot. Reduced motion has no shots: everything cuts. */
-  const shot = { active: false, kind: 'none', start: -1, ms: 0, ctx: null, from: 0, target: 0, travel: 1, t: 0 };
+  /* The directed shots (plan 06.1-16, D-11, D-21). A shot is a pure camera pose over its time (cameraRig.shotPose), played
+     from the presenter's own props: a ride starts the shortcut shot, a flight the flight shot, a pulse on a trap space the
+     push-in. It starts on the follow pose the camera has and ends on the follow pose for its target, where the view's glide
+     would have ended, so a shot that ends or is cut short hands the camera back with no jump. While it plays the view's own
+     glide waits (a move asked for meanwhile is kept and glides when the shot is done), the frame meter ignores the frames
+     (setBusy), and nothing here moves a figurine but the trap's slow sink. Its clock starts at the first frame drawn after it
+     starts, so a first frame that is slow to compile does not eat the shot. Reduced motion has no shots: everything cuts. */
+  const shot = { active: false, kind: 'none', start: -1, ms: 0, ctx: null, from: 0, target: 0, travel: 1, t: 0, fig: null, sink: 0, at: 0 };
   let pendingMove = null;
   const shotOut = { position: { x: 0, y: 0, z: 0 }, lookAt: { x: 0, y: 0, z: 0 }, fov: 0, pitchDeg: 0, distance: 0, tiltDeg: 0 };
   const tellShot = () => {
@@ -940,6 +946,7 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
     cityMark({ pose, aspect: camera.aspect, point: cityPt, out: cityOut });
   };
 
+  let hideRipples = () => {};
   /* Draws the grass only near the view's focus: a quarter cell whose sphere lies farther than GRASS_RANGE from it is hidden. */
   const grassRange = GRASS_RANGE[tier === 'low' ? 'low' : 'high'];
   const pFocus = { x: 0, z: 0 };
@@ -1029,10 +1036,17 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
   const closeShot = (natural) => {
     if (!shot.active) return false;
     shot.active = false;
+    shot.sink = 0;
     shot.t = 0;
     shownFocus = shot.target;
     gliding = false;
     dirty = true;
+    if (shot.fig !== null) {
+      shot.fig.dropped = false;
+      if (!shot.fig.anim.active) placeRest(shot.fig);
+      shot.fig = null;
+    }
+    hideRipples();
     tellShot();
     const later = pendingMove;
     pendingMove = null;
@@ -1042,7 +1056,8 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
 
   /* Starts a directed shot of `kind` ('shortcut', 'flight' or 'trap') from the view where it is now to where its glide was
      going (opts.target when given), over opts.durationMs (shotMs by default; opts.flightMs is the flight's own time).
-     opts.travel is the share of the shot in which the pilgrim moves. False, and nothing changes, under reduced motion, before the first placement and for any other kind. */
+     opts.travel is the share of the shot in which the pilgrim moves, opts.fig the figurine that sinks and opts.at the trap
+     space. False, and nothing changes, under reduced motion, before the first placement and for any other kind. */
   const startShot = (kind, opts = {}) => {
     if (kind !== 'shortcut' && kind !== 'flight' && kind !== 'trap') return false;
     if (view.reduced || !placed) return false;
@@ -1058,6 +1073,10 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
     shot.ctx = { ...placeCtx(from), target: placeCtx(target), viewport: view.viewport, large: view.large, cityBias: CITY_BIAS, travel: shot.travel };
     shot.start = -1;
     shot.t = 0;
+    shot.sink = 0;
+    shot.at = typeof opts.at === 'number' ? opts.at : -1;
+    shot.fig = kind === 'trap' && opts.fig ? opts.fig : null;
+    if (kind === 'trap' && shot.at >= 0) for (const m of ripples) m.position.set(ROAD[shot.at].x, RING_Y + 0.03, ROAD[shot.at].z);
     shot.active = true;
     pendingMove = null;
     dirty = true;
@@ -1065,8 +1084,8 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
     return true;
   };
 
-  /* One step of the shot playing, before a frame is drawn: its time and where the view's focus is along it (so the grass
-     around the pilgrim stays drawn). */
+  /* One step of the shot playing, before a frame is drawn: its time, where the view's focus is along it (so the grass
+     around the pilgrim stays drawn) and, for a trap, how deep the figurine has sunk. */
   const stepShot = (now) => {
     if (!shot.active) return;
     if (shot.start < 0) shot.start = now;
@@ -1078,6 +1097,7 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
     shot.t = t > 0 ? t : 0;
     const k = Math.min(1, shot.t / shot.travel);
     shownFocus = shot.from + (shot.target - shot.from) * (k * k * (3 - 2 * k));
+    shot.sink = shot.kind === 'trap' ? trapSink(shot.t) : 0;
     dirty = true;
   };
 
@@ -1175,8 +1195,37 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
   /* The ring under the waiting pilgrim (M9): the Phase 6 deck-waiting pulse, drawn as a gold ring that swells and fades
      over MOTION.pulse while the prop is true, and still under reduced motion. */
   const waitRing = ringSlot(flatRing, ACCENT);
+  /* The two slow mud ripples of a trap shot: muddy rings, drawn plainly (never red, never additive), each spreading from the
+     trap space over RIPPLE_MS, the second RIPPLE_GAP after the first. */
+  const ripples = Array.from({ length: 2 }, () => {
+    const mesh = new Mesh(wideRing, mat(new MeshBasicMaterial({ color: RIPPLE_COLOR, transparent: true, opacity: 0, depthWrite: false, side: DoubleSide, fog: false })));
+    mesh.visible = false;
+    scene.add(mesh);
+    return mesh;
+  });
+  hideRipples = () => {
+    for (const m of ripples) m.visible = false;
+  };
+  const stepRipples = () => {
+    if (shot.kind !== 'trap' || !shot.active) return;
+    const spent = shot.t * shot.ms;
+    for (let k = 0; k < ripples.length; k++) {
+      const local = (spent - k * RIPPLE_GAP) / RIPPLE_MS;
+      const m = ripples[k];
+      if (local > 0 && local < 1) {
+        const r = 0.5 + 1.7 * easeOut(local);
+        m.scale.set(r, 1, r);
+        m.material.opacity = 0.5 * (1 - local);
+        m.visible = true;
+      } else {
+        m.visible = false;
+      }
+    }
+  };
   let waitOn = false;
   let waitActive = -1;
+  /* The trap space a pulse has just started on, until update starts the push-in for it. */
+  let trapAt = -1;
   /* Every effect the world has started and not yet released, and by id so an update finds it. */
   const fxLive = new Map();
   const fxActive = [];
@@ -1199,6 +1248,7 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
       rec.slot = free(pools.trapPulse);
       rec.ms = FX_MS.pulse;
       if (rec.slot === null) return null;
+      if (DOT_IDX[e.at] !== undefined) trapAt = e.at;
       rec.slot.mesh.position.set(where.x, RING_Y + 0.02, where.z);
     } else if (e.kind === 'burst') {
       rec.slot = free(pools.burst);
@@ -1366,7 +1416,11 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
         }
       }
       if (!a.active) {
-        if (up > 0) f.group.position.y = 0.01 + up;
+        const drop = f === shot.fig ? shot.sink : 0;
+        if (up > 0 || drop > 0 || f.dropped) {
+          f.group.position.y = 0.01 + up - drop;
+          f.dropped = drop > 0;
+        }
         continue;
       }
       const t = (now - a.start) / a.ms;
@@ -1397,6 +1451,7 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
      over tokenMs; everything else, and every state when nothing is shown or motion is reduced, is placed at once, which
      is what a tap that settles the motion and a new game do. */
   const restSpot = { x: 0, z: 0 };
+  let wasLifting = false;
   let wasRiding = false;
   const update = (state) => {
     const players = Array.isArray(state.players) ? state.players : [];
@@ -1492,11 +1547,24 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
         paintRibbon(r);
       }
     }
-    /* The directed shots start with the beats that the presenter's props announce (D-11): a ride starts the shortcut shot,
-       with the ride's first frame, as the world cannot know a ride 200 ms ahead. */
+    /* The directed shots start with the beats that the presenter's props announce (D-11): a ride (the shortcut shot, which
+       starts with the ride's first frame, as the world cannot know a ride 200 ms ahead), a flight (the flight arc, for the
+       flight's time plus 200 ms) and a trap space's pulse (the push-in, the figurine sinking). */
+    const lifting = typeof state.lift === 'number';
     const riding = typeof state.ride === 'number';
-    if (play && stepMs > 0 && riding && !wasRiding) startShot('shortcut', { travel: stepMs / SHOTS.shortcut.ms });
+    if (play && stepMs > 0) {
+      if (lifting && !wasLifting) startShot('flight', { flightMs: stepMs, travel: stepMs / shotMs('flight', { flightMs: stepMs }) });
+      else if (riding && !wasRiding) startShot('shortcut', { travel: stepMs / SHOTS.shortcut.ms });
+    }
+    wasLifting = lifting;
     wasRiding = riding;
+    if (trapAt >= 0) {
+      const at = trapAt;
+      trapAt = -1;
+      const lead = figures[waitActive];
+      const fig = lead && lead.group.visible && lead.at === at ? lead : figures.find((f) => f.group.visible && f.at === at) || null;
+      startShot('trap', { at, fig });
+    }
   };
 
   /* Where the DOM labels go (plates.js, PlateLayer.jsx): the plate anchors and the figurine heads, projected through the
@@ -1616,6 +1684,7 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
       stepMotion(now);
       stepScenery();
       stepEffects(now);
+      stepRipples();
       stepView(now);
       renderer.render(scene, camera);
     } catch {
