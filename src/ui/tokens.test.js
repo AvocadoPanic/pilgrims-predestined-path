@@ -141,7 +141,7 @@ describe('motion (UI-SPEC motion table)', () => {
 describe('text color allowlists (D-17)', () => {
   it('lists every text color once, and no retired one', () => {
     expect(lower(TEXT_COLORS).sort()).toEqual(lower([
-      TEXT, TEXT_MUTED, ACCENT, MESSAGE, SETBACK, STUCK, CTA_INK, '#e08a7a', '#7fb0d6', '#6fbf8c', '#d4b030', '#ffffff', '#1a0a0a',
+      TEXT, TEXT_MUTED, ACCENT, GOLD_BRIGHT, MESSAGE, SETBACK, STUCK, CTA_INK, '#e08a7a', '#7fb0d6', '#6fbf8c', '#d4b030', '#ffffff', '#1a0a0a',
       // The four answer tag text colors that are not TEXT_MUTED (Common error reads TEXT_MUTED).
       '#a8f0c2', '#ffb3b8', '#ffd59a', '#c2d7ff',
     ]).sort());

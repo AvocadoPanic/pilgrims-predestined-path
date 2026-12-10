@@ -214,6 +214,50 @@ async function cards(ctx, preset, game) {
   }
 }
 
+// This case opens High and Low pages on purpose (the blur rule exists only at High on wide), so it is exempt from any Classic pin of this group.
+// Plan 06.1-12, D-03 and GFX-05: the glass of the play screen blurs what is behind it only when the root is data-tier high and
+// data-layout wide. The surface read is the side panel (aside) on the projector and the bottom bar and strip on the phone.
+const BLUR_CASES = [
+  { preset: 'projector', graphics: 'high', blur: true },
+  { preset: 'phone', graphics: 'high', blur: false },
+  { preset: 'projector', graphics: 'low', blur: false },
+  { preset: 'projector', graphics: 'classic', blur: false },
+];
+
+async function blurGate(ctx, game) {
+  for (const { preset, graphics, blur } of BLUR_CASES) {
+    const label = `${preset} with Graphics ${graphics}`;
+    const { page, context, errors } = await ctx.openPage(ctx, preset, { seed: game.code, graphics });
+    try {
+      await startGame(page, { pilgrims: game.numP, quiz: game.quiz });
+      await page.waitForSelector('[data-glass]', { state: 'attached', timeout: 5000 });
+      // The tier is the one this session draws; wait for the lazy road to be chosen before reading, then read together.
+      await page.waitForFunction((want) => document.querySelector('[data-screen]')?.getAttribute('data-tier') === want, graphics, { timeout: 8000 }).catch(() => {});
+      const read = await page.evaluate((phone) => {
+        const root = document.querySelector('[data-screen]');
+        const surfaces = phone ? ['[data-bar]', '[data-strip]'] : ['aside'];
+        const filters = surfaces.map((sel) => {
+          const el = document.querySelector(sel);
+          return el === null ? null : { sel, glass: el.hasAttribute('data-glass'), filter: getComputedStyle(el).backdropFilter || getComputedStyle(el).webkitBackdropFilter || 'none' };
+        });
+        return { tier: root.getAttribute('data-tier'), layout: root.getAttribute('data-layout'), filters };
+      }, preset === 'phone');
+      ctx.check(`${label}: the root says data-tier ${graphics}`, read.tier === graphics, JSON.stringify(read));
+      ctx.check(`${label}: every glass surface carries data-glass`, read.filters.every((f) => f !== null && f.glass), JSON.stringify(read.filters));
+      for (const f of read.filters.filter((x) => x !== null)) {
+        ctx.check(
+          blur ? `${label}: the ${f.sel} blurs what is behind it` : `${label}: the ${f.sel} has no backdrop filter`,
+          blur ? f.filter.includes('blur') : f.filter === 'none',
+          `backdrop-filter ${f.filter}, tier ${read.tier}, layout ${read.layout}`,
+        );
+      }
+      ctx.check(`${label}: no page error`, errors.length === 0, errors.join(' | '));
+    } finally {
+      await context.close();
+    }
+  }
+}
+
 // The camera group's smoothness spike with the new layers: the largest frame gap once the stage moves, at 4x CPU
 // throttle, judged from the first moving frame (option A).
 async function frameGaps(ctx, jump) {
@@ -237,6 +281,7 @@ export default async function look(ctx) {
   if (game === null) return;
   for (const preset of PRESETS) await board(ctx, preset, game);
   for (const preset of PRESETS) await cards(ctx, preset, game);
+  await blurGate(ctx, game);
 
   const jump = findLongJump();
   ctx.check('a draw that moves a pilgrim far was found', jump !== null);

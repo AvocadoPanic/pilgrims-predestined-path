@@ -41,6 +41,8 @@ const PRINTED = {
   'text-on-halo': 17.02, 'muted-on-halo': 10.26, 'accent-on-halo': 10.25, 'setback-on-halo': 9.85,
   'text-on-deck-back': 13.82, 'muted-on-deck-back': 8.33, 'accent-on-deck-back': 8.33,
   'text-on-deck-ray': 10.02, 'accent-on-deck-ray': 6.04, 'muted-on-deck-ray': 6.04,
+  // GOLD_BRIGHT, the deck's "Draw Card" label (plan 06.1-12): not a printed row of the table, computed on the same two backdrops.
+  'gold-bright-on-deck-back': 12.12, 'gold-bright-on-deck-ray': 8.79,
   'text-on-card-face-scene': 6.97,
   'text-on-pilgrim-0-field': 5.79, 'text-on-pilgrim-1-field': 5.8, 'text-on-pilgrim-2-field': 5.76, 'text-on-pilgrim-3-field': 5.84,
   'pilgrim-0-ink-on-fill': 5.44, 'pilgrim-1-ink-on-fill': 5.07, 'pilgrim-2-ink-on-fill': 4.72, 'pilgrim-3-ink-on-fill': 6.7,

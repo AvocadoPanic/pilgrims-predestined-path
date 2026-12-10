@@ -3,7 +3,7 @@ import { renderToString } from 'react-dom/server';
 import CardView from './CardView.jsx';
 import { textRuns } from '../test-utils/hookHarness.js';
 import { CARD, FLAVORS, SPACE_TEXT, cardLabel } from '../content/copy.js';
-import { ACCENT, DECK_BACK, FONT_SIZES, TEXT } from '../ui/tokens.js';
+import { ACCENT, DECK_BACK, EDGE_GOLD, FONT_DISPLAY, FONT_SIZES, GOLD_BRIGHT, TEXT, TEXT_MUTED } from '../ui/tokens.js';
 
 // The deck as a card back and the drawn card as a card face (plan 06-18, UI-SPEC "Controls" Deck and Drawn card).
 // The recorded games compare CardView's text runs one by one (src/test-utils/trace.js cardText), so the runs and
@@ -49,18 +49,48 @@ describe('the deck (a card back)', () => {
     const s = html({ drawn: false, onDraw });
     expect(s).toMatch(/^<button[^>]*data-press=""/);
     const style = firstStyle(s);
-    expect(style).toContain('border:2px solid rgba(218,165,32,0.7)');
+    expect(style).toContain(`border:2px solid ${ACCENT}`);
     expect(style).toContain('border-radius:calc(12 * var(--u))');
     expect(style).toContain('flex-direction:row');
     expect(style).toContain(DECK_BACK);
-    expect(s).toMatch(/<div aria-hidden="true" style="[^"]*opacity:0.05/);
   });
 
-  it('sets the cross in Display gold, hidden from assistive technology', () => {
+  it('lays a faint gold ray overlay and a 1px gold outline inset 4u over the back, hidden from assistive technology, with no hatch', () => {
+    for (const props of [{ drawn: false, onDraw }, { drawn: true, card: SINGLE, flip: 'out' }]) {
+      const s = html(props);
+      const rays = decode(s.match(/<div aria-hidden="true" data-deck-rays="" style="([^"]*)"/)[1]);
+      expect(rays).toContain('repeating-conic-gradient');
+      expect(rays).toContain('rgba(217,180,106,0.16) 0deg 5deg');
+      expect(rays).toContain('pointer-events:none');
+      const outline = decode(s.match(/<div aria-hidden="true" data-deck-outline="" style="([^"]*)"/)[1]);
+      expect(outline).toContain('inset:calc(4 * var(--u))');
+      expect(outline).toContain(`border:1px solid ${EDGE_GOLD}`);
+      expect(s).not.toContain('repeating-linear-gradient');
+    }
+  });
+
+  it('sets the cross in Display GOLD_BRIGHT, hidden from assistive technology, above the overlays', () => {
     const cross = textStyles(html({ drawn: false, onDraw })).find((t) => t.text === '✠');
     expect(cross.style).toContain('font-size:calc(32 * var(--t))');
-    expect(cross.style).toContain(`color:${ACCENT}`);
+    expect(cross.style).toContain(`color:${GOLD_BRIGHT}`);
+    expect(cross.style).toContain('position:relative');
     expect(html({ drawn: false, onDraw })).toMatch(/<span aria-hidden="true" style="[^"]*">✠<\/span>/);
+  });
+
+  it('sets Draw Card in Cinzel Body 700 uppercase GOLD_BRIGHT with 2u spacing, and the sub-line in Label italic TEXT_MUTED', () => {
+    const words = textStyles(html({ drawn: false, onDraw, stuckColor: 'orange' }));
+    const draw = words.find((t) => t.text === CARD.draw);
+    expect(draw.style).toContain(`font-family:${FONT_DISPLAY}`);
+    expect(draw.style).toContain('font-size:calc(18 * var(--t))');
+    expect(draw.style).toContain('font-weight:700');
+    expect(draw.style).toContain(`color:${GOLD_BRIGHT}`);
+    expect(draw.style).toContain('letter-spacing:calc(2 * var(--u))');
+    expect(draw.style).toContain('text-transform:uppercase');
+    const sub = words.find((t) => t.text === CARD.submit);
+    expect(sub.style).toContain('font-size:calc(14 * var(--t))');
+    expect(sub.style).toContain('font-style:italic');
+    expect(sub.style).toContain(`color:${TEXT_MUTED}`);
+    expect(words.find((t) => t.text === CARD.needToEscape('orange')).style).toContain(`color:${TEXT}`);
   });
 });
 
@@ -78,10 +108,19 @@ describe('the drawn card (a card face)', () => {
 
   it('tints the face and the border with the card color (pink for a character card)', () => {
     const style = firstStyle(html({ drawn: true, card: SINGLE }));
-    expect(style).toContain('linear-gradient(160deg,#3EA55E33,#0a0a0a 55%,#3EA55E22)');
+    expect(style).toContain('linear-gradient(160deg,#3EA55E33,#0c0a10 55%,#3EA55E22)');
     expect(style).toContain('border:2px solid #3EA55Eaa');
     expect(firstStyle(html({ drawn: true, card: LOCATION }))).toContain('border:2px solid #D98AAAaa');
     expect(html({ drawn: true, card: SINGLE })).toMatch(/^<div[^>]*data-drawn=""/);
+  });
+
+  it('holds no hatch overlay and no overlay layer at all', () => {
+    for (const card of [SINGLE, DOUBLE, LOCATION]) {
+      const s = html({ drawn: true, card });
+      expect(s).not.toContain('repeating-linear-gradient');
+      expect(s).not.toContain('data-deck-rays');
+      expect(s).not.toMatch(/<div aria-hidden="true" style="[^"]*position:absolute/);
+    }
   });
 
   it('sets every text on the face in TEXT', () => {

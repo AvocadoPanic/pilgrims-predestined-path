@@ -1,9 +1,11 @@
 import { SETTINGS } from "../content/copy.js";
-import { u, TEXT, ELEV_1 } from "../ui/tokens.js";
+import { u, TEXT, ELEV_1, SURFACE_LOW, EDGE_GOLD } from "../ui/tokens.js";
 
-/* The floating round icon button (UI-SPEC "Controls" and the play layouts): a 44u disc on a dark backing with a thin
-   light border and the small depth. The Settings button on the play screen uses the same style. */
-export const ICON_BUTTON={display:"flex",alignItems:"center",justifyContent:"center",width:u(44),height:u(44),boxSizing:"border-box",margin:0,padding:0,borderRadius:"50%",background:"rgba(20,10,16,0.85)",border:"1px solid rgba(240,230,211,0.25)",boxShadow:ELEV_1,color:TEXT,cursor:"pointer"};
+/* The floating round icon button (UI-SPEC "Deck, drawn card and controls"): a 44u disc of LOW glass with a 1px gold edge
+   and the small depth, the icon stroked in TEXT. The Settings button on the play screen uses the same style and carries
+   the same data-glass hook (ICON_BUTTON_HOOK), so the blur rule in app.css reaches both. */
+export const ICON_BUTTON={display:"flex",alignItems:"center",justifyContent:"center",width:u(44),height:u(44),boxSizing:"border-box",margin:0,padding:0,borderRadius:"50%",background:SURFACE_LOW,border:`1px solid ${EDGE_GOLD}`,boxShadow:ELEV_1,color:TEXT,cursor:"pointer"};
+export const ICON_BUTTON_HOOK={"data-glass":""};
 
 /* The speaker icon (UI-SPEC "Design System", icon row): 24 by 24 viewBox, stroke currentColor, width 2, no fill,
    hidden from assistive technology. On: the speaker with two waves. Off: the speaker with a diagonal slash, so the
@@ -40,7 +42,7 @@ export default function SoundButton({id,state,onToggle,style,placement="board"})
   const on=state==="on";
   const fixed=PLACEMENT[placement];
   return(
-    <button id={fixed?undefined:id} type="button" role="switch" aria-checked={on?"true":"false"} aria-label={SETTINGS.sound} onClick={onToggle} style={{...ICON_BUTTON,...fixed,...style}}>
+    <button id={fixed?undefined:id} type="button" role="switch" aria-checked={on?"true":"false"} aria-label={SETTINGS.sound} onClick={onToggle} {...ICON_BUTTON_HOOK} style={{...ICON_BUTTON,...fixed,...style}}>
       <SpeakerIcon on={on}/>
     </button>
   );

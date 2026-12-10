@@ -369,7 +369,7 @@ export default function QuestionCard({ question, onContinue, onNext, onAnswer = 
 
   return (
     <dialog ref={dialogRef} aria-labelledby={'q-title-' + question.at} data-question-space={question.at} data-question-kind={pool ? 'pool' : 'fixed'} data-card-state={state} data-quiz-result={quizOn && result !== null ? result : undefined} data-bonus={dialogBonus} data-shell={shell} onCancel={onCancel} onClose={onClose} style={DIALOG_RESET}>
-      <div style={shell === 'sheet' ? SHEET_SCRIM : SCRIM}>
+      <div data-scrim="" style={shell === 'sheet' ? SHEET_SCRIM : SCRIM}>
         <QuestionView
           at={question.at}
           card={card}

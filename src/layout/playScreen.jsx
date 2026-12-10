@@ -1,7 +1,7 @@
 import { Fragment, Suspense, lazy, useEffect, useRef, useState } from "react";
 import { PLAY, END, SETTINGS, QUIZ_UI, BOARD_LOADING } from "../content/copy.js";
 import { encodeSeed } from "../game/seedCode.js";
-import { BG, CHX, SIZE, t, u, RADIUS, SURFACE, SURFACE_LOW, SURFACE_HIGH, HATCH, DIVIDER, EDGE_GOLD, EDGE_LIGHT, ELEV_1, GLOW_GOLD, GOLD_FILL, CTA_INK, MESSAGE, TEXT, TEXT_MUTED, ACCENT, VISUALLY_HIDDEN, journalStyle } from "../ui/tokens.js";
+import { BG, CHX, SIZE, t, u, RADIUS, SURFACE, SURFACE_LOW, SURFACE_HIGH, CARD, DIVIDER, EDGE_GOLD, EDGE_LIGHT, ELEV_1, GLOW_GOLD, GOLD_FILL, CTA_INK, MESSAGE, TEXT, TEXT_MUTED, ACCENT, VISUALLY_HIDDEN, journalStyle } from "../ui/tokens.js";
 import { rootProps } from "./shell.js";
 import { VIEW_SPACES } from "./viewModel.js";
 import BoardViewport from "./BoardViewport.jsx";
@@ -11,7 +11,7 @@ import Sheet from "./Sheet.jsx";
 import SetupBackdrop from "./SetupBackdrop.jsx";
 import Handoff from "./Handoff.jsx";
 import { GearIcon } from "./icons.jsx";
-import SoundButton, { ICON_BUTTON } from "./SoundButton.jsx";
+import SoundButton, { ICON_BUTTON, ICON_BUTTON_HOOK } from "./SoundButton.jsx";
 import { switchRow, graphicsControl } from "./controls.jsx";
 import QuestionCard from "../QuestionCard.jsx";
 
@@ -61,7 +61,7 @@ function RecapLine({entry}){
   );
 }
 
-/* The primary button: gold fill, dark ink, Body 700, sentence case, and a label that wraps rather than cuts.
+/* The primary button: the gold gradient, CTA_INK, Body 700, sentence case, and a label that wraps rather than cuts.
    data-press marks it for the press motion. */
 const PRIMARY={width:"100%",boxSizing:"border-box",padding:`${u(8)} ${u(16)}`,borderRadius:u(8),background:GOLD_FILL,border:"none",boxShadow:`${GLOW_GOLD}, ${EDGE_LIGHT}`,cursor:"pointer",fontFamily:"inherit",fontSize:SIZE.body,fontWeight:700,lineHeight:1.2,color:CTA_INK,whiteSpace:"normal",overflowWrap:"break-word"};
 
@@ -114,10 +114,14 @@ function boardButtons(ui,actions){
   return(
     <div style={{position:"absolute",top:u(8),right:u(8),display:"flex",gap:u(8)}}>
       <SoundButton id="sound-button" state={ui.sound} onToggle={actions.onToggleSound}/>
-      <button id="settings-button" type="button" aria-label={SETTINGS.title} onClick={()=>actions.onOpenSheet("settings")} style={ICON_BUTTON}><GearIcon/></button>
+      <button id="settings-button" type="button" aria-label={SETTINGS.title} onClick={()=>actions.onOpenSheet("settings")} {...ICON_BUTTON_HOOK} style={ICON_BUTTON}><GearIcon/></button>
     </div>
   );
 }
+
+/* The side panel is flush with the screen's edges, so only its two left corners are rounded, 16u (UI-SPEC "Surfaces":
+   panels have radius 16u). */
+const PANEL_RADIUS=`${RADIUS.panel} 0 0 ${RADIUS.panel}`;
 
 /* The motion a screen shows (D-19): App's ui.motion, or for a caller that passes none (the render tests, the render
    matrix) the board at rest, holding nothing back. */
@@ -308,11 +312,11 @@ function phoneScreen({game,ui,actions}){
   return(
     <div key="game" {...root} style={{...root.style,display:"flex",flexDirection:"column"}}>
       <h1 style={VISUALLY_HIDDEN}>{PLAY.header}</h1>
-      <div data-strip="" style={{flex:"0 0 auto",boxSizing:"content-box",minHeight:u(48),paddingTop:"env(safe-area-inset-top)",paddingLeft:u(8),paddingRight:u(8),background:SURFACE_LOW,boxShadow:EDGE_LIGHT,borderBottom:`1px solid ${DIVIDER}`,display:"flex",alignItems:"center",justifyContent:"center"}}>
+      <div data-strip="" data-glass="" style={{flex:"0 0 auto",boxSizing:"content-box",minHeight:u(48),paddingTop:"env(safe-area-inset-top)",paddingLeft:u(8),paddingRight:u(8),background:SURFACE_LOW,boxShadow:EDGE_LIGHT,borderBottom:`1px solid ${EDGE_GOLD}`,display:"flex",alignItems:"center",justifyContent:"center"}}>
         {chips(game)}
       </div>
       {board(game,ui,actions,{flex:"1 1 auto",minHeight:0})}
-      <div data-bar="" style={{flex:"0 0 auto",position:"relative",boxSizing:"border-box",background:SURFACE_LOW,borderTop:"1px solid rgba(218,165,32,0.25)",boxShadow:`0 ${u(-4)} ${u(16)} rgba(0,0,0,0.5), ${EDGE_LIGHT}`,padding:u(8),paddingBottom:`max(${u(8)}, env(safe-area-inset-bottom))`,display:"flex",flexDirection:"column",gap:u(8),overflowWrap:"break-word",...(ended?{maxHeight:"60dvh",overflowY:"auto",overscrollBehavior:"contain"}:{})}}>
+      <div data-bar="" data-glass="" style={{flex:"0 0 auto",position:"relative",boxSizing:"border-box",background:SURFACE_LOW,borderTop:`1px solid ${EDGE_GOLD}`,boxShadow:`0 ${u(-4)} ${u(16)} rgba(0,0,0,0.5), ${EDGE_LIGHT}`,padding:u(8),paddingBottom:`max(${u(8)}, env(safe-area-inset-bottom))`,display:"flex",flexDirection:"column",gap:u(8),overflowWrap:"break-word",...(ended?{maxHeight:"60dvh",overflowY:"auto",overscrollBehavior:"contain"}:{})}}>
         {journalRow(game,actions)}
         <p aria-live="polite" style={messageStyle(game,0)}>{game.msg}</p>
         {game.phase==="play"&&actionRow(game,ui,actions)}
@@ -338,16 +342,15 @@ function phoneScreen({game,ui,actions}){
 function compactScreen({game,ui,actions}){
   const root=rootProps(game.phase,ui);
   const panel={
-    position:"relative",isolation:"isolate",boxSizing:"border-box",background:SURFACE,boxShadow:EDGE_LIGHT,padding:u(8),
+    position:"relative",boxSizing:"border-box",background:SURFACE,boxShadow:EDGE_LIGHT,padding:u(8),
     display:"flex",flexDirection:"column",gap:u(8),overflowY:"auto",overflowWrap:"break-word",
-    flex:"0 0 auto",width:`min(${u(340)}, 40vw)`,height:"100%",borderLeft:"1px solid rgba(218,165,32,0.25)",
+    flex:"0 0 auto",width:`min(${u(340)}, 40vw)`,height:"100%",borderLeft:`1px solid ${EDGE_GOLD}`,borderRadius:PANEL_RADIUS,
   };
   return(
     <div key="game" {...root} style={{...root.style,display:"flex",flexDirection:"row",paddingLeft:"env(safe-area-inset-left)",paddingRight:"env(safe-area-inset-right)"}}>
       <h1 style={VISUALLY_HIDDEN}>{PLAY.header}</h1>
       {board(game,ui,actions,{flex:"1 1 auto",minWidth:0,height:"100%"})}
-      <aside style={panel}>
-        <div aria-hidden="true" style={{position:"absolute",inset:0,zIndex:-1,opacity:0.04,background:HATCH,pointerEvents:"none"}}/>
+      <aside data-glass="" style={panel}>
         <div data-strip="" style={{flex:"0 0 auto",minHeight:u(44),display:"flex",alignItems:"center",justifyContent:"center"}}>
           {chips(game,0)}
         </div>
@@ -383,9 +386,9 @@ export function playScreen({game,ui,actions,refs}){
   if(ui.layout==="wide-compact")return compactScreen({game,ui,actions});
   const root=rootProps(game.phase,ui);
   const panel={
-    position:"relative",isolation:"isolate",boxSizing:"border-box",background:SURFACE,boxShadow:EDGE_LIGHT,padding:u(16),
+    position:"relative",boxSizing:"border-box",background:SURFACE,boxShadow:EDGE_LIGHT,padding:u(16),
     display:"flex",flexDirection:"column",overflowY:"auto",overflowWrap:"break-word",
-    flex:"0 0 auto",width:`min(${u(340)}, 40vw)`,height:"100%",borderLeft:"1px solid rgba(218,165,32,0.25)",
+    flex:"0 0 auto",width:`min(${u(340)}, 40vw)`,height:"100%",borderLeft:`1px solid ${EDGE_GOLD}`,borderRadius:PANEL_RADIUS,
   };
   const active=game.players[game.cur];
   return(
@@ -393,9 +396,7 @@ export function playScreen({game,ui,actions,refs}){
       <h1 style={VISUALLY_HIDDEN}>{PLAY.header}</h1>
       {board(game,ui,actions,{flex:"1 1 auto",minWidth:0,height:"100%"})}
 
-      <aside style={panel}>
-        <div aria-hidden="true" style={{position:"absolute",inset:0,zIndex:-1,opacity:0.04,background:HATCH,pointerEvents:"none"}}/>
-
+      <aside data-glass="" style={panel}>
         {/* Standings, in pilgrim id order (turn order), never sorted by position. */}
         {standings(game)}
 
@@ -416,7 +417,7 @@ export function playScreen({game,ui,actions,refs}){
 
         {/* The journal: the first and only element here with a ref (the harness finds it so), pinned to its newest line. */}
         <div ref={refs.journal} data-journal="" style={{flex:"1 1 auto",minHeight:u(96),overflowY:"auto",marginTop:u(16)}}>
-          <div style={{position:"sticky",top:0,background:SURFACE,fontSize:SIZE.label,fontWeight:700,lineHeight:1.4,color:TEXT_MUTED,letterSpacing:u(2),textTransform:"uppercase",paddingBottom:u(4)}}>{PLAY.logTitle}</div>
+          <div style={{position:"sticky",top:0,background:CARD,fontSize:SIZE.label,fontWeight:700,lineHeight:1.4,color:TEXT_MUTED,letterSpacing:u(2),textTransform:"uppercase",paddingBottom:u(4)}}>{PLAY.logTitle}</div>
           {game.log.map((e,i)=>(
             <div key={i} style={{fontSize:SIZE.label,lineHeight:1.4,...journalStyle(e)}}>{e.text}</div>
           ))}

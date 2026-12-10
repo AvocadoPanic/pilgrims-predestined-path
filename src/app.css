@@ -104,6 +104,13 @@ dialog[data-handoff][open] [data-disc] { animation: ppp-grow 300ms ease-out both
    never changes. The row's own border and fill are inline, so these two declarations are important or they would lose. */
 [data-option-row]:hover, [data-option-row]:active { border-color: #d9b46a !important; background-color: rgba(217,180,106,0.12) !important; }
 
+/* Plan 06.1-12, glass blur (UI-SPEC "Surfaces", D-03, GFX-05): the strip, bar, side panel and icon buttons carry data-glass and
+   the dialog scrims data-scrim. They blur what is behind them only when the root says the tier is High and the layout is wide
+   (rootProps sets both attributes): never on a phone, on Low or on Classic. Blur is decoration; the guarantee of contrast is
+   the alpha of the glass itself. */
+[data-tier="high"][data-layout="wide"] [data-glass] { backdrop-filter: blur(10px) saturate(1.2); }
+[data-tier="high"][data-layout="wide"] [data-scrim] { backdrop-filter: blur(6px); }
+
 /* With reduced motion the presenter draws still effects (a ring at its end size, rays at 0.5 opacity): no motion. */
 [data-still] { animation: none; }
 

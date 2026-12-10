@@ -223,6 +223,10 @@ export const CONTRAST_PAIRS = [
   { id: 'text-on-deck-ray', fg: TEXT, bg: DECK_RAY, min: 4.5 },
   { id: 'accent-on-deck-ray', fg: ACCENT, bg: DECK_RAY, min: 4.5 },
   { id: 'muted-on-deck-ray', fg: TEXT_MUTED, bg: DECK_RAY, min: 4.5 },
+  /* The one text use of GOLD_BRIGHT (UI-SPEC "Text and line colors"): the deck's draw label, on the deck back and
+     with the gold ray over it (plan 06.1-12). */
+  { id: 'gold-bright-on-deck-back', fg: GOLD_BRIGHT, bg: DECK_LIGHT, min: 4.5 },
+  { id: 'gold-bright-on-deck-ray', fg: GOLD_BRIGHT, bg: DECK_RAY, min: 4.5 },
   { id: 'text-on-card-face-scene', fg: TEXT, bg: CARD_FACE, min: 4.5 },
   /* Handoff text on each pilgrim's field, and the number on each token. */
   ...PILGRIMS.map((p, i) => ({ id: `text-on-pilgrim-${i}-field`, fg: TEXT, bg: p.field, min: 4.5 })),
@@ -256,7 +260,7 @@ export const FORBIDDEN_PAIRS = [
 export const ORNAMENTS = ['\u2720', '\u2726'];
 
 /* Every color a text style may use. */
-export const TEXT_COLORS = [...new Set([TEXT, TEXT_MUTED, ACCENT, MESSAGE, SETBACK, STUCK, CTA_INK, ...PILGRIMS.map((p) => p.tint), ...PILGRIMS.map((p) => p.ink), ...Object.values(TAG).map((t) => t.text)])];
+export const TEXT_COLORS = [...new Set([TEXT, TEXT_MUTED, ACCENT, GOLD_BRIGHT, MESSAGE, SETBACK, STUCK, CTA_INK, ...PILGRIMS.map((p) => p.tint), ...PILGRIMS.map((p) => p.ink), ...Object.values(TAG).map((t) => t.text)])];
 
 /* Retired as text colors everywhere; a source scan fails the build if one returns as a color or a text fill. */
 export const RETIRED_TEXT_COLORS = ['#3a2a1a', '#4a3a2a', '#5a4a3a', '#6a5a4a', '#7a6a5a', '#8a7a6a', '#8a6a4a', '#bbb', '#c0392b'];

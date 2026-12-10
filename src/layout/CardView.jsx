@@ -1,5 +1,5 @@
 import { CARD, FLAVORS, cardLabel } from "../content/copy.js";
-import { CHX, FONT, SIZE, u, TEXT, TEXT_MUTED, ACCENT, HATCH, DECK_BACK, ELEV_2, EDGE_LIGHT, GLOW_GOLD, RADIUS } from "../ui/tokens.js";
+import { CHX, FONT, FONT_DISPLAY, SIZE, u, TEXT, TEXT_MUTED, ACCENT, GOLD_BRIGHT, DECK_BACK, EDGE_GOLD, ELEV_2, EDGE_LIGHT, GLOW_GOLD, RADIUS } from "../ui/tokens.js";
 
 /* ═══════════════════ CARD ═══════════════════ */
 /* The deck while a draw is due, the drawn card after it. Moved out of App.jsx with its structure, its text runs
@@ -16,13 +16,21 @@ const SWATCH={width:u(32),height:u(32),borderRadius:RADIUS.tag,border:"2px solid
 
 /* The deck's frame style and its content: the button while a draw is due, and the picture of the deck that narrows
    away in the first half of the flip. */
-const deckStyle=glow=>({...FRAME,background:DECK_BACK,border:"2px solid rgba(218,165,32,0.7)",cursor:"pointer",boxShadow:glow?`${ELEV_2}, ${EDGE_LIGHT}, ${GLOW_GOLD}`:`${ELEV_2}, ${EDGE_LIGHT}`});
+const deckStyle=glow=>({...FRAME,background:DECK_BACK,border:`2px solid ${ACCENT}`,cursor:"pointer",boxShadow:glow?`${ELEV_2}, ${EDGE_LIGHT}, ${GLOW_GOLD}`:`${ELEV_2}, ${EDGE_LIGHT}`});
+/* The faint gold rays over the card back (UI-SPEC "Deck, drawn card and controls"): wedges 5 degrees wide every 15, gold at
+   0.16 (the DECK_RAY the contrast contract judges), fanning up from below the deck's middle. And the thin gold outline
+   4u inside its edge. Both are decoration on their own layers, hidden from assistive technology, under the words. */
+const RAYS="repeating-conic-gradient(from 0deg at 50% 140%,rgba(217,180,106,0.16) 0deg 5deg,transparent 5deg 15deg)";
+const OVERLAY={position:"absolute",pointerEvents:"none"};
+/* The words sit above the overlays: a positioned layer would otherwise paint over unpositioned text. */
+const ABOVE={position:"relative"};
 const deckContent=stuckColor=>(
   <>
-    <div aria-hidden="true" style={{position:"absolute",inset:0,opacity:0.05,background:HATCH,pointerEvents:"none"}}/>
-    <span aria-hidden="true" style={{flex:"0 0 auto",fontSize:SIZE.display,color:ACCENT,lineHeight:1}}>✠</span>
-    <span style={COLUMN}>
-      <span style={{fontSize:SIZE.body,fontWeight:700,color:ACCENT,letterSpacing:u(2),textTransform:"uppercase"}}>{CARD.draw}</span>
+    <div aria-hidden="true" data-deck-rays="" style={{...OVERLAY,inset:0,background:RAYS}}/>
+    <div aria-hidden="true" data-deck-outline="" style={{...OVERLAY,inset:u(4),border:`1px solid ${EDGE_GOLD}`,borderRadius:u(8)}}/>
+    <span aria-hidden="true" style={{...ABOVE,flex:"0 0 auto",fontSize:SIZE.display,color:GOLD_BRIGHT,lineHeight:1}}>✠</span>
+    <span style={{...COLUMN,...ABOVE}}>
+      <span style={{fontFamily:FONT_DISPLAY,fontSize:SIZE.body,fontWeight:700,color:GOLD_BRIGHT,letterSpacing:u(2),textTransform:"uppercase"}}>{CARD.draw}</span>
       <span style={{fontSize:SIZE.label,color:TEXT_MUTED,fontStyle:"italic"}}>{CARD.submit}</span>
       {stuckColor&&<span style={{display:"flex",alignItems:"center",gap:u(8)}}><span aria-hidden="true" style={{flex:"0 0 auto",width:u(12),height:u(12),borderRadius:"50%",background:CHX[stuckColor]}}/><span style={{fontSize:SIZE.label,fontWeight:700,color:TEXT}}>{CARD.needToEscape(stuckColor)}</span></span>}
     </span>
@@ -54,8 +62,7 @@ export default function CardView({card,drawn,onDraw,stuckColor,flip}){
      on a 390px phone and at the normal size on a 320px one. Measured in plan 06-18. */
   const swatch=<div data-swatch="" style={{...SWATCH,background:`${GEM}, ${bg}`}}/>;
   return(
-    <div data-drawn="" data-flip={flip==="in"?"in":undefined} style={{...FRAME,padding:u(12),gap:u(8),background:`linear-gradient(160deg,${bg}33,#0a0a0a 55%,${bg}22)`,border:`2px solid ${bg}aa`,boxShadow:`${ELEV_2}, ${EDGE_LIGHT}`}}>
-      <div aria-hidden="true" style={{position:"absolute",inset:0,opacity:0.04,background:HATCH,pointerEvents:"none"}}/>
+    <div data-drawn="" data-flip={flip==="in"?"in":undefined} style={{...FRAME,padding:u(12),gap:u(8),background:`linear-gradient(160deg,${bg}33,#0c0a10 55%,${bg}22)`,border:`2px solid ${bg}aa`,boxShadow:`${ELEV_2}, ${EDGE_LIGHT}`}}>
       {card.type==="location"?(
         <><span style={{flex:"0 0 auto",fontSize:SIZE.display,lineHeight:1}}>{card.icon}</span><span style={COLUMN}><span style={{fontSize:SIZE.body,fontWeight:700,color:TEXT}}>{card.name}</span><span style={{fontSize:SIZE.label,color:TEXT}}>{CARD.goTo(card.name)}</span></span></>
       ):(
