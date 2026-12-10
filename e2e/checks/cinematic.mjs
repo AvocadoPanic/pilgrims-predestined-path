@@ -24,12 +24,21 @@
 // reads the active space + 4, Home returns to the active space, a Draw tap after a drag returns the view to the new target
 // within 1200 ms, touch-action stays pinch-zoom, and on the projector a wheel step pans while on the phone it does not.
 //
+// Labels (plan 06.1-11, GFX-05): on the phone and the projector, at normal and Large text, the DOM layer over the road holds at
+// most 4 plates (each a token text color, on glass of alpha 0.88 or more, wrapping with no ellipsis, aria-hidden, taking no
+// pointer, wholly inside the board rectangle), one numbered marker per pilgrim (the active one ringed), and a hidden list with
+// one item per question space in the Classic board's words; under reduced motion nothing fades. Three pilgrims on the start
+// stack in 4u steps without covering each other.
+//
 // Fallbacks (D-01): with the 3D chunk request aborted, and with the board's WebGL context lost for good, the session
 // ends on the Classic board with no message, no error but the network lines of the aborted URL, and the same game state.
-import { startGame, samplePixels } from '../lib/harness.mjs';
+import { startGame, samplePixels, unitPx } from '../lib/harness.mjs';
 import { findScenario, mirror } from '../seeds.mjs';
 import { tap } from './camera.mjs';
-import { PLAY } from '../../src/content/copy.js';
+import { PLAY, WAYSIDE } from '../../src/content/copy.js';
+import { TEXT, TEXT_MUTED, ACCENT, SETBACK } from '../../src/ui/tokens.js';
+import { SPACES, QUESTION_IDX } from '../../src/game/board.js';
+import { plateText } from '../../src/board3d/plates.js';
 
 const WRAPPER = '[data-camera-target]';
 const DRAWS = 2;
@@ -503,6 +512,137 @@ async function pan(ctx, preset, game, motion) {
   }
 }
 
+
+// '#f3ebdd' as the string a computed color reads back, 'rgb(243, 235, 221)'.
+const rgbOf = (hex) => {
+  const n = parseInt(hex.slice(1), 16);
+  return `rgb(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255})`;
+};
+// The alpha of a computed 'rgba(r, g, b, a)' or 'rgb(r, g, b)'.
+const alphaOf = (css) => {
+  const m = /rgba\(\s*[\d.]+,\s*[\d.]+,\s*[\d.]+,\s*([\d.]+)\s*\)/.exec(css);
+  return m ? Number(m[1]) : /^rgb\(/.test(css) ? 1 : 0;
+};
+const FADE_SETTLE_MS = 600;
+const EDGE_PX = 1.5;
+
+// What the DOM layer over the road shows now: every plate and marker with its computed style and box, the board rectangle
+// (the wrapper), and the hidden question list.
+const readLayer = (page) =>
+  page.evaluate((sel) => {
+    const wrap = document.querySelector(sel);
+    if (!wrap) return null;
+    const box = (n) => {
+      const r = n.getBoundingClientRect();
+      return { x: r.x, y: r.y, width: r.width, height: r.height };
+    };
+    const look = (n) => {
+      const cs = getComputedStyle(n);
+      const r = n.getBoundingClientRect();
+      const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+      return {
+        color: cs.color,
+        background: cs.backgroundColor,
+        overflowWrap: cs.overflowWrap,
+        textOverflow: cs.textOverflow,
+        pointerEvents: cs.pointerEvents,
+        opacity: Number(cs.opacity),
+        visibility: cs.visibility,
+        transitionDuration: cs.transitionDuration,
+        marginLeft: parseFloat(cs.marginLeft),
+        marginTop: parseFloat(cs.marginTop),
+        ariaHidden: n.closest('[aria-hidden="true"]') !== null,
+        covers: top !== null && (top === n || n.contains(top)),
+        box: box(n),
+      };
+    };
+    const ul = wrap.querySelector(':scope > ul');
+    const canvas = wrap.querySelector(':scope > canvas');
+    return {
+      board: box(wrap),
+      plates: [...wrap.querySelectorAll('[data-plate]')].map((n) => ({ i: Number(n.getAttribute('data-plate')), text: n.textContent, ...look(n) })),
+      markers: [...wrap.querySelectorAll('[data-marker]')].map((n) => ({ id: Number(n.getAttribute('data-marker')), active: n.getAttribute('data-active') === 'true', stack: Number(n.getAttribute('data-stack')), text: n.textContent, ...look(n) })),
+      list: ul ? [...ul.querySelectorAll(':scope > li')].map((li) => li.textContent) : null,
+      listHidden: ul ? { position: getComputedStyle(ul).position, width: ul.getBoundingClientRect().width } : null,
+      canvasOpacity: canvas ? Number(getComputedStyle(canvas).opacity) : null,
+      role: wrap.getAttribute('role'),
+      label: wrap.getAttribute('aria-label'),
+      tabindex: wrap.getAttribute('tabindex'),
+    };
+  }, WRAPPER);
+
+const inside = (b, r) => b.x >= r.x - EDGE_PX && b.y >= r.y - EDGE_PX && b.x + b.width <= r.x + r.width + EDGE_PX && b.y + b.height <= r.y + r.height + EDGE_PX;
+const shown = (m) => m.visibility === 'visible' && m.opacity > 0.5;
+const TEXT_SET = [TEXT, TEXT_MUTED, ACCENT, SETBACK].map(rgbOf);
+
+// The start of a game at High, with the layer settled: plates, markers and the hidden list (UI Considerations: overflow,
+// empty, zero-one-many, long-text and populated E2; GFX-05).
+async function labels(ctx, preset, game, large, motion) {
+  const label = `${preset} labels (${large ? 'Large text' : 'normal text'}, ${motion ? 'motion' : 'reduced'})`;
+  const { page, context, errors } = await ctx.openPage(ctx, preset, { seed: game.code, graphics: 'high', motion });
+  try {
+    await startGame(page, { pilgrims: game.numP, quiz: game.quiz, large });
+    await settledView(page, 4000);
+    await page.waitForTimeout(FADE_SETTLE_MS);
+    const L = await readLayer(page);
+    if (L === null) {
+      ctx.check(`${label}: the 3D board is up`, false);
+      return;
+    }
+    const detail = JSON.stringify({ plates: L.plates.map((p) => p.text), markers: L.markers.length, board: L.board });
+    ctx.check(`${label}: the wrapper keeps its group role, the board's name and a tab stop`, L.role === 'group' && L.label === PLAY.boardLabel && L.tabindex === '0', JSON.stringify({ role: L.role, label: L.label, tabindex: L.tabindex }));
+    ctx.check(`${label}: at least one and at most 4 plates show (the start is in view)`, L.plates.length >= 1 && L.plates.length <= 4, detail);
+    ctx.check(`${label}: the plate texts are the names plates.js gives their spaces`, L.plates.every((p) => { const t = plateText(p.i); return t !== null && p.text === (t.icon ? `${t.icon} ${t.text}` : t.text); }), detail);
+    ctx.check(`${label}: every plate's text color is the one its space takes, from the token set`, L.plates.every((p) => TEXT_SET.includes(p.color) && p.color === rgbOf(plateText(p.i).color)), JSON.stringify(L.plates.map((p) => [p.i, p.color])));
+    ctx.check(`${label}: every plate sits on glass of alpha 0.88 or more`, L.plates.every((p) => alphaOf(p.background) >= 0.88), JSON.stringify(L.plates.map((p) => p.background)));
+    ctx.check(`${label}: every plate wraps (overflow-wrap break-word) and none uses an ellipsis`, L.plates.every((p) => p.overflowWrap === 'break-word' && p.textOverflow !== 'ellipsis'), JSON.stringify(L.plates.map((p) => [p.overflowWrap, p.textOverflow])));
+    ctx.check(`${label}: plates and markers are aria-hidden and let the pointer through`, [...L.plates, ...L.markers].every((e) => e.ariaHidden && e.pointerEvents === 'none' && !e.covers), JSON.stringify([...L.plates, ...L.markers].map((e) => [e.ariaHidden, e.pointerEvents, e.covers])));
+    ctx.check(`${label}: every plate lies wholly inside the board rectangle`, L.plates.every((p) => inside(p.box, L.board)), JSON.stringify({ board: L.board, plates: L.plates.map((p) => p.box) }));
+    ctx.check(`${label}: one marker per pilgrim (${game.numP}), numbered 1 to ${game.numP}, the active one marked`, L.markers.length === game.numP && L.markers.every((m, k) => m.id === k && m.text === String(k + 1)) && L.markers.filter((m) => m.active).length === 1, JSON.stringify(L.markers.map((m) => [m.id, m.text, m.active])));
+    ctx.check(`${label}: the shown markers lie wholly inside the board rectangle and at least the active one shows`, L.markers.filter(shown).every((m) => inside(m.box, L.board)) && L.markers.some((m) => m.active && shown(m)), JSON.stringify({ board: L.board, markers: L.markers.map((m) => [m.id, m.visibility, m.opacity, m.box]) }));
+    ctx.check(`${label}: no plate overlaps a shown marker`, L.plates.every((p) => L.markers.filter(shown).every((m) => p.box.x + p.box.width <= m.box.x + 0.5 || m.box.x + m.box.width <= p.box.x + 0.5 || p.box.y + p.box.height <= m.box.y + 0.5 || m.box.y + m.box.height <= p.box.y + 0.5)), detail);
+    const want = QUESTION_IDX.map((n) => WAYSIDE.markerLabel(n, SPACES[n].color));
+    ctx.check(`${label}: the hidden list has ${want.length} items, the first reading "${want[0]}", all in the Classic board's words`, L.list !== null && L.list.length === 22 && JSON.stringify(L.list) === JSON.stringify(want), JSON.stringify(L.list));
+    ctx.check(`${label}: the list is visually hidden (1 px wide, absolute)`, L.listHidden !== null && L.listHidden.position === 'absolute' && L.listHidden.width <= 2, JSON.stringify(L.listHidden));
+    ctx.check(`${label}: the canvas has faded in`, L.canvasOpacity === 1, String(L.canvasOpacity));
+    if (!motion) {
+      const durations = [...L.plates, ...L.markers].map((e) => e.transitionDuration);
+      ctx.check(`${label}: nothing fades under reduced motion (every transition lasts under 1 ms)`, durations.every((d) => d.split(',').every((x) => parseFloat(x) <= 0.001)), JSON.stringify(durations));
+    }
+    ctx.check(`${label}: no page or console error`, errors.length === 0, errors.join(' | '));
+  } finally {
+    await context.close();
+  }
+}
+
+// Two or three pilgrims on the start: the markers stack in 4u steps and none covers another by more than half.
+async function stacked(ctx, preset, game) {
+  const label = `${preset} stacked markers`;
+  const { page, context, errors } = await ctx.openPage(ctx, preset, { seed: game.code, graphics: 'high', motion: false });
+  try {
+    await startGame(page, { pilgrims: 3, quiz: game.quiz });
+    await settledView(page, 4000);
+    await page.waitForTimeout(FADE_SETTLE_MS);
+    const L = await readLayer(page);
+    const u = await unitPx(page, 'u');
+    ctx.check(`${label}: three markers, stacked 0, 1, 2`, L !== null && L.markers.length === 3 && L.markers.every((m, k) => m.stack === k), JSON.stringify(L && L.markers.map((m) => [m.id, m.stack])));
+    if (L === null || L.markers.length !== 3) return;
+    const [a, b, c] = L.markers;
+    const step = (p, q, key, sign) => Math.abs(sign * (q[key] - p[key]) - 4 * u) < 0.6;
+    ctx.check(`${label}: each marker after the first is 4u further across and 4u further up (u = ${u.toFixed(2)} px)`, step(a, b, 'marginLeft', 1) && step(b, c, 'marginLeft', 1) && step(a, b, 'marginTop', -1) && step(b, c, 'marginTop', -1), JSON.stringify(L.markers.map((m) => [m.marginLeft, m.marginTop])));
+    const area = (p, q) => Math.max(0, Math.min(p.x + p.width, q.x + q.width) - Math.max(p.x, q.x)) * Math.max(0, Math.min(p.y + p.height, q.y + q.height) - Math.max(p.y, q.y));
+    const disc = a.box.width * a.box.height;
+    const worst = Math.max(area(a.box, b.box), area(b.box, c.box), area(a.box, c.box)) / disc;
+    ctx.check(`${label}: no marker covers another by more than half (worst ${(worst * 100).toFixed(0)} percent)`, worst <= 0.5, JSON.stringify(L.markers.map((m) => m.box)));
+    ctx.check(`${label}: all three show inside the board rectangle`, L.markers.every((m) => shown(m) && inside(m.box, L.board)), JSON.stringify({ board: L.board, markers: L.markers.map((m) => [m.visibility, m.opacity, m.box]) }));
+    ctx.check(`${label}: no page or console error`, errors.length === 0, errors.join(' | '));
+  } finally {
+    await context.close();
+  }
+}
+
+export { labels, stacked };
+
 export default async function cinematic(ctx) {
   const game = findScenario('firstQuestion');
   ctx.check('a seeded game that reaches a question was found', game !== null);
@@ -513,8 +653,12 @@ export default async function cinematic(ctx) {
     await follow(ctx, preset, game, false);
     await follow(ctx, preset, game, true);
     await pan(ctx, preset, game, false);
+    await labels(ctx, preset, game, false, true);
+    await labels(ctx, preset, game, true, true);
+    await stacked(ctx, preset, game);
   }
   await pan(ctx, 'projector', game, true);
+  await labels(ctx, 'phone', game, false, false);
   await auto(ctx, 'phone', game);
   await auto(ctx, 'projector', game);
   await noWebGL(ctx, 'phone', game, 'auto');

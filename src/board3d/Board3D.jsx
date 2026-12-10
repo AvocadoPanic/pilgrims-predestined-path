@@ -1,9 +1,12 @@
 import { useEffect, useRef } from 'react';
 import { isTap, panByDrag, panByKey } from './cameraRig.js';
 import { createWorld } from './world.js';
+import PlateLayer from './PlateLayer.jsx';
 
 /* A wheel in lines counts this many CSS px (the Classic board's value). */
 const LINE_PX = 16;
+/* The world fades in over this long on its first frame (instant when reduced). */
+const WORLD_FADE_MS = 400;
 
 /* Moves the view by a drag of dx, dy CSS px along the road (D-10): the part of the drag along the road's screen direction
    at the current focus, cut with no glide. panRef holds the focus the view was last asked to take while it is off the
@@ -29,7 +32,9 @@ function panBy(world, panRef, dx, dy) {
    thing at every tier: role group, the board's accessible name, tab stop, and the space the view is centered on
    (data-camera-target, the active pilgrim's space; data-view-focus, the rounded space the camera is on right now, which
    follows a glide and a pan). The canvas is art and is hidden from assistive technology; the live message, the chips and
-   the standings say what it shows.
+   the standings say what it shows. Over it the wrapper holds the DOM layer of PlateLayer.jsx: space-name plates, one
+   numbered marker per pilgrim, and the hidden list of question spaces for screen readers. The canvas is transparent until
+   the world's first frame and then fades in over 400 ms (at once when reduced).
    The view pans along the road only (D-10): a one-finger or mouse drag moves the focus along the path (under 8 CSS px is
    a tap and does nothing; no orbit, no pinch zoom, no inertia; touch-action stays pinch-zoom so the browser's own zoom
    works and the page never scrolls under a drag), the wheel does the same on the wide layout, ArrowUp and ArrowRight move
@@ -53,6 +58,7 @@ export default function Board3D({ tier, layout, large, reduced, players, cur, sh
   const panRef = useRef(null);
   const grab = useRef(null);
   const live = useRef(null);
+  const frameRef = useRef(null);
   live.current = { viewport, large: large === true, reduced: reduced === true, targetIndex, glide };
 
   /* One world per mount and per tier (the canvas is keyed by the tier, so each world gets a fresh context). Creating it
@@ -73,6 +79,13 @@ export default function Board3D({ tier, layout, large, reduced, players, cur, sh
       onLost: tellLost,
       onFrameMs: (ms) => wrap.setAttribute('data-frame-ms', String(Math.round(ms))),
       onFocus: (index) => wrap.setAttribute('data-view-focus', String(index)),
+      onFrame: (data) => {
+        if (frameRef.current !== null) frameRef.current(data);
+      },
+      onReady: () => {
+        canvas.style.transition = live.current.reduced ? 'none' : `opacity ${WORLD_FADE_MS}ms ease-out`;
+        canvas.style.opacity = '1';
+      },
     });
     if (world === null) {
       wrap.setAttribute('data-world', 'failed');
@@ -212,7 +225,8 @@ export default function Board3D({ tier, layout, large, reduced, players, cur, sh
       onKeyDown={onKeyDown}
       style={{ position: 'relative', overflow: 'hidden', touchAction: 'pinch-zoom', userSelect: 'none', WebkitUserSelect: 'none', ...style }}
     >
-      <canvas key={tier} ref={canvasRef} aria-hidden="true" style={{ position: 'fixed', inset: 0, zIndex: -1, width: '100%', height: '100%', display: 'block', pointerEvents: 'none' }} />
+      <canvas key={tier} ref={canvasRef} aria-hidden="true" style={{ position: 'fixed', inset: 0, zIndex: -1, width: '100%', height: '100%', display: 'block', pointerEvents: 'none', opacity: 0 }} />
+      <PlateLayer frameRef={frameRef} players={players} active={cur} shown={shownPositions} reduced={reduced === true} />
     </div>
   );
 }

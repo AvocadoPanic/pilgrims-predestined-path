@@ -35,6 +35,7 @@ import { BG, CHX, PILGRIMS } from '../ui/tokens.js';
 import { makeRng, SEEDS } from './prng.js';
 import { spaceXZ, tangentAt, WORLD_SCALE } from './roadMap.js';
 import { CAMERA, followPose, roadDirection, viewOffset, easeGlide, glideMs } from './cameraRig.js';
+import { PLATE_SPACES } from './plates.js';
 import { createMeterState, meterStep, rollingMedian, RESOLUTION_STEPS, OUTLIER_MS } from './tier.js';
 
 /* The jewel color of every space, exactly the board's color for that space (the same table the Classic board paints
@@ -52,6 +53,10 @@ const ROAD = SPACES.map((s) => spaceXZ(s.i));
 /* Pilgrims sharing a space stand across the road ahead of its stone, this far apart. */
 const SHARE_GAP = 0.5;
 const STAND_AHEAD = 0.5;
+/* Where the DOM layer hangs its labels: a plate's anchor is this far above its stone (over the tallest jewel), a
+   pilgrim's marker anchor this far above its figurine's feet (over the hood). */
+const PLATE_ANCHOR_Y = 0.95;
+const HEAD_ANCHOR_Y = 1.05;
 
 /* How long a lost WebGL context is waited on before the world gives up and reports it lost, how many recent frame
    intervals the data-frame-ms readout takes its median over, and how often that readout is refreshed. */
@@ -102,7 +107,11 @@ function ribbonGeometry(points, half, y) {
    (fractional) space index; it glides there over glideMs (a number of ms, 0 to cut, or absent to take the time from the
    distance), and always cuts when reduced is set or before the first placement. currentFocus() is where the view is now;
    screenTangent(focus) is the road's direction on the board rectangle at that focus and the pixels one space spans there.
-   onFocus(index) is told the rounded focus whenever it changes. dispose is idempotent (StrictMode mounts effects twice
+   onFocus(index) is told the rounded focus whenever it changes. onFrame({ spaces: { [i]: { x, y, visible } }, heads: [{ id,
+   x, y, visible }] }) is called after every drawn frame with where the plate anchors of PLATE_SPACES and the heads of the
+   standing figurines landed, in CSS px from the top left of the viewport (the canvas is fixed there); visible is false for
+   a point behind the camera or outside the canvas. The object is reused between calls, so a caller reads it and keeps
+   nothing. dispose is idempotent (StrictMode mounts effects twice
    in development).
    The loop feeds every frame interval to the frame meter (tier.js): on 'resolution' it lowers the pixel ratio, on 'tier'
    it calls onSlow once (the caller steps the tier down, which replaces this world). A lost context is prevented and
@@ -126,7 +135,7 @@ export function createWorld(canvas, options = {}) {
   }
 }
 
-function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, onFrameMs, onFocus }) {
+function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, onFrameMs, onFocus, onFrame }) {
   renderer.outputColorSpace = SRGBColorSpace;
   renderer.toneMapping = ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1;
@@ -242,7 +251,7 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
     group.add(body, head, lamp);
     group.visible = false;
     scene.add(group);
-    return { group, cloak, lantern };
+    return { group, cloak, lantern, id };
   };
 
   /* The view: the class of screen and Large text the shot is framed for, the board rectangle inside the canvas, and where
@@ -402,6 +411,7 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
     players.forEach((p, k) => {
       while (figures.length <= k) figures.push(figure(figures.length));
       const f = figures[k];
+      f.id = p.id;
       const w = where[k];
       const n = count.get(w);
       const slot = used.get(w) || 0;
@@ -416,6 +426,44 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
       f.group.visible = true;
     });
     for (let k = players.length; k < figures.length; k++) figures[k].group.visible = false;
+  };
+
+  /* Where the DOM labels go (plates.js, PlateLayer.jsx): the plate anchors and the figurine heads, projected through the
+     camera that drew the frame. Everything is reused, so a frame allocates nothing here. */
+  const frameOut = { spaces: {}, heads: [] };
+  const plateAnchors = PLATE_SPACES.map((i) => {
+    const p = spaceXZ(i);
+    frameOut.spaces[i] = { x: 0, y: 0, visible: false };
+    return { out: frameOut.spaces[i], at: new Vector3(p.x, PLATE_ANCHOR_Y, p.z) };
+  });
+  const headOut = [];
+  const labelPoint = new Vector3();
+  /* Writes the CSS px of the point in labelPoint into out, and whether it is in front of the camera and on the canvas. */
+  const projectLabel = (out) => {
+    labelPoint.applyMatrix4(camera.matrixWorldInverse);
+    const front = labelPoint.z < 0;
+    labelPoint.applyMatrix4(camera.projectionMatrix);
+    out.x = ((labelPoint.x + 1) / 2) * width;
+    out.y = ((1 - labelPoint.y) / 2) * height;
+    out.visible = front && labelPoint.x >= -1 && labelPoint.x <= 1 && labelPoint.y >= -1 && labelPoint.y <= 1;
+  };
+  const emitFrame = () => {
+    for (const a of plateAnchors) {
+      labelPoint.copy(a.at);
+      projectLabel(a.out);
+    }
+    let n = 0;
+    for (const f of figures) {
+      if (!f.group.visible) continue;
+      if (headOut.length <= n) headOut.push({ id: 0, x: 0, y: 0, visible: false });
+      const h = headOut[n++];
+      h.id = f.id;
+      labelPoint.set(f.group.position.x, f.group.position.y + HEAD_ANCHOR_Y, f.group.position.z);
+      projectLabel(h);
+    }
+    frameOut.heads.length = n;
+    for (let k = 0; k < n; k++) frameOut.heads[k] = headOut[k];
+    onFrame(frameOut);
   };
 
   /* The canvas fills the screen; the view re-frames on the board rectangle at the next frame. */
@@ -492,6 +540,8 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
       ready = true;
       if (typeof onReady === 'function') onReady();
     }
+    /* Outside the try above: a fault in the DOM layer is an error the page reports, not a reason to drop the world. */
+    if (typeof onFrame === 'function') emitFrame();
   };
 
   /* A lost context is prevented, so the browser may bring it back, and waited on. three.js re-creates its own GL state
