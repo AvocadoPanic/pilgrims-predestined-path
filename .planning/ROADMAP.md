@@ -430,7 +430,7 @@ Plans:
 **Goal:** As a player, I want the road to look and feel like a cinematic game, dark with trial until the light of Glorification, and to answer each card as multiple choice, so that the game is exciting to play and the wrong answers teach something.
 **Requirements**: GFX-01, GFX-02, GFX-03, GFX-04, GFX-05, GFX-06, GFX-07, QUIZ-06, QUIZ-07 (QUIZ-01 amended; IDs recorded in REQUIREMENTS.md by plan 06.1-26)
 **Depends on:** Phase 6
-**Plans:** 17/26 plans executed
+**Plans:** 18/26 plans executed
 
 Plans:
 
@@ -468,7 +468,7 @@ Plans:
 - [x] 06.1-13-PLAN.md - Tracer: the sky lifts with the leading pilgrim; the Celestial City on the horizon
 - [x] 06.1-14-PLAN.md - Tracer: figurines walk, fly and ride on the presenter's beats; celebrations in the world
 - [x] 06.1-15-PLAN.md - Tracer: procedural stones, pilgrims, landmarks and seeded culled scenery
-- [ ] 06.1-16-PLAN.md - Tracer: directed shots for shortcut rides, flights and traps
+- [x] 06.1-16-PLAN.md - Tracer: directed shots for shortcut rides, flights and traps
 - [ ] 06.1-17-PLAN.md - Tracer: rain, mist and lightning under the three-flash limit
 
 **Wave 11** *(blocked on Wave 10)*

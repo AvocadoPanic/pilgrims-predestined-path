@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: "06.1"
 current_phase_name: The Cinematic Road
 status: executing
-stopped_at: Completed 06.1-15-PLAN.md
-last_updated: "2026-12-10T18:16:09.708Z"
+stopped_at: Completed 06.1-16-PLAN.md
+last_updated: "2026-12-10T19:47:50.063Z"
 last_activity: 2026-12-10
 last_activity_desc: Phase 06.1 execution started
-state_head: 0a326cf1e5e17b2db164d58d49076e8bdd8e5de4
+state_head: f20b06fe6123bdc7db1f0cb4e50f28ab54808c91
 progress:
   total_phases: 8
   completed_phases: 6
   total_plans: 119
-  completed_plans: 110
+  completed_plans: 111
   percent: 75
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-12-07)
 ## Current Position
 
 Phase: 06.1 (The Cinematic Road) — EXECUTING
-Plan: 19 of 26
+Plan: 20 of 26
 Status: Ready to execute
 Last activity: 2026-12-10 — Phase 06.1 execution started
 
@@ -174,6 +174,7 @@ Progress: [████████████████████] 93/93 p
 | Phase 06.1 P13 | 40min | 2 tasks | 10 files |
 | Phase 06.1 P14 | 55min | 2 tasks | 8 files |
 | Phase 06.1 P15 | 3h | 2 tasks | 11 files |
+| Phase 06.1 P16 | 1h25m | 3 tasks | 7 files |
 
 ## Accumulated Context
 
@@ -384,6 +385,9 @@ Recent decisions affecting current work:
 - [Phase 06.1]: 06.1-14: the world has no timeline of its own; it starts a move when a pilgrim's shown space changes and an effect when its id first appears, so a tap that settles the presenter snaps everything
 - [Phase 06.1]: 06.1-14: rays are fanned at the city gate (not the keep) because the follow shot looks down; the floater is data-floater rise or fade so app.css keeps one animation rule per keyframe
 - [Phase 06.1]: 06.1-15: textures are typed arrays wrapped in DataTextures (Node-testable) instead of canvas drawings; landmark footprints are real circles kept CORRIDOR clear of the road and each other; grass is one triangle per blade in quarter cells drawn only near the focus, High 22000 blades
+- [Phase 06.1]: 06.1-16: The trap push-in comes to 65% distance and pitch 38 at 0.6 of the shot and eases back to the follow pose, so every shot ends on the follow pose (the plan's t 1 numbers contradicted that invariant)
+- [Phase 06.1]: 06.1-16: Shots skip on the board's capture-phase pointerdown and keydown (props cannot say when a tap lands after the presenter is at rest); the clock of a shot starts after its first frame is drawn
+- [Phase 06.1]: 06.1-16 (D-21): the opening shot is 2000 ms, waits for the pass-the-device screen, plays once per game from Board3D refs, is skipped by any tap and cut under reduced motion
 
 ### Pending Todos
 
@@ -422,6 +426,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-10T18:16:03.446Z
-Stopped at: Completed 06.1-15-PLAN.md
+Last session: 2026-12-10T19:47:43.725Z
+Stopped at: Completed 06.1-16-PLAN.md
 Resume file: None
