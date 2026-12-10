@@ -24,6 +24,7 @@ import {
   InstancedMesh,
   LinearFilter,
   LinearMipmapLinearFilter,
+  LineSegments,
   Mesh,
   MeshBasicMaterial,
   MeshLambertMaterial,
@@ -145,6 +146,15 @@ const FLASH_SUN = 0.9;
 const FLASH_FOG = 0.5;
 const FLASH_SKY = 0.4;
 const FLASH_POP = 900;
+/* Rain: this many streaks on each tier (Low draws 60% of High), in a box this big that follows the camera, falling this
+   fast. A streak is RAIN_STREAK long, leaning with the wind, and fades into the distance; the density the light curve
+   asks for decides how many of them are shown. */
+const RAIN_COUNT = { high: 3200, low: 1920 };
+const RAIN_BOX = { x: 34, y: 14, z: 34 };
+const RAIN_FALL = 13;
+const RAIN_STREAK = { x: -0.07, y: 0.55, z: 0.02 };
+const RAIN_COLOR = '#b4c2d8';
+const RAIN_OPACITY = 0.5;
 
 /* How long a lost WebGL context is waited on before the world gives up and reports it lost, how many recent frame
    intervals the data-frame-ms readout takes its median over, and how often that readout is refreshed. */
@@ -224,8 +234,10 @@ function ribbonGeometry(points, half, y, uvLength = 1) {
    waited on for RESTORE_WAIT_MS; if it does not come back, or the rebuild throws, onLost is called. onReady is called
    once, after the first frame is drawn; onFrameMs gets the median recent frame time a couple of times a second.
    setBusy(true) marks the finale: the meter ignores frames while it is set (a directed shot sets it by itself).
-   The storm (plan 06.1-17, D-06): seeded lightning that is only ever the schedule of lightning.js read through its
-   flasher: no bolt while the daylight asked for is above 0.40 or setBusy is set (the finale), none under reduced motion.
+   The storm (plan 06.1-17, D-06): rain streaks around the camera (a few thousand on High, 60% of that on Low, shown in the
+   share the light curve's rain density says and never fewer than 35% before the win), mist banks, and seeded lightning
+   that is only ever the schedule of lightning.js read through its flasher: no bolt while the daylight asked for is above
+   0.40 or setBusy is set (the finale), none and no rain animation under reduced motion (the streak layer stays, still).
    onBolt({ at, distance, second }) is told as each pulse of lightning starts (at is performance.now, distance 0 close to 1
    far, second whether it is a bolt's second pulse); the thunder reads it.
    Directed shots (plan 06.1-16, D-11): update starts them from the same props, a ride the shortcut shot, a flight the flight
@@ -1660,11 +1672,77 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
     dirty = true;
   };
 
-  /* The storm (plan 06.1-17, D-06): lightning from the seeded schedule of lightning.js. Nothing here is random in the
-     frame: a bolt's level comes from the flasher, which walks a schedule made ahead of time and is gated by the light curve
-     (no bolt once the daylight is above 0.40, none in the finale) and by reduced motion (no bolt at all). A bolt lifts the
-     hemisphere and key lights, the fog and mist color and a dome over the sky toward a cool white, and pops one point
-     light near the bolt. */
+  /* The storm (plan 06.1-17, D-06): rain streaks around the camera, and lightning from the seeded schedule of lightning.js.
+     Nothing here is random in the frame: the rain's places are made once from the weather stream, and a bolt's level
+     comes from the flasher, which walks a schedule made ahead of time and is gated by the light curve (no bolt once the
+     daylight is above 0.40, none in the finale) and by reduced motion (no bolt at all). Rain is one LineSegments drawn
+     with a vertex shader that falls on uTime, so under reduced motion (uTime 0) it is a still layer; how many streaks show
+     is the light curve's rain density, which never reaches 0 before the win. A bolt lifts the hemisphere and key lights,
+     the fog and mist color and a dome over the sky toward a cool white, and pops one point light near the bolt. */
+  const rainCount = RAIN_COUNT[tier === 'low' ? 'low' : 'high'];
+  const rainRng = makeRng((SEEDS.weather ^ 0x7a1e5) >>> 0);
+  const rainBase = new Float32Array(rainCount * 6);
+  const rainEnd = new Float32Array(rainCount * 2);
+  const rainSeed = new Float32Array(rainCount * 2);
+  for (let i = 0; i < rainCount; i++) {
+    const x = rainRng();
+    const y = rainRng();
+    const z = rainRng();
+    const s = rainRng();
+    rainBase.set([x, y, z, x, y, z], i * 6);
+    rainEnd[i * 2] = 0;
+    rainEnd[i * 2 + 1] = 1;
+    rainSeed[i * 2] = s;
+    rainSeed[i * 2 + 1] = s;
+  }
+  const rainGeometry = geo(new BufferGeometry());
+  rainGeometry.setAttribute('position', new BufferAttribute(rainBase, 3));
+  rainGeometry.setAttribute('aEnd', new BufferAttribute(rainEnd, 1));
+  rainGeometry.setAttribute('aSeed', new BufferAttribute(rainSeed, 1));
+  const rainUniforms = {
+    uTime,
+    uCenter: { value: new Vector3() },
+    uBox: { value: new Vector3(RAIN_BOX.x, RAIN_BOX.y, RAIN_BOX.z) },
+    uDensity: { value: 1 },
+    uFall: { value: RAIN_FALL },
+    uStreak: { value: new Vector3(RAIN_STREAK.x, RAIN_STREAK.y, RAIN_STREAK.z) },
+    uColor: { value: new Color(RAIN_COLOR) },
+    uOpacity: { value: RAIN_OPACITY },
+  };
+  const rainMaterial = mat(
+    new ShaderMaterial({
+      uniforms: rainUniforms,
+      vertexShader: `uniform float uTime; uniform vec3 uCenter; uniform vec3 uBox; uniform float uDensity; uniform float uFall; uniform vec3 uStreak;
+        attribute float aEnd; attribute float aSeed; varying float vAlpha;
+        void main() {
+          vec3 p;
+          p.xz = uCenter.xz + (fract(position.xz - uCenter.xz / uBox.xz + 0.5) - 0.5) * uBox.xz;
+          p.y = fract(position.y - uTime * uFall / uBox.y) * uBox.y;
+          p += uStreak * aEnd;
+          vec4 mv = modelViewMatrix * vec4(p, 1.0);
+          float depth = -mv.z;
+          float shown = step(aSeed, uDensity);
+          vAlpha = shown * (1.0 - smoothstep(10.0, 26.0, depth)) * smoothstep(0.4, 1.6, depth) * mix(1.0, 0.2, aEnd);
+          gl_Position = projectionMatrix * mv;
+          if (shown < 0.5) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+        }`,
+      fragmentShader: `uniform vec3 uColor; uniform float uOpacity; varying float vAlpha;
+        void main() {
+          if (vAlpha < 0.01) discard;
+          gl_FragColor = vec4(uColor, vAlpha * uOpacity);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+        }`,
+      transparent: true,
+      depthWrite: false,
+      fog: false,
+    }),
+  );
+  const rain = new LineSegments(rainGeometry, rainMaterial);
+  rain.frustumCulled = false;
+  scene.add(rain);
+
+  /* The flash: a flat dome over the sky (drawn only behind everything else) and one point light, both off at rest. */
   const flashColor = new Color(FLASH_COLOR);
   const flashDome = new Mesh(
     geo(new SphereGeometry(250, 16, 8)),
@@ -1676,6 +1754,7 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
   scene.add(flashDome);
   const pop = new PointLight(FLASH_COLOR, 0, 0, 2);
   scene.add(pop);
+  const rainTone = new Color();
   const aim = new Vector3();
   const flasher = createFlasher(boltSchedule(SEEDS.weather, STORM_LOOP_MS), STORM_LOOP_MS);
   let storm = 0;
@@ -1690,11 +1769,18 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
     if (typeof onBolt === 'function') onBolt({ at: globalThis.performance.now(), distance: bolt.distance, second });
   };
 
-  /* One step of the storm before a frame is drawn: a bolt, if one is
+  /* One step of the storm before a frame is drawn: the rain follows the camera and the light curve; a bolt, if one is
      sounding, lifts the lights, fog and sky by its level. When the level is 0 and was already 0 nothing is touched. */
   const stepStorm = (now) => {
     const dt = stormAt > 0 ? now - stormAt : 0;
     stormAt = now;
+    camera.getWorldDirection(aim);
+    rainUniforms.uCenter.value.set(camera.position.x + aim.x * 9, 0, camera.position.z + aim.z * 9);
+    rainUniforms.uDensity.value = light.rain;
+    // the rain takes the fog's tone, lightened (darker rain would vanish into the dark road, white rain would glare)
+    rainTone.copy(fogColor).lerp(flashColor, 0.55);
+    rainUniforms.uColor.value.copy(rainTone);
+    if (mistBank !== null) mistBank.opacity = 0.12 + 0.08 * light.rain;
     const allowed = boltsAllowed(Math.max(shownLight, lightEasing ? lightTo : shownLight), busy);
     const level = flasher.step(dt, allowed, view.reduced, pulseStarts);
     if (level === 0 && storm === 0) {

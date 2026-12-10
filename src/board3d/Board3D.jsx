@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { isTap, panByDrag, panByKey } from './cameraRig.js';
 import { createWorld } from './world.js';
-import { daylight } from './lightCurve.js';
+import { daylight, lightState } from './lightCurve.js';
 import { FINAL_IDX } from '../game/board.js';
 import PlateLayer from './PlateLayer.jsx';
 import { ACCENT, GOLD_BRIGHT, u } from '../ui/tokens.js';
@@ -97,10 +97,11 @@ function panBy(world, panRef, dx, dy) {
    decimals).
    The Celestial City (plan 06.1-13): the camera leans toward it, and the wrapper says data-city-visible and
    data-city-in-frame (see showCity).
-   The storm (plan 06.1-17, D-06): while the light allows (daylight 0.40 or lower, never in the finale, never under reduced
-   motion) the world strikes seeded lightning under the three-flash limit (lightning.js). The wrapper says data-flash-count,
-   every pulse of lightning fired this game (it starts over with a new game and goes on across a tier step-down). The
-   world's onBolt is told each pulse with { at, distance, second } for the thunder of plan 06.1-18.
+   The storm (plan 06.1-17, D-06): the world draws rain and mist and, while the light allows (daylight 0.40 or lower, never
+   in the finale, never under reduced motion), seeded lightning under the three-flash limit (lightning.js). The wrapper says
+   data-flash-count, every pulse of lightning fired this game (it starts over with a new game and goes on across a tier
+   step-down), and data-rain, the rain density the light curve asks for (2 decimals). The world's onBolt is told each pulse
+   with { at, distance, second } for the thunder of plan 06.1-18.
    Directed shots (plan 06.1-16, D-11): the world plays a shot for a shortcut ride, a character-card flight and a trap
    landing from the props above, and the wrapper says which one plays in data-shot ("none", "shortcut", "flight" or
    "trap"). Any tap or key press ends it at once; reduced motion has none. D-21 adds the opening shot ("opening") on the
@@ -383,6 +384,7 @@ export default function Board3D({ tier, layout, large, reduced, players, cur, sh
     const d = daylight(leaderRef.current, leaderRef.current >= FINAL_IDX);
     daylightRef.current = d;
     wrap.setAttribute('data-daylight', d.toFixed(2));
+    wrap.setAttribute('data-rain', lightState(d).rain.toFixed(2));
     if (worldRef.current) worldRef.current.setLight(d, { reduced: live.current.reduced });
   }, [tier, players, shownPositions]);
 

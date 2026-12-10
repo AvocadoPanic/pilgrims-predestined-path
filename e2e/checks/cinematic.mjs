@@ -78,7 +78,9 @@
 // of flashes (WCAG 2.3.1: opposing changes of 10 percent of the maximum, the darker side under 0.8) in any one second of each
 // luminance series, are at most 3 (they are expected to be 2 or fewer), lightning was seen at least once, the frame never goes
 // white, and the sample rates achieved go into the group's JSON detail. With reduced motion the counter stays 0 for 10
-// seconds and the frames do not change by 10 percent.
+// seconds and the frames do not change by 10 percent; in a late game (a pilgrim past space 100, daylight above 0.40) the
+// counter does not rise over 15 seconds with motion on, data-rain is at most 0.5 and at least 0.35 (it is 1 on the first
+// turn), and the band is brighter than on the first turn.
 //
 // Fallbacks (D-01): with the 3D chunk request aborted, and with the board's WebGL context lost for good, the session
 // ends on the Classic board with no message, no error but the network lines of the aborted URL, and the same game state.
@@ -1840,9 +1842,10 @@ function stormFacts(rec) {
 }
 
 // The storm on one preset: the first turn with motion on, then with reduced motion, then a late game with motion on.
-export async function storm(ctx, preset, game) {
+export async function storm(ctx, preset, game, lateGame) {
   const label = `${preset} storm`;
   const WATCH_MS = 20000;
+  let early = null;
   // 1) the first turn, motion on
   {
     const { page, context, errors } = await ctx.openPage(ctx, preset, { seed: game.code, graphics: 'high', motion: true });
@@ -1852,6 +1855,7 @@ export async function storm(ctx, preset, game) {
       // the opening shot (2 s) and the first frames are over, and the page is quiet
       await page.waitForFunction(() => document.querySelector('[data-camera-target]')?.getAttribute('data-shot') === 'none', null, { timeout: 8000 }).catch(() => {});
       await page.waitForTimeout(1500);
+      const rain = await page.evaluate((sel) => document.querySelector(sel)?.getAttribute('data-rain') ?? null, WRAPPER);
       const b = await page.locator(WRAPPER).boundingBox();
       // screenshots of the top fifth of the board as fast as the harness allows, beside the in-page sampler
       const shotsAt = [];
@@ -1868,7 +1872,9 @@ export async function storm(ctx, preset, game) {
       const shot = holdSeries(shotsAt, shotsLuma, 10);
       const shotFlashes = opposingTransitions(shot, { sampleMs: 10 });
       const shotRate = Number((shotsAt.length / (WATCH_MS / 1000)).toFixed(1));
+      early = f;
       ctx.detail[`storm ${preset}`] = { ...f, screenshotSamples: shotsAt.length, screenshotHz: shotRate, screenshotFlashes: shotFlashes, screenshotMax: shotsLuma.length ? Number(Math.max(...shotsLuma).toFixed(4)) : 0, screenshotMedian: Number(median(shotsLuma).toFixed(4)) };
+      ctx.check(`${label}: on the first turn data-rain reads 1.00 (${rain})`, rain === '1.00', String(rain));
       ctx.check(`${label}: the sampler read real frames (${f.frames} frames, ${f.blank} blank, ${f.fps} per second)`, f.frames >= 100 && f.blank <= f.frames * 0.1, JSON.stringify(f));
       ctx.check(`${label}: lightning struck at least once in ${WATCH_MS / 1000} s (${f.pulses} pulse(s) counted)`, f.pulses >= 1, JSON.stringify(f));
       ctx.check(`${label}: data-flash-count never rises by more than 3 in any one second (${f.counterPerSecond})`, f.counterPerSecond <= 3, JSON.stringify(f));
@@ -1902,7 +1908,36 @@ export async function storm(ctx, preset, game) {
     }
   }
 
+  // 3) a late game: past space 100 the daylight is above 0.40, so the sky has lifted and no bolt may strike
+  if (lateGame !== null) {
+    const { page, context, errors } = await ctx.openPage(ctx, preset, { seed: lateGame.code, graphics: 'high', motion: false });
+    const m = mirror({ code: lateGame.code, numP: lateGame.numP, quiz: lateGame.quiz });
+    try {
+      await startGame(page, { pilgrims: lateGame.numP, quiz: lateGame.quiz });
+      await page.waitForFunction((sel) => document.querySelector(sel)?.hasAttribute('data-daylight'), WRAPPER, { timeout: 10000 }).catch(() => {});
+      for (let n = 0; n < 400 && m.state.phase === 'play' && !m.state.players.some((q) => q.position > 100); n++) await tap(page, m);
+      await setMotion(page, true);
+      await settledView(page, 4000);
+      await page.waitForTimeout(1500);
+      const read = await page.evaluate((sel) => {
+        const el = document.querySelector(sel);
+        return { daylight: Number(el.getAttribute('data-daylight')), rain: Number(el.getAttribute('data-rain')), flashes: Number(el.getAttribute('data-flash-count')) };
+      }, WRAPPER);
+      const { rec } = await watchStorm(page, 15000);
+      const f = stormFacts(rec);
+      ctx.detail[`storm late ${preset}`] = { ...read, ...f };
+      ctx.check(`${label} late: data-daylight is above 0.40 (${read.daylight})`, read.daylight > 0.4, JSON.stringify(read));
+      ctx.check(`${label} late: data-rain is between 0.35 and 0.50, thinner than the first turn's 1.00 and never zero (${read.rain})`, read.rain >= 0.35 && read.rain <= 0.5, JSON.stringify(read));
+      ctx.check(`${label} late: the sampler read real frames (${f.frames} frames, ${f.blank} blank)`, f.frames >= 50 && f.blank <= f.frames * 0.1, JSON.stringify(f));
+      ctx.check(`${label} late: no lightning over 15 s with motion on (data-flash-count ${rec.n.length ? `${rec.n[0]} to ${rec.n[rec.n.length - 1]}` : 'none'}, ${read.flashes} before)`, rec.n.length > 0 && rec.n.every((n) => n === read.flashes), JSON.stringify(f));
+      if (early !== null) ctx.check(`${label} late: the top fifth of the board is brighter than on the first turn (${early.bandMedian} then ${f.bandMedian})`, f.bandMedian > early.bandMedian, JSON.stringify({ early, late: f }));
+      ctx.check(`${label} late: no page or console error`, errors.length === 0, errors.join(' | '));
+    } finally {
+      await context.close();
+    }
+  }
 }
+
 
 export default async function cinematic(ctx) {
   const game = findScenario('firstQuestion');
@@ -1928,7 +1963,7 @@ export default async function cinematic(ctx) {
     await celebrate(ctx, preset);
     await shots(ctx, preset);
     await opening(ctx, preset);
-    await storm(ctx, preset, game);
+    await storm(ctx, preset, game, lateGame);
   }
   await pan(ctx, 'projector', game, true);
   await labels(ctx, 'phone', game, false, false);
