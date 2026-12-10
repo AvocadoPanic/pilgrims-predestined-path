@@ -9,7 +9,8 @@ import { setupScreen } from './setupScreen.jsx';
 // (an update waiting, an update being applied, the install row, a replayed deck).
 
 const LAYOUTS = ['phone', 'wide-full', 'wide-compact'];
-const BASE = { numP: 2, quiz: false, applying: false, updateWaiting: false, installMode: null, replaySeed: null };
+// App starts a new game with Quiz mode on (D-14), so the base state passes quiz true.
+const BASE = { numP: 2, quiz: true, applying: false, updateWaiting: false, installMode: null, replaySeed: null };
 const NOOP = () => {};
 const ACTIONS = { setNumP: NOOP, toggleQuiz: NOOP, onStart: NOOP, promptInstall: NOOP };
 
@@ -43,7 +44,7 @@ const buttonBefore = (html, text) => buttonTags(html).find((tag) => html.include
 const STATES = {
   plain: {},
   three: { numP: 3 },
-  quizOn: { quiz: true },
+  quizOff: { quiz: false },
   waiting: { updateWaiting: true },
   applying: { updateWaiting: true, applying: true },
   prompt: { installMode: 'prompt' },
@@ -99,17 +100,17 @@ describe('the setup screen', () => {
     }
   });
 
-  it('makes Quiz mode the first switch, described by quiz-help, with its state word', () => {
+  it('makes Quiz mode the first switch, on by default, described by quiz-help, with its state word (D-14, QUIZ-06)', () => {
     for (const { name, html } of ALL) {
       const first = html.match(/<button[^>]*role="switch"[^>]*>/);
       expect(first).not.toBeNull();
       expect(first[0]).toContain('aria-describedby="quiz-help"');
-      expect(first[0]).toContain(`aria-checked="${name === 'quizOn' ? 'true' : 'false'}"`);
+      expect(first[0]).toContain(`aria-checked="${name === 'quizOff' ? 'false' : 'true'}"`);
       expect(html.match(/id="quiz-help"/g)).toHaveLength(1);
       expect(html).toContain(`>${QUIZ_UI.helper}<`);
       const after = html.slice(html.indexOf(first[0]), html.indexOf('</button>', html.indexOf(first[0])));
       expect(after).toContain(`>${QUIZ_UI.switchLabel}<`);
-      expect(after).toContain(`>${name === 'quizOn' ? QUIZ_UI.on : QUIZ_UI.off}<`);
+      expect(after).toContain(`>${name === 'quizOff' ? QUIZ_UI.off : QUIZ_UI.on}<`);
     }
   });
 

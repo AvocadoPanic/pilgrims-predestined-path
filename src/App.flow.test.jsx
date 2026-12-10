@@ -280,7 +280,7 @@ describe('Start with an update waiting carries the seed into the handoff', () =>
     tree = click(tree, (t) => t === 'Submit to Providence');
 
     const saved = JSON.parse(storage.getItem(KEY));
-    expect(saved.settings).toEqual({ numP: 2, seed: '226K78' });
+    expect(saved.settings).toEqual({ numP: 2, seed: '226K78', quiz: true });
     expect(cardView(tree)).toBeNull();
 
     vi.advanceTimersByTime(4000);
@@ -292,7 +292,7 @@ describe('Start with an update waiting carries the seed into the handoff', () =>
     expect(cardView(tree).props.card).toEqual({ type: 'single', color: 'yellow' });
   });
 
-  it('saves exactly {numP} when the link has no seed', () => {
+  it('saves exactly { numP, quiz: true } when the link has no seed (Quiz mode is on by default)', () => {
     vi.useFakeTimers();
     const storage = memoryStorage();
     stubGlobal('sessionStorage', storage);
@@ -302,10 +302,10 @@ describe('Start with an update waiting carries the seed into the handoff', () =>
     tree = click(tree, (t) => t === '2');
     click(tree, (t) => t === 'Submit to Providence');
 
-    expect(JSON.parse(storage.getItem(KEY)).settings).toEqual({ numP: 2 });
+    expect(JSON.parse(storage.getItem(KEY)).settings).toEqual({ numP: 2, quiz: true });
   });
 
-  it('with the switch on, saves quiz: true and the game begun by the fallback has Quiz mode on (QUIZ-01)', () => {
+  it('with the switch left on (the default), saves quiz: true and the game begun by the fallback has Quiz mode on (QUIZ-01, D-14)', () => {
     vi.useFakeTimers();
     const storage = memoryStorage();
     stubGlobal('sessionStorage', storage);
@@ -314,7 +314,7 @@ describe('Start with an update waiting carries the seed into the handoff', () =>
     storeState.waiting = true;
 
     let tree = click(open(), (t) => t === '2');
-    tree = clickSwitch(tree);
+    expect(quizSwitch(tree).props['aria-checked']).toBe('true');
     tree = click(tree, (t) => t === 'Submit to Providence');
 
     expect(JSON.parse(storage.getItem(KEY)).settings).toEqual({ numP: 2, quiz: true });
@@ -327,7 +327,7 @@ describe('Start with an update waiting carries the seed into the handoff', () =>
     expect(qc.props.question.quiz).toBe(true);
   });
 
-  it('with the switch on and a seed link, saves { numP, seed, quiz: true }', () => {
+  it('with the switch left on and a seed link, saves { numP, seed, quiz: true }', () => {
     vi.useFakeTimers();
     const storage = memoryStorage();
     stubGlobal('sessionStorage', storage);
@@ -335,22 +335,25 @@ describe('Start with an update waiting carries the seed into the handoff', () =>
     stubHistory();
     storeState.waiting = true;
 
-    let tree = click(open(), (t) => t === '2');
-    tree = clickSwitch(tree);
+    const tree = click(open(), (t) => t === '2');
     click(tree, (t) => t === 'Submit to Providence');
 
     expect(JSON.parse(storage.getItem(KEY)).settings).toEqual({ numP: 2, seed: '226K78', quiz: true });
   });
 
-  it('with the switch left off, a game begun by the fallback has Quiz mode off', () => {
+  it('with the switch turned off, saves quiz: false and a game begun by the fallback has Quiz mode off (D-14)', () => {
     vi.useFakeTimers();
-    stubGlobal('sessionStorage', memoryStorage());
+    const storage = memoryStorage();
+    stubGlobal('sessionStorage', storage);
     stubLocation('');
     stubHistory();
     storeState.waiting = true;
 
     let tree = click(open(), (t) => t === '2');
+    tree = clickSwitch(tree);
+    expect(quizSwitch(tree).props['aria-checked']).toBe('false');
     tree = click(tree, (t) => t === 'Submit to Providence');
+    expect(JSON.parse(storage.getItem(KEY)).settings).toEqual({ numP: 2, quiz: false });
     vi.advanceTimersByTime(4000);
     const { qc } = untilQuestion(render(App));
     expect(qc, 'a card opened').toBeTruthy();
@@ -365,6 +368,13 @@ describe('Start with an update waiting carries the seed into the handoff', () =>
     expect(effect).toContain('begin(a.numP,a.code,a.quiz)');
   });
 
+  it('the mount effect copies the consumed handoff quiz value to the switch state, so an off survives the reload (D-14)', () => {
+    const source = readFileSync(fileURLToPath(new URL('./App.jsx', import.meta.url)), 'utf8').replace(/\r/g, '');
+    const effect = source.split('\n').find((l) => l.includes('consumeStartHandoff()'));
+    expect(effect).toContain('setQuiz(a.quiz)');
+    expect(effect).not.toContain('if(a.quiz)');
+  });
+
   it('the mount effect turns Large text on from the mapped handoff, and only from its flag (LAY-03, D-18)', () => {
     const source = readFileSync(fileURLToPath(new URL('./App.jsx', import.meta.url)), 'utf8').replace(/\r/g, '');
     const effect = source.split('\n').find((l) => l.includes('consumeStartHandoff()'));
@@ -372,7 +382,7 @@ describe('Start with an update waiting carries the seed into the handoff', () =>
     expect(effect).not.toContain('h.large');
   });
 
-  it('with Large text on, saves exactly { numP: 2, large: true } (LAY-03, D-18)', () => {
+  it('with Large text on, saves exactly { numP: 2, quiz: true, large: true } (LAY-03, D-18)', () => {
     vi.useFakeTimers();
     const storage = memoryStorage();
     stubGlobal('sessionStorage', storage);
@@ -385,11 +395,11 @@ describe('Start with an update waiting carries the seed into the handoff', () =>
     expect(largeSwitch(tree).props['aria-checked']).toBe('true');
     tree = click(tree, (t) => t === 'Submit to Providence');
 
-    expect(JSON.parse(storage.getItem(KEY)).settings).toEqual({ numP: 2, large: true });
+    expect(JSON.parse(storage.getItem(KEY)).settings).toEqual({ numP: 2, quiz: true, large: true });
     expect(cardView(tree)).toBeNull();
   });
 
-  it('with Large text left off, saves exactly { numP: 2 } with no large key', () => {
+  it('with Large text left off, saves exactly { numP: 2, quiz: true } with no large key', () => {
     vi.useFakeTimers();
     const storage = memoryStorage();
     stubGlobal('sessionStorage', storage);
@@ -402,7 +412,7 @@ describe('Start with an update waiting carries the seed into the handoff', () =>
     click(tree, (t) => t === 'Submit to Providence');
 
     const settings = JSON.parse(storage.getItem(KEY)).settings;
-    expect(settings).toEqual({ numP: 2 });
+    expect(settings).toEqual({ numP: 2, quiz: true });
     expect('large' in settings).toBe(false);
   });
 
@@ -415,7 +425,6 @@ describe('Start with an update waiting carries the seed into the handoff', () =>
     storeState.waiting = true;
 
     let tree = click(open(), (t) => t === '2');
-    tree = clickSwitch(tree);
     tree = clickLarge(tree);
     click(tree, (t) => t === 'Submit to Providence');
 
@@ -463,10 +472,9 @@ describe('Large text is off when nothing carried it (LAY-03 empty edge)', () => 
 });
 
 describe('Play Again keeps the Quiz mode switch where the table left it (QUIZ-01)', () => {
-  it('setup after a finished quiz game still shows the switch on', () => {
+  it('setup after a finished quiz game (the default) still shows the switch on', () => {
     freshDeckIs222227();
     let tree = click(open(), (t) => t === '2');
-    tree = clickSwitch(tree);
     tree = click(tree, (t) => t === 'Submit to Providence');
     const played = playToEnd(tree);
     tree = click(played.tree, (t) => t.startsWith('Play Again'));
@@ -474,9 +482,9 @@ describe('Play Again keeps the Quiz mode switch where the table left it (QUIZ-01
     expect(textRuns(quizSwitch(tree))).toContain(QUIZ_UI.on);
   });
 
-  it('setup after a finished game with the switch off still shows it off', () => {
+  it('setup after a finished game with the switch turned off still shows it off', () => {
     freshDeckIs222227();
-    const played = playToEnd(startGame(open(), 2));
+    const played = playToEnd(startGame(clickSwitch(open()), 2));
     const tree = click(played.tree, (t) => t.startsWith('Play Again'));
     expect(quizSwitch(tree).props['aria-checked']).toBe('false');
   });
@@ -485,7 +493,7 @@ describe('Play Again keeps the Quiz mode switch where the table left it (QUIZ-01
 describe('Play Again keeps Large text where the table left it (LAY-03, D-18)', () => {
   it('setup after a finished game with Large text on still shows it on, with Quiz mode off as it was', () => {
     freshDeckIs222227();
-    let tree = click(open(), (t) => t === '2');
+    let tree = click(clickSwitch(open()), (t) => t === '2');
     tree = clickLarge(tree);
     tree = click(tree, (t) => t === 'Submit to Providence');
     expect(textUnit(tree)).toBe(LARGE_T);
@@ -500,7 +508,6 @@ describe('Play Again keeps Large text where the table left it (LAY-03, D-18)', (
   it('setup after a finished game with both switches on still shows both on', () => {
     freshDeckIs222227();
     let tree = click(open(), (t) => t === '2');
-    tree = clickSwitch(tree);
     tree = clickLarge(tree);
     tree = click(tree, (t) => t === 'Submit to Providence');
     const played = playToEnd(tree);
@@ -542,23 +549,34 @@ describe('Quiz mode on the card (QUIZ-01, QUIZ-02)', () => {
   function startWith(on) {
     freshDeckIs222227();
     let tree = click(open(), (t) => t === '2');
-    if (on) tree = clickSwitch(tree);
+    if (!on) tree = clickSwitch(tree);
     return click(tree, (t) => t === 'Submit to Providence');
   }
 
-  it('setup shows an off switch named Quiz mode, and a tap turns it on', () => {
+  it('setup shows an on switch named Quiz mode as the first switch, and a tap turns it off (D-14, QUIZ-06)', () => {
     let tree = open();
     const sw = quizSwitch(tree);
     expect(sw, 'the switch is on screen').toBeTruthy();
-    expect(sw.props['aria-checked']).toBe('false');
+    expect(findAll(tree, (e) => e.type === 'button' && e.props.role === 'switch')[0]).toBe(sw);
+    expect(sw.props['aria-checked']).toBe('true');
     expect(sw.props['aria-describedby']).toBe('quiz-help');
     expect(textRuns(sw)).toContain(QUIZ_UI.switchLabel);
-    expect(textRuns(sw)).toContain(QUIZ_UI.off);
+    expect(textRuns(sw)).toContain(QUIZ_UI.on);
     expect(find(tree, (e) => e.props && e.props.id === 'quiz-help')).toBeTruthy();
     tree = clickSwitch(tree);
-    expect(quizSwitch(tree).props['aria-checked']).toBe('true');
-    expect(textRuns(quizSwitch(tree))).toContain(QUIZ_UI.on);
-    expect(textRuns(quizSwitch(tree))).not.toContain(QUIZ_UI.off);
+    expect(quizSwitch(tree).props['aria-checked']).toBe('false');
+    expect(textRuns(quizSwitch(tree))).toContain(QUIZ_UI.off);
+    expect(textRuns(quizSwitch(tree))).not.toContain(QUIZ_UI.on);
+  });
+
+  it('a new game opens its first card in the quiz pick state with 3 options and Pass (D-14, QUIZ-06)', () => {
+    const { qc } = untilQuestion(startGame(open(), 2));
+    expect(qc, 'a card opened').toBeTruthy();
+    const q = qc.props.question;
+    expect(q.quiz).toBe(true);
+    expect(q.result).toBeNull();
+    expect([...q.order].sort()).toEqual([0, 1, 2]);
+    expect(typeof qc.props.onAnswer).toBe('function');
   });
 
   it('with the switch on, the first card opens with a seeded order and one tap records a result once', () => {
@@ -583,7 +601,7 @@ describe('Quiz mode on the card (QUIZ-01, QUIZ-02)', () => {
     expect(has(played.tree, 'Deck 222227')).toBe(true);
   });
 
-  it('with the switch off, cards open without a quiz and the game plays to the end', () => {
+  it('with the switch turned off, cards open without a quiz and the game plays to the end', () => {
     const { qc } = untilQuestion(startWith(false));
     expect(qc, 'a card opened').toBeTruthy();
     expect(qc.props.question.quiz).toBe(false);

@@ -44,15 +44,15 @@ export function consumeStartHandoff(storage = defaultStorage(), now = Date.now) 
     if (n !== 2 && n !== 3 && n !== 4) return null;
     // A bad seed is dropped without rejecting the count: another project on this origin may have written it.
     const code = v.settings.seed;
-    // Quiz mode and big type come back on only for an exact true: another project's value ('true', 1, {}, 'on')
-    // starts with them off.
-    const quiz = v.settings.quiz === true;
+    // Quiz mode comes back off only for the exact value false (D-14). An absent key (a handoff written by an older
+    // build) or another project's value ('false', 0, {}, null) starts with the default, on. Big type stays opt-in:
+    // it comes back on only for an exact true.
+    const quiz = v.settings.quiz !== false;
     const large = v.settings.large === true;
-    const out = { numP: n };
+    const out = { numP: n, quiz };
     if (typeof code === 'string' && code.length <= MAX_SEED_CHARS && decodeSeed(code) !== null) {
       out.seed = code.trim().toUpperCase();
     }
-    if (quiz) out.quiz = true;
     if (large) out.large = true;
     return out;
   } catch {
@@ -62,5 +62,5 @@ export function consumeStartHandoff(storage = defaultStorage(), now = Date.now) 
 
 // App's mount effect maps a consumed handoff to begin's arguments through this helper (the hook harness cannot run effects).
 export function handoffStart(h, fallbackSeed) {
-  return { numP: h.numP, code: h.seed || fallbackSeed, quiz: h.quiz === true, large: h.large === true };
+  return { numP: h.numP, code: h.seed || fallbackSeed, quiz: h.quiz !== false, large: h.large === true };
 }

@@ -97,8 +97,9 @@ export const INTENTIONAL_COPY_CHANGES = [
   { id: 'wayside-log-screen', where: 'screen', legacy: null, current: fromCopy(WAYSIDE.landLog) },
   { id: 'rest-log-screen', where: 'screen', legacy: null, current: exact(WAYSIDE.restLog) },
   { id: 'setup-wayside-rule', where: 'screen', legacy: null, current: exact(WAYSIDE.rulesLine) },
-  // QUIZ-01: the Quiz mode switch on setup adds its label, its state word and its helper line.
-  { id: 'setup-quiz-switch', where: 'screen', legacy: null, current: new RegExp('^(' + [QUIZ_UI.switchLabel, QUIZ_UI.off, QUIZ_UI.helper].map(escapeRe).join('|') + ')$') },
+  // QUIZ-01, D-14: the Quiz mode switch on setup adds its label, its state word (On by default, Off once turned off) and
+  // its helper line.
+  { id: 'setup-quiz-switch', where: 'screen', legacy: null, current: new RegExp('^(' + [QUIZ_UI.switchLabel, QUIZ_UI.on, QUIZ_UI.off, QUIZ_UI.helper].map(escapeRe).join('|') + ')$') },
   // LAY-03, D-15: the Large text switch on setup adds its label, its state word and its helper line.
   {
     id: 'setup-large-text-switch',
@@ -181,13 +182,22 @@ function discoverTypes(tree) {
 
 const buttonByText = (tree, pred) => find(tree, (e) => e.type === 'button' && pred(textRuns(e).join('')));
 
+// Quiz mode is on by default (D-14) and the legacy game had none, so the recorded game turns it off before Start: the
+// first switch on setup is Quiz mode, and a tap while it reads on turns it off.
+function turnQuizOff(tree) {
+  const sw = find(tree, (e) => e.type === 'button' && e.props.role === 'switch');
+  if (!sw) throw new Error('the Quiz mode switch is not on the setup screen');
+  if (sw.props['aria-checked'] === 'true') sw.props.onClick();
+  return render(App);
+}
+
 // Plays one complete game through the real App: no DOM, scripted shuffle stream, handlers called directly.
 function playGame(numP, seed) {
   resetHooks();
   setRandom(lcg(seed));
   let tree = render(App);
   buttonByText(tree, (t) => t === String(numP)).props.onClick();
-  tree = render(App);
+  tree = turnQuizOff(render(App));
   buttonByText(tree, (t) => t === 'Submit to Providence').props.onClick();
   tree = render(App);
   if (!TYPES) TYPES = discoverTypes(tree);

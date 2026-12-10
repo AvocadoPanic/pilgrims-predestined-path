@@ -17,7 +17,7 @@
 // Prints one JSON line {"twoDeploy":{...}} with the timings.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { buildSite, serveSwitchable, openPage, dismissHandoff } from '../lib/harness.mjs';
+import { buildSite, serveSwitchable, openPage, dismissHandoff, setQuizMode } from '../lib/harness.mjs';
 import { mirror, findScenario } from '../seeds.mjs';
 import { SETUP, PLAY, END, UPDATE, QUESTION_UI, cardLabel } from '../../src/content/copy.js';
 import { walk } from './contrast.mjs';
@@ -345,6 +345,7 @@ export default async function twoDeploy(ctx) {
     const loads1 = countLoads(page1);
     check('page 1 runs build A', (await mainScript(page1)) === scriptA, await mainScript(page1));
     await page1.getByRole('button', { name: String(short.numP), exact: true }).click();
+    await setQuizMode(page1, false);
     await page1.getByRole('button', { name: SETUP.start }).click();
     await page1.waitForSelector('#draw-card', { state: 'attached', timeout: 10000 });
     await dismissHandoff(page1);
@@ -376,7 +377,7 @@ export default async function twoDeploy(ctx) {
 
     // Page 2: 3 pilgrims, Quiz mode, Large text, Start.
     await page2.getByRole('button', { name: '3', exact: true }).click();
-    await page2.getByRole('switch', { name: /quiz mode/i }).click();
+    await setQuizMode(page2, true);
     await page2.getByRole('switch', { name: /large text/i }).click();
     const set = await page2.waitForSelector('[data-screen="setup"][data-large-text="on"]', { timeout: 5000 }).then(() => true, () => false);
     check('page 2 has Large text on before Start', set);

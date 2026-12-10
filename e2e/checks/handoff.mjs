@@ -5,7 +5,7 @@
 // pilgrim draws. A window that becomes wide at full density drops a showing handoff, and turning back mid-turn shows
 // none until the next turn. The reducer runs beside the page (the mirror driver in e2e/seeds.mjs), so every check
 // knows which pilgrim the handoff must name, which recap line it must show and what the turn message must say.
-import { startGame, draw, passTurn, continueCard, dismissHandoff } from '../lib/harness.mjs';
+import { startGame, draw, passTurn, continueCard, dismissHandoff, setQuizMode } from '../lib/harness.mjs';
 import { findScenario, mirror } from '../seeds.mjs';
 import { encodeSeed } from '../../src/game/seedCode.js';
 import { PLAY, SETUP, QUESTION_UI } from '../../src/content/copy.js';
@@ -353,6 +353,7 @@ async function wideFull(ctx, preset, game) {
   try {
     const mm = mirror({ code: game.code, numP: game.numP, quiz: game.quiz });
     await page.getByRole('button', { name: String(game.numP), exact: true }).click();
+    await setQuizMode(page, game.quiz === true);
     await watch(page);
     await page.getByRole('button', { name: SETUP.start }).click();
     await page.waitForSelector('#draw-card', { state: 'attached' });

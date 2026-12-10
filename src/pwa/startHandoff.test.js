@@ -33,7 +33,7 @@ describe('start handoff', () => {
   it('returns the saved pilgrim count once and nothing the second time', () => {
     const s = memoryStorage();
     saveStartHandoff({ numP: 3 }, s, () => 1000);
-    expect(consumeStartHandoff(s, () => 61000)).toEqual({ numP: 3 });
+    expect(consumeStartHandoff(s, () => 61000)).toEqual({ numP: 3, quiz: true });
     expect(consumeStartHandoff(s, () => 61000)).toBeNull();
   });
 
@@ -61,7 +61,7 @@ describe('start handoff', () => {
   it('accepts an entry exactly 2 minutes old', () => {
     const s = memoryStorage();
     saveStartHandoff({ numP: 4 }, s, () => 0);
-    expect(consumeStartHandoff(s, () => 2 * 60 * 1000)).toEqual({ numP: 4 });
+    expect(consumeStartHandoff(s, () => 2 * 60 * 1000)).toEqual({ numP: 4, quiz: true });
   });
 
   it('ignores unparseable JSON', () => {
@@ -135,7 +135,7 @@ describe('start handoff with the default storage', () => {
     const s = memoryStorage();
     stubSessionStorage(() => s);
     saveStartHandoff({ numP: 3 });
-    expect(consumeStartHandoff()).toEqual({ numP: 3 });
+    expect(consumeStartHandoff()).toEqual({ numP: 3, quiz: true });
     saveStartHandoff({ numP: 4 });
     clearStartHandoff();
     expect(consumeStartHandoff()).toBeNull();
@@ -154,14 +154,14 @@ describe('start handoff with a seed', () => {
   it('returns the saved seed with the count once and nothing the second time', () => {
     const s = memoryStorage();
     saveStartHandoff({ numP: 3, seed: '226K78' }, s, () => 1000);
-    expect(consumeStartHandoff(s, () => 2000)).toEqual({ numP: 3, seed: '226K78' });
+    expect(consumeStartHandoff(s, () => 2000)).toEqual({ numP: 3, seed: '226K78', quiz: true });
     expect(consumeStartHandoff(s, () => 2000)).toBeNull();
   });
 
   it.each([[' 226k78 '], ['226k78'], ['226K78']])('returns the seed %j trimmed and upper-case', (seed) => {
     const s = memoryStorage();
     saveStartHandoff({ numP: 3, seed }, s, () => 1000);
-    expect(consumeStartHandoff(s, () => 2000)).toEqual({ numP: 3, seed: '226K78' });
+    expect(consumeStartHandoff(s, () => 2000)).toEqual({ numP: 3, seed: '226K78', quiz: true });
   });
 
   it.each([['4F2A'], ['0F2A9K'], [123], [null], [{}], ['x'.repeat(10000)], ['<b>x</b>'], ['']])(
@@ -170,7 +170,7 @@ describe('start handoff with a seed', () => {
       const s = memoryStorage();
       saveStartHandoff({ numP: 3, seed }, s, () => 1000);
       const got = consumeStartHandoff(s, () => 2000);
-      expect(got).toEqual({ numP: 3 });
+      expect(got).toEqual({ numP: 3, quiz: true });
       expect('seed' in got).toBe(false);
     },
   );
@@ -179,7 +179,7 @@ describe('start handoff with a seed', () => {
     const s = memoryStorage();
     s.setItem(KEY, JSON.stringify({ at: 1000, settings: { numP: 3 } }));
     const got = consumeStartHandoff(s, () => 2000);
-    expect(got).toEqual({ numP: 3 });
+    expect(got).toEqual({ numP: 3, quiz: true });
     expect('seed' in got).toBe(false);
   });
 
@@ -194,55 +194,65 @@ describe('start handoff with a seed', () => {
   });
 });
 
-describe('Quiz mode in the handoff (QUIZ-01)', () => {
-  it('reads a saved { numP, quiz: true } back with the flag, once', () => {
+describe('Quiz mode in the handoff (QUIZ-01, QUIZ-06, D-14)', () => {
+  it('reads a saved { numP, quiz: true } back with the flag on, once', () => {
     const s = memoryStorage();
     saveStartHandoff({ numP: 3, quiz: true }, s, () => 1000);
     expect(consumeStartHandoff(s, () => 2000)).toEqual({ numP: 3, quiz: true });
     expect(consumeStartHandoff(s, () => 2000)).toBeNull();
   });
 
+  it('reads a saved { numP, quiz: false } back as an explicit off', () => {
+    const s = memoryStorage();
+    saveStartHandoff({ numP: 3, quiz: false }, s, () => 1000);
+    const got = consumeStartHandoff(s, () => 2000);
+    expect(got).toEqual({ numP: 3, quiz: false });
+    expect(got.quiz).toBe(false);
+  });
+
   it('reads the count, the seed and the flag together', () => {
     const s = memoryStorage();
     saveStartHandoff({ numP: 3, seed: '226K78', quiz: true }, s, () => 1000);
     expect(consumeStartHandoff(s, () => 2000)).toEqual({ numP: 3, seed: '226K78', quiz: true });
+    saveStartHandoff({ numP: 3, seed: '226K78', quiz: false }, s, () => 1000);
+    expect(consumeStartHandoff(s, () => 2000)).toEqual({ numP: 3, seed: '226K78', quiz: false });
   });
 
   it('keeps the flag when the seed is bad and dropped', () => {
     const s = memoryStorage();
     saveStartHandoff({ numP: 3, seed: '0F2A9K', quiz: true }, s, () => 1000);
     expect(consumeStartHandoff(s, () => 2000)).toEqual({ numP: 3, quiz: true });
+    saveStartHandoff({ numP: 3, seed: '0F2A9K', quiz: false }, s, () => 1000);
+    expect(consumeStartHandoff(s, () => 2000)).toEqual({ numP: 3, quiz: false });
   });
 
-  it.each([['true'], [1], [{}], [false], [null], [[true]], ['yes']])('reads quiz %j back without a quiz key', (quiz) => {
-    const s = memoryStorage();
-    saveStartHandoff({ numP: 3, quiz }, s, () => 1000);
-    const got = consumeStartHandoff(s, () => 2000);
-    expect(got).toEqual({ numP: 3 });
-    expect('quiz' in got).toBe(false);
-  });
+  // Only the exact boolean false turns Quiz mode off: another project on the shared origin may have written the value.
+  it.each([['false'], [0], [{}], [null], [[false]], ['no'], ['off'], [''], ['true'], [1], [[true]], ['yes']])(
+    'reads quiz %j back as on (only an exact false turns it off)',
+    (quiz) => {
+      const s = memoryStorage();
+      saveStartHandoff({ numP: 3, quiz }, s, () => 1000);
+      expect(consumeStartHandoff(s, () => 2000)).toEqual({ numP: 3, quiz: true });
+    },
+  );
 
-  it.each([['true'], [1], [{}]])('reads quiz %j with a good seed as the seed result alone', (quiz) => {
+  it.each([['false'], [0], [{}], [null]])('reads quiz %j with a good seed as the seed result with Quiz mode on', (quiz) => {
     const s = memoryStorage();
     saveStartHandoff({ numP: 4, seed: '226K78', quiz }, s, () => 1000);
-    const got = consumeStartHandoff(s, () => 2000);
-    expect(got).toEqual({ numP: 4, seed: '226K78' });
-    expect('quiz' in got).toBe(false);
+    expect(consumeStartHandoff(s, () => 2000)).toEqual({ numP: 4, seed: '226K78', quiz: true });
   });
 
-  it('reads an old-format { numP: 3 } as { numP: 3 }', () => {
+  it('reads an absent quiz key (a handoff written by an older build) as on', () => {
     const s = memoryStorage();
     s.setItem(KEY, JSON.stringify({ at: 1000, settings: { numP: 3 } }));
-    const got = consumeStartHandoff(s, () => 2000);
-    expect(got).toEqual({ numP: 3 });
-    expect('quiz' in got).toBe(false);
+    expect(consumeStartHandoff(s, () => 2000)).toEqual({ numP: 3, quiz: true });
   });
 
-  it('does not let a true flag rescue a bad count or an old entry', () => {
+  it('does not let a quiz flag rescue a bad count or an old entry', () => {
     const s = memoryStorage();
     saveStartHandoff({ numP: 5, quiz: true }, s, () => 1000);
     expect(consumeStartHandoff(s, () => 2000)).toBeNull();
-    saveStartHandoff({ numP: 3, quiz: true }, s, () => 0);
+    saveStartHandoff({ numP: 3, quiz: false }, s, () => 0);
     expect(consumeStartHandoff(s, () => 2 * 60 * 1000 + 1)).toBeNull();
   });
 
@@ -259,7 +269,7 @@ describe('Large text in the handoff (LAY-03, D-18)', () => {
   it('reads a saved { numP, large: true } back with the flag, once', () => {
     const s = memoryStorage();
     saveStartHandoff({ numP: 3, large: true }, s, () => 1000);
-    expect(consumeStartHandoff(s, () => 2000)).toEqual({ numP: 3, large: true });
+    expect(consumeStartHandoff(s, () => 2000)).toEqual({ numP: 3, quiz: true, large: true });
     expect(consumeStartHandoff(s, () => 2000)).toBeNull();
   });
 
@@ -272,7 +282,7 @@ describe('Large text in the handoff (LAY-03, D-18)', () => {
   it('reads the count, the seed and Large text together', () => {
     const s = memoryStorage();
     saveStartHandoff({ numP: 3, seed: '226K78', large: true }, s, () => 1000);
-    expect(consumeStartHandoff(s, () => 2000)).toEqual({ numP: 3, seed: '226K78', large: true });
+    expect(consumeStartHandoff(s, () => 2000)).toEqual({ numP: 3, seed: '226K78', quiz: true, large: true });
   });
 
   it('reads the count, the seed, Quiz mode and Large text together', () => {
@@ -284,7 +294,7 @@ describe('Large text in the handoff (LAY-03, D-18)', () => {
   it('keeps Large text when the seed is bad and dropped', () => {
     const s = memoryStorage();
     saveStartHandoff({ numP: 3, seed: '0F2A9K', large: true }, s, () => 1000);
-    expect(consumeStartHandoff(s, () => 2000)).toEqual({ numP: 3, large: true });
+    expect(consumeStartHandoff(s, () => 2000)).toEqual({ numP: 3, quiz: true, large: true });
   });
 
   // Another project on the shared origin may have written the value, so only the boolean true counts.
@@ -299,7 +309,7 @@ describe('Large text in the handoff (LAY-03, D-18)', () => {
     const s = memoryStorage();
     saveStartHandoff({ numP: 3, large }, s, () => 1000);
     const got = consumeStartHandoff(s, () => 2000);
-    expect(got).toEqual({ numP: 3 });
+    expect(got).toEqual({ numP: 3, quiz: true });
     expect('large' in got).toBe(false);
   });
 
@@ -315,7 +325,7 @@ describe('Large text in the handoff (LAY-03, D-18)', () => {
     const s = memoryStorage();
     s.setItem(KEY, JSON.stringify({ at: 1000, settings: { numP: 3 } }));
     const got = consumeStartHandoff(s, () => 2000);
-    expect(got).toEqual({ numP: 3 });
+    expect(got).toEqual({ numP: 3, quiz: true });
     expect('large' in got).toBe(false);
   });
 
@@ -330,21 +340,25 @@ describe('Large text in the handoff (LAY-03, D-18)', () => {
   });
 });
 
-describe('handoffStart maps a handoff to begin arguments (QUIZ-01)', () => {
+describe('handoffStart maps a handoff to begin arguments (QUIZ-01, D-14)', () => {
   it('uses the handoff seed and flag', () => {
     expect(handoffStart({ numP: 4, seed: 'ABCDEF', quiz: true }, null)).toEqual({ numP: 4, code: 'ABCDEF', quiz: true, large: false });
+    expect(handoffStart({ numP: 4, seed: 'ABCDEF', quiz: false }, null)).toEqual({ numP: 4, code: 'ABCDEF', quiz: false, large: false });
   });
 
-  it('falls back to the page seed and turns the flag off when the handoff has none', () => {
-    expect(handoffStart({ numP: 2 }, '226K78')).toEqual({ numP: 2, code: '226K78', quiz: false, large: false });
+  it('falls back to the page seed and starts with Quiz mode on when the handoff has no quiz key', () => {
+    expect(handoffStart({ numP: 2 }, '226K78')).toEqual({ numP: 2, code: '226K78', quiz: true, large: false });
   });
 
   it('prefers the handoff seed over the page seed', () => {
-    expect(handoffStart({ numP: 3, seed: 'ABCDEF' }, '226K78')).toEqual({ numP: 3, code: 'ABCDEF', quiz: false, large: false });
+    expect(handoffStart({ numP: 3, seed: 'ABCDEF' }, '226K78')).toEqual({ numP: 3, code: 'ABCDEF', quiz: true, large: false });
   });
 
-  it.each([['true'], [1], [{}], [false]])('maps a flag of %j to false (only an exact true turns it on)', (quiz) => {
-    expect(handoffStart({ numP: 3, quiz }, null).quiz).toBe(false);
+  it('maps an exact false to off and every other value to on', () => {
+    expect(handoffStart({ numP: 3, quiz: false }, null).quiz).toBe(false);
+    for (const quiz of ['false', 0, {}, null, undefined, true, 'true', 1]) {
+      expect(handoffStart({ numP: 3, quiz }, null).quiz).toBe(true);
+    }
   });
 
   it('turns Large text on for a handoff with large true (LAY-03)', () => {

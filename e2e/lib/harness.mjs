@@ -142,10 +142,19 @@ export async function dismissHandoff(page) {
   }
 }
 
-// Picks the pilgrim count, optionally switches Quiz mode or Large text on, presses Start and waits for the draw button.
+// Leaves the Quiz mode switch on the setup screen in the wanted state, whatever the default is: reads aria-checked and
+// taps the switch only when it differs (Quiz mode starts on, D-14).
+export async function setQuizMode(page, on) {
+  const sw = page.getByRole('switch', { name: /quiz mode/i });
+  const checked = (await sw.getAttribute('aria-checked')) === 'true';
+  if (checked !== (on === true)) await sw.click();
+}
+
+// Picks the pilgrim count, sets Quiz mode to the wanted state (off unless asked) and Large text on when asked, presses
+// Start and waits for the draw button.
 export async function startGame(page, { pilgrims = 2, quiz = false, large = false } = {}) {
   await page.getByRole('button', { name: String(pilgrims), exact: true }).click();
-  if (quiz) await page.getByRole('switch', { name: /quiz mode/i }).click();
+  await setQuizMode(page, quiz);
   if (large) await page.getByRole('switch', { name: /large text/i }).click();
   await page.getByRole('button', { name: SETUP.start }).click();
   await page.waitForSelector('#draw-card', { state: 'attached' });

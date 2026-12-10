@@ -47,7 +47,7 @@ describe('start with update', () => {
     updates.isReloading.mockReturnValue(true);
     flow.start({ waiting: true, getNumP: () => 3, begin });
     expect(save).toHaveBeenCalledTimes(1);
-    expect(save).toHaveBeenCalledWith({ numP: 3 });
+    expect(save).toHaveBeenCalledWith({ numP: 3, quiz: false });
     expect(updates.apply).toHaveBeenCalledTimes(1);
     expect(onApplyingChange).toHaveBeenCalledTimes(1);
     expect(onApplyingChange).toHaveBeenCalledWith(true);
@@ -83,7 +83,7 @@ describe('start with update', () => {
     flow.start({ waiting: true, getNumP: () => n, begin });
     n = 4;
     vi.advanceTimersByTime(UPDATE_FALLBACK_MS);
-    expect(save).toHaveBeenCalledWith({ numP: 2 });
+    expect(save).toHaveBeenCalledWith({ numP: 2, quiz: false });
     expect(begin).toHaveBeenCalledWith(4);
   });
 
@@ -197,14 +197,14 @@ describe('start with update carrying a seed', () => {
     const { flow, save, begin } = setup();
     flow.start({ waiting: true, getNumP: () => 3, getSeed: () => '226K78', begin });
     expect(save).toHaveBeenCalledTimes(1);
-    expect(save).toHaveBeenCalledWith({ numP: 3, seed: '226K78' });
+    expect(save).toHaveBeenCalledWith({ numP: 3, seed: '226K78', quiz: false });
   });
 
-  it.each([[() => null], [() => undefined], [() => ''], [undefined]])('saves exactly {numP} when getSeed is %s', (getSeed) => {
+  it.each([[() => null], [() => undefined], [() => ''], [undefined]])('saves exactly { numP, quiz } when getSeed is %s', (getSeed) => {
     const { flow, save, begin } = setup();
     flow.start({ waiting: true, getNumP: () => 3, getSeed, begin });
     expect(save).toHaveBeenCalledTimes(1);
-    expect(save.mock.calls[0][0]).toEqual({ numP: 3 });
+    expect(save.mock.calls[0][0]).toEqual({ numP: 3, quiz: false });
     expect('seed' in save.mock.calls[0][0]).toBe(false);
   });
 
@@ -268,7 +268,7 @@ describe('start with update: slow activation (G-03-2)', () => {
     expect(clear).not.toHaveBeenCalled();
     expect(updates.setSafeToReload).not.toHaveBeenCalled();
     expect(save).toHaveBeenCalledTimes(1);
-    expect(save).toHaveBeenCalledWith({ numP: 3, seed: '226K78' });
+    expect(save).toHaveBeenCalledWith({ numP: 3, seed: '226K78', quiz: false });
     expect(updates.apply).toHaveBeenCalledTimes(1);
   });
 
@@ -305,7 +305,7 @@ describe('start with update: slow activation (G-03-2)', () => {
     vi.advanceTimersByTime(1);
     expect(begin).toHaveBeenCalledTimes(1);
     expect(begin).toHaveBeenCalledWith(4);
-    expect(save).toHaveBeenCalledWith({ numP: 2 });
+    expect(save).toHaveBeenCalledWith({ numP: 2, quiz: false });
     expect(clear).toHaveBeenCalledTimes(1);
     expect(updates.setSafeToReload).toHaveBeenCalledWith(false);
     expect(updates.setSafeToReload.mock.invocationCallOrder[0]).toBeLessThan(begin.mock.invocationCallOrder[0]);
@@ -425,7 +425,7 @@ describe('start with update: slow activation (G-03-2)', () => {
   });
 });
 
-describe('start with update carrying the Quiz mode flag (QUIZ-01)', () => {
+describe('start with update carrying the Quiz mode flag (QUIZ-01, QUIZ-06, D-14)', () => {
   beforeEach(() => {
     vi.useFakeTimers();
   });
@@ -447,13 +447,26 @@ describe('start with update carrying the Quiz mode flag (QUIZ-01)', () => {
     expect(save).toHaveBeenCalledWith({ numP: 3, seed: '226K78', quiz: true });
   });
 
+  it('saves { numP: 2, quiz: false } when the switch is off, so an explicit off survives the reload', () => {
+    const { flow, save, begin } = setup();
+    flow.start({ waiting: true, getNumP: () => 2, getQuiz: () => false, begin });
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(save).toHaveBeenCalledWith({ numP: 2, quiz: false });
+    expect(save.mock.calls[0][0].quiz).toBe(false);
+  });
+
+  it('saves { numP: 2, quiz: true } when the switch is on', () => {
+    const { flow, save, begin } = setup();
+    flow.start({ waiting: true, getNumP: () => 2, getQuiz: () => true, begin });
+    expect(save).toHaveBeenCalledWith({ numP: 2, quiz: true });
+  });
+
   it.each([[() => false], [() => undefined], [() => 'true'], [() => 1], [() => ({})], ['true'], [undefined]])(
-    'saves exactly { numP } when getQuiz is %s',
+    'saves quiz as the boolean false when getQuiz is %s (only an exact true saves true)',
     (getQuiz) => {
       const { flow, save, begin } = setup();
       flow.start({ waiting: true, getNumP: () => 3, getQuiz, begin });
-      expect(save.mock.calls[0][0]).toEqual({ numP: 3 });
-      expect('quiz' in save.mock.calls[0][0]).toBe(false);
+      expect(save.mock.calls[0][0]).toEqual({ numP: 3, quiz: false });
     },
   );
 
@@ -528,7 +541,7 @@ describe('start with update carrying Large text (LAY-03, D-18)', () => {
     const { flow, save, begin } = setup();
     flow.start({ waiting: true, getNumP: () => 3, getLarge: () => true, begin });
     expect(save).toHaveBeenCalledTimes(1);
-    expect(save).toHaveBeenCalledWith({ numP: 3, large: true });
+    expect(save).toHaveBeenCalledWith({ numP: 3, quiz: false, large: true });
   });
 
   it('saves the seed, Quiz mode and Large text together', () => {
@@ -538,11 +551,11 @@ describe('start with update carrying Large text (LAY-03, D-18)', () => {
   });
 
   it.each([[() => false], [() => undefined], [() => 'true'], [() => 1], [() => ({})], ['true'], [undefined]])(
-    'saves exactly { numP } when getLarge is %s',
+    'saves exactly { numP, quiz } when getLarge is %s',
     (getLarge) => {
       const { flow, save, begin } = setup();
       flow.start({ waiting: true, getNumP: () => 3, getLarge, begin });
-      expect(save.mock.calls[0][0]).toEqual({ numP: 3 });
+      expect(save.mock.calls[0][0]).toEqual({ numP: 3, quiz: false });
       expect('large' in save.mock.calls[0][0]).toBe(false);
     },
   );

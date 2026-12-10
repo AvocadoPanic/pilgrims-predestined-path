@@ -44,7 +44,7 @@
 //   reduced:  in the default reduced-motion context a color move onto a question starts one step tick, then the
 //             question's two notes.
 // Prints one JSON line {"sound": ...} with the cue map, the silence checks and the limits before the group line.
-import { startGame, draw, passTurn, continueCard, dismissHandoff, unitPx } from '../lib/harness.mjs';
+import { startGame, draw, passTurn, continueCard, dismissHandoff, unitPx, setQuizMode } from '../lib/harness.mjs';
 import { findScenario, mirror } from '../seeds.mjs';
 import { findColorMove, playSteps } from './motion.mjs';
 import { escapeSteps } from './celebrations.mjs';
@@ -690,6 +690,7 @@ async function dialogButtons(ctx, preset, game) {
   try {
     await page.waitForSelector('[data-screen="setup"]', { timeout: 5000 });
     await page.getByRole('button', { name: String(game.numP), exact: true }).click();
+    await setQuizMode(page, game.quiz === true);
     await page.getByRole('button', { name: SETUP.start }).click();
     await page.waitForSelector('#draw-card', { state: 'attached' });
 

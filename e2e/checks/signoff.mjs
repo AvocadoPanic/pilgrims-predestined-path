@@ -15,7 +15,7 @@
 import { existsSync, readFileSync, readdirSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { dismissHandoff, unitPx } from '../lib/harness.mjs';
+import { dismissHandoff, unitPx, setQuizMode } from '../lib/harness.mjs';
 import { mirror } from '../seeds.mjs';
 import { encodeSeed } from '../../src/game/seedCode.js';
 import { SETUP, PLAY, QUESTION_UI, SETTINGS } from '../../src/content/copy.js';
@@ -190,7 +190,7 @@ async function tap(page, mm, { handoffs, onHandoff = null }) {
 // Sets the pilgrim count, Quiz mode and Large text on the setup screen and waits for the root to show the size.
 async function setUp(page, game, large) {
   await page.getByRole('button', { name: String(game.numP), exact: true }).click();
-  if (game.quiz) await page.getByRole('switch', { name: /quiz mode/i }).click();
+  await setQuizMode(page, game.quiz === true);
   if (large) await page.getByRole('switch', { name: /large text/i }).click();
   await page.waitForSelector(`[data-screen="setup"][data-large-text="${large ? 'on' : 'off'}"]`, { timeout: 5000 });
 }

@@ -23,7 +23,8 @@ export default function App(){
   const[g,dispatch]=useReducer(reducer,undefined,initialState);
   const phase=g.phase,cur=g.cur,ts=g.ts;
   const[numP,setNumP]=useState(2);
-  const[quiz,setQuiz]=useState(false);
+  /* Every question card is multiple choice unless the table turns the quiz off (D-14). */
+  const[quiz,setQuiz]=useState(true);
   /* Big type (LAY-03, D-15, D-16): view state outside the reducer, so switching it never touches the game. */
   const[large,setLarge]=useState(false);
   const[replaySeed,setReplaySeed]=useState(()=>readSeedParam(globalThis.location?.search));
@@ -78,7 +79,7 @@ export default function App(){
     }catch{/* a blocked history API leaves the address bar as it was */}
     dispatch({type:"RESET"});
   };
-  useEffect(()=>{const h=consumeStartHandoff();if(h){const a=handoffStart(h,replaySeed);setNumP(a.numP);if(h.seed)setReplaySeed(h.seed);if(a.quiz)setQuiz(true);if(a.large)setLarge(true);begin(a.numP,a.code,a.quiz);}},[]);
+  useEffect(()=>{const h=consumeStartHandoff();if(h){const a=handoffStart(h,replaySeed);setNumP(a.numP);if(h.seed)setReplaySeed(h.seed);setQuiz(a.quiz);if(a.large)setLarge(true);begin(a.numP,a.code,a.quiz);}},[]);
   const onStart=()=>{soundStore.unlock();startFlow.start({waiting:updateWaiting,getNumP:()=>numP,getSeed:()=>replaySeed,getQuiz:()=>quiz,getLarge:()=>large,begin});};
 
   /* A Draw tap also brings a dragged board view back to the active pilgrim (snapKey below), and gives the wake lock

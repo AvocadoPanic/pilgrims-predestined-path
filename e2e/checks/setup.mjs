@@ -125,7 +125,7 @@ async function phone(ctx) {
     const before = await sw.getAttribute('aria-checked');
     await sw.click();
     const after = await sw.getAttribute('aria-checked');
-    ctx.check(`${label}: a tap on the ${QUIZ_UI.switchLabel} switch flips it`, before === 'false' && after === 'true', `${before} then ${after}`);
+    ctx.check(`${label}: ${QUIZ_UI.switchLabel} starts on and a tap on its switch flips it off`, before === 'true' && after === 'false', `${before} then ${after}`);
     await sw.click();
 
     await page.getByRole('button', { name: SETUP.start }).click();

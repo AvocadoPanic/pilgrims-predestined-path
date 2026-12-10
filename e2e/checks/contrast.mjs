@@ -20,7 +20,7 @@
 // painted first (paint-order: stroke).
 //
 // CONTRAST_NOTES=1 prints the lowest ratio of every screen.
-import { dismissHandoff, unitPx, startGame } from '../lib/harness.mjs';
+import { dismissHandoff, unitPx, startGame, setQuizMode } from '../lib/harness.mjs';
 import { findScenario, mirror } from '../seeds.mjs';
 import { SETUP, PLAY, QUESTION_UI } from '../../src/content/copy.js';
 import { ORNAMENTS, BG, HALO } from '../../src/ui/tokens.js';
@@ -242,7 +242,7 @@ async function tap(page, mm, { phone, onHandoff = null }) {
 // Opens the setup screen, sets the count, Quiz mode and Large text, walks setup when asked, and presses Start.
 async function begin(ctx, page, game, { label, large, tally, walkSetup, phone, onFirstHandoff = null }) {
   await page.getByRole('button', { name: String(game.numP), exact: true }).click();
-  if (game.quiz) await page.getByRole('switch', { name: /quiz mode/i }).click();
+  await setQuizMode(page, game.quiz === true);
   if (large) await page.getByRole('switch', { name: /large text/i }).click();
   await page.waitForSelector(`[data-screen="setup"][data-large-text="${large ? 'on' : 'off'}"]`, { timeout: 5000 });
   if (walkSetup) await walk(ctx, page, `${label} setup`, tally);

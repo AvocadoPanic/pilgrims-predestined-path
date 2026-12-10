@@ -73,10 +73,11 @@ export function createStartWithUpdate({
         const seed = typeof args.getSeed === 'function' ? args.getSeed() : null;
         const quiz = typeof args.getQuiz === 'function' && args.getQuiz() === true;
         const large = typeof args.getLarge === 'function' && args.getLarge() === true;
-        // quiz and large are saved only when on, so a table that left the switches off saves exactly what Phase 2 saved.
+        // quiz is always saved as a boolean, so an explicit off survives the reload (the default is on, D-14); large is
+        // saved only when on.
         const settings = { numP: getNumP() };
         if (seed) settings.seed = seed;
-        if (quiz) settings.quiz = true;
+        settings.quiz = quiz;
         if (large) settings.large = true;
         save(settings);
       } catch {
