@@ -50,11 +50,25 @@ Requirements for the initial release. Each maps to a roadmap phase.
 
 ### Quiz
 
-- [x] **QUIZ-01**: Setup has a Quiz mode toggle, off by default
+- [x] **QUIZ-01**: Setup has a Quiz mode toggle, on by default (amended in Phase 06.1, D-14)
 - [x] **QUIZ-02**: In quiz mode the active player picks one of 3 options (or Pass) before the answer is revealed; there is no timer
 - [x] **QUIZ-03**: The reveal marks the right option with an icon and text (not color alone) and says which misconception each wrong option represents
 - [x] **QUIZ-04**: A correct answer moves the active pilgrim forward 2 plain spaces, skipping traps, shortcuts and question spaces; the bonus never goes past space 132, never triggers another question, and is not given while trapped
 - [x] **QUIZ-05**: A wrong answer or Pass has no penalty; the answer is still shown
+- [ ] **QUIZ-06**: Quiz mode is on by default, and a Quiz switch in setup and in the in-game Settings sheet can turn it off (Phase 06.1, D-14)
+- [ ] **QUIZ-07**: After a pick each wrong option shows one of four tags (Named heresy, Named error, Common error or Another tradition) and the right one shows The answer; Named heresy and Named error carry a verified source (Phase 06.1, D-15, D-16)
+
+### Cinematic road (Phase 06.1)
+
+No plan in this phase pins an executor model (D-20).
+
+- [ ] **GFX-01**: The board is a GPU-rendered 3D road with the Celestial City visible from turn one, and the Classic SVG board shows the same state (D-01, D-04)
+- [ ] **GFX-02**: The graphics tier (High, Low, Classic) is picked automatically, steps down on sustained slow frames, can be overridden in Settings and is remembered on the device under a ppp: key (D-02, D-03)
+- [ ] **GFX-03**: The light rises with the leading pilgrim, full daylight comes only at Glorification, and the Glorification finale can be skipped with a tap (D-05, D-08)
+- [ ] **GFX-04**: The storm (rain, mist, lightning and synthesized thunder) never flashes more than three times in any one second, and under reduced motion there are no flashes and the weather is still (D-06)
+- [ ] **GFX-05**: Every word over the 3D scene meets 4.5:1 on a backing that guarantees it against any scene pixel (D-07)
+- [ ] **GFX-06**: Every screen is restyled in the cinematic look with self-hosted display and body type, and AA contrast and Large text hold on every screen (D-07)
+- [ ] **GFX-07**: The camera follows the active pilgrim in a high follow shot tuned to the viewport, pans along the road on a drag and plays short skippable shots for big moments (D-09 to D-12)
 
 ### Bible
 
@@ -131,11 +145,20 @@ Which phases cover which requirements. Updated during roadmap creation.
 | QST-08 | Phase 4 | Complete |
 | QST-09 | Phase 4 | Complete |
 | QST-10 | Phase 4 | Complete |
-| QUIZ-01 | Phase 5 | Complete |
+| QUIZ-01 | Phase 5 | Complete (amended 06.1) |
 | QUIZ-02 | Phase 5 | Complete |
 | QUIZ-03 | Phase 5 | Complete |
 | QUIZ-04 | Phase 5 | Complete |
 | QUIZ-05 | Phase 5 | Complete |
+| QUIZ-06 | Phase 06.1 | Pending |
+| QUIZ-07 | Phase 06.1 | Pending |
+| GFX-01 | Phase 06.1 | Pending |
+| GFX-02 | Phase 06.1 | Pending |
+| GFX-03 | Phase 06.1 | Pending |
+| GFX-04 | Phase 06.1 | Pending |
+| GFX-05 | Phase 06.1 | Pending |
+| GFX-06 | Phase 06.1 | Pending |
+| GFX-07 | Phase 06.1 | Pending |
 | BIB-01 | Phase 7 | Pending |
 | BIB-02 | Phase 7 | Pending |
 | BIB-03 | Phase 7 | Pending |
@@ -153,10 +176,10 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 **Coverage:**
 
-- v1 requirements: 45 total
-- Mapped to phases: 45
+- v1 requirements: 54 total
+- Mapped to phases: 54
 - Unmapped: 0
 
 ---
 *Requirements defined: 2026-09-29*
-*Last updated: 2026-09-29 after roadmap revision (install phase inserted as Phase 2)*
+*Last updated: 2026-12-10 after Phase 06.1 planning (QUIZ-01 amended to on by default; GFX-01 to GFX-07, QUIZ-06 and QUIZ-07 added; no plan in this phase pins an executor model, D-20)*
