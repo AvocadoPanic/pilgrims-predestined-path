@@ -14,6 +14,8 @@ import {
   jewelColors,
 } from './stones.js';
 import { figurineGeometry, faceGeometry, staffGeometry, lanternGeometry, FIGURINE_HEIGHT, LANTERN_AT } from './figurine.js';
+import { treeGeometry, grassBladeGeometry, rockGeometry, TREE_KINDS, TREE_HEIGHT } from './foliage.js';
+import { landmarkGeometry, sinaiGeometry, tabletsGeometry, mudGeometry, pondGeometry, LANDMARK_KINDS, SINAI_HEIGHT } from './landmarks.js';
 
 /* A geometry the world can draw: it has positions, at least one triangle, and bounds that are finite numbers. */
 function expectDrawable(g) {
@@ -93,5 +95,61 @@ describe('pilgrims', () => {
     expect(staff.min.x).toBeLessThan(LANTERN_AT.x);
     const lantern = size(expectDrawable(lanternGeometry()));
     expect(lantern.y).toBeLessThan(0.3);
+  });
+});
+
+describe('foliage', () => {
+  it('builds each kind of tree with its trunk and crown painted, standing on the ground', () => {
+    for (const kind of TREE_KINDS) {
+      const g = treeGeometry(kind);
+      const box = expectDrawable(g);
+      expect(g.getAttribute('color')).toBeDefined();
+      expect(g.getAttribute('color').count).toBe(g.getAttribute('position').count);
+      expect(box.min.y).toBeGreaterThanOrEqual(-1e-6);
+      expect(box.max.y).toBeGreaterThan(TREE_HEIGHT[kind] - 0.6);
+      expect(box.max.y).toBeLessThan(TREE_HEIGHT[kind] + 0.6);
+    }
+    expect(() => treeGeometry('palm')).toThrow(RangeError);
+  });
+
+  it('builds a blade of grass whose root is darker than its tip', () => {
+    const g = grassBladeGeometry();
+    expectDrawable(g);
+    const c = g.getAttribute('color');
+    expect(c.getX(0)).toBeLessThan(c.getX(2));
+    expect(g.getAttribute('position').count).toBe(3);
+  });
+
+  it('builds the same rock for a seed and another for another seed', () => {
+    const a = rockGeometry(7);
+    const b = rockGeometry(7);
+    const c = rockGeometry(8);
+    expectDrawable(a);
+    expect(Array.from(a.getAttribute('position').array)).toEqual(Array.from(b.getAttribute('position').array));
+    expect(Array.from(a.getAttribute('position').array)).not.toEqual(Array.from(c.getAttribute('position').array));
+  });
+});
+
+describe('landmarks', () => {
+  it('builds every kind, painted, standing on the ground (a boulder may sink a little into it)', () => {
+    expect(LANDMARK_KINDS).toHaveLength(19);
+    for (const kind of LANDMARK_KINDS) {
+      const g = landmarkGeometry(kind);
+      const box = expectDrawable(g);
+      expect(g.getAttribute('color'), kind).toBeDefined();
+      expect(box.min.y, kind).toBeGreaterThanOrEqual(-0.3);
+      expect(box.max.y, kind).toBeGreaterThan(0.2);
+    }
+    expect(() => landmarkGeometry('pyramid')).toThrow(RangeError);
+  });
+
+  it('builds Mount Sinai at its height with the tablets on its peak, and the mud and the pond', () => {
+    const sinai = expectDrawable(sinaiGeometry());
+    expect(sinai.max.y).toBeCloseTo(SINAI_HEIGHT, 1);
+    const tablets = expectDrawable(tabletsGeometry());
+    expect(tablets.min.y).toBeGreaterThan(SINAI_HEIGHT - 0.2);
+    expect(tablets.max.y).toBeGreaterThan(SINAI_HEIGHT);
+    expectDrawable(mudGeometry());
+    expectDrawable(pondGeometry());
   });
 });

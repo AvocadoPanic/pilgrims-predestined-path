@@ -25,6 +25,7 @@ import {
   LinearMipmapLinearFilter,
   Mesh,
   MeshBasicMaterial,
+  MeshLambertMaterial,
   MeshStandardMaterial,
   NoColorSpace,
   Object3D,
@@ -38,6 +39,7 @@ import {
   RingGeometry,
   Scene,
   ShaderMaterial,
+  Sphere,
   Sprite,
   SpriteMaterial,
   SRGBColorSpace,
@@ -47,6 +49,7 @@ import {
   WebGLRenderer,
 } from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
+import { Water } from 'three/addons/objects/Water.js';
 import { SPACES, SHORTCUT_IDX, DOT_IDX } from '../game/board.js';
 import { ACCENT, BG, CHX, MOTION, PILGRIMS } from '../ui/tokens.js';
 import { EFFECT_MS as FX_MS } from '../ui/presenter.js';
@@ -57,7 +60,10 @@ import { CAMERA, CITY_BIAS, followPose, roadDirection, viewOffset, easeGlide, gl
 import { PLATE_SPACES } from './plates.js';
 import { createMeterState, meterStep, rollingMedian, RESOLUTION_STEPS, OUTLIER_MS } from './tier.js';
 import { lightState, DAYLIGHT_MIN, DAYLIGHT_SPAN, EASE_MS } from './lightCurve.js';
-import { cobbleMaps, softDot, TILE_LENGTH } from './textures.js';
+import { cobbleMaps, softDot, waterNormals, TILE_LENGTH } from './textures.js';
+import { placeScenery, landmarkSpots, STRIDE } from './scenery.js';
+import { treeGeometry, grassBladeGeometry, rockGeometry } from './geometry/foliage.js';
+import { landmarkGeometry, sinaiGeometry, tabletsGeometry, mudGeometry, pondGeometry, SINAI_HEIGHT } from './geometry/landmarks.js';
 import { STONE, PLINTH_HEIGHT, RUNE_Y, MARK_Y, TRAP_RING_Y, plinthGeometry, jewelGeometry, runeRingGeometry, trapRingGeometry, questionMarkGeometry, stoneClass, jewelColors } from './geometry/stones.js';
 import { figurineGeometry, faceGeometry, staffGeometry, lanternGeometry, LANTERN_AT } from './geometry/figurine.js';
 
@@ -89,6 +95,12 @@ const LANTERN = '#ffcf80';
 const LANTERN_GLOW = 1.5;
 const LANTERN_ACTIVE = 1.6;
 const HALO_OPACITY = 0.42;
+/* Grass is drawn only this near the view's focus (world units) and only the cells whose sphere is that near; how far a blade
+   reaches beyond its root, for the sphere that bounds a run of them. */
+const GRASS_RANGE = { high: 26, low: 20 };
+const GRASS_REACH = 0.7;
+/* How much the landmark forms are scaled down on the road (the footprints scenery.js keeps clear stay as they are). */
+const LANDMARK_SCALE = 0.8;
 /* The camera is the pure rig of cameraRig.js; the world only feeds it the view's focus and applies its pose. The road's
    direction at the focus is the chord to the space this many spaces ahead (steadier than one stone's tangent). */
 const CHORD_SPACES = 3;
@@ -276,6 +288,9 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
   const FOG_LIGHT = new Color(FOG_LIFTED);
   const sunDir = new Vector3();
   const finalTangent = tangentAt(LAST);
+  /* Parts that follow the light and are built after it: the mist's color, and the pond's sun. */
+  let mistBank = null;
+  let waterSurface = null;
 
   /* Paints a sky's uniforms for a daylight d: storm and mist at the dark end (low rayleigh, thick turbidity, heavy cloud),
      clearing as d rises. */
@@ -300,6 +315,8 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
     scene.fog.density = light.fogDensity;
     fogColor.copy(FOG_DARK).lerp(FOG_LIGHT, light.cloudBrightness);
     scene.fog.color.copy(fogColor);
+    if (mistBank !== null) mistBank.color.copy(fogColor);
+    if (waterSurface !== null) waterSurface.material.uniforms.sunDirection.value.copy(sunDir);
     paintSky(sky, d);
     if (Math.abs(d - envAt) > ENV_STEP) {
       envAt = d;
@@ -366,6 +383,8 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
      made in code, with a lighter, flatter strip worn down the middle) over a muddy verge. */
   const ground = new Mesh(geo(new PlaneGeometry(260, 260).rotateX(-Math.PI / 2)), mat(new MeshStandardMaterial({ color: '#2d3a24', roughness: 1 })));
   ground.position.y = -0.05;
+  ground.matrixAutoUpdate = false;
+  ground.updateMatrix();
   scene.add(ground);
 
   const curve = new CatmullRomCurve3(SPACES.map((s) => {
@@ -374,6 +393,7 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
   }), false, 'centripetal');
   const samples = curve.getSpacedPoints(600);
   const verge = new Mesh(geo(ribbonGeometry(samples, ROAD_HALF + 0.45, 0.006)), mat(new MeshStandardMaterial({ color: '#3a2f24', roughness: 1, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -0.5, polygonOffsetUnits: -0.5 })));
+  verge.matrixAutoUpdate = false;
   scene.add(verge);
   const cobbles = cobbleMaps();
   const roadMat = mat(
@@ -389,7 +409,9 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
       polygonOffsetUnits: -1,
     }),
   );
-  scene.add(new Mesh(geo(ribbonGeometry(samples, ROAD_HALF, 0.012, TILE_LENGTH)), roadMat));
+  const road = new Mesh(geo(ribbonGeometry(samples, ROAD_HALF, 0.012, TILE_LENGTH)), roadMat);
+  road.matrixAutoUpdate = false;
+  scene.add(road);
 
   /* The spaces (D-04: all built in code). A plinth in each stone's size is set in the road, a cut jewel on it in exactly the
      space's color, a dark ring in the trap's color about each trap's stone, and a turning ring of runes and a carved
@@ -415,6 +437,7 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
       plinths.setColorAt(n, stoneTone.setHSL(0.09, 0.1 + jitter() * 0.06, 0.4 + jitter() * 0.1));
     });
     plinths.instanceMatrix.needsUpdate = true;
+    plinths.matrixAutoUpdate = false;
     scene.add(plinths);
     meshes.push(plinths);
   }
@@ -445,6 +468,7 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
       jewels.setMatrixAt(n, dummy.matrix);
     });
     jewels.instanceMatrix.needsUpdate = true;
+    jewels.matrixAutoUpdate = false;
     scene.add(jewels);
     meshes.push(jewels);
   }
@@ -496,6 +520,8 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
     });
     runes.instanceMatrix.needsUpdate = true;
     marks.instanceMatrix.needsUpdate = true;
+    runes.matrixAutoUpdate = false;
+    marks.matrixAutoUpdate = false;
     scene.add(runes, marks);
     meshes.push(runes, marks);
   }
@@ -571,6 +597,170 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
   const paintRibbon = (r) => {
     r.material.opacity = RIBBON_REST + (1 - RIBBON_REST) * r.level;
     r.material.emissiveIntensity = 0.4 + 1.3 * r.level;
+  };
+
+  /* The scenery (plan 06.1-15, D-03, D-04): grass, trees and rocks over the land, the landmarks beside the road and a few
+     banks of mist. scenery.js places everything from a constant seed, so every game shows the same land; here each cell of
+     the placement becomes instanced meshes built once, each with a bounding sphere so three culls whole cells that are
+     out of the picture. Grass is cut into quarter cells and drawn only within GRASS_RANGE of the view's focus. The leaves
+     and blades sway in the vertex shader on uTime (still under reduced motion). Nothing is made after this block. */
+  const scenery = placeScenery({ tier });
+  const tintRng = makeRng((SEEDS.scenery ^ 0x71a7ed) >>> 0);
+  const sway = (m, amount) => {
+    m.onBeforeCompile = (shader) => {
+      shader.uniforms.uTime = uTime;
+      shader.uniforms.uSway = { value: amount };
+      shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime;\nuniform float uSway;').replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+        float swayPhase = 0.0;
+        #ifdef USE_INSTANCING
+        swayPhase = instanceMatrix[3].x * 0.7 + instanceMatrix[3].z * 0.3;
+        #endif
+        float swayH = max(position.y, 0.0);
+        transformed.x += (sin(uTime * 1.9 + swayPhase) + 0.4 * sin(uTime * 4.3 + swayPhase * 2.0)) * uSway * swayH * swayH;
+        transformed.z += cos(uTime * 1.4 + swayPhase) * uSway * 0.5 * swayH * swayH;`,
+      );
+    };
+    return m;
+  };
+  const grassMat = sway(mat(new MeshLambertMaterial({ vertexColors: true, side: DoubleSide })), 0.32);
+  const oakMat = sway(mat(new MeshLambertMaterial({ vertexColors: true })), 0.03);
+  const pineMat = sway(mat(new MeshLambertMaterial({ vertexColors: true })), 0.02);
+  const rockMat = mat(new MeshLambertMaterial({ color: '#6f6a60', flatShading: true }));
+  const grassGeo = geo(grassBladeGeometry());
+  const oakGeo = geo(treeGeometry('oak'));
+  const pineGeo = geo(treeGeometry('pine'));
+  const rockGeo = geo(rockGeometry(3));
+  const grassGroup = new Group();
+  scene.add(grassGroup);
+  const grassCells = [];
+  const tint = new Color();
+  /* One instanced mesh for a run of instances (STRIDE numbers each), with the sphere that bounds it and a tint from the
+     seeded stream when one is asked for. */
+  const instancesOf = (geometry, material, data, sphere, paint) => {
+    const n = data.length / STRIDE;
+    const mesh = new InstancedMesh(geometry, material, n);
+    for (let i = 0; i < n; i++) {
+      const o = i * STRIDE;
+      dummy.position.set(data[o], data[o + 1], data[o + 2]);
+      dummy.rotation.set(data[o + 3], data[o + 4], data[o + 5]);
+      dummy.scale.set(data[o + 6], data[o + 7], data[o + 8]);
+      dummy.updateMatrix();
+      mesh.setMatrixAt(i, dummy.matrix);
+      if (paint !== null) mesh.setColorAt(i, paint(tint));
+    }
+    mesh.instanceMatrix.needsUpdate = true;
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    mesh.boundingSphere = new Sphere(new Vector3(sphere.x, 0, sphere.z), sphere.radius);
+    mesh.matrixAutoUpdate = false;
+    mesh.updateMatrix();
+    meshes.push(mesh);
+    return mesh;
+  };
+  const paintGrass = (c) => c.setHSL(0.19 + tintRng() * 0.09, 0.32 + tintRng() * 0.18, 0.17 + tintRng() * 0.11);
+  const paintTree = (c) => {
+    const s = 0.8 + tintRng() * 0.35;
+    return c.setRGB(s * (0.93 + tintRng() * 0.14), s, s * (0.93 + tintRng() * 0.14));
+  };
+  const cellSphere = (cell) => ({ x: cell.center.x, z: cell.center.z, radius: cell.radius });
+  for (const cell of scenery.cells) {
+    if (cell.trees.length > 0) scene.add(instancesOf(oakGeo, oakMat, cell.trees, cellSphere(cell), paintTree));
+    if (cell.pines.length > 0) scene.add(instancesOf(pineGeo, pineMat, cell.pines, cellSphere(cell), paintTree));
+    if (cell.rocks.length > 0) scene.add(instancesOf(rockGeo, rockMat, cell.rocks, cellSphere(cell), null));
+    // the grass of a cell, in four quarters about its middle, each with a sphere of its own
+    const quarters = [[], [], [], []];
+    for (let i = 0; i < cell.grass.length; i += STRIDE) quarters[(cell.grass[i] >= cell.center.x ? 1 : 0) + (cell.grass[i + 2] >= cell.center.z ? 2 : 0)].push(i);
+    for (const at of quarters) {
+      if (at.length === 0) continue;
+      const data = new Float32Array(at.length * STRIDE);
+      let sx = 0;
+      let sz = 0;
+      at.forEach((i, k) => {
+        data.set(cell.grass.subarray(i, i + STRIDE), k * STRIDE);
+        sx += cell.grass[i];
+        sz += cell.grass[i + 2];
+      });
+      const sphere = { x: sx / at.length, z: sz / at.length, radius: 0 };
+      for (let k = 0; k < at.length; k++) sphere.radius = Math.max(sphere.radius, Math.hypot(data[k * STRIDE] - sphere.x, data[k * STRIDE + 2] - sphere.z));
+      sphere.radius += GRASS_REACH;
+      const mesh = instancesOf(grassGeo, grassMat, data, sphere, paintGrass);
+      grassGroup.add(mesh);
+      grassCells.push({ mesh, x: sphere.x, z: sphere.z, r: sphere.radius });
+    }
+  }
+
+  /* The landmarks (GFX-01, D-04): a form of its own at each landmark space, set beside the road and turned to face it. The
+     slough has its glossy mud, Mount Sinai its glowing tablets and the Sea of Providence its pond (water that reflects the
+     sky on High, a flat glossy disc on Low). Only forms: the names are on plates. */
+  const landmarkMat = mat(new MeshStandardMaterial({ vertexColors: true, roughness: 0.88 }));
+  const landmarkGeos = new Map();
+  const standAt = (mesh, spot, y = 0, size = 1) => {
+    mesh.position.set(spot.x, y, spot.z);
+    mesh.rotation.y = spot.ry;
+    mesh.scale.setScalar(size);
+    mesh.matrixAutoUpdate = false;
+    mesh.updateMatrix();
+    scene.add(mesh);
+    return mesh;
+  };
+  const waterTex = waterNormals();
+  const waterMap = dataTexture(waterTex.normal, waterTex.size, waterTex.size, { repeat: true });
+  for (const spot of landmarkSpots()) {
+    if (!landmarkGeos.has(spot.kind)) landmarkGeos.set(spot.kind, geo(landmarkGeometry(spot.kind)));
+    // the forms are made a little large for the road's scale; the slough, the sea and Sinai are already sized to their ground
+    standAt(new Mesh(landmarkGeos.get(spot.kind), landmarkMat), spot, 0, ['slough', 'sea', 'sinai'].includes(spot.kind) ? 1 : LANDMARK_SCALE);
+    if (spot.kind === 'slough') {
+      const mud = mat(new MeshStandardMaterial({ color: '#241a12', roughness: 0.12, normalMap: waterMap, normalScale: new Vector2(0.25, 0.25), polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+      const mesh = new Mesh(geo(mudGeometry()), mud);
+      standAt(mesh, spot, 0.04);
+    } else if (spot.kind === 'sinai') {
+      standAt(new Mesh(geo(sinaiGeometry()), landmarkMat), spot, -0.1);
+      const tablets = new Mesh(geo(tabletsGeometry()), mat(new MeshStandardMaterial({ color: '#efe6d2', emissive: '#ffd98a', emissiveIntensity: 5, roughness: 0.6 })));
+      standAt(tablets, spot, -0.1);
+      const gleam = new Sprite(mat(new SpriteMaterial({ map: glowMap, color: '#ffd98a', transparent: true, opacity: 0.6, depthWrite: false, blending: AdditiveBlending, fog: false })));
+      gleam.position.set(spot.x, SINAI_HEIGHT + 0.2, spot.z);
+      gleam.scale.set(1.5, 1.5, 1);
+      scene.add(gleam);
+    } else if (spot.kind === 'sea') {
+      const surface = geo(pondGeometry());
+      let pond;
+      if (tier === 'high') {
+        pond = new Water(surface, { textureWidth: 256, textureHeight: 256, waterNormals: waterMap, sunDirection: sunDir.clone(), sunColor: 0xffffff, waterColor: 0x10232c, distortionScale: 1.2, fog: true });
+        // the reflection pass draws the scene again: leave the grass out of it
+        const reflect = pond.onBeforeRender;
+        pond.onBeforeRender = (r, s, c, ...rest) => {
+          grassGroup.visible = false;
+          reflect.call(pond, r, s, c, ...rest);
+          grassGroup.visible = true;
+        };
+        mat(pond.material);
+        waterSurface = pond;
+      } else {
+        pond = new Mesh(surface, mat(new MeshStandardMaterial({ color: '#10232c', roughness: 0.08, metalness: 0.2 })));
+      }
+      pond.rotation.x = -Math.PI / 2;
+      pond.position.set(spot.x, 0.05, spot.z);
+      pond.matrixAutoUpdate = false;
+      pond.updateMatrix();
+      scene.add(pond);
+    }
+  }
+
+  /* A few large, soft banks of mist low over the land, in the fog's own color (applyLight keeps them so), drifting a little. */
+  mistBank = mat(new SpriteMaterial({ map: glowMap, color: fogColor.clone(), transparent: true, opacity: 0.2, depthWrite: false }));
+  const mist = scenery.mist.map((m) => {
+    const sprite = new Sprite(mistBank);
+    sprite.position.set(m.x, m.y, m.z);
+    sprite.scale.set(m.width, m.height, 1);
+    scene.add(sprite);
+    return { sprite, x: m.x, phase: m.phase };
+  });
+  /* One step of the scenery before a frame is drawn: the mist drifts and the pond's ripples move, both held still under
+     reduced motion (uTime is 0 then). Allocates nothing. */
+  const stepScenery = () => {
+    for (const m of mist) m.sprite.position.x = m.x + Math.sin(uTime.value * 0.07 + m.phase) * 1.6;
+    if (waterSurface !== null) waterSurface.material.uniforms.time.value = uTime.value * 0.6;
   };
 
   /* The Celestial City (GFX-01): procedural walls, a gate toward the road, a ring of towers with lit windows and a keep,
@@ -722,6 +912,14 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
     cityMark({ pose, aspect: camera.aspect, point: cityPt, out: cityOut });
   };
 
+  /* Draws the grass only near the view's focus: a quarter cell whose sphere lies farther than GRASS_RANGE from it is hidden. */
+  const grassRange = GRASS_RANGE[tier === 'low' ? 'low' : 'high'];
+  const pFocus = { x: 0, z: 0 };
+  const rangeGrass = () => {
+    roadAt(shownFocus, pFocus);
+    for (const g of grassCells) g.mesh.visible = Math.hypot(g.x - pFocus.x, g.z - pFocus.z) - g.r <= grassRange;
+  };
+
   /* One step of the view, before a frame is drawn: advance a glide, and if anything changed place the camera and tell the
      owner when the rounded focus moved. Allocates only while the view is changing. */
   const stepView = (now) => {
@@ -738,6 +936,7 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
     if (!dirty) return;
     dirty = false;
     applyPose();
+    rangeGrass();
     const r = Math.round(shownFocus);
     if (r !== reported) {
       reported = r;
@@ -1302,6 +1501,7 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
       uTime.value = view.reduced ? 0 : now / 1000;
       stepLight(now);
       stepMotion(now);
+      stepScenery();
       stepEffects(now);
       stepView(now);
       renderer.render(scene, camera);
