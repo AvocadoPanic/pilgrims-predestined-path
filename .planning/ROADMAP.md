@@ -428,12 +428,73 @@ Plans:
 ### Phase 06.1: The Cinematic Road (INSERTED)
 
 **Goal:** As a player, I want the road to look and feel like a cinematic game, dark with trial until the light of Glorification, and to answer each card as multiple choice, so that the game is exciting to play and the wrong answers teach something.
-**Requirements**: TBD
+**Requirements**: GFX-01, GFX-02, GFX-03, GFX-04, GFX-05, GFX-06, GFX-07, QUIZ-06, QUIZ-07 (QUIZ-01 amended; IDs recorded in REQUIREMENTS.md by plan 06.1-26)
 **Depends on:** Phase 6
-**Plans:** 0 plans
+**Plans:** 26 plans
 
 Plans:
-- [ ] TBD (run /gsd-plan-phase 06.1 to break down)
+
+**Wave 1**
+
+- [ ] 06.1-01-PLAN.md - Tracer: Quiz mode on by default, explicit off through the start handoff, Quiz switch in Settings
+- [ ] 06.1-02-PLAN.md - Tracer: self-hosted Cinzel and Alegreya Sans behind a blocking package approval; cinematic palette under the worst-case contrast rule
+
+**Wave 2** *(blocked on Wave 1)*
+
+- [ ] 06.1-03-PLAN.md - Tracer: answer tags with one checked Named heresy, V12 source check, five-chip reveal
+- [ ] 06.1-04-PLAN.md - Tracer: the game on a lazily loaded three.js road behind the Graphics choice; Classic unchanged; chunk split pinned
+- [ ] 06.1-26-PLAN.md - Quiz handoff rule in docs/PWA.md; QUIZ-01 amendment and the Phase 06.1 requirement IDs in REQUIREMENTS.md (split from 06.1-01)
+
+**Wave 3** *(blocked on Wave 2)*
+
+- [ ] 06.1-05-PLAN.md - Tracer: setup on a CSS storm backdrop, glass blocks, tag legend, focus ring
+- [ ] 06.1-06-PLAN.md - Tracer: automatic tier on Start, step-down on slow frames, silent Classic fallback
+- [ ] 06.1-08-PLAN.md - Tracer: all 116 wrong options classified; every verifiable named tag shipped with a pinned source; V12 and answer tags in docs/SOURCES.md
+- [ ] 06.1-25-PLAN.md - Graphics store, seeded generator and road map pinned by tests; source scan for the three.js and deck RNG boundaries (split from 06.1-04)
+
+**Wave 4** *(blocked on Wave 3)*
+
+- [ ] 06.1-07-PLAN.md - Tracer: question card, sheets and handoff in cinematic glass
+- [ ] 06.1-09-PLAN.md - Tracer: Graphics control in setup and Settings, loading backdrop, idle prefetch, graphics notes
+- [ ] 06.1-10-PLAN.md - Tracer: follow camera framed on the board rectangle; drag, wheel and keys pan along the road
+
+**Wave 5** *(blocked on Wave 4)*
+
+- [ ] 06.1-11-PLAN.md - Tracer: DOM plates and pilgrim markers over the road, hidden question list
+- [ ] 06.1-12-PLAN.md - Tracer: play chrome in glass, deck and drawn card, progress bars, end block
+
+**Waves 6 to 10** *(each blocked on the one before)*
+
+- [ ] 06.1-13-PLAN.md - Tracer: the sky lifts with the leading pilgrim; the Celestial City on the horizon
+- [ ] 06.1-14-PLAN.md - Tracer: figurines walk, fly and ride on the presenter's beats; celebrations in the world
+- [ ] 06.1-15-PLAN.md - Tracer: procedural stones, pilgrims, landmarks and seeded culled scenery
+- [ ] 06.1-16-PLAN.md - Tracer: directed shots for shortcut rides, flights and traps
+- [ ] 06.1-17-PLAN.md - Tracer: rain, mist and lightning under the three-flash limit
+
+**Wave 11** *(blocked on Wave 10)*
+
+- [ ] 06.1-18-PLAN.md - Tracer: synthesized rain bed and thunder inside the Phase 6 mix and mute
+- [ ] 06.1-19-PLAN.md - Tracer: contrast walker judges text over the scene at the worst case, lightning frames sampled
+
+**Wave 12** *(blocked on Wave 11)*
+
+- [ ] 06.1-20-PLAN.md - Tracer: Glorification finale, skippable, cut under reduced motion
+
+**Wave 13** *(blocked on Wave 12)*
+
+- [ ] 06.1-21-PLAN.md - Tracer: tier budgets, post chain and a steady 30 fps on High
+
+**Wave 14** *(blocked on Wave 13)*
+
+- [ ] 06.1-22-PLAN.md - Tracer: reduced motion on the 3D road; Phase 6 groups at High; long-card backstop
+
+**Wave 15** *(blocked on Wave 14)*
+
+- [ ] 06.1-23-PLAN.md - D-18 sign-off sheet at High and Classic and the blocking look approval
+
+**Wave 16** *(blocked on Wave 15)*
+
+- [ ] 06.1-24-PLAN.md - Two-deploy check, STOP go-ahead, one push, live update check, todo closed
 
 ### Phase 7: Your Translation, Even Offline
 
