@@ -89,18 +89,31 @@ export function bigScreenScaleFor(tier, pixels) {
   return typeof pixels === 'number' && Number.isFinite(pixels) && pixels > b.bigScreenPixels ? b.bigScreenScale : 1;
 }
 
-const UP = { x: 0, y: 1, z: 0 };
+/* The light's sideways, upward and backward axes (x, y and z), written into scratch objects of this module so the call that
+   places the shadow, which runs in the frame loop, allocates nothing. */
+const BX = { x: 0, y: 0, z: 0 };
+const BY = { x: 0, y: 0, z: 0 };
+const BZ = { x: 0, y: 0, z: 0 };
 
-/* The basis of a directional light's shadow camera for a light standing at offset from its target: x, y and z unit vectors
-   (z points from the target back to the light, as three's lookAt makes it). */
+/* The basis of a directional light's shadow camera for a light standing at offset from its target (world up is +y): z points from
+   the target back to the light, as three's lookAt makes it, x is up cross z, y is z cross x. */
 function lightBasis(offset) {
   const len = Math.hypot(offset.x, offset.y, offset.z) || 1;
-  const z = { x: offset.x / len, y: offset.y / len, z: offset.z / len };
-  let x = { x: UP.y * z.z - UP.z * z.y, y: UP.z * z.x - UP.x * z.z, z: UP.x * z.y - UP.y * z.x };
-  const xl = Math.hypot(x.x, x.y, x.z) || 1;
-  x = { x: x.x / xl, y: x.y / xl, z: x.z / xl };
-  const y = { x: z.y * x.z - z.z * x.y, y: z.z * x.x - z.x * x.z, z: z.x * x.y - z.y * x.x };
-  return { x, y, z };
+  BZ.x = offset.x / len;
+  BZ.y = offset.y / len;
+  BZ.z = offset.z / len;
+  // up cross z, with up = (0, 1, 0)
+  let xx = BZ.z;
+  let xz = -BZ.x;
+  const xl = Math.hypot(xx, xz) || 1;
+  xx /= xl;
+  xz /= xl;
+  BX.x = xx;
+  BX.y = 0;
+  BX.z = xz;
+  BY.x = BZ.y * BX.z - BZ.z * BX.y;
+  BY.y = BZ.z * BX.x - BZ.x * BX.z;
+  BY.z = BZ.x * BX.y - BZ.y * BX.x;
 }
 
 /* Moves a point (the shadow's target) to the nearest place on the shadow map's texel grid: its coordinates along the
@@ -114,13 +127,13 @@ export function snapToTexel(point, offset, texel, out = { x: 0, y: 0, z: 0 }) {
     out.z = point.z;
     return out;
   }
-  const b = lightBasis(offset);
-  const px = point.x * b.x.x + point.y * b.x.y + point.z * b.x.z;
-  const py = point.x * b.y.x + point.y * b.y.y + point.z * b.y.z;
+  lightBasis(offset);
+  const px = point.x * BX.x + point.y * BX.y + point.z * BX.z;
+  const py = point.x * BY.x + point.y * BY.y + point.z * BY.z;
   const dx = Math.round(px / texel) * texel - px;
   const dy = Math.round(py / texel) * texel - py;
-  out.x = point.x + b.x.x * dx + b.y.x * dy;
-  out.y = point.y + b.x.y * dx + b.y.y * dy;
-  out.z = point.z + b.x.z * dx + b.y.z * dy;
+  out.x = point.x + BX.x * dx + BY.x * dy;
+  out.y = point.y + BX.y * dx + BY.y * dy;
+  out.z = point.z + BX.z * dx + BY.z * dy;
   return out;
 }
