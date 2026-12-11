@@ -430,7 +430,7 @@ Plans:
 **Goal:** As a player, I want the road to look and feel like a cinematic game, dark with trial until the light of Glorification, and to answer each card as multiple choice, so that the game is exciting to play and the wrong answers teach something.
 **Requirements**: GFX-01, GFX-02, GFX-03, GFX-04, GFX-05, GFX-06, GFX-07, QUIZ-06, QUIZ-07 (QUIZ-01 amended; IDs recorded in REQUIREMENTS.md by plan 06.1-26)
 **Depends on:** Phase 6
-**Plans:** 23/26 plans executed
+**Plans:** 24/26 plans executed
 
 Plans:
 
@@ -486,7 +486,7 @@ Plans:
 
 **Wave 14** *(blocked on Wave 13)*
 
-- [ ] 06.1-22-PLAN.md - Tracer: reduced motion on the 3D road; Phase 6 groups at High; long-card backstop
+- [x] 06.1-22-PLAN.md - Tracer: reduced motion on the 3D road; Phase 6 groups at High; long-card backstop
 
 **Wave 15** *(blocked on Wave 14)*
 
