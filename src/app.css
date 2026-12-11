@@ -104,12 +104,14 @@ dialog[data-handoff][open] [data-disc] { animation: ppp-grow 300ms ease-out both
    never changes. The row's own border and fill are inline, so these two declarations are important or they would lose. */
 [data-option-row]:hover, [data-option-row]:active { border-color: #d9b46a !important; background-color: rgba(217,180,106,0.12) !important; }
 
-/* Plan 06.1-12, glass blur (UI-SPEC "Surfaces", D-03, GFX-05): the strip, bar, side panel and icon buttons carry data-glass and
-   the dialog scrims data-scrim. They blur what is behind them only when the root says the tier is High and the layout is wide
-   (rootProps sets both attributes): never on a phone, on Low or on Classic. Blur is decoration; the guarantee of contrast is
-   the alpha of the glass itself. */
-[data-tier="high"][data-layout="wide"] [data-glass] { backdrop-filter: blur(10px) saturate(1.2); }
-[data-tier="high"][data-layout="wide"] [data-scrim] { backdrop-filter: blur(6px); }
+/* Plan 06.1-12, glass blur (UI-SPEC "Surfaces", D-03, GFX-05): the strip, bar and icon buttons carry data-glass. They blur what is
+   behind them only when the root says the tier is High and the layout is wide (rootProps sets both attributes): never on a phone,
+   on Low or on Classic. Blur is decoration; the guarantee of contrast is the alpha of the glass itself.
+   Plan 06.1-21 (D-03): the side panel (an aside) and the dialog scrims do not blur. A blur behind a panel is redone every frame
+   while the canvas under it moves, and on the yardstick GPU (an Intel HD 4600) the panel's blur cost about 3 ms and the scrim's
+   about 3 ms more of a 33 ms frame, which kept High under 30 frames per second at 1920 x 1080. Their glass is as translucent as
+   before; only the blur behind it is gone. */
+[data-tier="high"][data-layout="wide"] [data-glass]:not(aside) { backdrop-filter: blur(10px) saturate(1.2); }
 
 /* Plan 06.1-12, the standings bar (UI-SPEC "Deck, drawn card and controls"): a pilgrim's bar eases to its new width over 600ms,
    the one transition longer than the sheet's 240ms because it is a slow, calm fill and not a response to a tap. The

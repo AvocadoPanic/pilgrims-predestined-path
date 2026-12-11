@@ -264,27 +264,26 @@ describe('the setup storm and the focus ring (plan 06.1-05)', () => {
 });
 
 describe('glass blur and the standings bar (plan 06.1-12)', () => {
-  const GLASS_RULE = '[data-tier="high"][data-layout="wide"] [data-glass]';
-  const SCRIM_RULE = '[data-tier="high"][data-layout="wide"] [data-scrim]';
+  const GLASS_RULE = '[data-tier="high"][data-layout="wide"] [data-glass]:not(aside)';
   const REDUCED_AT = css.indexOf('@media (prefers-reduced-motion: reduce)');
 
-  it('blurs glass 10px with saturate 1.2, and scrims 6px, only under data-tier high and data-layout wide', () => {
+  it('blurs the strip, bar and icon buttons 10px with saturate 1.2, only under data-tier high and data-layout wide, and never the side panel or a scrim (plan 06.1-21)', () => {
     expect(css.indexOf(GLASS_RULE)).toBeGreaterThan(-1);
     expect(ruleFor(GLASS_RULE)).toMatch(/backdrop-filter:\s*blur\(10px\) saturate\(1\.2\)/);
-    expect(ruleFor(SCRIM_RULE)).toMatch(/backdrop-filter:\s*blur\(6px\)/);
-    // No other rule blurs anything: every backdrop-filter in the file sits in one of the two gated rules.
+    // No other rule blurs anything: every backdrop-filter in the file sits in the one gated rule, which leaves out an aside, and no
+    // rule blurs a scrim (a full-screen blur behind a moving canvas costs a frame's budget on the yardstick GPU).
     const blurred = [...css.matchAll(/([^{};]+)\{([^{}]*backdrop-filter[^{}]*)\}/g)].map((m) => m[1].trim());
-    expect(blurred.sort()).toEqual([GLASS_RULE, SCRIM_RULE].sort());
+    expect(blurred).toEqual([GLASS_RULE]);
+    expect(css).not.toMatch(/\[data-scrim\]\s*\{[^}]*backdrop-filter/);
   });
 
   it('writes the unprefixed property, so the build keeps it (a prefixed-only rule leaves Chrome with no blur)', () => {
     expect(/-webkit-backdrop-filter/.test(raw)).toBe(false);
-    expect(values('backdrop-filter')).toHaveLength(2);
+    expect(values('backdrop-filter')).toHaveLength(1);
   });
 
   it('puts the blur rules before the reduced-motion block, which stays last', () => {
     expect(css.indexOf(GLASS_RULE)).toBeLessThan(REDUCED_AT);
-    expect(css.indexOf(SCRIM_RULE)).toBeLessThan(REDUCED_AT);
     const [, end] = blockAt(REDUCED_AT);
     expect(css.slice(end).trim()).toBe('');
   });
