@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: "06.1"
 current_phase_name: The Cinematic Road
 status: executing
-stopped_at: Completed 06.1-20-PLAN.md
-last_updated: "2026-12-11T00:57:19.364Z"
+stopped_at: Completed 06.1-21-PLAN.md
+last_updated: "2026-12-11T03:17:29.206Z"
 last_activity: 2026-12-10
 last_activity_desc: Phase 06.1 execution started
-state_head: 003573bb8d15fd7bbb8e636a3ff9ba03670b7e0b
+state_head: df061256c20fc069131ce68a518baf28b41aee49
 progress:
   total_phases: 8
   completed_phases: 6
   total_plans: 119
-  completed_plans: 115
+  completed_plans: 116
   percent: 75
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-12-07)
 ## Current Position
 
 Phase: 06.1 (The Cinematic Road) — EXECUTING
-Plan: 24 of 26
+Plan: 25 of 26
 Status: Ready to execute
 Last activity: 2026-12-10 — Phase 06.1 execution started
 
@@ -179,6 +179,7 @@ Progress: [████████████████████] 93/93 p
 | Phase 06.1 P18 | 50min | 2 tasks | 7 files |
 | Phase 06.1 P19 | 1h40m | 2 tasks | 1 files |
 | Phase 06.1 P20 | 2h45m | 2 tasks | 13 files |
+| Phase 06.1 P21 | 2h10m | 2 tasks | 9 files |
 
 ## Accumulated Context
 
@@ -399,6 +400,9 @@ Recent decisions affecting current work:
 - [Phase 06.1]: 06.1-19: contrast walker judges a translucent layer over the canvas (or Classic board) at the worst case over white and black, ending the chain at html, body or an opaque element holding the scene; lightning pixels read from the canvas in the frame the world drew
 - [Phase 06.1]: 06.1-20: the light holds at 0.50 until the finale is done; the finale (finale.js) lifts it to 1.0 over 1.0 to 4.0 s, and the end block comes from a 6.0 s timer in Board3D that does not wait for frames
 - [Phase 06.1]: 06.1-20: the finale is view state derived in render (finaleView); Classic and reduced motion go straight to done; any tap or key ends it on its last frame; the end block fades (800 ms) only after the timeline ran
+- [Phase 06.1]: 06.1-21: an own post chain (R11G11B10F scene buffer, quarter/eighth/sixteenth bloom, one final pass for ACES and the grade) replaces three's composer; no MSAA; on the HD 4600 High holds 59.9 median at 1280x720 and 1920x1080 (10th percentile 59.5 and 30.0)
+- [Phase 06.1]: 06.1-21: a drawing buffer over 1.5 million pixels is drawn at 85 percent across (TIER_BUDGETS bigScreenPixels and bigScreenScale); the side panel and dialog scrims no longer blur (plan 12's rule and its test changed); both are D-18 taste calls
+- [Phase 06.1]: 06.1-21: scenery is drawn in regions of 3 cells (not a mesh a cell), landmarks and jewels merged, trees do not cast the sun shadow and the ground takes none; draw calls fell from about 190 to about 105
 
 ### Pending Todos
 
@@ -437,6 +441,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-11T00:57:08.099Z
-Stopped at: Completed 06.1-20-PLAN.md
+Last session: 2026-12-11T03:17:22.684Z
+Stopped at: Completed 06.1-21-PLAN.md
 Resume file: None
