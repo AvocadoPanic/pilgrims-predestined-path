@@ -9,7 +9,7 @@
    output pass, a separate grade pass) spent more than the 33 ms of a frame at 1080p. Here the bloom lives at a quarter, an
    eighth and a sixteenth of the buffer's size and is added in the one pass that has to run anyway.
    This module imports three.js, so it is reached only through world.js, in the lazy chunk. */
-import { HalfFloatType, LinearFilter, RawShaderMaterial, UnsignedInt101111Type, Vector2, Vector3, WebGLRenderTarget } from 'three';
+import { HalfFloatType, LinearFilter, RawShaderMaterial, RGBFormat, UnsignedInt101111Type, Vector2, Vector3, WebGLRenderTarget } from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 
 /* Bloom: the luminance, in the scene's linear light, above which a pixel blooms (threshold) and how much each of the levels
@@ -128,7 +128,9 @@ const FINAL_FRAG = `precision highp float;
 const lerp = (a, b, k) => a + (b - a) * k;
 
 const target = (type, samples = 0, depth = false) => {
-  const t = new WebGLRenderTarget(4, 4, { type, samples, depthBuffer: depth, minFilter: LinearFilter, magFilter: LinearFilter });
+  // the packed float type has no alpha: the scene's buffer is then three channels of 11, 11 and 10 bits
+  const format = type === UnsignedInt101111Type ? RGBFormat : undefined;
+  const t = new WebGLRenderTarget(4, 4, { type, ...(format !== undefined ? { format } : {}), samples, depthBuffer: depth, minFilter: LinearFilter, magFilter: LinearFilter });
   t.texture.generateMipmaps = false;
   return t;
 };

@@ -16,25 +16,27 @@ export const TIER_BUDGETS = {
     bloom: true,
     bloomMips: 3,
     msaa: 0,
-    hdr: 'half',
+    hdr: 'packed',
     // the one sun shadow: its size in texels, how many frames between updates, and how far (world units) it reaches from
     // the view's focus to each side
     shadowSize: 2048,
     shadowEvery: 2,
     shadowReach: 20,
-    // the share of the full grass, trees, rocks and rain streaks drawn, the banks of mist and how far from the focus grass is
-    // drawn (world units)
+    // the share of the full grass, trees, rocks and rain streaks drawn and the banks of mist
     grass: 1,
     trees: 1,
     rocks: 1,
     rain: 1,
     mist: 5,
-    grassRange: 26,
     // the pond: 'water' reflects the sky (a second render of the scene at pondSize), 'disc' is a flat glossy disc
     pond: 'water',
     pondSize: 256,
     // the pixel ratio caps, by pointer (a coarse pointer is a phone or a tablet, which draws less)
     maxPixelRatio: { coarse: 1.5, fine: 2 },
+    // a drawing buffer of more than bigScreenPixels is drawn at bigScreenScale of its size across (1920 x 1080 on a screen of ratio 1
+    // is 2.07 million): on the yardstick GPU the frames of a full 1080p buffer missed 30 frames per second too often
+    bigScreenPixels: 1500000,
+    bigScreenScale: 0.85,
   },
   low: {
     bloom: false,
@@ -49,10 +51,11 @@ export const TIER_BUDGETS = {
     rocks: 0.5,
     rain: 0.6,
     mist: 3,
-    grassRange: 20,
     pond: 'disc',
     pondSize: 0,
     maxPixelRatio: { coarse: 1.5, fine: 1.5 },
+    bigScreenPixels: 1500000,
+    bigScreenScale: 0.85,
   },
 };
 
@@ -77,6 +80,13 @@ export function pixelRatioFor(tier, devicePixelRatio, coarse) {
   const cap = budgetFor(tier).maxPixelRatio[coarse === true ? 'coarse' : 'fine'];
   const dpr = typeof devicePixelRatio === 'number' && Number.isFinite(devicePixelRatio) && devicePixelRatio > 0 ? devicePixelRatio : 1;
   return Math.max(1, Math.min(dpr, cap));
+}
+
+/* The share of its size across a drawing buffer of `pixels` pixels (the screen's own, before the safety net lowers anything) is
+   drawn at: 1 up to the tier's bigScreenPixels and bigScreenScale beyond. */
+export function bigScreenScaleFor(tier, pixels) {
+  const b = budgetFor(tier);
+  return typeof pixels === 'number' && Number.isFinite(pixels) && pixels > b.bigScreenPixels ? b.bigScreenScale : 1;
 }
 
 const UP = { x: 0, y: 1, z: 0 };

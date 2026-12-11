@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { FULL, TIER_BUDGETS, budgetFor, countsFor, pixelRatioFor, snapToTexel } from './budgets.js';
+import { FULL, TIER_BUDGETS, bigScreenScaleFor, budgetFor, countsFor, pixelRatioFor, snapToTexel } from './budgets.js';
 import { SCENERY_BUDGET, MIST_BUDGET } from './scenery.js';
 
 describe('TIER_BUDGETS: what each tier spends (D-03)', () => {
@@ -59,7 +59,6 @@ describe('TIER_BUDGETS: what each tier spends (D-03)', () => {
     const h = countsFor('high');
     const l = countsFor('low');
     for (const k of ['grass', 'trees', 'rocks', 'rain', 'mist']) expect(l[k]).toBeLessThan(h[k]);
-    expect(TIER_BUDGETS.low.grassRange).toBeLessThanOrEqual(TIER_BUDGETS.high.grassRange);
     expect(TIER_BUDGETS.low.shadowSize).toBeLessThan(TIER_BUDGETS.high.shadowSize);
   });
 });
@@ -83,6 +82,23 @@ describe('pixelRatioFor: the cap on the pixel ratio', () => {
 
   it('reads a ratio that is not a positive number as 1', () => {
     for (const bad of [undefined, null, NaN, 0, -2, '2', Infinity]) expect(pixelRatioFor('high', bad, false)).toBe(1);
+  });
+});
+
+describe('bigScreenScaleFor: a big drawing buffer is drawn a little smaller', () => {
+  it('draws up to 1.5 million pixels in full and anything beyond at 85% across', () => {
+    expect(bigScreenScaleFor('high', 1280 * 720)).toBe(1);
+    expect(bigScreenScaleFor('high', 1500000)).toBe(1);
+    expect(bigScreenScaleFor('high', 1920 * 1080)).toBe(0.85);
+    expect(bigScreenScaleFor('high', 3840 * 2160)).toBe(0.85);
+  });
+
+  it('leaves a phone alone on Low (390 x 844 at ratio 1.5 is 0.74 million pixels)', () => {
+    expect(bigScreenScaleFor('low', 585 * 1266)).toBe(1);
+  });
+
+  it('reads a pixel count that is not a number as 1', () => {
+    for (const bad of [undefined, null, NaN, '3000000', Infinity]) expect(bigScreenScaleFor('high', bad)).toBe(1);
   });
 });
 

@@ -25,6 +25,7 @@ import {
   LinearFilter,
   LinearMipmapLinearFilter,
   LineSegments,
+  Matrix4,
   Mesh,
   MeshBasicMaterial,
   MeshLambertMaterial,
@@ -55,6 +56,7 @@ import {
 } from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { Water } from 'three/addons/objects/Water.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { SPACES, SHORTCUT_IDX, DOT_IDX } from '../game/board.js';
 import { ACCENT, BG, CHX, MOTION, PILGRIMS } from '../ui/tokens.js';
 import { EFFECT_MS as FX_MS } from '../ui/presenter.js';
@@ -68,7 +70,7 @@ import { createMeterState, meterStep, rollingMedian, RESOLUTION_STEPS, OUTLIER_M
 import { lightState, boltsAllowed, DAYLIGHT_MIN, DAYLIGHT_SPAN, EASE_MS } from './lightCurve.js';
 import { boltSchedule, createFlasher, STORM_LOOP_MS } from './lightning.js';
 import { cobbleMaps, softDot, waterNormals, TILE_LENGTH } from './textures.js';
-import { budgetFor, countsFor, pixelRatioFor, snapToTexel, FULL } from './budgets.js';
+import { bigScreenScaleFor, budgetFor, countsFor, pixelRatioFor, snapToTexel, FULL } from './budgets.js';
 import { createPost } from './post.js';
 import { placeScenery, landmarkSpots, STRIDE } from './scenery.js';
 import { treeGeometry, grassBladeGeometry, rockGeometry } from './geometry/foliage.js';
@@ -81,6 +83,18 @@ import { figurineGeometry, faceGeometry, staffGeometry, lanternGeometry, LANTERN
 export const JEWEL_HEX = jewelColors();
 
 const ROAD_HALF = 0.6;
+/* The scenery is drawn in regions of this many of scenery.js's cells on a side, each kind of thing in one instanced mesh a region; how far
+   past its root one tree, one rock and one blade of grass reaches (for the sphere that bounds a region's meshes, the trees' with their
+   height). Trees do not cast the sun's shadow: the ground they stand over takes no shadow, and the road is out of their reach. */
+const BUCKET = 3;
+const TREE_REACH = 5;
+const ROCK_REACH = 1.5;
+const GRASS_REACH = 1;
+const TREES_CAST = false;
+/* Opaque things are drawn in the order of their renderOrder. The land under everything (the ground and the verge) is drawn after the
+   road, the stones, the trees and the figurines it lies under, and the sky after that, so the pixels they cover are thrown away
+   by the depth test before the land's or the sky's shader runs (the sky's alone would otherwise run for the whole screen). */
+const LAST_ORDER = 10;
 const FOG = '#10141f';
 /* The fog and the overcast at their lightest (daylight 1), and how the sky dome and its environment copy are sized. The
    dome must sit inside the camera's far plane (400); the environment copy inside the far plane of the map render. */
@@ -104,9 +118,6 @@ const LANTERN = '#ffcf80';
 const LANTERN_GLOW = 1.5;
 const LANTERN_ACTIVE = 1.6;
 const HALO_OPACITY = 0.42;
-/* Grass is drawn only this near the view's focus (the tier's budget.grassRange, world units) and only the cells whose sphere is
-   that near; how far a blade reaches beyond its root, for the sphere that bounds a run of them. */
-const GRASS_REACH = 0.7;
 /* How much the landmark forms are scaled down on the road (the footprints scenery.js keeps clear stay as they are). */
 const LANDMARK_SCALE = 0.8;
 /* The camera is the pure rig of cameraRig.js; the world only feeds it the view's focus and applies its pose. The road's
@@ -296,7 +307,8 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
   let height = 1;
   let post = null;
   const applyRatio = () => {
-    const ratio = baseRatio * scale;
+    // a big drawing buffer is drawn a little smaller (the budget's bigScreenScale), then the meter's own share on top
+    const ratio = baseRatio * bigScreenScaleFor(tier, width * height * baseRatio * baseRatio) * scale;
     renderer.setPixelRatio(ratio);
     renderer.setSize(width, height, false);
     if (post !== null) post.resize(width, height, ratio);
@@ -362,6 +374,8 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
      gives. The map is rebuilt only when daylight has moved by more than ENV_STEP since the last one (T-06.1-21). */
   const sky = new Sky();
   sky.scale.setScalar(SKY_SCALE);
+  // drawn after everything else that is opaque: a pixel the land already covers is then thrown away before the sky's shader runs
+  sky.renderOrder = LAST_ORDER + 1;
   geo(sky.geometry);
   mat(sky.material);
   scene.add(sky);
@@ -497,9 +511,10 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
 
   /* The ground, the road and its worn center line. The road is a dark, wet, cobbled ribbon (a color map and a normal map
      made in code, with a lighter, flatter strip worn down the middle) over a muddy verge. */
-  const ground = new Mesh(geo(new PlaneGeometry(260, 260).rotateX(-Math.PI / 2)), mat(new MeshStandardMaterial({ color: '#2d3a24', roughness: 1 })));
+  const ground = new Mesh(geo(new PlaneGeometry(260, 260).rotateX(-Math.PI / 2)), mat(new MeshLambertMaterial({ color: '#2d3a24' })));
   ground.position.y = -0.05;
-  ground.receiveShadow = true;
+  // the wide dark ground takes no shadow (the road, the verge and the stones do): a shadow lookup for every pixel of it costs more than the shade it adds
+  ground.renderOrder = LAST_ORDER;
   ground.matrixAutoUpdate = false;
   ground.updateMatrix();
   scene.add(ground);
@@ -509,9 +524,10 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
     return new Vector3(p.x, 0, p.z);
   }), false, 'centripetal');
   const samples = curve.getSpacedPoints(600);
-  const verge = new Mesh(geo(ribbonGeometry(samples, ROAD_HALF + 0.45, 0.006)), mat(new MeshStandardMaterial({ color: '#3a2f24', roughness: 1, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -0.5, polygonOffsetUnits: -0.5 })));
+  const verge = new Mesh(geo(ribbonGeometry(samples, ROAD_HALF + 0.45, 0.006)), mat(new MeshLambertMaterial({ color: '#3a2f24', side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -0.5, polygonOffsetUnits: -0.5 })));
   verge.matrixAutoUpdate = false;
   verge.receiveShadow = true;
+  verge.renderOrder = LAST_ORDER;
   scene.add(verge);
   const cobbles = cobbleMaps();
   const roadMat = mat(
@@ -563,13 +579,13 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
     meshes.push(plinths);
   }
 
-  /* One cut jewel per space, on its plinth. One instanced mesh per color and size, so each material's color is that color
-     unchanged; the emissive term (at least 1.2, UI-SPEC) lets the hue read in the darkest light. */
+  /* One cut jewel per space, on its plinth: one instanced mesh for all of them, each instance in exactly the space's color (the
+     instance color, which the material's own white lets through unchanged to the diffuse and, by the patch below, to the
+     emissive term; the emissive term, at least 1.2, UI-SPEC, lets the hue read in the darkest light). */
   const jewelGeo = geo(jewelGeometry());
-  const jewelMats = new Map();
-  const jewelMat = (hex) => {
-    if (!jewelMats.has(hex)) jewelMats.set(hex, mat(new MeshStandardMaterial({ color: hex, emissive: hex, emissiveIntensity: 1.3, roughness: 0.25, metalness: 0.1, flatShading: true })));
-    return jewelMats.get(hex);
+  const jewelMat = mat(new MeshStandardMaterial({ color: '#ffffff', emissive: '#ffffff', emissiveIntensity: 1.3, roughness: 0.25, metalness: 0.1, flatShading: true }));
+  jewelMat.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace('vec3 totalEmissiveRadiance = emissive;', 'vec3 totalEmissiveRadiance = emissive * vColor.rgb;');
   };
   const groups = new Map();
   SPACES.forEach((s) => {
@@ -577,33 +593,46 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
     if (!groups.has(key)) groups.set(key, { cls: stoneClass(s), hex: jewelColor[s.i], ids: [] });
     groups.get(key).ids.push(s.i);
   });
+  const jewels = new InstancedMesh(jewelGeo, jewelMat, SPACES.length);
+  const jewelHue = new Color();
+  let jewelAt = 0;
   for (const { cls, hex, ids } of groups.values()) {
-    const jewels = new InstancedMesh(jewelGeo, jewelMat(hex), ids.length);
     const size = STONE[cls];
-    ids.forEach((i, n) => {
+    jewelHue.set(hex);
+    for (const i of ids) {
       const p = spaceXZ(i);
       dummy.position.set(p.x, PLINTH_HEIGHT - 0.01, p.z);
       dummy.rotation.set(0, jitter() * Math.PI * 2, 0);
       dummy.scale.set(size.jewelR, size.jewelH, size.jewelR);
       dummy.updateMatrix();
-      jewels.setMatrixAt(n, dummy.matrix);
-    });
-    jewels.instanceMatrix.needsUpdate = true;
-    jewels.matrixAutoUpdate = false;
-    scene.add(jewels);
-    meshes.push(jewels);
+      jewels.setMatrixAt(jewelAt, dummy.matrix);
+      jewels.setColorAt(jewelAt, jewelHue);
+      jewelAt += 1;
+    }
   }
+  jewels.instanceMatrix.needsUpdate = true;
+  jewels.instanceColor.needsUpdate = true;
+  jewels.matrixAutoUpdate = false;
+  scene.add(jewels);
+  meshes.push(jewels);
 
-  /* The dark ring about each trap's stone, in the trap's own color darkened. */
+  /* The dark ring about each trap's stone, in the trap's own color darkened: one instanced mesh, the color per instance. */
   const trapRingGeo = geo(trapRingGeometry());
-  for (const [at, color] of Object.entries(DOT_IDX)) {
-    const ring = new Mesh(trapRingGeo, mat(new MeshStandardMaterial({ color: new Color(CHX[color]).multiplyScalar(0.42), roughness: 0.85, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 })));
+  const trapRings = new InstancedMesh(trapRingGeo, mat(new MeshStandardMaterial({ color: '#ffffff', roughness: 0.85, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 })), Object.keys(DOT_IDX).length);
+  Object.entries(DOT_IDX).forEach(([at, color], n) => {
     const p = spaceXZ(Number(at));
-    ring.position.set(p.x, TRAP_RING_Y, p.z);
-    ring.matrixAutoUpdate = false;
-    ring.updateMatrix();
-    scene.add(ring);
-  }
+    dummy.position.set(p.x, TRAP_RING_Y, p.z);
+    dummy.rotation.set(0, 0, 0);
+    dummy.scale.set(1, 1, 1);
+    dummy.updateMatrix();
+    trapRings.setMatrixAt(n, dummy.matrix);
+    trapRings.setColorAt(n, new Color(CHX[color]).multiplyScalar(0.42));
+  });
+  trapRings.instanceMatrix.needsUpdate = true;
+  trapRings.instanceColor.needsUpdate = true;
+  trapRings.matrixAutoUpdate = false;
+  scene.add(trapRings);
+  meshes.push(trapRings);
 
   /* The question stones: a ring of runes in ACCENT that turns slowly (the shader turns it about its own middle by uTime, so
      it is still under reduced motion), and a carved question mark hovering over the jewel, turned to face back down the road
@@ -757,15 +786,21 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
   const rockGeo = geo(rockGeometry(3));
   const grassGroup = new Group();
   scene.add(grassGroup);
-  const grassCells = [];
   const tint = new Color();
-  /* One instanced mesh for a run of instances (STRIDE numbers each), with the sphere that bounds it and a tint from the
-     seeded stream when one is asked for. */
-  const instancesOf = (geometry, material, data, sphere, paint, casts = false) => {
+  /* One instanced mesh for a run of instances (STRIDE numbers each), with a tint from the seeded stream when one is asked for
+     and the sphere that bounds it (about the instances' middle, reach being how far one reaches beyond its root), so three
+     leaves out the ones the camera and the sun cannot see. The scenery is small (300 trees of 100 to 270 triangles, 90 rocks, a
+     blade a triangle), so it is cut into a few large regions of BUCKET cells each and not into the many cells scenery.js places
+     it in: a mesh a cell cost more in draw calls than the vertex work it saved (plan 06.1-21). */
+  const instancesOf = (geometry, material, data, paint, casts, reach) => {
     const n = data.length / STRIDE;
     const mesh = new InstancedMesh(geometry, material, n);
+    let mx = 0;
+    let mz = 0;
     for (let i = 0; i < n; i++) {
       const o = i * STRIDE;
+      mx += data[o];
+      mz += data[o + 2];
       dummy.position.set(data[o], data[o + 1], data[o + 2]);
       dummy.rotation.set(data[o + 3], data[o + 4], data[o + 5]);
       dummy.scale.set(data[o + 6], data[o + 7], data[o + 8]);
@@ -773,9 +808,13 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
       mesh.setMatrixAt(i, dummy.matrix);
       if (paint !== null) mesh.setColorAt(i, paint(tint));
     }
+    mx /= n;
+    mz /= n;
+    let far = 0;
+    for (let i = 0; i < n; i++) far = Math.max(far, Math.hypot(data[i * STRIDE] - mx, data[i * STRIDE + 2] - mz));
     mesh.instanceMatrix.needsUpdate = true;
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-    mesh.boundingSphere = new Sphere(new Vector3(sphere.x, 0, sphere.z), sphere.radius);
+    mesh.boundingSphere = new Sphere(new Vector3(mx, 1, mz), far + reach);
     mesh.castShadow = casts;
     mesh.matrixAutoUpdate = false;
     mesh.updateMatrix();
@@ -787,38 +826,53 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
     const s = 0.8 + tintRng() * 0.35;
     return c.setRGB(s * (0.93 + tintRng() * 0.14), s, s * (0.93 + tintRng() * 0.14));
   };
-  const cellSphere = (cell) => ({ x: cell.center.x, z: cell.center.z, radius: cell.radius });
+  const regions = new Map();
   for (const cell of scenery.cells) {
-    if (cell.trees.length > 0) scene.add(instancesOf(oakGeo, oakMat, cell.trees, cellSphere(cell), paintTree, true));
-    if (cell.pines.length > 0) scene.add(instancesOf(pineGeo, pineMat, cell.pines, cellSphere(cell), paintTree, true));
-    if (cell.rocks.length > 0) scene.add(instancesOf(rockGeo, rockMat, cell.rocks, cellSphere(cell), null));
-    // the grass of a cell, in four quarters about its middle, each with a sphere of its own
-    const quarters = [[], [], [], []];
-    for (let i = 0; i < cell.grass.length; i += STRIDE) quarters[(cell.grass[i] >= cell.center.x ? 1 : 0) + (cell.grass[i + 2] >= cell.center.z ? 2 : 0)].push(i);
-    for (const at of quarters) {
-      if (at.length === 0) continue;
-      const data = new Float32Array(at.length * STRIDE);
-      let sx = 0;
-      let sz = 0;
-      at.forEach((i, k) => {
-        data.set(cell.grass.subarray(i, i + STRIDE), k * STRIDE);
-        sx += cell.grass[i];
-        sz += cell.grass[i + 2];
-      });
-      const sphere = { x: sx / at.length, z: sz / at.length, radius: 0 };
-      for (let k = 0; k < at.length; k++) sphere.radius = Math.max(sphere.radius, Math.hypot(data[k * STRIDE] - sphere.x, data[k * STRIDE + 2] - sphere.z));
-      sphere.radius += GRASS_REACH;
-      const mesh = instancesOf(grassGeo, grassMat, data, sphere, paintGrass);
-      grassGroup.add(mesh);
-      grassCells.push({ mesh, x: sphere.x, z: sphere.z, r: sphere.radius });
+    const [cx, cz] = cell.key.split(',').map(Number);
+    const key = `${Math.floor(cx / BUCKET)},${Math.floor(cz / BUCKET)}`;
+    if (!regions.has(key)) regions.set(key, []);
+    regions.get(key).push(cell);
+  }
+  /* The instance data of one field of the cells of a region, joined. */
+  const gather = (cells, field) => {
+    let n = 0;
+    for (const cell of cells) n += cell[field].length;
+    const out = new Float32Array(n);
+    let at = 0;
+    for (const cell of cells) {
+      out.set(cell[field], at);
+      at += cell[field].length;
     }
+    return out;
+  };
+  for (const cells of regions.values()) {
+    const trees = gather(cells, 'trees');
+    const pines = gather(cells, 'pines');
+    const rocks = gather(cells, 'rocks');
+    const blades = gather(cells, 'grass');
+    if (trees.length > 0) scene.add(instancesOf(oakGeo, oakMat, trees, paintTree, TREES_CAST, TREE_REACH));
+    if (pines.length > 0) scene.add(instancesOf(pineGeo, pineMat, pines, paintTree, TREES_CAST, TREE_REACH));
+    if (rocks.length > 0) scene.add(instancesOf(rockGeo, rockMat, rocks, null, false, ROCK_REACH));
+    if (blades.length > 0) grassGroup.add(instancesOf(grassGeo, grassMat, blades, paintGrass, false, GRASS_REACH));
   }
 
   /* The landmarks (GFX-01, D-04): a form of its own at each landmark space, set beside the road and turned to face it. The
      slough has its glossy mud, Mount Sinai its glowing tablets and the Sea of Providence its pond (water that reflects the
      sky on High, a flat glossy disc on Low). Only forms: the names are on plates. */
   const landmarkMat = mat(new MeshStandardMaterial({ vertexColors: true, roughness: 0.88 }));
+  /* The forms of the landmarks that share a material are baked into one geometry at the places they stand (one draw call for
+     all of them), the rest are meshes of their own. */
   const landmarkGeos = new Map();
+  const landmarkParts = [];
+  const placeMatrix = new Matrix4();
+  const bake = (geometry, spot, y, size) => {
+    dummy.position.set(spot.x, y, spot.z);
+    dummy.rotation.set(0, spot.ry, 0);
+    dummy.scale.setScalar(size);
+    dummy.updateMatrix();
+    placeMatrix.copy(dummy.matrix);
+    landmarkParts.push(geometry.clone().applyMatrix4(placeMatrix));
+  };
   const standAt = (mesh, spot, y = 0, size = 1) => {
     mesh.position.set(spot.x, y, spot.z);
     mesh.rotation.y = spot.ry;
@@ -833,13 +887,13 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
   for (const spot of landmarkSpots()) {
     if (!landmarkGeos.has(spot.kind)) landmarkGeos.set(spot.kind, geo(landmarkGeometry(spot.kind)));
     // the forms are made a little large for the road's scale; the slough, the sea and Sinai are already sized to their ground
-    standAt(new Mesh(landmarkGeos.get(spot.kind), landmarkMat), spot, 0, ['slough', 'sea', 'sinai'].includes(spot.kind) ? 1 : LANDMARK_SCALE);
+    bake(landmarkGeos.get(spot.kind), spot, 0, ['slough', 'sea', 'sinai'].includes(spot.kind) ? 1 : LANDMARK_SCALE);
     if (spot.kind === 'slough') {
       const mud = mat(new MeshStandardMaterial({ color: '#241a12', roughness: 0.12, normalMap: waterMap, normalScale: new Vector2(0.25, 0.25), polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
       const mesh = new Mesh(geo(mudGeometry()), mud);
       standAt(mesh, spot, 0.04);
     } else if (spot.kind === 'sinai') {
-      standAt(new Mesh(geo(sinaiGeometry()), landmarkMat), spot, -0.1);
+      bake(geo(sinaiGeometry()), spot, -0.1, 1);
       const tablets = new Mesh(geo(tabletsGeometry()), mat(new MeshStandardMaterial({ color: '#efe6d2', emissive: '#ffd98a', emissiveIntensity: 5, roughness: 0.6 })));
       standAt(tablets, spot, -0.1);
       const gleam = new Sprite(mat(new SpriteMaterial({ map: glowMap, color: '#ffd98a', transparent: true, opacity: 0.6, depthWrite: false, blending: AdditiveBlending, fog: false })));
@@ -869,6 +923,16 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
       pond.updateMatrix();
       scene.add(pond);
     }
+  }
+
+  const landmarkMerged = mergeGeometries(landmarkParts);
+  // forms whose attributes do not match cannot be joined: each is then drawn on its own, as before
+  const landmarkWhole = landmarkMerged === null ? landmarkParts : [landmarkMerged];
+  if (landmarkMerged !== null) for (const g of landmarkParts) g.dispose();
+  for (const g of landmarkWhole) {
+    const landmarks = new Mesh(geo(g), landmarkMat);
+    landmarks.matrixAutoUpdate = false;
+    scene.add(landmarks);
   }
 
   /* A few large, soft banks of mist low over the land, in the fog's own color (applyLight keeps them so), drifting a little. */
@@ -1080,13 +1144,6 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
   };
 
   let hideRipples = () => {};
-  /* Draws the grass only near the view's focus: a quarter cell whose sphere lies farther than GRASS_RANGE from it is hidden. */
-  const grassRange = budget.grassRange;
-  const pFocus = { x: 0, z: 0 };
-  const rangeGrass = () => {
-    roadAt(shownFocus, pFocus);
-    for (const g of grassCells) g.mesh.visible = Math.hypot(g.x - pFocus.x, g.z - pFocus.z) - g.r <= grassRange;
-  };
 
   /* One step of the view, before a frame is drawn: advance a glide, and if anything changed place the camera and tell the
      owner when the rounded focus moved. Allocates only while the view is changing. */
@@ -1104,7 +1161,6 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
     if (!dirty) return;
     dirty = false;
     applyPose();
-    rangeGrass();
     const r = Math.round(shownFocus);
     if (r !== reported) {
       reported = r;
@@ -1923,7 +1979,7 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
   /* The post chain (post.js): the scene is drawn into it and it draws the canvas. */
   post = createPost(renderer, scene, camera, budget);
   post.setLook(shownLight);
-  post.resize(width, height, baseRatio * scale);
+  applyRatio();
 
   const meter = createMeterState();
   const ring = new Float64Array(RING_FRAMES);
