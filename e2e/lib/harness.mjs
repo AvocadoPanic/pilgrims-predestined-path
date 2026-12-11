@@ -96,7 +96,8 @@ export const PRESETS = {
 // graphics: the stored Graphics choice (ppp:graphics) the app finds on its first load. 'classic' by default, because
 // the existing groups assert the SVG board and the Phase 6 camera; a group that wants the 3D road passes 'high' or
 // 'low', and 'auto' removes the key. The value is written once per page (the page's own sessionStorage remembers that
-// it was), so a reload inside the same page keeps whatever the app stored since.
+// it was), so a reload inside the same page keeps whatever the app stored since. run.mjs hands the groups a ctx.openPage that
+// fills in the --graphics flag's value (classic when the flag is absent) for a call that gives no graphics of its own.
 // beforeGoto: an async function (page, context) run after the page is made and before the first navigation, for routes and
 // request listeners that must exist before the app's own first requests (the idle prefetch of the 3D chunk starts at load).
 export async function openPage(ctx, presetName, { seed, motion = false, query = '', init, serviceWorkers = 'block', graphics = 'classic', beforeGoto } = {}) {
