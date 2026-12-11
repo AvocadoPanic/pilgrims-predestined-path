@@ -1,0 +1,116 @@
+/* What each graphics tier spends (D-03): one table the world reads every tier-dependent number from, so a value is tuned in
+   one place. This module imports nothing and reads no browser global, so Vitest's node environment runs all of it.
+   High draws bloom, shadows at 2048, all the grass and trees, a reflective pond and all the rain; Low draws no bloom,
+   shadows at 1024, about 35% of the grass and half the trees, a flat glossy pond and 60% of the rain (the sketch's low
+   setting). The fractions are shares of the full counts below, so scenery.js and the world cannot disagree about them.
+   Classic is the SVG board and spends nothing here. */
+
+/* The most the road holds of each thing (High draws all of it), and the number of rain streaks the world makes once. */
+export const FULL = { grass: 22000, trees: 300, rocks: 90, rain: 3200 };
+
+export const TIER_BUDGETS = {
+  high: {
+    // post: bloom on or off and how many blur levels it keeps (a quarter, an eighth and a sixteenth of the buffer across), the
+    // samples of the buffer the scene is drawn into (the canvas itself cannot be anti-aliased behind a post chain) and its
+    // format ('half' is RGBA16F, 'packed' is R11G11B10F, half the memory)
+    bloom: true,
+    bloomMips: 3,
+    msaa: 0,
+    hdr: 'half',
+    // the one sun shadow: its size in texels, how many frames between updates, and how far (world units) it reaches from
+    // the view's focus to each side
+    shadowSize: 2048,
+    shadowEvery: 2,
+    shadowReach: 20,
+    // the share of the full grass, trees, rocks and rain streaks drawn, the banks of mist and how far from the focus grass is
+    // drawn (world units)
+    grass: 1,
+    trees: 1,
+    rocks: 1,
+    rain: 1,
+    mist: 5,
+    grassRange: 26,
+    // the pond: 'water' reflects the sky (a second render of the scene at pondSize), 'disc' is a flat glossy disc
+    pond: 'water',
+    pondSize: 256,
+    // the pixel ratio caps, by pointer (a coarse pointer is a phone or a tablet, which draws less)
+    maxPixelRatio: { coarse: 1.5, fine: 2 },
+  },
+  low: {
+    bloom: false,
+    bloomMips: 0,
+    msaa: 0,
+    hdr: 'half',
+    shadowSize: 1024,
+    shadowEvery: 2,
+    shadowReach: 20,
+    grass: 0.35,
+    trees: 0.5,
+    rocks: 0.5,
+    rain: 0.6,
+    mist: 3,
+    grassRange: 20,
+    pond: 'disc',
+    pondSize: 0,
+    maxPixelRatio: { coarse: 1.5, fine: 1.5 },
+  },
+};
+
+/* The budget of a tier: Low's for 'low', High's for anything else (Classic never asks). */
+export const budgetFor = (tier) => (tier === 'low' ? TIER_BUDGETS.low : TIER_BUDGETS.high);
+
+/* How many of each thing a tier draws, as whole numbers. */
+export const countsFor = (tier) => {
+  const b = budgetFor(tier);
+  return {
+    grass: Math.round(FULL.grass * b.grass),
+    trees: Math.round(FULL.trees * b.trees),
+    rocks: Math.round(FULL.rocks * b.rocks),
+    rain: Math.round(FULL.rain * b.rain),
+    mist: b.mist,
+  };
+};
+
+/* The pixel ratio a tier draws at on a screen of the given device pixel ratio: the device's own ratio, capped (1.5 on a
+   coarse pointer, 2 or 1.5 on a fine one by tier), and never below 1 or a number that is not one. */
+export function pixelRatioFor(tier, devicePixelRatio, coarse) {
+  const cap = budgetFor(tier).maxPixelRatio[coarse === true ? 'coarse' : 'fine'];
+  const dpr = typeof devicePixelRatio === 'number' && Number.isFinite(devicePixelRatio) && devicePixelRatio > 0 ? devicePixelRatio : 1;
+  return Math.max(1, Math.min(dpr, cap));
+}
+
+const UP = { x: 0, y: 1, z: 0 };
+
+/* The basis of a directional light's shadow camera for a light standing at offset from its target: x, y and z unit vectors
+   (z points from the target back to the light, as three's lookAt makes it). */
+function lightBasis(offset) {
+  const len = Math.hypot(offset.x, offset.y, offset.z) || 1;
+  const z = { x: offset.x / len, y: offset.y / len, z: offset.z / len };
+  let x = { x: UP.y * z.z - UP.z * z.y, y: UP.z * z.x - UP.x * z.z, z: UP.x * z.y - UP.y * z.x };
+  const xl = Math.hypot(x.x, x.y, x.z) || 1;
+  x = { x: x.x / xl, y: x.y / xl, z: x.z / xl };
+  const y = { x: z.y * x.z - z.z * x.y, y: z.z * x.x - z.x * x.z, z: z.x * x.y - z.y * x.x };
+  return { x, y, z };
+}
+
+/* Moves a point (the shadow's target) to the nearest place on the shadow map's texel grid: its coordinates along the
+   light's own sideways and upward axes become whole multiples of texel, its distance along the light's axis is kept. A
+   shadow that follows the view in steps of whole texels does not shimmer. offset is where the light stands relative to the
+   target, texel the size of one texel of the map in world units. Writes into out (a new object when none is given). */
+export function snapToTexel(point, offset, texel, out = { x: 0, y: 0, z: 0 }) {
+  if (!(texel > 0)) {
+    out.x = point.x;
+    out.y = point.y;
+    out.z = point.z;
+    return out;
+  }
+  const b = lightBasis(offset);
+  const px = point.x * b.x.x + point.y * b.x.y + point.z * b.x.z;
+  const py = point.x * b.y.x + point.y * b.y.y + point.z * b.y.z;
+  const dx = Math.round(px / texel) * texel - px;
+  const dy = Math.round(py / texel) * texel - py;
+  out.x = point.x + b.x.x * dx + b.y.x * dy;
+  out.y = point.y + b.x.y * dx + b.y.y * dy;
+  out.z = point.z + b.x.z * dx + b.y.z * dy;
+  return out;
+}

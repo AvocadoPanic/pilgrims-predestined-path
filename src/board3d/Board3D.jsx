@@ -96,7 +96,9 @@ function panBy(world, panRef, dx, dy) {
    "id:space" words) and data-fx (what the world is drawing, "kind@space" words and "wait"); they are for tests and say
    nothing a player needs.
    onSlow and onLost tell the session the world cannot keep up or cannot run (plan 06.1-06): the session steps the tier
-   down, which gives this component a new tier and so a new world. data-frame-ms is the median recent frame time.
+   down, which gives this component a new tier and so a new world. data-frame-ms is the median recent frame time,
+   data-draw-calls the median number of draw calls of a recent frame (plan 06.1-21) and data-resolution the share of the
+   full pixel ratio the world draws at (1, then 0.75 and 0.6 as the meter lowers it).
    The light follows the leader (plan 06.1-13, D-05): the highest space any pilgrim has reached this game (a high-water
    mark, so a card that sends someone back never darkens the sky; it starts at 0 on mount and when a new game puts every
    pilgrim on the start) gives the daylight of lightCurve.js, which the world eases in over 2 s (at once when reduced).
@@ -175,6 +177,8 @@ export default function Board3D({ tier, layout, large, reduced, players, cur, sh
       onSlow: tellSlow,
       onLost: tellLost,
       onFrameMs: (ms) => wrap.setAttribute('data-frame-ms', String(Math.round(ms))),
+      onDrawCalls: (n) => wrap.setAttribute('data-draw-calls', String(Math.round(n))),
+      onResolution: (scale) => wrap.setAttribute('data-resolution', String(Number(scale.toFixed(2)))),
       onFocus: (index) => wrap.setAttribute('data-view-focus', String(index)),
       onMoving: (flag) => wrap.setAttribute('data-moving', flag ? 'true' : 'false'),
       onShot: (kind) => wrap.setAttribute('data-shot', kind),
@@ -208,6 +212,7 @@ export default function Board3D({ tier, layout, large, reduced, players, cur, sh
     }
     wrap.removeAttribute('data-world');
     wrap.removeAttribute('data-frame-ms');
+    wrap.removeAttribute('data-draw-calls');
     wrap.removeAttribute('data-view-focus');
     wrap.setAttribute('data-moving', 'false');
     wrap.setAttribute('data-shot', 'none');

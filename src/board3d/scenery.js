@@ -7,6 +7,7 @@
    scale (x, y, z). Nothing stands within CORRIDOR of the road's center line. */
 import { NAMED_IDX, DOT_IDX, SHORTCUT_IDX, LANDMARK_IDX } from '../game/board.js';
 import { makeRng, SEEDS } from './prng.js';
+import { countsFor } from './budgets.js';
 import { spaceXZ, tangentAt, cityXZ } from './roadMap.js';
 
 /* No scenery object (grass, tree, rock or landmark) stands closer than this to the road's center line, in world units. */
@@ -15,13 +16,15 @@ export const CORRIDOR = 1.4;
 export const CELL_SIZE = 24;
 /* Numbers per instance. */
 export const STRIDE = 9;
-/* How many of each the road has. Low keeps about 35% of the grass and half the trees (D-03). */
-export const SCENERY_BUDGET = {
-  high: { grass: 22000, trees: 300, rocks: 90 },
-  low: { grass: 7700, trees: 150, rocks: 45 },
+/* How many of each the road has. Low keeps about 35% of the grass and half the trees (D-03). The counts are the shares in
+   budgets.js (the one table of what a tier spends) of the full amounts, so there is nothing to keep in step here. */
+const pick = (tier) => {
+  const { grass, trees, rocks } = countsFor(tier);
+  return { grass, trees, rocks };
 };
+export const SCENERY_BUDGET = { high: pick('high'), low: pick('low') };
 /* How many mist banks each tier draws. */
-export const MIST_BUDGET = { high: 5, low: 3 };
+export const MIST_BUDGET = { high: countsFor('high').mist, low: countsFor('low').mist };
 /* The land the trees may stand on, and how far from the road the grass spreads. */
 export const REGION = { minX: -48, maxX: 48, minZ: -58, maxZ: 46 };
 export const GRASS_BAND = 13;

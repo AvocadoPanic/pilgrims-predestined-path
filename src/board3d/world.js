@@ -32,6 +32,7 @@ import {
   NoColorSpace,
   Object3D,
   PerspectiveCamera,
+  PCFShadowMap,
   PlaneGeometry,
   PMREMGenerator,
   PointLight,
@@ -67,6 +68,8 @@ import { createMeterState, meterStep, rollingMedian, RESOLUTION_STEPS, OUTLIER_M
 import { lightState, boltsAllowed, DAYLIGHT_MIN, DAYLIGHT_SPAN, EASE_MS } from './lightCurve.js';
 import { boltSchedule, createFlasher, STORM_LOOP_MS } from './lightning.js';
 import { cobbleMaps, softDot, waterNormals, TILE_LENGTH } from './textures.js';
+import { budgetFor, countsFor, pixelRatioFor, snapToTexel, FULL } from './budgets.js';
+import { createPost } from './post.js';
 import { placeScenery, landmarkSpots, STRIDE } from './scenery.js';
 import { treeGeometry, grassBladeGeometry, rockGeometry } from './geometry/foliage.js';
 import { landmarkGeometry, sinaiGeometry, tabletsGeometry, mudGeometry, pondGeometry, SINAI_HEIGHT } from './geometry/landmarks.js';
@@ -101,9 +104,8 @@ const LANTERN = '#ffcf80';
 const LANTERN_GLOW = 1.5;
 const LANTERN_ACTIVE = 1.6;
 const HALO_OPACITY = 0.42;
-/* Grass is drawn only this near the view's focus (world units) and only the cells whose sphere is that near; how far a blade
-   reaches beyond its root, for the sphere that bounds a run of them. */
-const GRASS_RANGE = { high: 26, low: 20 };
+/* Grass is drawn only this near the view's focus (the tier's budget.grassRange, world units) and only the cells whose sphere is
+   that near; how far a blade reaches beyond its root, for the sphere that bounds a run of them. */
 const GRASS_REACH = 0.7;
 /* How much the landmark forms are scaled down on the road (the footprints scenery.js keeps clear stay as they are). */
 const LANDMARK_SCALE = 0.8;
@@ -156,10 +158,9 @@ const FLOOD_REACH = 16;
 const FINALE_RAYS = 0.2;
 /* The most exposure the finale gives: the light curve's own number runs on past the leader curve and would burn the sky to white. */
 const EXPOSURE_CAP = 1.0;
-/* Rain: this many streaks on each tier (Low draws 60% of High), in a box this big that follows the camera, falling this
-   fast. A streak is RAIN_STREAK long, leaning with the wind, and fades into the distance; the density the light curve
-   asks for decides how many of them are shown. */
-const RAIN_COUNT = { high: 3200, low: 1920 };
+/* Rain: FULL.rain streaks are made once and the tier's budget.rain share of them is drawn (Low draws 60% of High), in a box
+   this big that follows the camera, falling this fast. A streak is RAIN_STREAK long, leaning with the wind, and fades into the
+   distance; the density the light curve asks for decides how many of them are shown. */
 const RAIN_BOX = { x: 34, y: 14, z: 34 };
 const RAIN_FALL = 13;
 const RAIN_STREAK = { x: -0.07, y: 0.55, z: 0.02 };
@@ -266,7 +267,8 @@ export function createWorld(canvas, options = {}) {
   const { tier = 'high', onLost } = options;
   let renderer = null;
   try {
-    renderer = new WebGLRenderer({ canvas, antialias: tier === 'high', powerPreference: 'high-performance' });
+    // no canvas anti-aliasing: the scene is drawn into the post chain's own (multisampled, on High) buffer
+    renderer = new WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
     return buildWorld(renderer, canvas, options);
   } catch {
     try {
@@ -279,20 +281,35 @@ export function createWorld(canvas, options = {}) {
   }
 }
 
-function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, onFrameMs, onFocus, onFrame, onMoving, onShot, onBolt, onFinale }) {
+function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, onFrameMs, onFocus, onFrame, onMoving, onShot, onBolt, onFinale, onDrawCalls, onResolution }) {
+  /* Everything that depends on the tier comes from its budget (budgets.js). */
+  const budget = budgetFor(tier);
   renderer.outputColorSpace = SRGBColorSpace;
   renderer.toneMapping = ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1;
-  /* The full pixel ratio for this tier, and the share of it the meter has settled on. */
-  const baseRatio = Math.min(globalThis.devicePixelRatio || 1, tier === 'high' ? 2 : 1.5);
+  /* The full pixel ratio for this tier (capped by the budget, lower on a coarse pointer), and the share of it the meter has
+     settled on. */
+  const coarse = typeof globalThis.matchMedia === 'function' && globalThis.matchMedia('(pointer: coarse)').matches === true;
+  const baseRatio = pixelRatioFor(tier, globalThis.devicePixelRatio, coarse);
   let scale = 1;
   let width = 1;
   let height = 1;
+  let post = null;
   const applyRatio = () => {
-    renderer.setPixelRatio(baseRatio * scale);
+    const ratio = baseRatio * scale;
+    renderer.setPixelRatio(ratio);
     renderer.setSize(width, height, false);
+    if (post !== null) post.resize(width, height, ratio);
+    if (typeof onResolution === 'function') onResolution(scale);
   };
   renderer.setPixelRatio(baseRatio);
+  /* One sun shadow: it is drawn into its map every budget.shadowEvery frames (stepShadow), not every one, and the
+     renderer never draws it on its own. */
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = PCFShadowMap;
+  renderer.shadowMap.autoUpdate = false;
+  /* The draw calls of a frame are counted by the world (the renderer would add them up over the frames). */
+  renderer.info.autoReset = false;
 
   const scene = new Scene();
   scene.background = new Color(BG);
@@ -313,12 +330,32 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
     return m;
   };
 
-  /* One hemisphere and one directional light, enough to read the road and the figurines in the dark. */
+  /* One hemisphere and one directional light, enough to read the road and the figurines in the dark. The sun stands at
+     sunOffset from its target; the target follows the view (stepShadow) so the one shadow map covers what the camera
+     sees, and the offset (the light's direction) is all that lighting reads. */
   const hemi = new HemisphereLight('#9fb0cf', '#3a3a30', HEMI_BASE);
   scene.add(hemi);
   const sun = new DirectionalLight('#c4cee4', SUN_BASE);
-  sun.position.set(-6, 14, 8);
-  scene.add(sun);
+  const sunOffset = new Vector3(-6, 14, 8);
+  sun.position.copy(sunOffset);
+  scene.add(sun, sun.target);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(budget.shadowSize, budget.shadowSize);
+  sun.shadow.camera.left = -budget.shadowReach;
+  sun.shadow.camera.right = budget.shadowReach;
+  sun.shadow.camera.top = budget.shadowReach;
+  sun.shadow.camera.bottom = -budget.shadowReach;
+  sun.shadow.camera.near = 0.5;
+  sun.shadow.camera.far = 70;
+  sun.shadow.camera.updateProjectionMatrix();
+  sun.shadow.bias = -0.0004;
+  sun.shadow.normalBias = 0.03;
+  /* Where the shadow is centered (the point the camera looks at, on the ground) and the same point snapped to the shadow
+     map's texel grid, so the shadow does not shimmer as the view moves. */
+  const shadowAim = new Vector3();
+  const shadowAt = new Vector3();
+  const shadowTexel = (2 * budget.shadowReach) / budget.shadowSize;
+  let shadowFrame = 0;
 
   /* The sky (D-05): a Preetham sky dome around the whole road, and the same sky rendered into an environment map that
      lights the figurines and stones. Its sun stands behind the city (the final tangent) at the elevation the light curve
@@ -392,8 +429,10 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
       flooded = flood > 0;
       hemi.intensity = HEMI_BASE * (1 + FLOOD_HEMI * flood);
       sun.intensity = SUN_BASE * (1 + FLOOD_SUN * flood);
-      sun.position.set(-6 + (sunDir.x * FLOOD_REACH + 6) * flood, 14 + (sunDir.y * FLOOD_REACH - 14) * flood, 8 + (sunDir.z * FLOOD_REACH - 8) * flood);
+      sunOffset.set(-6 + (sunDir.x * FLOOD_REACH + 6) * flood, 14 + (sunDir.y * FLOOD_REACH - 14) * flood, 8 + (sunDir.z * FLOOD_REACH - 8) * flood);
+      sun.position.copy(shadowAt).add(sunOffset);
     }
+    if (post !== null) post.setLook(d);
     paintSky(sky, d);
     if (Math.abs(d - envAt) > ENV_STEP) {
       envAt = d;
@@ -460,6 +499,7 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
      made in code, with a lighter, flatter strip worn down the middle) over a muddy verge. */
   const ground = new Mesh(geo(new PlaneGeometry(260, 260).rotateX(-Math.PI / 2)), mat(new MeshStandardMaterial({ color: '#2d3a24', roughness: 1 })));
   ground.position.y = -0.05;
+  ground.receiveShadow = true;
   ground.matrixAutoUpdate = false;
   ground.updateMatrix();
   scene.add(ground);
@@ -471,6 +511,7 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
   const samples = curve.getSpacedPoints(600);
   const verge = new Mesh(geo(ribbonGeometry(samples, ROAD_HALF + 0.45, 0.006)), mat(new MeshStandardMaterial({ color: '#3a2f24', roughness: 1, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -0.5, polygonOffsetUnits: -0.5 })));
   verge.matrixAutoUpdate = false;
+  verge.receiveShadow = true;
   scene.add(verge);
   const cobbles = cobbleMaps();
   const roadMat = mat(
@@ -488,6 +529,7 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
   );
   const road = new Mesh(geo(ribbonGeometry(samples, ROAD_HALF, 0.012, TILE_LENGTH)), roadMat);
   road.matrixAutoUpdate = false;
+  road.receiveShadow = true;
   scene.add(road);
 
   /* The spaces (D-04: all built in code). A plinth in each stone's size is set in the road, a cut jewel on it in exactly the
@@ -514,6 +556,8 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
       plinths.setColorAt(n, stoneTone.setHSL(0.09, 0.1 + jitter() * 0.06, 0.4 + jitter() * 0.1));
     });
     plinths.instanceMatrix.needsUpdate = true;
+    plinths.castShadow = true;
+    plinths.receiveShadow = true;
     plinths.matrixAutoUpdate = false;
     scene.add(plinths);
     meshes.push(plinths);
@@ -626,7 +670,9 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
     const glow = new Sprite(halo);
     glow.position.copy(lamp.position);
     glow.scale.set(0.55, 0.55, 1);
-    group.add(new Mesh(cloakGeo, cloak), new Mesh(faceGeo, faceMat), new Mesh(staffGeo, staffMat), lamp, glow);
+    const body = [new Mesh(cloakGeo, cloak), new Mesh(faceGeo, faceMat), new Mesh(staffGeo, staffMat)];
+    for (const part of body) part.castShadow = true;
+    group.add(...body, lamp, glow);
     group.visible = false;
     scene.add(group);
     /* at is the space the figurine is on (or walking to), rx and rz where it stands on it, ry how it faces there, and anim
@@ -715,7 +761,7 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
   const tint = new Color();
   /* One instanced mesh for a run of instances (STRIDE numbers each), with the sphere that bounds it and a tint from the
      seeded stream when one is asked for. */
-  const instancesOf = (geometry, material, data, sphere, paint) => {
+  const instancesOf = (geometry, material, data, sphere, paint, casts = false) => {
     const n = data.length / STRIDE;
     const mesh = new InstancedMesh(geometry, material, n);
     for (let i = 0; i < n; i++) {
@@ -730,6 +776,7 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
     mesh.instanceMatrix.needsUpdate = true;
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     mesh.boundingSphere = new Sphere(new Vector3(sphere.x, 0, sphere.z), sphere.radius);
+    mesh.castShadow = casts;
     mesh.matrixAutoUpdate = false;
     mesh.updateMatrix();
     meshes.push(mesh);
@@ -742,8 +789,8 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
   };
   const cellSphere = (cell) => ({ x: cell.center.x, z: cell.center.z, radius: cell.radius });
   for (const cell of scenery.cells) {
-    if (cell.trees.length > 0) scene.add(instancesOf(oakGeo, oakMat, cell.trees, cellSphere(cell), paintTree));
-    if (cell.pines.length > 0) scene.add(instancesOf(pineGeo, pineMat, cell.pines, cellSphere(cell), paintTree));
+    if (cell.trees.length > 0) scene.add(instancesOf(oakGeo, oakMat, cell.trees, cellSphere(cell), paintTree, true));
+    if (cell.pines.length > 0) scene.add(instancesOf(pineGeo, pineMat, cell.pines, cellSphere(cell), paintTree, true));
     if (cell.rocks.length > 0) scene.add(instancesOf(rockGeo, rockMat, cell.rocks, cellSphere(cell), null));
     // the grass of a cell, in four quarters about its middle, each with a sphere of its own
     const quarters = [[], [], [], []];
@@ -802,8 +849,8 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
     } else if (spot.kind === 'sea') {
       const surface = geo(pondGeometry());
       let pond;
-      if (tier === 'high') {
-        pond = new Water(surface, { textureWidth: 256, textureHeight: 256, waterNormals: waterMap, sunDirection: sunDir.clone(), sunColor: 0xffffff, waterColor: 0x10232c, distortionScale: 1.2, fog: true });
+      if (budget.pond === 'water') {
+        pond = new Water(surface, { textureWidth: budget.pondSize, textureHeight: budget.pondSize, waterNormals: waterMap, sunDirection: sunDir.clone(), sunColor: 0xffffff, waterColor: 0x10232c, distortionScale: 1.2, fog: true });
         // the reflection pass draws the scene again: leave the grass out of it
         const reflect = pond.onBeforeRender;
         pond.onBeforeRender = (r, s, c, ...rest) => {
@@ -926,6 +973,11 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
     const pillar = new Mesh(geo(new CylinderGeometry(1.5, 2.8, PILLAR_HEIGHT, 36, 1, true)), pillarMat);
     pillar.position.set(0, PILLAR_HEIGHT / 2 + 0.6, 0);
     city.add(pillar);
+    // none of the city moves: its parts keep their matrices (the rays added later turn and are left as they are)
+    for (const o of city.children) {
+      o.matrixAutoUpdate = false;
+      o.updateMatrix();
+    }
   }
 
   /* The view: the class of screen and Large text the shot is framed for, the board rectangle inside the canvas, and where
@@ -1023,12 +1075,13 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
     camera.setViewOffset(o.fullWidth, o.fullHeight, o.x, o.y, o.width, o.height);
     camera.position.set(pose.position.x, pose.position.y, pose.position.z);
     camera.lookAt(pose.lookAt.x, pose.lookAt.y, pose.lookAt.z);
+    shadowAim.set(pose.lookAt.x, 0, pose.lookAt.z);
     cityMark({ pose, aspect: camera.aspect, point: cityPt, out: cityOut });
   };
 
   let hideRipples = () => {};
   /* Draws the grass only near the view's focus: a quarter cell whose sphere lies farther than GRASS_RANGE from it is hidden. */
-  const grassRange = GRASS_RANGE[tier === 'low' ? 'low' : 'high'];
+  const grassRange = budget.grassRange;
   const pFocus = { x: 0, z: 0 };
   const rangeGrass = () => {
     roadAt(shownFocus, pFocus);
@@ -1730,7 +1783,8 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
      with a vertex shader that falls on uTime, so under reduced motion (uTime 0) it is a still layer; how many streaks show
      is the light curve's rain density, which never reaches 0 before the win. A bolt lifts the hemisphere and key lights,
      the fog and mist color and a dome over the sky toward a cool white, and pops one point light near the bolt. */
-  const rainCount = RAIN_COUNT[tier === 'low' ? 'low' : 'high'];
+  const rainCount = FULL.rain;
+  const rainDrawn = countsFor(tier).rain;
   const rainRng = makeRng((SEEDS.weather ^ 0x7a1e5) >>> 0);
   const rainBase = new Float32Array(rainCount * 6);
   const rainEnd = new Float32Array(rainCount * 2);
@@ -1790,6 +1844,8 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
     }),
   );
   const rain = new LineSegments(rainGeometry, rainMaterial);
+  // the tier draws the first rainDrawn of the streaks (two vertices each): a draw range, so nothing is made after this
+  rainGeometry.setDrawRange(0, rainDrawn * 2);
   rain.frustumCulled = false;
   scene.add(rain);
 
@@ -1848,11 +1904,33 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
     pop.intensity = FLASH_POP * level;
   };
 
+  /* One step of the sun's shadow, before a frame is drawn: every budget.shadowEvery frames the map is drawn again, centered on
+     the point the camera looks at and snapped to the map's texel grid (so a moving view does not make the shadow shimmer);
+     in between the map stays as it was, with the matrices it was drawn with. */
+  const stepShadow = () => {
+    shadowFrame += 1;
+    if (shadowFrame % budget.shadowEvery !== 0 && shadowFrame > 1) return;
+    snapToTexel(shadowAim, sunOffset, shadowTexel, shadowAt);
+    sun.target.position.copy(shadowAt);
+    sun.position.copy(shadowAt).add(sunOffset);
+    sun.target.updateMatrixWorld();
+    renderer.shadowMap.needsUpdate = true;
+  };
+
   /* The world's own frame loop. It draws nothing while the page is hidden or the context is lost, allocates nothing per
      frame while the view is at rest, and feeds each interval between frames to the meter. The interval of the first frame, of a frame after the
      page was hidden and of the first after a restore is not measured. */
+  /* The post chain (post.js): the scene is drawn into it and it draws the canvas. */
+  post = createPost(renderer, scene, camera, budget);
+  post.setLook(shownLight);
+  post.resize(width, height, baseRatio * scale);
+
   const meter = createMeterState();
   const ring = new Float64Array(RING_FRAMES);
+  /* the draw calls of the last frames (data-draw-calls is their median) */
+  const drawCalls = new Float64Array(RING_FRAMES);
+  let drawAt = 0;
+  let drawCount = 0;
   let ringAt = 0;
   let ringCount = 0;
   let lastNow = 0;
@@ -1901,6 +1979,7 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
       if (typeof onFrameMs === 'function' && now - lastReadout >= READOUT_MS) {
         lastReadout = now;
         onFrameMs(rollingMedian(ring, ringCount));
+        if (typeof onDrawCalls === 'function' && drawCount > 0) onDrawCalls(rollingMedian(drawCalls, drawCount));
       }
     }
     try {
@@ -1914,7 +1993,13 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
       stepEffects(now);
       stepRipples();
       stepView(now);
-      renderer.render(scene, camera);
+      stepShadow();
+      renderer.info.reset();
+      post.setTime(uTime.value);
+      post.render(interval > 0 && interval < OUTLIER_MS ? interval / 1000 : 1 / 60);
+      drawCalls[drawAt] = renderer.info.render.calls;
+      drawAt = (drawAt + 1) % RING_FRAMES;
+      if (drawCount < RING_FRAMES) drawCount += 1;
       if (shot.active && shot.start < 0) shot.start = globalThis.performance.now();
     } catch {
       fail();
@@ -1942,7 +2027,7 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
     try {
       contextLost = false;
       applyRatio();
-      renderer.render(scene, camera);
+      post.render(1 / 60);
     } catch {
       fail();
     }
@@ -2052,6 +2137,7 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
     for (const g of geometries) g.dispose();
     for (const m of materials) m.dispose();
     for (const t of textures) t.dispose();
+    post.dispose();
     if (envTarget !== null) envTarget.dispose();
     pmrem.dispose();
     renderer.dispose();
