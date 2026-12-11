@@ -27,11 +27,15 @@
 //    one reload, onto a root with data-layout (the Phase 6 marker) and B's main script.
 // f. Page 1 has not loaded again since step b and its game still answers a draw.
 // g. Page 3 asks for the update, presses Start on the offer and begins on B with two pilgrims; its first three cards
-//    are the mirror driver's for 226K78.
+//    are the mirror driver's for 226K78. Build A (Phase 6) saves no quiz key when its switch is off, and a handoff with
+//    no quiz key starts Quiz mode on (D-14), so B begins in Quiz mode: the mirror runs with Quiz mode on and a quiz card
+//    in those cards is answered Pass first (the deck order does not depend on Quiz mode).
 // h. Fresh phone and 1080p contexts on the live URL pass layoutChecks (two-deploy.mjs): no page scroll, the handoff on
 //    the phone and none at 1080p, the side panel order, the Large text switch, a wake-lock request, sound controls and
-//    the contrast walker on the play screen.
-// Prints one JSON line { ok, a7, b7, pushed, bLiveAfterSec, page1, page2, page3, phone, projector, errors } (plus
+//    the contrast walker on the play screen. A fresh 1080p context with Graphics auto then records data-tier on the live
+//    URL (high or low on a hardware GL, classic on SwiftShader), that the board's lazy chunk loaded on the 3D tiers and
+//    that no request left the site's origin (boardOnSite in two-deploy.mjs).
+// Prints one JSON line { ok, a7, b7, pushed, bLiveAfterSec, page1, page2, page3, phone, projector, board, errors } (plus
 // rerun and deploy { runId, url, attempt, conclusion, smoke } with --redeploy) and fails the group unless every check
 // passed. If anything fails before step c, nothing is pushed or rerun.
 import { execFile, execFileSync, spawnSync } from 'node:child_process';
@@ -52,6 +56,7 @@ import {
   drawTimes,
   firstCards,
   layoutChecks,
+  boardOnSite,
 } from './two-deploy.mjs';
 
 export const LIVE = 'https://avocadopanic.github.io/pilgrims-predestined-path/';
@@ -164,7 +169,7 @@ export default async function liveUpdate(ctx) {
   const redeploy = ctx.args.redeploy === true;
   const runId = ctx.args.run === null || ctx.args.run === undefined ? null : String(ctx.args.run);
   const dryRun = !pushMode && !redeploy;
-  const report = { ok: false, dryRun, a7: null, b7: null, pushed: false, push: null, bLiveAfterSec: null, page1: {}, page2: {}, page3: {}, phone: null, projector: null, errors: [] };
+  const report = { ok: false, dryRun, a7: null, b7: null, pushed: false, push: null, bLiveAfterSec: null, page1: {}, page2: {}, page3: {}, phone: null, projector: null, board: null, errors: [] };
   if (redeploy) Object.assign(report, { rerun: null, deploy: null });
   const fail = [];
   const check = (name, ok, detail) => {
@@ -319,9 +324,9 @@ export default async function liveUpdate(ctx) {
     check('page 3: Start on the offer reloads once onto B with two pilgrims', loads3.n === 1 && inPlay3 && report.page3.layout !== null && report.page3.onB && report.page3.pilgrims === 2, JSON.stringify(report.page3));
     await dismissHandoff(page3);
     await page3.waitForSelector('#draw-card', { state: 'attached', timeout: 10000 });
-    const cards = await firstCards(page3, mirror({ code: SEED, numP: 2 }), 3);
+    const cards = await firstCards(page3, mirror({ code: SEED, numP: 2, quiz: true }), 3);
     report.page3.firstCards = cards.seen;
-    check(`page 3: the first three cards are the mirror's for ${SEED}`, cards.match, `page ${JSON.stringify(cards.seen)}, mirror ${JSON.stringify(cards.want)}`);
+    check(`page 3: the first three cards are the mirror's for ${SEED} (Quiz mode on)`, cards.match, `page ${JSON.stringify(cards.seen)}, mirror ${JSON.stringify(cards.want)}`);
     check('no page errors on pages 1 to 3', report.errors.length === 0, report.errors.join(' | '));
 
     // h. The new layout on the live URL.
@@ -329,6 +334,7 @@ export default async function liveUpdate(ctx) {
     report.phone = layout.phone;
     report.projector = layout.projector;
     if (!layout.phone.ok || !layout.projector.ok) fail.push('layout');
+    report.board = await boardOnSite(ctx, site, check, { query: `?cb=${Date.now()}`, label: 'live board' });
   } catch (e) {
     check('the live check ran to the end', false, String(e && e.message ? e.message.split('\n')[0] : e));
   } finally {

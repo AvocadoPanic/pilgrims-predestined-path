@@ -12,14 +12,18 @@
 // and, with no further tap, is in play with three pilgrims and Large text on; its first three cards are the mirror
 // driver's for 226K78 (3 pilgrims, Quiz mode), and its first question card opens in the quiz pick state. Page 1 is
 // then played to the end with no reload, Play Again shows the update line, and Start loads B with two pilgrims.
+// A second Start-with-update run (page 2 on A again, Quiz mode turned off, 2 pilgrims) must begin on B with Quiz mode
+// off: its first question card is a plain card, not a quiz card. Then B is opened with the Graphics choice auto and a
+// service worker: its lazy three.js chunk loads (data-tier high or low on hardware GL, classic on SwiftShader) and,
+// on a second load, every woff2 and the chunk are answered by the service worker's precache (fromServiceWorker).
 // Last, the live script's layout checks (step h of live-update.mjs) run on B in fresh contexts, so the code that
 // runs on the live site after the push has passed here first.
 // Prints one JSON line {"twoDeploy":{...}} with the timings.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { buildSite, serveSwitchable, openPage, dismissHandoff, setQuizMode } from '../lib/harness.mjs';
+import { buildSite, serveSwitchable, openPage, dismissHandoff, setQuizMode, startGame } from '../lib/harness.mjs';
 import { mirror, findScenario } from '../seeds.mjs';
-import { SETUP, PLAY, END, UPDATE, QUESTION_UI, cardLabel } from '../../src/content/copy.js';
+import { SETUP, PLAY, END, UPDATE, QUESTION_UI, QUIZ_UI, cardLabel } from '../../src/content/copy.js';
 import { walk } from './contrast.mjs';
 
 export const SEED = '226K78';
@@ -119,9 +123,16 @@ async function passButton(page) {
   return null;
 }
 
-// One tap that moves a game on, on any build and without a mirror: Continue on an open card, else the deck, else the
-// button that passes the turn. Returns 'continue', 'draw', 'pass' or null when nothing could be tapped.
+// One tap that moves a game on, on any build and without a mirror: Pass on a quiz card waiting for its pick, else
+// Continue on an open card, else the deck, else the button that passes the turn. Returns 'answer', 'continue', 'draw',
+// 'pass' or null when nothing could be tapped.
 export async function anyTap(page) {
+  const passQuiz = page.locator('dialog[open]').getByRole('button', { name: QUIZ_UI.pass });
+  if ((await passQuiz.count()) > 0) {
+    // Quiz mode is on by default from 06.1: a quiz card waits for a pick before Continue shows. Pass costs nothing.
+    await passQuiz.first().click();
+    return 'answer';
+  }
   const cont = page.locator('dialog[open]').getByRole('button', { name: QUESTION_UI.continue });
   if ((await cont.count()) > 0) {
     await cont.first().click();
@@ -156,7 +167,8 @@ export async function drawTimes(page, n) {
   return { draws, taps };
 }
 
-// One tap mirrored in the reducer. Returns the label of the drawn card for a draw (null when no card face showed).
+// One tap mirrored in the reducer (a quiz card is answered Pass first). Returns the label of the drawn card for a draw
+// (null when no card face showed).
 export async function tapMirror(page, mm) {
   const s = mm.state;
   let drawn;
@@ -165,7 +177,13 @@ export async function tapMirror(page, mm) {
     mm.draw();
     drawn = null;
   } else if (s.ts === 'question') {
-    await page.locator('dialog[data-shell][open]').getByRole('button', { name: QUESTION_UI.continue }).click();
+    const card = page.locator('dialog[data-shell][open]');
+    if (s.question && s.question.quiz === true && s.question.result === null) {
+      // A quiz card waits for its pick (Quiz mode is on by default from 06.1); Pass and show the answer costs nothing.
+      await card.getByRole('button', { name: QUIZ_UI.pass }).click();
+      mm.answer('pass');
+    }
+    await card.getByRole('button', { name: QUESTION_UI.continue }).click();
     mm.cont();
   } else {
     const b = await passButton(page);
@@ -214,6 +232,119 @@ const rootAttr = (page, name) => page.evaluate((n) => {
   const r = document.querySelector('[data-screen]');
   return r ? r.getAttribute(n) : null;
 }, name);
+
+// A second Start-with-update run on A and B: Quiz mode is turned off on the setup screen, so B begins with it off and
+// the first question card is a plain card (data-card-state "first"). Fresh context, so its worker and storage are new.
+async function quizOffRun(ctx, site, server, dirA, dirB, scriptB, report, check) {
+  const res = { hint: false, loads: null, script: null, pilgrims: null, firstQuestion: null };
+  report.quizOff = res;
+  server.switchTo(dirA);
+  const { page, context } = await openPage(site, 'laptop', { serviceWorkers: 'allow', seed: SEED });
+  try {
+    collectErrors(page, 'quizOff', report.errors);
+    await waitForWorker(page);
+    const loads = countLoads(page);
+    check('quiz-off run: the page holds the setup screen of build A', (await footerSha(page)) === report.a7, `footer ${await footerSha(page)}`);
+    server.switchTo(dirB);
+    const hintMs = await askForUpdate(page, HINT_MS);
+    res.hint = hintMs !== null;
+    check(`quiz-off run: setup shows "${UPDATE.waiting}" within ${HINT_MS / 1000} s`, hintMs !== null, `after ${hintMs === null ? null : secs(hintMs)} s`);
+    await page.getByRole('button', { name: '2', exact: true }).click();
+    await setQuizMode(page, false);
+    const off = (await page.getByRole('switch', { name: /quiz mode/i }).getAttribute('aria-checked')) === 'false';
+    check('quiz-off run: Quiz mode is off before Start', off);
+    await page.getByRole('button', { name: SETUP.start }).click();
+    const until = Date.now() + 30000;
+    while (loads.n === 0 && Date.now() < until) await page.waitForTimeout(100);
+    const inPlay = await page.waitForSelector('[data-screen="play"]', { timeout: 30000 }).then(() => true, () => false);
+    await page.waitForTimeout(1500);
+    const script = await mainScript(page);
+    res.loads = loads.n;
+    res.script = script === scriptB ? 'B' : 'other';
+    res.pilgrims = await pilgrimCount(page);
+    check('quiz-off run: Start reloads once onto B with two pilgrims', loads.n === 1 && inPlay && script === scriptB && res.pilgrims === 2, JSON.stringify(res));
+    await dismissHandoff(page);
+    await page.waitForSelector('#draw-card', { state: 'attached', timeout: 10000 });
+    const mm = mirror({ code: SEED, numP: 2, quiz: false });
+    for (let i = 0; i < 400 && mm.state.phase === 'play' && mm.state.ts !== 'question'; i++) await tapMirror(page, mm);
+    const q = mm.state.question;
+    const state = await page.locator('dialog[data-shell][open]').getAttribute('data-card-state', { timeout: 5000 }).catch(() => null);
+    res.firstQuestion = { at: q ? q.at : null, quiz: q ? q.quiz : null, state };
+    check('quiz-off run: B\'s first question card is a plain card (Quiz mode stayed off)', mm.state.ts === 'question' && q.quiz === false && state === 'first', JSON.stringify(res.firstQuestion));
+  } finally {
+    await context.close().catch(() => {});
+  }
+}
+
+// The 3D road on one site with the Graphics choice auto: the board's lazy chunk loads and the root says which tier this
+// machine got (high or low on a hardware GL, classic on SwiftShader, which the probe refuses); no request leaves the
+// site's origin. With serviceWorkers 'allow' (the local build) it also reloads once under the worker and requires every
+// woff2 file and the board chunk to be answered from the worker's precache (response.fromServiceWorker). Returns the
+// record that goes in the JSON line; every check is also reported through check.
+export async function boardOnSite(ctx, site, check, { query = '', serviceWorkers = 'block', label = 'board' } = {}) {
+  const swMode = serviceWorkers === 'allow';
+  const rec = { tier: null, requests: 0, foreign: [], woff2: 0, woff2FromWorker: 0, chunks: 0, chunksFromWorker: 0 };
+  const own = new URL(site.baseUrl).origin;
+  const resps = [];
+  const errors = [];
+  const { page, context } = await openPage(site, 'laptop', {
+    query,
+    serviceWorkers,
+    graphics: 'auto',
+    beforeGoto: async (p) => {
+      p.on('request', (r) => {
+        rec.requests += 1;
+        const u = r.url();
+        if (/^https?:/.test(u) && new URL(u).origin !== own) rec.foreign.push(u);
+      });
+      p.on('response', (r) => resps.push({ url: r.url(), sw: r.fromServiceWorker() }));
+    },
+  });
+  collectErrors(page, label, errors);
+  const wanted = ctx.args && ctx.args.gl === 'swiftshader' ? ['classic'] : ['high', 'low'];
+  try {
+    if (swMode) {
+      await waitForWorker(page);
+      resps.length = 0;
+      await page.reload({ waitUntil: 'load' });
+    }
+    await page.waitForSelector('[data-screen="setup"]', { timeout: 15000 });
+    await startGame(page, { pilgrims: 2, quiz: false });
+    const got = await page
+      .waitForFunction((tiers) => {
+        const r = document.querySelector('[data-screen]');
+        const v = r ? r.getAttribute('data-tier') : null;
+        return v && tiers.includes(v) ? v : false;
+      }, wanted, { timeout: 20000 })
+      .then((h) => h.jsonValue(), () => null);
+    rec.tier = got !== null ? got : await rootAttr(page, 'data-tier');
+    await page.waitForTimeout(1500);
+    check(`${label}: with Graphics auto the root says data-tier ${wanted.join(' or ')} on ${wanted[0] === 'classic' ? 'software' : 'hardware'} GL`, got !== null, `data-tier ${rec.tier}`);
+    const main = await mainScript(page);
+    const woffs = resps.filter((r) => /\.woff2(\?|$)/.test(r.url));
+    const chunks = resps.filter((r) => /\.js(\?|$)/.test(r.url) && r.url !== main);
+    rec.woff2 = woffs.length;
+    rec.woff2FromWorker = woffs.filter((r) => r.sw).length;
+    rec.chunks = chunks.length;
+    rec.chunksFromWorker = chunks.filter((r) => r.sw).length;
+    if (rec.tier === 'high' || rec.tier === 'low') {
+      check(`${label}: the board's lazy chunk loaded`, rec.chunks >= 1, `${rec.chunks} script file(s) besides the main script`);
+    }
+    if (swMode) {
+      check(`${label}: every woff2 file on the second load came from the service worker`, rec.woff2 >= 1 && rec.woff2FromWorker === rec.woff2, `${rec.woff2FromWorker} of ${rec.woff2} fromServiceWorker`);
+      if (rec.tier === 'high' || rec.tier === 'low') {
+        check(`${label}: the board chunk on the second load came from the service worker`, rec.chunksFromWorker === rec.chunks, `${rec.chunksFromWorker} of ${rec.chunks} fromServiceWorker`);
+      }
+    }
+    check(`${label}: no request left the site's origin`, rec.foreign.length === 0 && rec.requests > 0, `${rec.requests} request(s), foreign ${JSON.stringify(rec.foreign)}`);
+    check(`${label}: no page errors`, errors.length === 0, errors.join(' | '));
+  } catch (e) {
+    check(`${label}: the board check ran to the end`, false, String(e && e.message ? e.message.split('\n')[0] : e));
+  } finally {
+    await context.close().catch(() => {});
+  }
+  return rec;
+}
 
 // Runs in the page before its own scripts: counts wake-lock requests on window.__wake.
 function spyWakeLock() {
@@ -317,7 +448,7 @@ export async function layoutChecks(ctx, site, { query = '' } = {}) {
 export default async function twoDeploy(ctx) {
   const short = findScenario('shortGame');
   if (!short) throw new Error('the shortGame scenario was not found');
-  const report = { ok: false, a7: SHA_A.slice(0, 7), b7: SHA_B.slice(0, 7), buildSec: null, hintAfterSec: null, startToPlaySec: null, page1: {}, page2: {}, layout: null, errors: [] };
+  const report = { ok: false, a7: SHA_A.slice(0, 7), b7: SHA_B.slice(0, 7), buildSec: null, hintAfterSec: null, startToPlaySec: null, page1: {}, page2: {}, quizOff: null, board: null, layout: null, errors: [] };
   const fail = [];
   const check = (name, ok, detail) => {
     if (ok !== true) fail.push(name);
@@ -375,9 +506,10 @@ export default async function twoDeploy(ctx) {
     check(`page 2 shows "${UPDATE.waiting}" within ${HINT_MS / 1000} s`, hintMs !== null, `after ${report.hintAfterSec} s`);
     check('page 1 has not reloaded and is still in its game', loads1.n === 0 && (await rootAttr(page1, 'data-screen')) === 'play', `${loads1.n} load(s)`);
 
-    // Page 2: 3 pilgrims, Quiz mode, Large text, Start.
+    // Page 2: 3 pilgrims, Quiz mode left at its default (on), Large text, Start.
     await page2.getByRole('button', { name: '3', exact: true }).click();
-    await setQuizMode(page2, true);
+    const quizDefault = (await page2.getByRole('switch', { name: /quiz mode/i }).getAttribute('aria-checked')) === 'true';
+    check('page 2 shows Quiz mode on by default (D-14), left untouched', quizDefault);
     await page2.getByRole('switch', { name: /large text/i }).click();
     const set = await page2.waitForSelector('[data-screen="setup"][data-large-text="on"]', { timeout: 5000 }).then(() => true, () => false);
     check('page 2 has Large text on before Start', set);
@@ -434,6 +566,10 @@ export default async function twoDeploy(ctx) {
   } finally {
     if (context) await context.close().catch(() => {});
   }
+
+  // The Quiz-off Start-with-update run, then the 3D road and the service worker's precache on B.
+  await quizOffRun(ctx, site, server, dirA, dirB, scriptB, report, check);
+  report.board = await boardOnSite(ctx, site, check, { serviceWorkers: 'allow', label: 'B board' });
 
   // Step h of the live script, on B.
   report.layout = await layoutChecks(ctx, site);
