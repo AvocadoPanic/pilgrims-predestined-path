@@ -34,3 +34,7 @@ Constraints the pass must keep:
 - Audience includes children and church classes.
 - Any sound or image assets must be precached for offline play (PWA-03) and stay small.
 - Must not change card movement or board colors that affect reachability.
+
+## Resolved
+
+Resolved by Phase 06.1 (The Cinematic Road), released 2026-12-11 at 024cfcb (deploy run https://github.com/AvocadoPanic/pilgrims-predestined-path/actions/runs/48901261414). The look was signed off in `.planning/phases/06.1-the-cinematic-road/06.1-SIGNOFF.md`.

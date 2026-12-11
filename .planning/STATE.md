@@ -3,7 +3,7 @@ gsd_state_version: "1.0"
 current_phase: "06.1"
 current_phase_name: The Cinematic Road
 status: executing
-stopped_at: Completed 06.1-24-PLAN.md up to the hold (nothing pushed)
+stopped_at: Released 06.1 at 024cfcb (06.1-24 complete); verification gaps_found, gap closure next
 last_updated: "2026-12-11T21:53:18.905Z"
 last_activity: 2026-12-10
 last_activity_desc: Phase 06.1 execution started

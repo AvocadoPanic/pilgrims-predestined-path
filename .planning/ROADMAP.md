@@ -494,7 +494,7 @@ Plans:
 
 **Wave 16** *(blocked on Wave 15)*
 
-- [ ] 06.1-24-PLAN.md - Two-deploy check, STOP go-ahead, one push, live update check, todo closed (Task 1 done; user chose hold at the push checkpoint, so Task 3 is pending a fresh go-ahead)
+- [x] 06.1-24-PLAN.md - Two-deploy check, STOP go-ahead, one push, live update check, todo closed (pushed 024cfcb on 2026-12-11)
 
 ### Phase 7: Your Translation, Even Offline
 
