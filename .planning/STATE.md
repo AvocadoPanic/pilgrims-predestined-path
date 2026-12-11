@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: "06.1"
 current_phase_name: The Cinematic Road
 status: executing
-stopped_at: Completed 06.1-22-PLAN.md
-last_updated: "2026-12-11T05:22:14.501Z"
+stopped_at: Completed 06.1-23-PLAN.md
+last_updated: "2026-12-11T18:53:59.632Z"
 last_activity: 2026-12-10
 last_activity_desc: Phase 06.1 execution started
-state_head: b9dee596e4f5228b8299a36c44ee082ea906b730
+state_head: 8bc84da9b6608b33ac000e7c186491b078006858
 progress:
   total_phases: 8
   completed_phases: 6
   total_plans: 119
-  completed_plans: 117
+  completed_plans: 118
   percent: 75
 ---
 
@@ -181,6 +181,7 @@ Progress: [████████████████████] 93/93 p
 | Phase 06.1 P20 | 2h45m | 2 tasks | 13 files |
 | Phase 06.1 P21 | 2h10m | 2 tasks | 9 files |
 | Phase 06.1 P22 | 4h | 2 tasks | 9 files |
+| Phase 06.1 P23 | long | 3 tasks | 131 files |
 
 ## Accumulated Context
 
@@ -406,6 +407,7 @@ Recent decisions affecting current work:
 - [Phase 06.1]: 06.1-21: scenery is drawn in regions of 3 cells (not a mesh a cell), landmarks and jewels merged, trees do not cast the sun shadow and the ground takes none; draw calls fell from about 190 to about 105
 - [Phase 06.1]: Plan 22: --graphics defaults to classic and fills in only calls that name no tier; four screen groups (phone, large-text, handoff, card) fail at High on SVG-board reads and first-frame timing and are left failing, recorded under Unfixed
 - [Phase 06.1]: Plan 22: look blur gate reads the Sound and Settings buttons on wide because plan 21 took the blur off the side panel
+- [Phase 06.1]: Plan 23: look approved as shown (reply Approve, 2026-12-11); the 128 sign-off images are to be untracked by the orchestrator (reply Un track them)
 
 ### Pending Todos
 
@@ -444,6 +446,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-11T05:22:07.212Z
-Stopped at: Completed 06.1-22-PLAN.md
+Last session: 2026-12-11T18:53:52.964Z
+Stopped at: Completed 06.1-23-PLAN.md
 Resume file: None
