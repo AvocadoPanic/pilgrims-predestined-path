@@ -3,3 +3,6 @@ dist/
 .env*
 *.log
 *.local
+
+# Phase 06.1 sign-off screenshots stay local (user choice, 2026-12-11)
+.planning/phases/06.1-the-cinematic-road/signoff/*.jpg
