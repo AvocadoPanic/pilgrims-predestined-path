@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { FINALE, finaleState } from './finale.js';
+import { FINALE, finaleState, finaleView } from './finale.js';
 
 const KEYS = ['rain', 'bars', 'daylight', 'cameraT', 'endBlock'];
 
@@ -100,6 +100,32 @@ describe('finaleState', () => {
     expect(out.cameraT).toBeGreaterThan(0);
     finaleState(0, out);
     expect(out.cameraT).toBe(0);
+  });
+});
+
+describe('finaleView: what the screen does about the finale', () => {
+  const base = { phase: 'end', road: true, motion: 'full', over: false, holding: false };
+
+  it('is none while the game is still in play or on the setup screen', () => {
+    expect(finaleView({ ...base, phase: 'play' })).toBe('none');
+    expect(finaleView({ ...base, phase: 'setup' })).toBe('none');
+  });
+
+  it('waits (none) while the winning move is still being shown, then plays', () => {
+    expect(finaleView({ ...base, holding: true })).toBe('none');
+    expect(finaleView(base)).toBe('playing');
+  });
+
+  it('is done once a tap or the timeline has ended it, even in the middle of the winning move', () => {
+    expect(finaleView({ ...base, over: true })).toBe('done');
+    expect(finaleView({ ...base, over: true, holding: true })).toBe('done');
+  });
+
+  it('goes straight to done on the Classic board and under reduced motion', () => {
+    expect(finaleView({ ...base, road: false })).toBe('done');
+    expect(finaleView({ ...base, road: false, holding: true })).toBe('done');
+    expect(finaleView({ ...base, motion: 'reduce' })).toBe('done');
+    expect(finaleView({ ...base, motion: 'reduce', holding: true })).toBe('done');
   });
 });
 
