@@ -8,6 +8,10 @@
 //   button:   the Sound button is a switch named Sound, checked; a tap unchecks it and shows the slash icon; a Draw
 //             while off starts no oscillator; a second tap checks it and the next Draw starts one again
 //   layouts:  on the projector the Sound button sits to the left of Settings, 8u apart
+// Graphics (plan 06.1-22, D-01, D-13): the Phase 6 cases below are pinned to Classic, because their timings are measured against
+// the Classic board's token walk (the step ticks follow it space by space, the question chime follows the card opening after
+// it) and their dialog layouts over the SVG board; the 3D road walks with its own timings, which the cinematic group measures.
+// The storm cases (plan 06.1-18, thunder on the 3D road's lightning) open High on purpose, since lightning exists only there.
 // Plan 06-20 adds (D-21):
 //   shared:       data-sound is on at first; the setup row, the floating setup button, the play button and the
 //                 Settings row all show and flip one state, and data-sound follows
@@ -165,7 +169,7 @@ const icon = (page) =>
 const say = (a) => `contexts ${JSON.stringify(a.contexts)}, oscillators ${JSON.stringify(a.oscillators)}`;
 
 async function gestureAndButton(ctx, game) {
-  const { page, context, errors } = await ctx.openPage(ctx, 'phone', { seed: game.code, init: spyAudio });
+  const { page, context, errors } = await ctx.openPage(ctx, 'phone', { seed: game.code, init: spyAudio, graphics: 'classic' });
   try {
     await page.waitForSelector('[data-screen="setup"]', { timeout: 5000 });
     const supported = await page.evaluate(() => typeof window.AudioContext === 'function');
@@ -231,7 +235,7 @@ async function gestureAndButton(ctx, game) {
 }
 
 async function wideButtons(ctx) {
-  const { page, context, errors } = await ctx.openPage(ctx, 'projector', { init: spyAudio });
+  const { page, context, errors } = await ctx.openPage(ctx, 'projector', { init: spyAudio, graphics: 'classic' });
   try {
     await startGame(page, { pilgrims: 2 });
     const u = await unitPx(page, 'u');
@@ -307,7 +311,7 @@ const presetScript = (value) => `try { window.localStorage.setItem(${JSON.string
 // The setup switch, the floating setup button, the play button and the Settings row show and flip one state.
 async function oneState(ctx) {
   const label = 'shared';
-  const { page, context, errors } = await ctx.openPage(ctx, 'phone', { init: spyAudio });
+  const { page, context, errors } = await ctx.openPage(ctx, 'phone', { init: spyAudio, graphics: 'classic' });
   try {
     await page.waitForSelector('[data-screen="setup"]', { timeout: 5000 });
     let s = await states(page);
@@ -369,7 +373,7 @@ async function oneState(ctx) {
 // After muting, the stored value is exactly off, and a reload starts muted with the slash icon.
 async function persistence(ctx) {
   const label = 'persistence';
-  const { page, context, errors } = await ctx.openPage(ctx, 'phone');
+  const { page, context, errors } = await ctx.openPage(ctx, 'phone', { graphics: 'classic' });
   try {
     await page.waitForSelector('[data-screen="setup"]', { timeout: 5000 });
     const before = await stored(page);
@@ -402,7 +406,7 @@ const FOREIGN = ['OFF', '0', 'false', '{"muted":true}', ''];
 async function foreign(ctx) {
   const results = [];
   for (const value of ['off', ...FOREIGN]) {
-    const { page, context, errors } = await ctx.openPage(ctx, 'phone', { init: presetScript(value) });
+    const { page, context, errors } = await ctx.openPage(ctx, 'phone', { init: presetScript(value), graphics: 'classic' });
     try {
       await page.waitForSelector('[data-screen="setup"]', { timeout: 5000 });
       const s = await states(page);
@@ -430,7 +434,7 @@ async function foreign(ctx) {
 async function blockedStorage(ctx) {
   const label = 'blocked storage';
   const init = `Storage.prototype.setItem = function setItem() { throw new DOMException('blocked by the test', 'SecurityError'); };`;
-  const { page, context, errors } = await ctx.openPage(ctx, 'phone', { init });
+  const { page, context, errors } = await ctx.openPage(ctx, 'phone', { init, graphics: 'classic' });
   try {
     await page.waitForSelector('[data-screen="setup"]', { timeout: 5000 });
     const throws = await page.evaluate(() => {
@@ -471,7 +475,7 @@ async function unsupported(ctx) {
     (await page.getByRole('button', { name: SETTINGS.sound, exact: true }).count()) +
     (await page.locator(`[aria-label="${SETTINGS.sound}"]`).count());
   for (const preset of ['phone', 'projector']) {
-    const { page, context, errors } = await ctx.openPage(ctx, preset, { init });
+    const { page, context, errors } = await ctx.openPage(ctx, preset, { init, graphics: 'classic' });
     try {
       await page.waitForSelector('[data-screen="setup"]', { timeout: 5000 });
       const gone = await page.evaluate(() => typeof window.AudioContext === 'undefined' && typeof window.webkitAudioContext === 'undefined');
@@ -496,7 +500,7 @@ async function unsupported(ctx) {
 // With the page's visibility forced to hidden a Draw starts no oscillator; visible again, a Draw sounds.
 async function hiddenTab(ctx, game) {
   const label = 'hidden tab';
-  const { page, context, errors } = await ctx.openPage(ctx, 'phone', { seed: game.code, init: spyAudio });
+  const { page, context, errors } = await ctx.openPage(ctx, 'phone', { seed: game.code, init: spyAudio, graphics: 'classic' });
   try {
     await startGame(page, { pilgrims: game.numP });
     await draw(page);
@@ -543,7 +547,7 @@ async function stepTicks(ctx) {
   const move = findColorMove();
   ctx.check(`${label}: a deck whose first draw is a plain color move was found`, move !== null);
   if (move === null) return;
-  const { page, context, errors } = await ctx.openPage(ctx, 'phone', { seed: move.code, motion: true, init: spyAudio });
+  const { page, context, errors } = await ctx.openPage(ctx, 'phone', { seed: move.code, motion: true, init: spyAudio, graphics: 'classic' });
   try {
     await startGame(page, { pilgrims: 2 });
     await quiet(page);
@@ -572,7 +576,7 @@ async function questionChime(ctx) {
   const game = findScenario('firstQuestion');
   ctx.check(`${label}: the firstQuestion scenario was found`, game !== null);
   if (game === null) return;
-  const { page, context, errors } = await ctx.openPage(ctx, 'phone', { seed: game.code, motion: true, init: spyAudio });
+  const { page, context, errors } = await ctx.openPage(ctx, 'phone', { seed: game.code, motion: true, init: spyAudio, graphics: 'classic' });
   try {
     await startGame(page, { pilgrims: game.numP });
     const mm = mirror({ code: game.code, numP: game.numP });
@@ -715,7 +719,7 @@ async function dialogChecks(ctx, page, label, dialogSel, tapCopy) {
 // sheets, then the question card of the firstQuestion scenario.
 async function dialogButtons(ctx, preset, game) {
   const phoneLike = preset !== 'projector';
-  const { page, context, errors } = await ctx.openPage(ctx, preset, { seed: game.code, init: spyAudio });
+  const { page, context, errors } = await ctx.openPage(ctx, preset, { seed: game.code, init: spyAudio, graphics: 'classic' });
   const passed = [];
   const copySel = (sel) => `${sel} button[role="switch"][aria-label="${SETTINGS.sound}"]`;
   const press = (sel) => async () => {
@@ -921,7 +925,7 @@ async function limits(ctx, report, page, label) {
 
 // Opens a phone page with the spy and the tap marker, starts the scenario's game and replays steps with reduced motion.
 async function openScenario(ctx, game, steps, { quiz = false } = {}) {
-  const opened = await ctx.openPage(ctx, 'phone', { seed: game.code, init: spyAudio });
+  const opened = await ctx.openPage(ctx, 'phone', { seed: game.code, init: spyAudio, graphics: 'classic' });
   await markTaps(opened.page);
   const mm = mirror({ code: game.code, numP: game.numP, quiz });
   await startGame(opened.page, { pilgrims: game.numP, quiz });
@@ -1166,7 +1170,7 @@ async function glory(ctx, report, game) {
 // A whole quizBonus turn and the next draw with sound muted on setup (how 'muted') or with the page forced hidden
 // from load (how 'hidden'), motion on: the context exists, and no oscillator ever starts.
 async function silentRun(ctx, report, game, how) {
-  const { page, context, errors } = await ctx.openPage(ctx, 'phone', { seed: game.code, motion: true, init: spyAudio });
+  const { page, context, errors } = await ctx.openPage(ctx, 'phone', { seed: game.code, motion: true, init: spyAudio, graphics: 'classic' });
   try {
     await page.waitForSelector('[data-screen="setup"]', { timeout: 5000 });
     if (how === 'muted') await setupRow(page).click();

@@ -31,6 +31,9 @@
 // running, finite animation of its own (ppp-fade, M7) and so has its disc (ppp-grow); the Settings sheet's frame has
 // one running, finite animation as it opens (ppp-rise on a phone, ppp-fade-scale on a projector, M6); and the waiting
 // pilgrim's pulse ring loops (ppp-pulse, M9). The reduced-motion side is the reduced-motion group.
+// Graphics (plan 06.1-22, D-01, D-13): every page this group opens is pinned to Classic, because the checks read the SVG board's
+// token walk, its dashed shortcut line and the Phase 6 camera target (src/ui/camera.js); the 3D road's walk and shots are measured
+// by the cinematic group.
 import { startGame, draw, passTurn, continueCard, dismissHandoff } from '../lib/harness.mjs';
 import { mirror, findScenario } from '../seeds.mjs';
 import { encodeSeed } from '../../src/game/seedCode.js';
@@ -267,7 +270,7 @@ const rowShows = (row, space) => new RegExp(`#${space}(?!\\d)`).test(row);
 
 // Opens a page, starts a two-pilgrim game and records one Draw by pilgrim 0.
 async function recordDraw(ctx, preset, game, motion) {
-  const { page, context, errors } = await ctx.openPage(ctx, preset, { seed: game.code, motion });
+  const { page, context, errors } = await ctx.openPage(ctx, preset, { seed: game.code, motion, graphics: 'classic' });
   try {
     const m = mirror({ code: game.code, numP: 2 });
     await startGame(page, { pilgrims: 2 });
@@ -292,7 +295,7 @@ async function recordDraw(ctx, preset, game, motion) {
 
 // Plays to the shortcut card with reduced motion, turns motion on, and records the Continue that rides it.
 async function recordRide(ctx, preset, game) {
-  const { page, context, errors } = await ctx.openPage(ctx, preset, { seed: game.code, motion: false });
+  const { page, context, errors } = await ctx.openPage(ctx, preset, { seed: game.code, motion: false, graphics: 'classic' });
   try {
     const m = mirror({ code: game.code, numP: 2 });
     await startGame(page, { pilgrims: 2 });
@@ -351,7 +354,7 @@ async function motionOn(page) {
 // turned on and the Continue recorded. Then, when deckTapMs is a number, the deck is tapped that long after the
 // Continue (inside the page, so the time holds) and the state right after the tap is read.
 async function recordBonus(ctx, preset, game, { deckTapMs = null } = {}) {
-  const { page, context, errors } = await ctx.openPage(ctx, preset, { seed: game.code, motion: false });
+  const { page, context, errors } = await ctx.openPage(ctx, preset, { seed: game.code, motion: false, graphics: 'classic' });
   try {
     const mm = mirror({ code: game.code, numP: game.numP, quiz: true });
     await startGame(page, { pilgrims: game.numP, quiz: true });
@@ -413,7 +416,7 @@ async function recordBonus(ctx, preset, game, { deckTapMs = null } = {}) {
 
 // (j): a first draw onto a question card that is not a shortcut, played with motion on; records the Continue.
 async function recordPlainContinue(ctx, preset, game) {
-  const { page, context, errors } = await ctx.openPage(ctx, preset, { seed: game.code, motion: true });
+  const { page, context, errors } = await ctx.openPage(ctx, preset, { seed: game.code, motion: true, graphics: 'classic' });
   try {
     const mm = mirror({ code: game.code, numP: 2 });
     await startGame(page, { pilgrims: 2 });
@@ -436,7 +439,7 @@ async function recordPlainContinue(ctx, preset, game) {
 // (k) on a projector: Draw, then Pass to about 100ms later (while the flip runs and before the token sets out). Both
 // taps are made inside the page so their timing holds; the Pass-to tap is followed by reads in the next frames.
 async function recordSkips(ctx, preset, game) {
-  const { page, context, errors } = await ctx.openPage(ctx, preset, { seed: game.code, motion: true });
+  const { page, context, errors } = await ctx.openPage(ctx, preset, { seed: game.code, motion: true, graphics: 'classic' });
   try {
     const mm = mirror({ code: game.code, numP: 2 });
     await startGame(page, { pilgrims: 2 });
@@ -495,7 +498,7 @@ async function recordSkips(ctx, preset, game) {
 // ends the turn (Pass to, or Continue on a question card) sends the camera gliding back to pilgrim 1 at the start, and
 // Draw is tapped about 100ms into that glide.
 async function recordGlideDraw(ctx, preset, game) {
-  const { page, context, errors } = await ctx.openPage(ctx, preset, { seed: game.code, motion: true });
+  const { page, context, errors } = await ctx.openPage(ctx, preset, { seed: game.code, motion: true, graphics: 'classic' });
   try {
     const mm = mirror({ code: game.code, numP: 2 });
     await startGame(page, { pilgrims: 2 });
@@ -542,7 +545,7 @@ async function recordGlideDraw(ctx, preset, game) {
 // animations on it: the handoff and its disc (phone only; a wide window has no handoff), then the active token's
 // pulse ring, then the Settings sheet's frame. An entry is { n, running, finite, names }.
 async function recordSurfaces(ctx, preset) {
-  const { page, context, errors } = await ctx.openPage(ctx, preset, { motion: true });
+  const { page, context, errors } = await ctx.openPage(ctx, preset, { motion: true, graphics: 'classic' });
   try {
     await page.getByRole('button', { name: '2', exact: true }).click();
     // Clicks the element at tapSel inside the page, then polls (not in animation frames, so a slow first frame cannot

@@ -8,6 +8,10 @@
 // Cards, on the same two presets: the deck and the drawn card are each at least 96 layout units high, the action
 // row (phone) or action area (wide) keeps its height from the deck to a drawn card with Pass to, the waiting deck
 // glows gold, and once a card is drawn the Pass to button is the only gold-filled control.
+// Graphics (plan 06.1-22, D-01, D-13): every page this group opens is pinned to Classic, because the checks read the SVG board
+// (the camera layer's filters, the lantern on the token, the Glorification glow) and the Phase 6 camera, and a 3D canvas has none
+// of them. The one exception is the blur-gate case (plan 06.1-12): it opens High, Low and Classic pages on purpose, since the
+// glass blur rule exists only at High on wide, so its pages keep their own explicit graphics values.
 // Prints one extra JSON line, {"look": ...}, with the measured frame gaps; LOOK_NOTES=1 also prints the card sizes.
 import { startGame, unitPx } from '../lib/harness.mjs';
 import { PLAY } from '../../src/content/copy.js';
@@ -63,7 +67,7 @@ const longestNow = (page) =>
 async function board(ctx, preset, game) {
   // Motion on: the glide, the lantern and the breathing glow all run.
   {
-    const { page, context, errors } = await ctx.openPage(ctx, preset, { seed: game.code, motion: true });
+    const { page, context, errors } = await ctx.openPage(ctx, preset, { seed: game.code, motion: true, graphics: 'classic' });
     try {
       const m = mirror({ code: game.code, numP: game.numP, quiz: game.quiz });
       await startGame(page, { pilgrims: game.numP, quiz: game.quiz });
@@ -112,7 +116,7 @@ async function board(ctx, preset, game) {
 
   // Reduced motion (the default context): the glow is still, and nothing animates past the limit.
   {
-    const { page, context, errors } = await ctx.openPage(ctx, preset, { seed: game.code });
+    const { page, context, errors } = await ctx.openPage(ctx, preset, { seed: game.code, graphics: 'classic' });
     try {
       const m = mirror({ code: game.code, numP: game.numP, quiz: game.quiz });
       await startGame(page, { pilgrims: game.numP, quiz: game.quiz });
@@ -173,7 +177,7 @@ const readCards = (page) =>
   }, GOLD_RGB);
 
 async function cards(ctx, preset, game) {
-  const { page, context, errors } = await ctx.openPage(ctx, preset, { seed: game.code });
+  const { page, context, errors } = await ctx.openPage(ctx, preset, { seed: game.code, graphics: 'classic' });
   try {
     const m = mirror({ code: game.code, numP: game.numP, quiz: game.quiz });
     await startGame(page, { pilgrims: game.numP, quiz: game.quiz });
@@ -216,7 +220,8 @@ async function cards(ctx, preset, game) {
 
 // This case opens High and Low pages on purpose (the blur rule exists only at High on wide), so it is exempt from any Classic pin of this group.
 // Plan 06.1-12, D-03 and GFX-05: the glass of the play screen blurs what is behind it only when the root is data-tier high and
-// data-layout wide. The surface read is the side panel (aside) on the projector and the bottom bar and strip on the phone.
+// data-layout wide. The surfaces read are the Sound and Settings buttons on the projector (the side panel lost its blur in plan
+// 06.1-21, so it is read too, as a surface that never blurs) and the bottom bar and strip on the phone.
 const BLUR_CASES = [
   { preset: 'projector', graphics: 'high', blur: true },
   { preset: 'phone', graphics: 'high', blur: false },
@@ -235,7 +240,7 @@ async function blurGate(ctx, game) {
       await page.waitForFunction((want) => document.querySelector('[data-screen]')?.getAttribute('data-tier') === want, graphics, { timeout: 8000 }).catch(() => {});
       const read = await page.evaluate((phone) => {
         const root = document.querySelector('[data-screen]');
-        const surfaces = phone ? ['[data-bar]', '[data-strip]'] : ['aside'];
+        const surfaces = phone ? ['[data-bar]', '[data-strip]'] : ['aside', '#sound-button', '#settings-button'];
         const filters = surfaces.map((sel) => {
           const el = document.querySelector(sel);
           return el === null ? null : { sel, glass: el.hasAttribute('data-glass'), filter: getComputedStyle(el).backdropFilter || getComputedStyle(el).webkitBackdropFilter || 'none' };
@@ -245,9 +250,12 @@ async function blurGate(ctx, game) {
       ctx.check(`${label}: the root says data-tier ${graphics}`, read.tier === graphics, JSON.stringify(read));
       ctx.check(`${label}: every glass surface carries data-glass`, read.filters.every((f) => f !== null && f.glass), JSON.stringify(read.filters));
       for (const f of read.filters.filter((x) => x !== null)) {
+        // Plan 06.1-21 took the blur off the side panel (it cost 2.5 to 4 ms a frame at 1080p behind a moving canvas), so the
+        // aside never blurs; on a wide layout at High the Sound and Settings buttons are the glass that still does.
+        const here = blur && f.sel !== 'aside';
         ctx.check(
-          blur ? `${label}: the ${f.sel} blurs what is behind it` : `${label}: the ${f.sel} has no backdrop filter`,
-          blur ? f.filter.includes('blur') : f.filter === 'none',
+          here ? `${label}: the ${f.sel} blurs what is behind it` : `${label}: the ${f.sel} has no backdrop filter`,
+          here ? f.filter.includes('blur') : f.filter === 'none',
           `backdrop-filter ${f.filter}, tier ${read.tier}, layout ${read.layout}`,
         );
       }

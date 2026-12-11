@@ -177,6 +177,10 @@ export async function startGame(page, { pilgrims = 2, quiz = false, large = fals
   if (large) await page.getByRole('switch', { name: /large text/i }).click();
   await page.getByRole('button', { name: SETUP.start }).click();
   await page.waitForSelector('#draw-card', { state: 'attached' });
+  // The board is a lazy chunk on the 3D tiers: until it loads the play screen shows its loading board, which has no
+  // [data-camera-target]. Every board (Classic, High or Low) carries that attribute, so a group that reads the board after
+  // Start finds it on every tier. A chunk that never loads ends on the Classic board, which has it too.
+  await page.waitForSelector('[data-camera-target]', { state: 'attached', timeout: 20000 }).catch(() => {});
   await dismissHandoff(page);
 }
 

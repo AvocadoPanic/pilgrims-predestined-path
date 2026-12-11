@@ -6,6 +6,9 @@
 // and the smoothness spike times a long glide under 4x CPU throttle on both presets.
 // With --out <dir> the spike's numbers are also written to <dir>/camera-glide.json.
 // The look group (plan 06-18) reuses the page helpers and the spike through the named exports.
+// Graphics (plan 06.1-22, D-01, D-13): every page this group opens is pinned to Classic, because the checks read the SVG board
+// (the zoomed view's transform, the token under the pointer) and the Phase 6 camera (src/ui/camera.js, BoardViewport.jsx), which
+// the 3D road does not use; its own camera is measured by the cinematic group.
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { startGame, draw, passTurn, continueCard, unitPx } from '../lib/harness.mjs';
@@ -193,7 +196,7 @@ async function longestAnimation(page, act) {
 // The view follows the active pilgrim through TURNS draws and turn changes. Runs with reduced motion, the
 // setting of every context that does not ask for motion, so the first draw is also the reduced-motion check.
 async function follow(ctx, preset, game, leastLabelPx) {
-  const { page, context, errors } = await ctx.openPage(ctx, preset, { seed: game.code });
+  const { page, context, errors } = await ctx.openPage(ctx, preset, { seed: game.code, graphics: 'classic' });
   try {
     const m = mirror({ code: game.code, numP: game.numP, quiz: game.quiz });
     await startGame(page, { pilgrims: game.numP, quiz: game.quiz });
@@ -229,7 +232,7 @@ async function follow(ctx, preset, game, leastLabelPx) {
 // 390 by 844 resized to 390 by 750, the stand-in for a phone toolbar moving (RESEARCH Pitfall 5). Motion is on,
 // so a view that glided to its new place would be caught: the place is read inside the frame of the resize.
 async function resize(ctx, game) {
-  const { page, context, errors } = await ctx.openPage(ctx, 'phone', { seed: game.code, motion: true });
+  const { page, context, errors } = await ctx.openPage(ctx, 'phone', { seed: game.code, motion: true, graphics: 'classic' });
   try {
     const m = mirror({ code: game.code, numP: game.numP, quiz: game.quiz });
     await startGame(page, { pilgrims: game.numP, quiz: game.quiz });
@@ -295,7 +298,7 @@ function pannedBy(before, after, axis, want) {
 // The phone: a one-finger drag through CDP touch events pans the view 1:1 without scrolling the page; a 4px touch
 // is a tap and leaves the view alone; the next Draw brings the view back to the active pilgrim (D-04).
 async function drag(ctx, game) {
-  const { page, context, cdp, errors } = await ctx.openPage(ctx, 'phone', { seed: game.code });
+  const { page, context, cdp, errors } = await ctx.openPage(ctx, 'phone', { seed: game.code, graphics: 'classic' });
   try {
     const m = mirror({ code: game.code, numP: game.numP, quiz: game.quiz });
     await startGame(page, { pilgrims: game.numP, quiz: game.quiz });
@@ -386,7 +389,7 @@ function findStillDraw() {
 // The phone: drag the board, then make a draw that leaves the active pilgrim where it is. The view must still come
 // back to the pilgrim, which proves the Draw tap itself snaps back (snapKey), not only a new target.
 async function snapInPlace(ctx, still) {
-  const { page, context, cdp, errors } = await ctx.openPage(ctx, 'phone', { seed: still.code });
+  const { page, context, cdp, errors } = await ctx.openPage(ctx, 'phone', { seed: still.code, graphics: 'classic' });
   try {
     const m = mirror({ code: still.code, numP: 2 });
     await startGame(page, { pilgrims: 2 });
@@ -420,7 +423,7 @@ async function snapInPlace(ctx, still) {
 // The projector: a mouse wheel over the board pans it; with the board focused the arrow keys pan by 48px and Home
 // brings the view back; the board's accessible name is the copy string.
 async function wheelAndKeys(ctx, game) {
-  const { page, context, errors } = await ctx.openPage(ctx, 'projector', { seed: game.code });
+  const { page, context, errors } = await ctx.openPage(ctx, 'projector', { seed: game.code, graphics: 'classic' });
   try {
     const m = mirror({ code: game.code, numP: game.numP, quiz: game.quiz });
     await startGame(page, { pilgrims: game.numP, quiz: game.quiz });
@@ -521,7 +524,7 @@ export function findLongJump() {
 // The spike: with motion on and the CPU throttled, record every animation frame for RECORD_MS from the draw
 // that makes the long jump. Returns the numbers; the caller judges them.
 export async function recordGlide(ctx, preset, jump) {
-  const { page, context, cdp, errors } = await ctx.openPage(ctx, preset, { seed: jump.code, motion: true });
+  const { page, context, cdp, errors } = await ctx.openPage(ctx, preset, { seed: jump.code, motion: true, graphics: 'classic' });
   try {
     const m = mirror({ code: jump.code, numP: 2 });
     await startGame(page, { pilgrims: 2 });

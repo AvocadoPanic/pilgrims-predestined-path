@@ -22,6 +22,15 @@
 //       decision 1A, 2026-12-07: a centered card starts 60u from the top, below the button). The JSON line also
 //       reports which painted text, if any, lies under the button.
 //
+//   (f) Answer tags (plan 06.1-22; the Phase 6 E9 backstop re-run with the tag citations the reveal now carries): the
+//       reveal of every card that has a Named heresy or Named error option (06.1-TAGS.md) is measured on a 320 by 568
+//       phone with Large text, a tagged wrong option picked and Go deeper open, and the tallest by rendered height is the
+//       tagged card the rest of this part, (d) and (e) use. On a 320 by 568 and a 390 by 844 phone, normal and Large text,
+//       with that card and with the longest card by length, a tagged wrong pick and Go deeper open: the page and the root
+//       do not scroll, the card lies inside the window, only the card body scrolls (its footer and Continue stay on
+//       screen), the tagged rows show their name and citation, and the dialog's Sound button is inside the viewport and
+//       above the sheet's top edge.
+//
 // The longest message a turn can end on is a still-trapped line that names the pilgrim, the card and the color it
 // needs: 61 characters at most ("Christiana draws Double Yellow - needs orange. Still trapped."), found by playing
 // whole four-pilgrim games. The phone and compact layouts show the reducer's message as it is, so no game state there
@@ -36,7 +45,9 @@
 import { startGame, draw, passTurn, continueCard, dismissHandoff } from '../lib/harness.mjs';
 import { findScenario, mirror } from '../seeds.mjs';
 import { encodeSeed } from '../../src/game/seedCode.js';
-import { PLAY, QUESTION_UI, FLAVORS, CARD, cardLabel, SETTINGS } from '../../src/content/copy.js';
+import { PLAY, QUESTION_UI, QUIZ_UI, FLAVORS, CARD, cardLabel, SETTINGS } from '../../src/content/copy.js';
+import { QUESTIONS, POOL, citeLabel } from '../../src/content/questions.js';
+import { tagOf } from '../../src/content/tags.js';
 import { viewModel } from '../../src/layout/viewModel.js';
 import { longest } from './card.mjs';
 import { playSteps } from './motion.mjs';
@@ -675,6 +686,169 @@ async function soundOverCard(ctx, game, preset, { large = true } = {}) {
   }
 }
 
+// ─── (f) Answer tags: the cards that carry a Named heresy or a Named error (plan 06.1-22) ───
+
+const NAMED = (o) => ['heresy', 'error'].includes(tagOf(o));
+const keyOf = (q) => (q.kind === 'pool' ? `pool:${q.pid}` : `fixed:${q.at}`);
+const recordOf = (key) => {
+  const [kind, n] = key.split(':');
+  return kind === 'pool' ? POOL[Number(n)] : QUESTIONS[Number(n)];
+};
+// The keys of every card that has at least one option with a Named tag, from the options themselves.
+function taggedKeys() {
+  const keys = [];
+  for (const [at, c] of Object.entries(QUESTIONS)) if (c.quiz && c.quiz.options.some(NAMED)) keys.push(`fixed:${at}`);
+  POOL.forEach((c, pid) => {
+    if (c.quiz && c.quiz.options.some(NAMED)) keys.push(`pool:${pid}`);
+  });
+  return keys;
+}
+
+// For each tagged card, the quiz game (two pilgrims, right answers on the way) that first lands on it in the fewest draws,
+// in the shape the card group's longest() takes: { code, numP, quiz, steps, card: { key, id } }, the last step the draw
+// that opens it. A card no seed reaches is left out (and reported).
+function taggedGames() {
+  const want = new Set(taggedKeys());
+  const best = new Map();
+  for (let seed = 1; seed <= SEARCH_TO && best.size < want.size; seed++) {
+    const code = encodeSeed(seed);
+    const m = mirror({ code, numP: 2, quiz: true });
+    const steps = [];
+    let draws = 0;
+    for (let n = 0; m.state.phase === 'play' && n < 3000; n++) {
+      const s = m.state;
+      if (s.ts === 'draw') {
+        m.draw();
+        steps.push({ a: 'draw' });
+        draws += 1;
+        const q = m.state.question;
+        if (m.state.ts === 'question' && q && q.quiz === true && q.again === false && Array.isArray(q.order)) {
+          const key = keyOf(q);
+          const old = best.get(key);
+          if (want.has(key) && (!old || draws < old.draws)) best.set(key, { draws, code, numP: 2, quiz: true, steps: steps.map((x) => ({ ...x })), card: { key, id: recordOf(key).id } });
+        }
+      } else if (s.ts === 'question') {
+        if (s.question.quiz === true && s.question.result === null) {
+          const i = m.rightOption();
+          m.answer(i);
+          steps.push({ a: 'answer', i });
+        }
+        m.cont();
+        steps.push({ a: 'cont' });
+      } else {
+        m.pass();
+        steps.push({ a: 'pass' });
+      }
+    }
+  }
+  return { found: [...best.values()], missing: [...want].filter((k) => !best.has(k)) };
+}
+
+// The first display position of a Named wrong option of the open card (the pick a reader who falls for the heresy makes).
+function namedPick(mm, key) {
+  const opts = recordOf(key).quiz.options;
+  const order = mm.state.question.order;
+  return order.findIndex((src) => src !== 0 && NAMED(opts[src]));
+}
+
+// Opens a tagged game on one phone preset, picks a Named wrong option, opens Go deeper and reads the card as the page shows it.
+async function openTagged(ctx, game, preset, large) {
+  const { page, context, errors } = await ctx.openPage(ctx, preset, { seed: game.code });
+  try {
+    const mm = mirror({ code: game.code, numP: game.numP, quiz: true });
+    await startGame(page, { pilgrims: game.numP, quiz: true, large });
+    await playSteps(page, game, mm);
+    await settle(page);
+    const q = mm.state.question;
+    const onCard = mm.state.ts === 'question' && q && keyOf(q) === game.card.key;
+    const i = onCard ? namedPick(mm, game.card.key) : -1;
+    let read = null;
+    if (i >= 0) {
+      await page.locator('dialog[open] [role="group"] button').nth(i).click();
+      mm.answer(i);
+      await page.locator('dialog[data-shell][data-quiz-result="wrong"]').waitFor({ state: 'attached', timeout: 5000 });
+      await page.locator('dialog[open]').getByRole('button', { name: QUESTION_UI.goDeeper }).click();
+      await page.locator('dialog[data-shell][data-card-state="deeper"]').waitFor({ state: 'attached', timeout: 5000 });
+      await settle(page);
+      read = await page.evaluate(() => {
+        const box = (el) => {
+          if (!el) return null;
+          const r = el.getBoundingClientRect();
+          return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height };
+        };
+        const d = document.querySelector('dialog[data-shell]');
+        const frame = d ? d.querySelector('[data-card-state]') : null;
+        const body = frame ? frame.children[1] : null;
+        const footer = frame ? frame.lastElementChild : null;
+        const cont = frame ? [...frame.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Continue') : null;
+        const root = document.querySelector('[data-screen]');
+        const rows = [...(d ? d.querySelectorAll('li[data-tag]') : [])].map((li) => ({ tag: li.getAttribute('data-tag'), text: li.textContent }));
+        return {
+          win: { width: window.innerWidth, height: window.innerHeight },
+          frame: box(frame),
+          footer: box(footer),
+          cont: box(cont),
+          scroll: body ? { height: body.scrollHeight, client: body.clientHeight } : null,
+          page: document.scrollingElement ? document.scrollingElement.scrollTop : 0,
+          pageOverflow: document.scrollingElement ? document.scrollingElement.scrollHeight - document.scrollingElement.clientHeight : 0,
+          rootOverflow: root ? root.scrollHeight - root.clientHeight : 0,
+          rows,
+        };
+      });
+    }
+    return { read, errors, page, context, mm, i, onCard };
+  } catch (e) {
+    await context.close();
+    throw e;
+  }
+}
+
+// The tagged card with the tallest reveal (by the body's rendered scroll height at 320 wide with Large text).
+async function tallestTagged(ctx, games) {
+  const rows = [];
+  for (const game of games) {
+    const o = await openTagged(ctx, game, 'phoneSmall', true);
+    try {
+      rows.push({ game, id: game.card.id, key: game.card.key, height: o.read && o.read.scroll ? o.read.scroll.height : 0, ok: o.i >= 0 });
+    } finally {
+      await o.context.close();
+    }
+  }
+  rows.sort((a, b) => b.height - a.height);
+  return rows;
+}
+
+function insideWindow(b, win) {
+  return b !== null && b.width > 0 && b.left >= -EDGE && b.top >= -EDGE && b.right <= win.width + EDGE && b.bottom <= win.height + EDGE;
+}
+
+// One phone, one text size, one game: a Named wrong pick, Go deeper open, then the checks.
+async function taggedSheet(ctx, game, preset, large) {
+  const label = `${preset} ${game.card.id} ${large ? 'with Large text' : 'with normal text'}, a Named wrong pick`;
+  const o = await openTagged(ctx, game, preset, large);
+  try {
+    ctx.check(`${label}: the page is on the card and a Named wrong option was picked`, o.onCard && o.i >= 0, `on card ${o.onCard}, pick ${o.i}`);
+    const r = o.read;
+    if (r === null) return null;
+    ctx.check(`${label}: the page and the root do not scroll`, r.pageOverflow <= 1 && r.page === 0 && r.rootOverflow <= 1, `page overflow ${r.pageOverflow}, scrollTop ${r.page}, root overflow ${r.rootOverflow}`);
+    ctx.check(`${label}: the card lies inside the window`, insideWindow(r.frame, r.win), say(r.frame));
+    ctx.check(`${label}: the footer and Continue are inside the window`, insideWindow(r.footer, r.win) && insideWindow(r.cont, r.win), `footer ${say(r.footer)}, Continue ${say(r.cont)}`);
+    ctx.check(`${label}: the card body is the only box that scrolls (body ${r.scroll ? `${r.scroll.height} in ${r.scroll.client}` : 'missing'})`, r.scroll !== null && r.scroll.height >= r.scroll.client && (r.scroll.height <= r.scroll.client || r.footer.bottom <= r.win.height + EDGE), say(r.footer));
+    const named = r.rows.filter((x) => x.tag === 'heresy' || x.tag === 'error');
+    const opts = recordOf(game.card.key).quiz.options.filter(NAMED);
+    const cited = opts.every((opt) => r.rows.some((x) => x.text.includes(opt.name) && x.text.includes(`(${citeLabel(opt.cite)})`)));
+    ctx.check(`${label}: every Named row shows its name and its citation (${named.length} of ${opts.length})`, named.length === opts.length && cited, JSON.stringify(r.rows.map((x) => [x.tag, x.text.slice(0, 80)])));
+    const chip = r.rows.some((x) => x.text.includes(QUIZ_UI.yourPick));
+    ctx.check(`${label}: the picked row wears the Your pick chip`, chip);
+    const sound = await readSoundOver(o.page);
+    checkSoundClear(ctx, label, sound, 'sheet');
+    ctx.check(`${label}: no page error`, o.errors.length === 0, o.errors.join(' | '));
+    return { preset, large, card: game.card.id, body: r.scroll, gap: sound.button && sound.frame ? r1(sound.frame.top - sound.button.bottom) : null };
+  } finally {
+    await o.context.close();
+  }
+}
+
 export default async function overflow(ctx) {
   const parts = {};
   const part = (key) => {
@@ -703,16 +877,37 @@ export default async function overflow(ctx) {
   await shortWide(b, turn, board);
   const c = part('c');
   for (const preset of ['laptop', 'projector']) await widePanel(c, trapped, longestMsg, preset);
+  const tagged = taggedGames();
+  ctx.check('every card with a Named heresy or Named error option is reached by a seed', tagged.missing.length === 0 && tagged.found.length > 0, `missing ${tagged.missing.join(', ')}; found ${tagged.found.length}`);
+  const ranked = tagged.found.length > 0 ? await tallestTagged(ctx, tagged.found) : [];
+  ctx.check('every tagged card was opened with a Named wrong pick', ranked.length > 0 && ranked.every((r) => r.ok), JSON.stringify(ranked.map((r) => [r.id, r.height, r.ok])));
+  const tall = ranked.length > 0 ? ranked[0].game : null;
+  if (tall === null) throw new Error('no tagged card could be opened');
+  // The two cards the backstop runs on: the longest by length, and the tagged one whose reveal renders tallest.
+  const cards = [long, tall];
   const d = part('d');
-  for (const preset of ['phoneSmall', 'phone', 'laptop', 'projector']) await longest(d, long, preset, { large: true });
+  for (const game of cards) for (const preset of ['phoneSmall', 'phone', 'laptop', 'projector']) await longest(d, game, preset, { large: true });
   const e = part('e');
   const soundButton = [];
-  for (const preset of ['phoneSmall', 'phone']) soundButton.push(await soundOverCard(e, long, preset));
-  for (const preset of ['laptop', 'projector', 'phoneWide']) {
-    for (const large of [false, true]) soundButton.push(await soundOverCard(e, long, preset, { large }));
+  for (const game of cards) {
+    for (const preset of ['phoneSmall', 'phone']) soundButton.push(await soundOverCard(e, game, preset));
+    for (const preset of ['laptop', 'projector', 'phoneWide']) {
+      for (const large of [false, true]) soundButton.push(await soundOverCard(e, game, preset, { large }));
+    }
   }
+  const f = part('f');
+  const tagCases = [];
+  for (const game of [tall, ...(long.card && long.card.key !== tall.card.key ? [tagged.found.find((g) => g.card.key === long.card.key)].filter(Boolean) : [])]) {
+    for (const preset of ['phoneSmall', 'phone']) {
+      for (const large of [false, true]) {
+        const row = await taggedSheet(f, game, preset, large);
+        if (row) tagCases.push(row);
+      }
+    }
+  }
+  const tallest = ranked.map((r) => ({ card: r.id, key: r.key, bodyHeightAt320Large: r.height })).slice(0, 5);
 
   const status = Object.fromEntries(Object.entries(parts).map(([k, v]) => [k, { ...v, result: v.failed === 0 && v.checks > 0 ? 'passed' : 'failed' }]));
-  console.log(JSON.stringify({ overflow: { deck: trapped.code, longestMessage: longestMsg.text.length, parts: status, boardViewport: board, soundButton } }));
+  console.log(JSON.stringify({ overflow: { deck: trapped.code, longestMessage: longestMsg.text.length, parts: status, boardViewport: board, soundButton, taggedCards: { reached: tagged.found.length, missing: tagged.missing, tallest, tagCases } } }));
   if (process.env.OVERFLOW_NOTES) console.log(JSON.stringify({ notes: NOTES }));
 }

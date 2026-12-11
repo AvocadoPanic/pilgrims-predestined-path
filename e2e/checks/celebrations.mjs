@@ -14,6 +14,9 @@
 //     block absent 600ms after the token arrives and there by 2200ms (C6).
 // Every effect sits in the aria-hidden group, takes no pointer events and is gone within 3s of appearing.
 // Prints one extra JSON line, {"celebrations": ...}, with what each moment showed and how long each effect stayed.
+// Graphics (plan 06.1-22, D-01, D-13): every page this group opens is pinned to Classic, because the checks read the SVG board's
+// [data-effect] elements (rings, rays, floaters in the aria-hidden effects group) and the Phase 6 presenter; the 3D road draws its
+// celebrations in its own scene (data-fx on the wrapper), which the cinematic group measures.
 import { startGame } from '../lib/harness.mjs';
 import { mirror, findScenario } from '../seeds.mjs';
 import { playSteps } from './motion.mjs';
@@ -154,7 +157,7 @@ const continueButton = (page) => page.locator(CARD).getByRole('button', { name: 
 
 // Opens a page for a scenario, starts its game and replays its steps with reduced motion, mirrored in mm.
 async function openAt(ctx, preset, game, steps = game.steps) {
-  const opened = await ctx.openPage(ctx, preset, { seed: game.code, motion: false });
+  const opened = await ctx.openPage(ctx, preset, { seed: game.code, motion: false, graphics: 'classic' });
   const mm = mirror({ code: game.code, numP: game.numP, quiz: game.quiz === true });
   await startGame(opened.page, { pilgrims: game.numP, quiz: game.quiz === true });
   await playSteps(opened.page, { ...game, steps }, mm);
