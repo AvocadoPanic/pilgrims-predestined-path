@@ -86,8 +86,10 @@
 // the arrival (the wrapper's data-finale reads playing) the letterbox bars slide in within 2 s ([data-finale-bar], 8 percent of the
 // board rectangle each), data-shot reads finale, the end block is absent at 5 s and present by 7.2 s with its 800 ms fade, the
 // whole wait is under 8 s, the frame meter never steps the tier down, the live message holds the winner line within a frame pair
-// of the win, and the top fifth of the board is brighter at the end than in the late game just before the win. The group's JSON
-// detail records the times.
+// of the win, and the top fifth of the board is brighter at the end than in the late game just before the win. A tap on the
+// Sound button 2 s in shows the end block within two frame pairs with data-daylight 1.00, the bars in and data-shot none (no
+// fade). With reduced motion the end block shows at once with no bar element and data-daylight 1.00; before the win no bar
+// exists. Classic's own C6 is the celebrations group. The group's JSON detail records the times.
 //
 // Fallbacks (D-01): with the 3D chunk request aborted, and with the board's WebGL context lost for good, the session
 // ends on the Classic board with no message, no error but the network lines of the aborted URL, and the same game state.
@@ -2000,6 +2002,7 @@ const readBars = (page) =>
     const bottom = wrap.querySelector('[data-finale-bar="bottom"]');
     return { count: wrap.querySelectorAll('[data-finale-bar]').length, top: top ? seen(top) : 0, bottom: bottom ? seen(bottom) : 0, hidden: top ? top.closest('[aria-hidden="true"]') !== null : null, pointer: top ? getComputedStyle(top).pointerEvents : null };
   }, WRAPPER);
+const readEnd = (page) => page.evaluate(() => document.querySelector('[data-end-block]') !== null);
 const frames2 = (page) => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
 
 // A High page for the short game that ends, replayed with reduced motion to the move before the winning draw; motion is then
@@ -2059,6 +2062,61 @@ export async function finale(ctx, preset) {
       ctx.detail[`finale sky ${preset}`] = `late game ${late.mean.toFixed(4)}, end of the finale ${end.mean.toFixed(4)}`;
       ctx.check(`${label}: the top fifth of the board is brighter at the end of the finale than in the late game (${late.mean.toFixed(4)} then ${end.mean.toFixed(4)})`, end.mean > late.mean, JSON.stringify({ late, end }));
       ctx.check(`${label}: no page or console error`, errors.length === 0, errors.join(' | '));
+    } finally {
+      await context.close();
+    }
+  }
+
+  // 2) a tap on the Sound button 2 s in
+  {
+    const { page, context, errors, mm } = await atTheLastDraw(ctx, preset, win, true);
+    try {
+      await page.evaluate(WATCH_FINALE, { sel: WRAPPER });
+      await page.locator('#draw-card').click();
+      mm.draw();
+      await page.waitForFunction(() => window.__fin.arrive !== null, null, { timeout: 30000 }).catch(() => {});
+      await page.waitForTimeout(2000);
+      const mid = { end: await readEnd(page), shot: await readShot(page), bars: await readBars(page) };
+      ctx.check(`${label} skip: 2 s in the finale is playing (no end block, data-shot ${mid.shot}, the bars on their way)`, mid.end === false && mid.shot === 'finale' && mid.bars.count === 2, JSON.stringify(mid));
+      await page.locator('#sound-button').click();
+      await frames2(page);
+      await frames2(page);
+      const read = await page.evaluate((sel) => {
+        const el = document.querySelector(sel);
+        return { daylight: el.getAttribute('data-daylight'), shot: el.getAttribute('data-shot'), finale: el.getAttribute('data-finale'), end: document.querySelector('[data-end-block]') !== null, fade: document.querySelector('[data-end-block]')?.hasAttribute('data-end-fade') ?? null };
+      }, WRAPPER);
+      const bars = await readBars(page);
+      ctx.detail[`finale skip ${preset}`] = JSON.stringify({ ...read, bars });
+      ctx.check(`${label} skip: two frame pairs after the tap the end block is shown`, read.end === true && read.finale === 'done', JSON.stringify(read));
+      ctx.check(`${label} skip: data-daylight reads 1.00 and data-shot reads none`, read.daylight === '1.00' && read.shot === 'none', JSON.stringify(read));
+      ctx.check(`${label} skip: the bars are in (top ${bars.top.toFixed(3)}, bottom ${bars.bottom.toFixed(3)})`, bars.count === 2 && bars.top > 0.07 && bars.bottom > 0.07, JSON.stringify(bars));
+      ctx.check(`${label} skip: the end block has no fade after a tap`, read.fade === false, JSON.stringify(read));
+      await page.waitForTimeout(900);
+      const still = await page.evaluate((sel) => ({ daylight: document.querySelector(sel).getAttribute('data-daylight'), end: document.querySelector('[data-end-block]') !== null }), WRAPPER);
+      ctx.check(`${label} skip: it stays that way`, still.daylight === '1.00' && still.end === true, JSON.stringify(still));
+      ctx.check(`${label} skip: no page or console error`, errors.length === 0, errors.join(' | '));
+    } finally {
+      await context.close();
+    }
+  }
+
+  // 3) reduced motion: a cut to the lit scene
+  {
+    const { page, context, errors, mm } = await atTheLastDraw(ctx, preset, win, false);
+    try {
+      const before = await readBars(page);
+      await page.locator('#draw-card').click();
+      mm.draw();
+      await frames2(page);
+      await frames2(page);
+      const read = await page.evaluate((sel) => {
+        const el = document.querySelector(sel);
+        return { daylight: el.getAttribute('data-daylight'), shot: el.getAttribute('data-shot'), finale: el.getAttribute('data-finale'), end: document.querySelector('[data-end-block]') !== null, fade: document.querySelector('[data-end-block]')?.hasAttribute('data-end-fade') ?? null, bars: el.querySelectorAll('[data-finale-bar]').length };
+      }, WRAPPER);
+      ctx.check(`${label} reduced: no [data-finale-bar] stands in the page before the win (${before.count}) or after it (${read.bars})`, before.count === 0 && read.bars === 0, JSON.stringify({ before, read }));
+      ctx.check(`${label} reduced: the end block shows at once (two frame pairs after the tap), without a fade`, read.end === true && read.fade === false && read.finale === 'done', JSON.stringify(read));
+      ctx.check(`${label} reduced: data-daylight reads 1.00 and data-shot never says finale (${read.shot})`, read.daylight === '1.00' && read.shot === 'none', JSON.stringify(read));
+      ctx.check(`${label} reduced: no page or console error`, errors.length === 0, errors.join(' | '));
     } finally {
       await context.close();
     }

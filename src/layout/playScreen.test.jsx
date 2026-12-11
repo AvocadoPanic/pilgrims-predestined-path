@@ -702,6 +702,46 @@ describe('the end block (plan 06.1-12, D-07)', () => {
   });
 });
 
+describe('the end block waits for the finale of the 3D road (plan 06.1-20, D-08)', () => {
+  const has = (html) => decoded(html).includes('data-end-block');
+  const waiting = (html) => decoded(html).includes('data-end-wait');
+
+  it('is not rendered while ui.finale is playing, in every layout, but the standings and the live message are', () => {
+    for (const layout of LAYOUTS) {
+      const { html, game } = render(ended, layout, { finale: 'playing' });
+      const text = decoded(html);
+      expect(has(html), layout).toBe(false);
+      expect(text, layout).not.toContain(`>${END.playAgain}</button>`);
+      expect(text, layout).toContain(game.msg);
+      expect(text, layout).toContain('aria-live="polite"');
+    }
+  });
+
+  it('keeps the phone bar at its play height with the empty wait row while the finale plays', () => {
+    expect(waiting(render(ended, 'phone', { finale: 'playing' }).html)).toBe(true);
+    expect(waiting(render(ended, 'phone', { finale: 'done' }).html)).toBe(false);
+  });
+
+  it('is rendered when the finale is done, none, or not given', () => {
+    for (const layout of LAYOUTS) {
+      for (const more of [{ finale: 'done' }, { finale: 'none' }, {}]) expect(has(render(ended, layout, more).html), `${layout} ${JSON.stringify(more)}`).toBe(true);
+    }
+  });
+
+  it('is held by the presenter too, whatever the finale says', () => {
+    const motion = { holding: false, shown: null, focus: null, tokenMs: 0, lift: null, ride: null, flip: null, effects: [], endHold: true, active: null };
+    expect(has(render(ended, 'wide-full', { finale: 'done', motion }).html)).toBe(false);
+  });
+
+  it('marks the end block for its 800 ms fade only when the finale ran its timeline (finaleFade)', () => {
+    for (const layout of LAYOUTS) {
+      expect(decoded(render(ended, layout, { finale: 'done', finaleFade: true }).html), layout).toMatch(/data-end-block="" data-end-fade=""/);
+      expect(decoded(render(ended, layout, { finale: 'done', finaleFade: false }).html), layout).not.toContain('data-end-fade');
+      expect(decoded(render(ended, layout, {}).html), layout).not.toContain('data-end-fade');
+    }
+  });
+});
+
 describe('coverage of these pins', () => {
   it('rendered at least 5 reducer states', () => {
     expect(rendered).toBeGreaterThanOrEqual(5);
