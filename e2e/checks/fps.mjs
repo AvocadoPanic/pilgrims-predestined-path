@@ -91,10 +91,12 @@ const readRenderer = (page) =>
   });
 
 // Draws, continues and passes for ms, as a player does. When calls is a list, the wrapper's draw calls are read after each tap.
-async function play(page, m, ms, calls = null) {
+async function play(page, m, ms, calls = null, taps = null) {
   const t0 = Date.now();
   while (Date.now() - t0 < ms && m.state.phase === 'play') {
-    await tap(page, m);
+    const at = Date.now() - t0;
+    const kind = await tap(page, m);
+    if (taps !== null) taps.push([at, kind]);
     if (calls !== null) calls.push(await page.evaluate((sel) => Number(document.querySelector(sel)?.getAttribute('data-draw-calls')), WRAPPER));
   }
 }
@@ -134,11 +136,12 @@ async function one(ctx, game, c) {
       window.__fps.on = true;
     });
     const calls = [];
+    const taps = [];
     if (software) {
       await page.waitForTimeout(WALK_MS);
       calls.push(await page.evaluate((sel) => Number(document.querySelector(sel)?.getAttribute('data-draw-calls')), WRAPPER));
     } else {
-      await play(page, m, WALK_MS, calls);
+      await play(page, m, WALK_MS, calls, taps);
     }
     const times = await page.evaluate(() => {
       window.__fps.on = false;
@@ -150,7 +153,7 @@ async function one(ctx, game, c) {
     const drawMax = seen.length === 0 ? null : seen[seen.length - 1];
     const w = await readWrapper(page);
     const forcedSoftware = ctx.args.gl === 'swiftshader';
-    ctx.detail[`fps ${c.name}`] = { renderer, ...stats, drawCalls: drawMedian, drawCallsMax: drawMax, drawCallsSamples: seen.length, resolution: w ? w.resolution : null, tier: w ? w.tier : null, dpr: w ? w.dpr : null, buffer: w ? w.buffer : null, frameMs: w ? w.frameMs : null };
+    ctx.detail[`fps ${c.name}`] = { renderer, ...stats, taps: taps.map((t) => `${t[0]}:${t[1]}`).join(' '), drawCalls: drawMedian, drawCallsMax: drawMax, drawCallsSamples: seen.length, resolution: w ? w.resolution : null, tier: w ? w.tier : null, dpr: w ? w.dpr : null, buffer: w ? w.buffer : null, frameMs: w ? w.frameMs : null };
     ctx.check(`${c.name}: the page has a WebGL2 renderer and the wrapper holds the ${c.graphics} world`, typeof renderer === 'string' && w !== null && w.tier === c.graphics && w.world === null, JSON.stringify({ renderer, w }));
     ctx.check(`${c.name}: the walk was recorded (${stats.frames} frames in ${WALK_MS / 1000} s)`, software ? stats.frames >= 1 : stats.frames >= 20, JSON.stringify(stats));
     ctx.check(`${c.name}: the renderer is hardware unless this run asked for software GL (${renderer})`, forcedSoftware || !software, String(renderer));
@@ -182,7 +185,9 @@ export default async function fps(ctx) {
     // left to the hardware run, as the cinematic group leaves its slow cases.
     const software = ctx.args.gl === 'swiftshader';
     if (software) ctx.detail['fps high 1920x1080'] = 'skipped on software GL';
-    for (const c of CASES) if (!(software && c.preset === 'projector')) await one(ctx, game, c);
+    // PPP_FPS_ONLY=<text> runs only the cases whose name holds the text (a tuning aid; the gate runs them all)
+    const only = process.env.PPP_FPS_ONLY || '';
+    for (const c of CASES) if (c.name.includes(only) && !(software && c.preset === 'projector')) await one(ctx, game, c);
   } finally {
     for (const k of Object.keys(EXTRA)) delete PRESETS[k];
   }
