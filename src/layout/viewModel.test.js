@@ -172,3 +172,66 @@ describe('purity', () => {
     expect(viewModel(state)).toEqual(viewModel(structuredClone(state)));
   });
 });
+
+describe('names typed on setup (quick 261213-ht7)', () => {
+  const BLANKS = ['', '', '', ''];
+
+  it('gives the same screen for no list, an undefined list and a list of blanks, fresh and played', () => {
+    const fresh = begin(2, 1);
+    const played = find(4, (s) => s.log === undefined && s.events.length > 40).state;
+    [fresh, played].forEach((g) => {
+      const plain = viewModel(g);
+      expect(viewModel(g, undefined)).toEqual(plain);
+      expect(viewModel(g, BLANKS)).toEqual(plain);
+      expect(viewModel(g, ['  ', '', '\t', ''])).toEqual(plain);
+      expect(plain.players.map((p) => p.name)).toEqual(PLAYER_NAMES.slice(0, g.players.length));
+    });
+  });
+
+  it('names a typed pilgrim and keeps the default for a spaces-only field', () => {
+    const vm = viewModel(begin(2, 1), ['Ann', '   ']);
+    expect(vm.players.map((p) => p.name)).toEqual(['Ann', PLAYER_NAMES[1]]);
+  });
+
+  it('trims and collapses a typed name, and cuts it to the cap', () => {
+    const vm = viewModel(begin(2, 1), ['  Mary  Ann ', 'M'.repeat(40)]);
+    expect(vm.players[0].name).toBe('Mary Ann');
+    expect(Array.from(vm.players[1].name)).toHaveLength(12);
+  });
+
+  it('starts the journal lines owned by pilgrim 0 with the typed name', () => {
+    const { state } = find(2, (s) => s.events.length > 30);
+    const vm = viewModel(state, ['Ann', '']);
+    const owned = vm.log.filter((l) => l.player === 0);
+    expect(owned.length).toBeGreaterThan(0);
+    owned.forEach((l) => expect(l.text.startsWith('Ann')).toBe(true));
+    vm.log.filter((l) => l.player === 1).forEach((l) => expect(l.text.startsWith(PLAYER_NAMES[1])).toBe(true));
+  });
+
+  it('puts the custom name in the turn message of pilgrim 0 and not the default', () => {
+    const { state } = find(2, (s) => s.cur === 0 && s.ts === 'draw' && s.events.length > 4);
+    const vm = viewModel(state, ['Ann', '']);
+    expect(vm.msg).toContain('Ann');
+    expect(vm.msg).not.toContain(PLAYER_NAMES[0]);
+  });
+
+  it('names the next pilgrim from the list when cur is 1', () => {
+    const { state } = find(2, (s) => s.cur === 1 && s.ts === 'draw');
+    expect(viewModel(state, ['Ann', '']).next.name).toBe('Ann');
+    expect(viewModel(state, ['', 'Bo']).players[1].name).toBe('Bo');
+  });
+
+  it('gives an ended game the custom name of the winner', () => {
+    const { state } = find(2, (s) => s.phase === 'end');
+    const names = ['Ann', 'Bo'];
+    expect(viewModel(state, names).winner.name).toBe(names[state.winner]);
+    expect(viewModel(state).winner.name).toBe(PLAYER_NAMES[state.winner]);
+  });
+
+  it('carries the custom name in the pass prefix', () => {
+    const { state } = find(2, (s) => viewModel(s).passPrefix !== null);
+    const names = ['Ann', 'Bo'];
+    const vm = viewModel(state, names);
+    expect(vm.passPrefix.name).toBe(names[vm.passPrefix.id]);
+  });
+});

@@ -71,6 +71,9 @@ describe('copy module owns the words', () => {
     'Classic is the flat map',
     'Now showing',
     'Laying the road',
+    // Quick 261213-ht7: the pilgrim name fields on setup.
+    'leave a box blank',
+    'Pilgrim 1',
   ];
 
   it('reads App.jsx and every non-test file under src/layout and src/ui', () => {
@@ -866,5 +869,30 @@ describe('the Graphics wording and the loading plate (Phase 6.1, D-02)', () => {
     expect(flattenCopy()).toContain(GRAPHICS.helper);
     expect(flattenCopy()).toContain(BOARD_LOADING);
     expect(flattenCopy()).toContain('Now showing: Low');
+  });
+});
+
+describe('the pilgrim name field wording (quick 261213-ht7)', () => {
+  const strings = () => [SETUP.names, ...SETUP.nameLabels, SETUP.namesHelper];
+
+  it('has a label for each of the four pilgrims', () => {
+    expect(SETUP.nameLabels).toEqual(['Pilgrim 1', 'Pilgrim 2', 'Pilgrim 3', 'Pilgrim 4']);
+    expect(SETUP.names).toBe('Names:');
+  });
+
+  it('has no em-dash, en-dash, curly quote, ellipsis or exclamation mark, no retired phrase and no status word', () => {
+    const all = strings();
+    expect(all.filter((s) => /[—–‘’“”…!]/.test(s))).toEqual([]);
+    expect(offenders(all)).toEqual([]);
+    expect(all.filter((s) => STATUS_WORDS.test(s))).toEqual([]);
+  });
+
+  it('holds the helper to the reading level', () => {
+    expect(gradeRounded(SETUP.namesHelper)).toBeLessThanOrEqual(READABILITY_MAX);
+  });
+
+  it('is part of what the copy-wide scan reads', () => {
+    expect(flattenCopy()).toContain(SETUP.namesHelper);
+    expect(flattenCopy()).toContain(SETUP.nameLabels[3]);
   });
 });

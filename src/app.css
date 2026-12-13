@@ -11,7 +11,7 @@ body { overscroll-behavior: none; -webkit-text-size-adjust: 100%; touch-action: 
    control, flanked by a 6px RING_DARK spread, so the gold reads against dark over any scene. The spread is important
    because a control's own inline shadow (the gold glow, a switch's light) would otherwise outrank it. A tab stop of -1
    is a programmatic focus target (a result line the card moves focus to), not a control, so it keeps the plain ring. */
-button:focus-visible, [role="switch"]:focus-visible, [tabindex]:not([tabindex="-1"]):focus-visible { outline: 2px solid #f3dca0; outline-offset: 2px; box-shadow: 0 0 0 6px rgba(7,6,10,0.9) !important; }
+button:focus-visible, input:focus-visible, [role="switch"]:focus-visible, [tabindex]:not([tabindex="-1"]):focus-visible { outline: 2px solid #f3dca0; outline-offset: 2px; box-shadow: 0 0 0 6px rgba(7,6,10,0.9) !important; }
 
 /* The Glorification glow on the board breathes slowly: 0.7 to 1 of its gradient, which runs 0.35 to 0.5 (D-19). */
 @keyframes ppp-breathe { from { opacity: 0.7; } to { opacity: 1; } }
@@ -130,6 +130,9 @@ dialog[data-handoff][open] [data-disc] { animation: ppp-grow 300ms ease-out both
    motion it is simply there (the reduced-motion rule below cuts the fade to one step). */
 @keyframes ppp-end-in { from { opacity: 0; } to { opacity: 1; } }
 [data-end-block][data-end-fade] { animation: ppp-end-in 800ms ease-out both; }
+
+/* The name fields on setup (quick 261213-ht7): the placeholder is TEXT_MUTED at full opacity, because the browser default grey fails AA on the glass. */
+[data-pilgrim-name]::placeholder { color: #c3b8a2; opacity: 1; }
 
 /* With reduced motion the presenter draws still effects (a ring at its end size, rays at 0.5 opacity): no motion. */
 [data-still] { animation: none; }

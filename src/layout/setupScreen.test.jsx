@@ -1,7 +1,10 @@
 import { describe, it, expect, afterAll } from 'vitest';
 import { renderToString } from 'react-dom/server';
-import { SETUP, UPDATE, INSTALL, QUIZ_UI, WAYSIDE } from '../content/copy.js';
-import { FONT_SIZES, FONT_WEIGHTS, TEXT_COLORS, RETIRED_TEXT_COLORS, FONT_DISPLAY, RADIUS, SURFACE, SURFACE_LOW, EDGE_GOLD, ELEV_2, GOLD_FILL, CTA_INK, HATCH, u } from '../ui/tokens.js';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { SETUP, UPDATE, INSTALL, QUIZ_UI, WAYSIDE, PLAYER_NAMES } from '../content/copy.js';
+import { MAX_NAME_LENGTH } from '../ui/namesStore.js';
+import { SIZE, TEXT, TEXT_MUTED, FONT_SIZES, FONT_WEIGHTS, TEXT_COLORS, RETIRED_TEXT_COLORS, FONT_DISPLAY, RADIUS, SURFACE, SURFACE_LOW, EDGE_GOLD, ELEV_2, GOLD_FILL, CTA_INK, HATCH, u } from '../ui/tokens.js';
 import { setupScreen } from './setupScreen.jsx';
 
 // Render pins on the setup screen (LAY-01, LAY-02, LAY-04, D-15, D-17): the block order in each arrangement, the type
@@ -50,6 +53,7 @@ const STATES = {
   prompt: { installMode: 'prompt' },
   ios: { installMode: 'ios' },
   replay: { replaySeed: '2223FC' },
+  named: { names: ['Ann', '', '  ', 'Bo'] },
 };
 const ALL = LAYOUTS.flatMap((layout) => Object.entries(STATES).map(([name, patch]) => ({ layout, name, html: render(layout, patch) })));
 
@@ -265,5 +269,111 @@ describe('the setup screen', () => {
   afterAll(() => {
     expect(rendered).toBeGreaterThanOrEqual(8);
     expect(ALL).toHaveLength(LAYOUTS.length * Object.keys(STATES).length);
+  });
+});
+
+// Quick 261213-ht7: one labeled text field per chosen pilgrim, in the controls block on a phone and in its own glass block
+// at the top of the reading column on a wide screen.
+describe('the pilgrim name fields (quick 261213-ht7)', () => {
+  const inputTags = (html) => [...html.matchAll(/<input[^>]*>/g)].map((m) => m[0]);
+  const attr = (tag, name) => {
+    const m = tag.match(new RegExp(`(?:^|\\s)${name}="([^"]*)"`, 'i'));
+    return m ? m[1] : null;
+  };
+
+  it.each(LAYOUTS.flatMap((layout) => [2, 3, 4].map((n) => [layout, n])))('has exactly one field per pilgrim, each labeled and described (%s, %i pilgrims)', (layout, n) => {
+    const html = render(layout, { numP: n });
+    const tags = inputTags(html);
+    expect(tags).toHaveLength(n);
+    tags.forEach((tag, i) => {
+      expect(attr(tag, 'id')).toBe(`pilgrim-name-${i + 1}`);
+      expect(attr(tag, 'type')).toBe('text');
+      expect(attr(tag, 'placeholder')).toBe(PLAYER_NAMES[i]);
+      expect(attr(tag, 'maxlength')).toBe(String(MAX_NAME_LENGTH));
+      expect(attr(tag, 'aria-describedby')).toBe('pilgrim-names-help');
+      expect(html.match(new RegExp(`<label for="pilgrim-name-${i + 1}"[^>]*>${SETUP.nameLabels[i]}</label>`, 'g'))).toHaveLength(1);
+    });
+    expect(html.match(/id="pilgrim-names-help"/g)).toHaveLength(1);
+    expect(html).toContain(`>${SETUP.namesHelper}<`);
+    expect(html).toMatch(/role="group"[^>]*aria-labelledby="pilgrim-names-label"|aria-labelledby="pilgrim-names-label"[^>]*role="group"/);
+    expect(html).toContain(`id="pilgrim-names-label"`);
+  });
+
+  it('puts the fields inside the controls block, after the Pilgrims row and before the first switch, on a phone', () => {
+    const html = render('phone');
+    expect(html).not.toContain('data-setup-block="names"');
+    const controls = html.indexOf('data-setup-block="controls"');
+    const pilgrims = html.indexOf(`>${SETUP.pilgrims}<`);
+    const first = html.indexOf('<input');
+    const sw = html.indexOf('role="switch"');
+    expect(controls).toBeLessThan(pilgrims);
+    expect(pilgrims).toBeLessThan(first);
+    expect(first).toBeLessThan(sw);
+    expect(first).toBeLessThan(html.indexOf('data-setup-block="epigraph"'));
+  });
+
+  it.each(['wide-full', 'wide-compact'])('gives the fields their own glass block at the top of the reading column (%s)', (layout) => {
+    const html = render(layout);
+    expect(html.match(/data-setup-block="names"/g)).toHaveLength(1);
+    const reading = html.indexOf('data-setup-reading=""');
+    const title = html.indexOf('data-setup-block="title"');
+    const names = html.indexOf('data-setup-block="names"');
+    expect(reading).toBeLessThan(title);
+    expect(title).toBeLessThan(names);
+    expect(names).toBeLessThan(html.indexOf('data-setup-block="epigraph"'));
+    expect(names).toBeLessThan(html.indexOf('data-setup-side=""'));
+    const style = html.match(/<div data-setup-block="names" style="([^"]*)"/)[1];
+    expect(prop(style, 'background')).toBe(SURFACE);
+    expect(prop(style, 'border-radius')).toBe(RADIUS.panel);
+    expect(prop(style, 'border')).toBe(`1px solid ${EDGE_GOLD}`);
+    expect(prop(style, 'box-shadow')).toContain(ELEV_2);
+    expect(prop(style, 'padding')).toBe(u(24));
+    // the side column holds no field
+    expect(html.slice(html.indexOf('data-setup-side=""')).includes('<input')).toBe(false);
+  });
+
+  it('shows the typed names as values and only the fields of the chosen pilgrims', () => {
+    const two = inputTags(render('phone', { names: ['Ann', '', '  ', 'Bo'] }));
+    expect(two).toHaveLength(2);
+    expect(attr(two[0], 'value')).toBe('Ann');
+    expect(attr(two[1], 'value')).toBe('');
+    const four = inputTags(render('wide-full', { numP: 4, names: ['Ann', '', '  ', 'Bo'] }));
+    expect(four).toHaveLength(4);
+    expect(attr(four[3], 'value')).toBe('Bo');
+  });
+
+  it('disables every field while an update is applied, and none otherwise', () => {
+    for (const { name, html } of ALL) {
+      inputTags(html).forEach((tag) => expect(/ disabled=""/.test(tag)).toBe(name === 'applying'));
+    }
+  });
+
+  it('sizes each field as body type in TEXT on transparent glass with a TEXT_MUTED edge, at least 48 high', () => {
+    for (const { html } of ALL) {
+      inputTags(html).forEach((tag) => {
+        const style = attr(tag, 'style');
+        expect(prop(style, 'font-size')).toBe(SIZE.body);
+        expect(prop(style, 'color')).toBe(TEXT);
+        expect(prop(style, 'min-height')).toBe(u(48));
+        expect(prop(style, 'border')).toBe(`1px solid ${TEXT_MUTED}`);
+        expect(prop(style, 'background')).toBe('transparent');
+      });
+    }
+  });
+
+  it('renders without a names list or a setName action', () => {
+    expect(() => render('phone', { names: undefined })).not.toThrow();
+  });
+
+  it('styles the placeholder as TEXT_MUTED at full opacity and gives a field the gold focus ring, before the reduced-motion block', () => {
+    const css = readFileSync(fileURLToPath(new URL('../app.css', import.meta.url)), 'utf8').replace(/\r/g, '');
+    const rule = css.match(/\[data-pilgrim-name\]::placeholder\s*\{([^}]*)\}/);
+    expect(rule).not.toBeNull();
+    expect(rule[1].toLowerCase()).toContain(`color: ${TEXT_MUTED.toLowerCase()}`);
+    expect(rule[1]).toContain('opacity: 1');
+    const ring = css.match(/^([^{\n]*focus-visible[^{\n]*)\{[^}]*#f3dca0/m);
+    expect(ring).not.toBeNull();
+    expect(ring[1]).toContain('input:focus-visible');
+    expect(css.indexOf('::placeholder')).toBeLessThan(css.indexOf('@media (prefers-reduced-motion'));
   });
 });
