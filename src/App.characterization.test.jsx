@@ -116,6 +116,13 @@ export const INTENTIONAL_COPY_CHANGES = [
     legacy: null,
     current: new RegExp('^(' + [GRAPHICS.label, ...Object.values(GRAPHICS.options), GRAPHICS.helper, ...['High', 'Low', 'Classic'].map((n) => GRAPHICS.nowShowing(n))].map(escapeRe).join('|') + ')$'),
   },
+  // Quick 261213-ht7: the pilgrim name fields on setup add their label, the four field labels and their helper.
+  {
+    id: 'setup-pilgrim-names',
+    where: 'screen',
+    legacy: null,
+    current: new RegExp('^(' + [SETUP.names, SETUP.namesHelper, ...SETUP.nameLabels].map(escapeRe).join('|') + ')$'),
+  },
   // LAY-05, D-11: the turn button names the pilgrim who plays next. LAY-02, D-10: a trapped pilgrim's standings row
   // adds the line that says which color frees them.
   { id: 'pass-to-button', where: 'screen', legacy: /^Next Pilgrim \u2192$/, current: fromCopy(PLAY.passTo) },

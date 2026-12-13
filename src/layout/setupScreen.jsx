@@ -1,9 +1,10 @@
-import { SETUP, UPDATE, INSTALL, WAYSIDE, QUIZ_UI, SETTINGS } from "../content/copy.js";
+import { SETUP, PLAYER_NAMES, UPDATE, INSTALL, WAYSIDE, QUIZ_UI, SETTINGS } from "../content/copy.js";
 import { SIZE, FONT, FONT_DISPLAY, u, RADIUS, SURFACE, SURFACE_LOW, EDGE_GOLD, EDGE_LIGHT, ELEV_2, GLOW_GOLD, GOLD_FILL, CTA_INK, TEXT, TEXT_MUTED, ACCENT, MESSAGE } from "../ui/tokens.js";
 import { rootProps } from "./shell.js";
 import { switchRow, countButtons, graphicsControl } from "./controls.jsx";
 import SoundButton from "./SoundButton.jsx";
 import SetupBackdrop from "./SetupBackdrop.jsx";
+import { MAX_NAME_LENGTH } from "../ui/namesStore.js";
 
 /* Renders a copy segment array: a string is text, {em} and {strong} become elements. Called as a function so the runs stay plain children. */
 function rich(segs){return segs.map((g,i)=>typeof g==="string"?g:g.em!==undefined?<em key={i}>{g.em}</em>:<strong key={i}>{g.strong}</strong>);}
@@ -22,9 +23,10 @@ const BAR={position:"relative",flex:"0 0 auto",boxSizing:"border-box",background
 /* ═══════════════════ SETUP SCREEN ═══════════════════ */
 /* A plain function that App calls and returns; it is never rendered as a component, so the hook harness
    and the recorded screen baselines read every text run of it straight from App's element tree.
-   ui is { layout, large, sound, graphics, tier }; tier here is the tier a Start would draw on. setup is { numP, quiz, large,
-   applying, updateWaiting, installMode, replaySeed }.
-   actions is { setNumP, toggleQuiz, toggleLarge, toggleSound, setGraphics, onStart, promptInstall }.
+   ui is { layout, large, sound, graphics, tier }; tier here is the tier a Start would draw on. setup is { numP, names, quiz, large,
+   applying, updateWaiting, installMode, replaySeed }; names is the raw list of four typed names (blank means the default
+   name, shown as the placeholder) and may be missing.
+   actions is { setNumP, setName, toggleQuiz, toggleLarge, toggleSound, setGraphics, onStart, promptInstall }.
    The controls block holds three switch rows, the quiz switch first, then the Graphics choice; the third (Sound) and, on a phone, the round Sound
    button floating at the top right of the screen show only while ui.sound is on or off. Both flip the one sound
    store, so they always agree. The floating button comes last in the document, after the bar, so it never becomes
@@ -42,9 +44,10 @@ const BAR={position:"relative",flex:"0 0 auto",boxSizing:"border-box",background
    controls column, 8u above and below the columns, and a reading column only 1.1 times the controls column.
    The root keeps overflowY auto as a last resort and "safe center", so the start of the screen is never out of
    reach. Its key is its own, so the screen mounts a fresh element and opens at its start. */
+const NO_NAMES=["","","",""];
 export function setupScreen({ui,setup,actions}){
-  const{numP,quiz,large=false,applying,updateWaiting,installMode,replaySeed}=setup;
-  const{setNumP,toggleQuiz,toggleLarge,toggleSound,setGraphics,onStart,promptInstall}=actions;
+  const{numP,names=NO_NAMES,quiz,large=false,applying,updateWaiting,installMode,replaySeed}=setup;
+  const{setNumP,setName,toggleQuiz,toggleLarge,toggleSound,setGraphics,onStart,promptInstall}=actions;
   const root=rootProps("setup",ui);
   const wide=ui.layout!=="phone";
   /* The Sound controls exist only while the sound store reports on or off; with no Web Audio ('none', and always in
@@ -64,12 +67,33 @@ export function setupScreen({ui,setup,actions}){
       style={{width:"100%",minHeight:u(48),boxSizing:"border-box",padding:`${u(8)} ${u(16)}`,borderRadius:RADIUS.button,background:GOLD_FILL,border:"none",boxShadow:`${GLOW_GOLD}, ${EDGE_LIGHT}`,cursor:applying?"wait":"pointer",opacity:applying?0.6:1,fontFamily:FONT,fontSize:SIZE.body,fontWeight:700,lineHeight:1.2,color:CTA_INK,letterSpacing:u(2),textTransform:"uppercase",whiteSpace:"normal",overflowWrap:"break-word"}}>{SETUP.start}</button>
   );
 
+  /* One labeled text field per chosen pilgrim, the default name as its placeholder. Names render only as text children and
+     attribute values. On a phone the group sits in the controls block; wide, it is its own block in the reading column. */
+  const nameFields=(
+    <div role="group" aria-labelledby="pilgrim-names-label" data-setup-names="" style={{display:"flex",flexDirection:"column",gap:u(8)}}>
+      <p id="pilgrim-names-label" style={{...BODY,color:TEXT,margin:0}}>{SETUP.names}</p>
+      <div style={{display:"grid",gridTemplateColumns:`repeat(auto-fit, minmax(${u(140)}, 1fr))`,gap:u(8)}}>
+        {Array.from({length:numP},(_,i)=>(
+          <div key={i} style={{display:"flex",flexDirection:"column",gap:u(4),minWidth:0}}>
+            <label htmlFor={`pilgrim-name-${i+1}`} style={{...LABEL,color:TEXT_MUTED}}>{SETUP.nameLabels[i]}</label>
+            <input id={`pilgrim-name-${i+1}`} data-pilgrim-name="" type="text" value={names[i]||""} placeholder={PLAYER_NAMES[i]} maxLength={MAX_NAME_LENGTH} autoComplete="off" autoCapitalize="words" spellCheck={false} enterKeyHint="done" aria-describedby="pilgrim-names-help" disabled={applying}
+              onChange={event=>{if(typeof setName==="function")setName(i,event.target.value);}}
+              style={{width:"100%",minWidth:0,minHeight:u(48),boxSizing:"border-box",padding:`${u(8)} ${u(16)}`,borderRadius:RADIUS.button,background:"transparent",border:`1px solid ${TEXT_MUTED}`,color:TEXT,fontFamily:FONT,fontSize:SIZE.body,fontWeight:400,lineHeight:1.2,opacity:applying?0.6:1}}/>
+          </div>
+        ))}
+      </div>
+      <p id="pilgrim-names-help" style={{...LABEL,color:TEXT_MUTED,margin:0,overflowWrap:"break-word"}}>{SETUP.namesHelper}</p>
+    </div>
+  );
+  const namesBlock=<div key="names" data-setup-block="names" style={BLOCK}>{nameFields}</div>;
+
   const controls=(
     <div key="controls" data-setup-block="controls" style={{...BLOCK,display:"flex",flexDirection:"column",gap:wide?u(8):u(16)}}>
       <div style={{display:"flex",alignItems:"center",flexWrap:"wrap",gap:u(8)}}>
         <span style={{...BODY,color:TEXT,marginRight:u(8)}}>{SETUP.pilgrims}</span>
         {countButtons({value:numP,disabled:applying,onPick:setNumP})}
       </div>
+      {!wide&&nameFields}
       <div>
         {switchRow({label:QUIZ_UI.switchLabel,on:quiz,onWord:QUIZ_UI.on,offWord:QUIZ_UI.off,helper:QUIZ_UI.helper,helperId:"quiz-help",disabled:applying,onToggle:toggleQuiz})}
       </div>
@@ -157,7 +181,7 @@ export function setupScreen({ui,setup,actions}){
       <SetupBackdrop/>
       <div data-setup-columns="" style={{position:"relative",flex:"0 1 auto",minHeight:0,width:"100%",maxWidth:u(1120),display:"flex",flexDirection:"row",gap:u(48)}}>
         <div data-setup-reading="" style={{flex:"1.1 1 0",minWidth:0,overflowY:"auto",overscrollBehavior:"contain",display:"flex",flexDirection:"column",gap:u(16)}}>
-          {title}{epigraph}{howToPlay}{tulip}
+          {title}{namesBlock}{epigraph}{howToPlay}{tulip}
         </div>
         <div data-setup-side="" style={{flex:"1 1 0",minWidth:0,display:"flex",flexDirection:"column",gap:u(8)}}>
           {controls}{footer}

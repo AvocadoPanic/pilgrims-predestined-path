@@ -144,6 +144,9 @@ export const SETUP = {
     { letter: 'P', name: 'Perseverance', gloss: 'God keeps his people. They may stumble badly and for a while, and he still brings them home.' },
   ],
   pilgrims: 'Pilgrims:',
+  names: 'Names:',
+  nameLabels: ['Pilgrim 1', 'Pilgrim 2', 'Pilgrim 3', 'Pilgrim 4'],
+  namesHelper: 'Type a name, or leave a box blank to keep the name shown.',
   start: 'Submit to Providence',
   replaying: (code) => 'Replaying deck ' + code,
 };

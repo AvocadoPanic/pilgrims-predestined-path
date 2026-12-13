@@ -8,6 +8,7 @@ import { createSound } from './sound.js';
 import { makeRng, SEEDS } from '../board3d/prng.js';
 import { createSettingsStore } from './settingsStore.js';
 import { createGraphicsStore } from './graphicsStore.js';
+import { createNamesStore } from './namesStore.js';
 
 /* The app's one layout store. Every browser global is guarded, so this module loads in Node, in the hook harness
    and under renderToString, where the store answers wide-full. */
@@ -39,6 +40,10 @@ export const soundStore = createSound({
 /* The app's one Graphics choice (D-02): 'auto', 'high', 'low' or 'classic', kept on the device (localStorage, ppp:graphics).
    With no window (Node, the hook harness, renderToString) it has no storage and always reads 'auto'. */
 export const graphicsStore = typeof window !== 'undefined' ? createGraphicsStore() : createGraphicsStore({ storage: null });
+
+/* The pilgrim names typed on setup, kept on the device (localStorage, ppp:names). With no window (Node, the hook harness,
+   renderToString) it has no storage and keeps the names in memory only. */
+export const namesStore = typeof window !== 'undefined' ? createNamesStore() : createNamesStore({ storage: null });
 
 /* The app's one motion store (D-19, UI-SPEC "Motion" rule 5): 'full' or 'reduce' from prefers-reduced-motion. With no
    window or no matchMedia (Node, the hook harness, renderToString) it answers 'reduce'. */

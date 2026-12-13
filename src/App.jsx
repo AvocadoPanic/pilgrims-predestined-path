@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useCallback, useMemo, useReducer, useSyncExternalStore } from "react";
 import { updates, installs } from "./pwa/store.js";
-import { layoutStore, wake, soundStore, motionStore, presenter, graphicsStore } from "./ui/store.js";
+import { layoutStore, wake, soundStore, motionStore, presenter, graphicsStore, namesStore } from "./ui/store.js";
 import { uiCues } from "./ui/presenter.js";
 import { finishAnimations } from "./ui/motion.js";
 import { setupScreen } from "./layout/setupScreen.jsx";
@@ -50,6 +50,11 @@ export default function App(){
      first Start, and in Node, it is Classic. */
   const[graphics,setGraphicsChoice]=useState(()=>graphicsStore.readGraphics());
   const[tier,setTier]=useState("classic");
+  /* Pilgrim names typed on setup: view state like the quiz and big-type switches, never seen by the reducer. The raw list (four strings,
+     blank means the default) is read once from the device; a reload, including the update-on-Start one, reads it again here
+     before begin() runs. */
+  const[names,setNames]=useState(()=>namesStore.readNames());
+  const setName=(i,value)=>{namesStore.writeNames(names.map((v,k)=>k===i?value:v));setNames(namesStore.readNames());};
   /* The tier a Start would draw on, for the Graphics control on the setup screen (its status line). Worked out once
      per choice, in a browser only; the session tier itself is still picked in begin(). */
   const setupTier=useMemo(()=>pickSessionTier(graphics),[graphics]);
@@ -72,7 +77,7 @@ export default function App(){
   },[phase,setupTier]);
   const[replaySeed,setReplaySeed]=useState(()=>readSeedParam(globalThis.location?.search));
   /* Everything the play and end screens show, derived from the reducer state alone. */
-  const game=useMemo(()=>viewModel(g),[g]);
+  const game=useMemo(()=>viewModel(g,names),[g,names]);
   const lr=useRef(null);
   useEffect(()=>{if(lr.current)lr.current.scrollTop=lr.current.scrollHeight;},[game.log]);
   const updateWaiting=useSyncExternalStore(updates.subscribe,updates.getSnapshot,updates.getServerSnapshot);
@@ -195,7 +200,7 @@ export default function App(){
      The setup root and the play and end root have different keys so a new screen mounts a fresh element and
      opens at its own start (one shared element would keep the scroll position of the screen before it). */
   /* ─── SETUP ─── */
-  if(phase==="setup")return setupScreen({ui,setup:{numP,quiz,large,applying,updateWaiting,installMode,replaySeed},actions:{setNumP,toggleQuiz,toggleLarge,toggleSound,setGraphics,onStart,promptInstall:installs.promptInstall}});
+  if(phase==="setup")return setupScreen({ui,setup:{numP,names,quiz,large,applying,updateWaiting,installMode,replaySeed},actions:{setNumP,setName,toggleQuiz,toggleLarge,toggleSound,setGraphics,onStart,promptInstall:installs.promptInstall}});
 
   /* ─── PLAY/END ─── */
   return playScreen({game,ui:{...ui,quiz,snapKey:snap+":"+cur,sheet,handoff},actions:{onDraw,onToggleQuiz:toggleQuiz,onNext:next,onContinue:settle,onAnswer:answer,onPlayAgain:playAgain,onOpenSheet:openSheet,onCloseSheet:closeSheet,onDismissHandoff:dismissHandoff,onToggleLarge:toggleLarge,onToggleSound:toggleSound,onSetGraphics:setGraphics,onSlowBoard,onLostBoard,onFinaleDone},refs:{journal:lr}});
