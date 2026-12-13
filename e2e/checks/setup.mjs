@@ -9,11 +9,15 @@
 // Graphics (plan 06.1-09, D-02): on the phone a pick stores ppp:graphics, sets the root's data-graphics and the pressed
 // button, survives a reload, and the Start that follows draws on that tier (High: the 3D board wrapper says data-tier high;
 // Classic: the root says classic and the board is an svg).
+// Pilgrim names (quick 261213-ht7): labeled fields on setup, a typed name kept across a reload and shown in the pass-the-device
+// heading, the chips and the turn message; four 12 character names keep the three small play screens inside the window; on
+// the laptop the fields sit in the reading column so the right column still does not scroll.
 // In a game (plan 06.1-09, task 2): from a game started on High, the Settings sheet's Graphics group switches the board to
 // Classic within a second with the turn message and the chips unchanged; Auto names a tier; on the 320 by 568 phone with
 // Large text the four buttons sit two by two and the sheet's footer stays on screen.
-import { SETUP, QUIZ_UI, GRAPHICS, PLAY } from '../../src/content/copy.js';
-import { startGame } from '../lib/harness.mjs';
+import { SETUP, QUIZ_UI, GRAPHICS, PLAY, PLAYER_NAMES } from '../../src/content/copy.js';
+import { MAX_NAME_LENGTH, tidyName } from '../../src/ui/namesStore.js';
+import { startGame, setQuizMode, dismissHandoff, draw, continueCard } from '../lib/harness.mjs';
 
 const ROOT = '[data-screen="setup"]';
 const MIN_TARGET = 44;
@@ -469,6 +473,190 @@ async function graphicsInGame(ctx) {
   }
 }
 
+const NAME_INPUTS = '[data-pilgrim-name]';
+const HANDOFF = 'dialog[data-handoff][open]';
+const readNames = (page) => page.evaluate(() => localStorage.getItem('ppp:names'));
+const inputValues = (page) => page.$$eval('[data-pilgrim-name]', (els) => els.map((el) => el.value));
+
+async function namesFields(ctx) {
+  const label = 'names';
+  const { page, context, errors } = await ctx.openPage(ctx, 'phone');
+  try {
+    await page.waitForSelector(ROOT);
+    await settle(page);
+    const group = page.getByRole('group', { name: SETUP.names });
+    const seen = await page.evaluate(
+      ({ sel, labels, helper }) =>
+        [...document.querySelectorAll(sel)].map((el) => {
+          const cs = getComputedStyle(el);
+          const ph = getComputedStyle(el, '::placeholder');
+          const described = (el.getAttribute('aria-describedby') || '').split(' ').map((id) => document.getElementById(id)).find(Boolean);
+          return {
+            value: el.value,
+            placeholder: el.placeholder,
+            labels: [...el.labels].map((l) => l.textContent),
+            helperOk: described ? described.textContent === helper : false,
+            height: el.getBoundingClientRect().height,
+            fontPx: parseFloat(cs.fontSize),
+            color: cs.color,
+            phColor: ph.color,
+            phOpacity: ph.opacity,
+          };
+        }),
+      { sel: NAME_INPUTS, labels: SETUP.nameLabels, helper: SETUP.namesHelper },
+    );
+    ctx.check(`${label}: the group is named and holds two empty fields with the default names as placeholders`, (await group.count()) === 1 && seen.length === 2 && seen.every((f, i) => f.value === '' && f.placeholder === PLAYER_NAMES[i]), JSON.stringify(seen));
+    ctx.check(`${label}: each field has one label and its helper is linked by aria-describedby`, seen.every((f, i) => f.labels.length === 1 && f.labels[0] === SETUP.nameLabels[i] && f.helperOk), JSON.stringify(seen));
+    ctx.check(`${label}: each field is at least 48px high with body type of 14px or more in the text color`, seen.every((f) => f.height >= 48 - 0.01 && f.fontPx >= MIN_FONT && f.color === 'rgb(243, 235, 221)'), JSON.stringify(seen));
+    ctx.check(`${label}: the placeholder is the muted text color at full opacity`, seen.every((f) => f.phColor === 'rgb(195, 184, 162)' && f.phOpacity === '1'), JSON.stringify(seen.map((f) => [f.phColor, f.phOpacity])));
+    ctx.check(`${label}: nothing is stored before a name is typed`, (await readNames(page)) === null);
+
+    await page.locator(NAME_INPUTS).first().focus();
+    await settle(page);
+    const ring = await page.evaluate(() => {
+      const cs = getComputedStyle(document.activeElement);
+      return { outlineWidth: cs.outlineWidth, outlineStyle: cs.outlineStyle, outlineColor: cs.outlineColor, boxShadow: cs.boxShadow };
+    });
+    ctx.check(`${label}: a focused field shows the gold ring flanked by dark`, ring.outlineWidth === '2px' && ring.outlineStyle === 'solid' && ring.outlineColor === 'rgb(243, 220, 160)' && /rgba\(7, 6, 10, 0\.9\) 0px 0px 0px 6px/.test(ring.boxShadow), JSON.stringify(ring));
+
+    await page.getByRole('button', { name: '4', exact: true }).click();
+    ctx.check(`${label}: picking 4 shows four fields`, (await page.locator(NAME_INPUTS).count()) === 4);
+    const LONG = 'Bartholomew the Great';
+    await page.locator('#pilgrim-name-1').fill('Ann');
+    await page.locator('#pilgrim-name-2').fill('   ');
+    await page.locator('#pilgrim-name-3').pressSequentially(LONG);
+    const typed = await inputValues(page);
+    const capped = Array.from(LONG).slice(0, MAX_NAME_LENGTH).join('');
+    ctx.check(`${label}: a long name is cut to ${MAX_NAME_LENGTH} characters as it is typed`, typed[0] === 'Ann' && typed[2] === capped, JSON.stringify(typed));
+    const stored = JSON.parse((await readNames(page)) || 'null');
+    ctx.check(`${label}: the names are stored under ppp:names`, Array.isArray(stored) && stored.length === 4 && stored[0] === 'Ann' && stored[2] === capped, JSON.stringify(stored));
+
+    // A reload is the path the update-on-Start reload takes: the names are read again before the first Start.
+    await page.reload({ waitUntil: 'load' });
+    await page.waitForSelector(ROOT);
+    const again = await inputValues(page);
+    ctx.check(`${label}: after a reload two fields show and field 1 still holds Ann`, again.length === 2 && again[0] === 'Ann', JSON.stringify(again));
+    await page.getByRole('button', { name: '4', exact: true }).click();
+    const four = await inputValues(page);
+    ctx.check(`${label}: after a reload field 3 still holds its name`, four.length === 4 && four[2] === capped, JSON.stringify(four));
+
+    await setQuizMode(page, false);
+    await page.getByRole('button', { name: SETUP.start }).click();
+    await page.waitForSelector(HANDOFF, { timeout: 5000 });
+    const heading = await page.locator(`${HANDOFF} [id$="-heading"]`).textContent();
+    ctx.check(`${label}: the pass-the-device heading names the first pilgrim Ann`, heading === PLAY.passTo('Ann'), String(heading));
+    await dismissHandoff(page);
+    await page.waitForSelector('#draw-card', { state: 'attached' });
+    const game = await readGame(page);
+    const wantNames = ['Ann', PLAYER_NAMES[1], tidyName(capped), PLAYER_NAMES[3]];
+    const chipNames = [...new Set(game.chips.map((c) => c.split(', space')[0]))];
+    ctx.check(`${label}: the chips carry the typed names and the default for a blank one`, JSON.stringify(chipNames) === JSON.stringify(wantNames) && game.chips.every((c) => /, space \d+/.test(c)), JSON.stringify({ chips: game.chips, wantNames }));
+    ctx.check(`${label}: the turn message names Ann`, game.message !== null && game.message.includes('Ann'), String(game.message));
+    ctx.check(`${label}: no page error`, errors.length === 0, errors.join(' | '));
+  } finally {
+    await context.close();
+  }
+}
+
+// Four names at the cap, the widest being capital Ms, must not push anything off the small play screens.
+const LONG_NAMES = ['MMMMMMMMMMMMMMMM', 'Wilhelmina Wright', 'Maximilian Moore', 'WWWWWWWWWWWWWWWW'];
+const EXPECTED = LONG_NAMES.map(tidyName);
+const within = (b, w) => b !== null && b.left >= -0.5 && b.right <= w.innerWidth + 0.5 && b.top >= -0.5 && b.bottom <= w.innerHeight + 0.5;
+
+async function namesLong(ctx, preset) {
+  const label = `names long ${preset}`;
+  const { page, context, errors } = await ctx.openPage(ctx, preset, { init: `try { localStorage.setItem('ppp:names', ${JSON.stringify(JSON.stringify(LONG_NAMES))}); } catch (e) {}` });
+  try {
+    await page.waitForSelector(ROOT);
+    await settle(page);
+    await page.getByRole('button', { name: '4', exact: true }).click();
+    const values = await inputValues(page);
+    ctx.check(`${label}: the four stored names read back cut to ${MAX_NAME_LENGTH} characters`, JSON.stringify(values) === JSON.stringify(EXPECTED), JSON.stringify(values));
+    await setQuizMode(page, false);
+    await page.getByRole('button', { name: SETUP.start }).click();
+    await page.waitForSelector(HANDOFF, { timeout: 5000 });
+    const hand = await page.evaluate((sel) => {
+      const h = document.querySelector(`${sel} [id$="-heading"]`);
+      const r = h.getBoundingClientRect();
+      return { text: h.textContent, box: { left: r.left, right: r.right, top: r.top, bottom: r.bottom }, scrollWidth: h.scrollWidth, clientWidth: h.clientWidth, innerWidth: window.innerWidth, innerHeight: window.innerHeight };
+    }, HANDOFF);
+    ctx.check(`${label}: the pass-the-device heading reads ${PLAY.passTo(EXPECTED[0])} and lies inside the window`, hand.text === PLAY.passTo(EXPECTED[0]) && within(hand.box, hand) && hand.scrollWidth <= hand.clientWidth + 1, JSON.stringify(hand));
+    await dismissHandoff(page);
+
+    let found = false;
+    for (let i = 0; i < 8 && !found; i++) {
+      await page.waitForSelector('#draw-card', { state: 'attached' });
+      await draw(page);
+      await page.waitForFunction(
+        (prefix) => [...document.querySelectorAll('button')].some((b) => b.getBoundingClientRect().height > 0 && b.innerText.trimStart().startsWith(prefix)) || document.querySelector('dialog[open]:not([data-handoff])') !== null,
+        PLAY.passTo(''),
+        { timeout: 8000 },
+      ).catch(() => {});
+      if ((await page.locator('dialog[open]:not([data-handoff])').count()) > 0) {
+        await continueCard(page);
+        continue;
+      }
+      found = true;
+    }
+    const m = await page.evaluate((prefix) => {
+      const b = [...document.querySelectorAll('button')].find((x) => x.getBoundingClientRect().height > 0 && x.innerText.trimStart().startsWith(prefix));
+      const doc = document.documentElement;
+      const base = { innerWidth: window.innerWidth, innerHeight: window.innerHeight, docW: doc.scrollWidth, docH: doc.scrollHeight };
+      if (!b) return { ...base, button: null };
+      const r = b.getBoundingClientRect();
+      const deck = document.querySelector('#draw-card') || document.querySelector('[data-drawn]');
+      const d = deck ? deck.getBoundingClientRect() : null;
+      return { ...base, button: { text: b.innerText.trim(), box: { left: r.left, right: r.right, top: r.top, bottom: r.bottom }, scrollWidth: b.scrollWidth, clientWidth: b.clientWidth }, deck: d && { left: d.left, right: d.right, top: d.top, bottom: d.bottom } };
+    }, PLAY.passTo(''));
+    if (process.env.SETUP_NOTES) console.log(`SETUP_NOTES ${label} ${JSON.stringify({ handoff: hand, play: m })}`);
+    ctx.check(`${label}: a Pass to button is on screen after a draw and names one of the four`, found && m.button !== null && EXPECTED.some((n) => m.button.text === PLAY.passTo(n)), JSON.stringify(m.button));
+    if (m.button !== null) {
+      ctx.check(`${label}: the Pass to button lies inside the window without sideways overflow`, within(m.button.box, m) && m.button.scrollWidth <= m.button.clientWidth + 1, JSON.stringify(m.button));
+    }
+    ctx.check(`${label}: the deck or drawn card is still inside the window`, m.deck != null && within(m.deck, m), JSON.stringify(m.deck));
+    ctx.check(`${label}: the page does not scroll`, m.docH <= m.innerHeight && m.docW <= m.innerWidth, JSON.stringify({ docH: m.docH, docW: m.docW, innerHeight: m.innerHeight, innerWidth: m.innerWidth }));
+    ctx.check(`${label}: no page error`, errors.length === 0, errors.join(' | '));
+  } finally {
+    await context.close();
+  }
+}
+
+async function namesWide(ctx) {
+  const label = 'names laptop';
+  const { page, context, errors } = await ctx.openPage(ctx, 'laptop');
+  try {
+    await page.waitForSelector(ROOT);
+    await settle(page);
+    await page.getByRole('button', { name: '4', exact: true }).click();
+    await settle(page);
+    const m = await page.evaluate(() => {
+      const block = document.querySelector('[data-setup-block="names"]');
+      const reading = document.querySelector('[data-setup-reading]');
+      const side = document.querySelector('[data-setup-side]');
+      const doc = document.documentElement;
+      return {
+        inReading: block !== null && reading !== null && reading.contains(block),
+        sideInputs: side ? side.querySelectorAll('input').length : -1,
+        inputs: [...document.querySelectorAll('[data-pilgrim-name]')].map((el) => {
+          const r = el.getBoundingClientRect();
+          return { left: r.left, right: r.right, top: r.top, bottom: r.bottom };
+        }),
+        innerWidth: window.innerWidth,
+        innerHeight: window.innerHeight,
+        side: side ? { sh: side.scrollHeight, ch: side.clientHeight } : null,
+        docH: doc.scrollHeight,
+        pageY: window.scrollY,
+      };
+    });
+    ctx.check(`${label}: the names block is in the reading column and the right column holds no field`, m.inReading && m.sideInputs === 0, JSON.stringify({ inReading: m.inReading, sideInputs: m.sideInputs }));
+    ctx.check(`${label}: all four fields are inside the window before any scrolling`, m.inputs.length === 4 && m.inputs.every((b) => within(b, m)), JSON.stringify(m.inputs));
+    ctx.check(`${label}: the right column does not scroll and the page does not scroll`, m.side !== null && m.side.sh <= m.side.ch + 1 && m.docH <= m.innerHeight && m.pageY === 0, JSON.stringify({ side: m.side, docH: m.docH, innerHeight: m.innerHeight }));
+    ctx.check(`${label}: no page error`, errors.length === 0, errors.join(' | '));
+  } finally {
+    await context.close();
+  }
+}
+
 export default async function setup(ctx) {
   await phone(ctx);
   await phoneSmall(ctx);
@@ -478,4 +666,7 @@ export default async function setup(ctx) {
   await storm(ctx, 'projector');
   await graphicsChoice(ctx);
   await graphicsInGame(ctx);
+  await namesFields(ctx);
+  for (const preset of ['phone', 'phoneSmall', 'phoneWide']) await namesLong(ctx, preset);
+  await namesWide(ctx);
 }

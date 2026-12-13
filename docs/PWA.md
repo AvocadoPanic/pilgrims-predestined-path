@@ -8,7 +8,7 @@ This file is the standing reference for the installable game. Every phase that s
 - `manifest.webmanifest` with id `/pilgrims-predestined-path/`, name "The Pilgrim's Predestined Path" and short_name "Pilgrim's Path".
 - Four icon PNGs in `public/` (`pwa-192x192.png`, `pwa-512x512.png`, `maskable-icon-512x512.png`, `apple-touch-icon-180x180.png`), all generated once from `public/favicon.svg`.
 - The code lives in `src/pwa/updates.js` (waiting-update controller), `src/pwa/startWithUpdate.js` (the Start flow that applies a waiting update and waits for the reload), `src/pwa/install.js` (install row logic), `src/pwa/startHandoff.js` (carries the pilgrim count, an optional deck seed and the Quiz mode and Large text switches across an update reload) and `src/pwa/store.js` (the two singletons). `src/main.jsx` is the only file that imports the plugin's registration module, so no test loads it.
-- The game's sound is `src/ui/sound.js` (every cue synthesized with Web Audio oscillators, no audio files) and the mute is stored by `src/ui/settingsStore.js` (see "Sound preference"). The Graphics choice is the second stored preference, `src/ui/graphicsStore.js` (see "Graphics preference").
+- The game's sound is `src/ui/sound.js` (every cue synthesized with Web Audio oscillators, no audio files) and the mute is stored by `src/ui/settingsStore.js` (see "Sound preference"). The Graphics choice is the second stored preference, `src/ui/graphicsStore.js` (see "Graphics preference"). The pilgrim names are the third stored preference, `src/ui/namesStore.js` (see "Pilgrim names").
 
 ## Standing rules
 
@@ -74,6 +74,19 @@ The game keeps a second preference between visits: how much of the 3D road this 
 - It is in the precache: the workbox glob `**/*.{js,css,html,woff2}` already takes every built `.js` file, so the chunk comes down with the rest of the build and the 3D road works offline once the game is installed. Standing rule 3 is unchanged.
 - The self-hosted woff2 files (Alegreya Sans, Cinzel and EB Garamond) are in the precache by the same glob.
 - Start never waits for the chunk. While the setup screen is up and a Start would draw the 3D road (the choice is High or Low, or Auto with a WebGL2 context the probe accepts), the page requests the chunk once when the browser is idle (`requestIdleCallback`, or a 2 s timer where it is missing). It does not do this when the browser reports Save-Data (`navigator.connection.saveData`). A game that starts before the chunk is there shows the storm backdrop in the board area, and after 800 ms a plate with "Laying the road..." as a polite status, until the chunk arrives. A chunk that cannot be fetched at all (offline with no precache, blocked, a stale cache) leaves the session on the Classic board with no message.
+
+## Pilgrim names
+
+The game keeps a third preference between visits: the names players typed for their pilgrims on the setup screen (`src/ui/namesStore.js`).
+
+- It lives in localStorage under the key `ppp:names`, a JSON array of four strings, one per pilgrim. It is written on every change to a name field on the setup screen and removed when all four are blank. Nothing is stored before the first name is typed.
+- It is read strictly: a value longer than 512 characters, one that does not parse to an array, or an entry that is not a string reads as blank. Control and direction characters are removed from every name, and each name is cut to 12 characters (counted in code points, so an emoji is never split). Every project on avocadopanic.github.io shares the origin (standing rule 2), so the stored value is untrusted.
+- A name is shown only as text, never as markup. A blank or spaces-only name shows the default (Christian, Faithful, Hopeful, Christiana), which is also the field's placeholder.
+- Names are view state like Quiz mode and Large text: the game engine, the deck and the seed links never see them, so the frozen contract above is untouched.
+- Names are not part of the start handoff. The update-on-Start reload reads the key again when the page loads, before the new game begins, exactly as any reload does.
+- If storage is missing, blocked or full, the names are kept in memory and last for the visit. No storage call can throw into the game.
+- The service worker and the kill switch clear Cache Storage only and do not touch this key.
+- Other projects on the shared origin can read this key, so it holds nothing but the names players type (standing rule 2).
 
 ## Deploy policy
 
