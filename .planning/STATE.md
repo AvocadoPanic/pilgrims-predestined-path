@@ -4,10 +4,10 @@ current_phase: "06.1"
 current_phase_name: The Cinematic Road
 status: executing
 stopped_at: Released 06.1 at 024cfcb (06.1-24 complete); verification gaps_found, gap closure next
-last_updated: "2026-12-11T21:53:18.905Z"
-last_activity: 2026-12-10
+last_updated: "2026-12-13T19:18:57.557Z"
+last_activity: 2026-12-13
 last_activity_desc: Phase 06.1 execution started
-state_head: 8c9ce546ce259239d38940b68a210aa47ee54712
+state_head: 8b206bd78e0760a21a4666597e2b8aa405578f82
 progress:
   total_phases: 8
   completed_phases: 6
@@ -29,8 +29,8 @@ See: .planning/PROJECT.md (updated 2026-12-07)
 
 Phase: 06.1 (The Cinematic Road) — EXECUTING
 Plan: 26 of 26
-Status: Held at the 06.1-24 push checkpoint (user chose hold; nothing pushed, origin/main 7a0986d); gap closure before a fresh go-ahead
-Last activity: 2026-12-10 — Phase 06.1 execution started
+Status: Released at 024cfcb (origin/main); verification gaps_found, gap closure next
+Last activity: 2026-12-13 - Completed quick task 261213-ht7: add custom pilgrim names on the setup screen
 
 Progress: [████████████████████] 93/93 plans ([████████░░] 75%)
 
@@ -432,6 +432,12 @@ Recent decisions affecting current work:
 - [Phase 3]: Code review findings WR-01 and IN-01 to IN-03 still open (03-REVIEW-DISPOSITION.md); `docs/PWA.md:153` still says the progress-aware wait was never pushed, which is now false.
 - [Phase 3]: The phone and installed-app part of "Start with an update waiting" was dropped from UAT (Claude cannot test it), not passed.
 - [Phase 7]: ESV ships on our reading of Crossway's "commentary" clause; revisit if Crossway objects.
+
+### Quick Tasks Completed
+
+| # | Description | Date | Commit | Directory |
+|---|-------------|------|--------|-----------|
+| 261213-ht7 | add custom pilgrim names on the setup screen | 2026-12-13 | 8b206bd | [261213-ht7-add-custom-pilgrim-names-on-the-setup-sc](./quick/261213-ht7-add-custom-pilgrim-names-on-the-setup-sc/) |
 
 ### Roadmap Evolution
 
