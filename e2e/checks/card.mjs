@@ -320,6 +320,11 @@ const EDGE_GOLD_CSS = EDGE_GOLD.replace(/,/g, ', ');
 async function glass(ctx, label, page, q) {
   const unit = await unitPx(page, 'u');
   const spaceColor = SPACES[q.at].color;
+  // The Draw tap leaves the pointer over the third row once the card opens, and a page that repaints every frame (the 3D
+  // tiers) applies that hover at once, so the resting style must be read with the pointer elsewhere.
+  await page.mouse.move(0, 0);
+  await page.waitForFunction(() => ![...document.querySelectorAll('dialog[open] [data-option-row]')].some((b) => b.matches(':hover, :active')), null, { timeout: 4000 });
+  await settle(page);
   const read = await page.evaluate(() => {
     const d = document.querySelector('dialog[open][data-shell]');
     const frame = d ? d.querySelector('[data-card-state]') : null;
