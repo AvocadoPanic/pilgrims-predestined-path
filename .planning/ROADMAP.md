@@ -430,7 +430,7 @@ Plans:
 **Goal:** As a player, I want the road to look and feel like a cinematic game, dark with trial until the light of Glorification, and to answer each card as multiple choice, so that the game is exciting to play and the wrong answers teach something.
 **Requirements**: GFX-01, GFX-02, GFX-03, GFX-04, GFX-05, GFX-06, GFX-07, QUIZ-06, QUIZ-07 (QUIZ-01 amended; IDs recorded in REQUIREMENTS.md by plan 06.1-26)
 **Depends on:** Phase 6
-**Plans:** 28/36 plans executed
+**Plans:** 29/36 plans executed
 
 Plans:
 
@@ -500,7 +500,7 @@ Plans:
 
 - [x] 06.1-27-PLAN.md - Tracer: startup e2e group (program links, long tasks, first frame); the scene compiled into the buffer it draws to, no program built twice (CR-01)
 - [x] 06.1-28-PLAN.md - Tracer: the first setup tap makes the audio context, not the Start click (WR-04)
-- [ ] 06.1-29-PLAN.md - Tracer: phone resize reads the 3D marker at High and Low; card rows read with the pointer off them (GFX-06)
+- [x] 06.1-29-PLAN.md - Tracer: phone resize reads the 3D marker at High and Low; card rows read with the pointer off them (GFX-06)
 
 **Gap closure, wave 2** *(blocked on gap closure wave 1)*
 
