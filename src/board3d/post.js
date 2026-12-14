@@ -136,9 +136,11 @@ const target = (type, samples = 0, depth = false) => {
 };
 
 /* createPost(renderer, scene, camera, budget) returns { render(dt), resize(width, height, pixelRatio), setLook(daylight),
-   setTime(seconds), dispose() }. budget is a TIER_BUDGETS entry. resize takes CSS px and the pixel ratio the renderer draws at
+   setTime(seconds), dispose(), sceneRT, materials }. budget is a TIER_BUDGETS entry. resize takes CSS px and the pixel ratio the renderer draws at
    (the buffers are that many times larger). setLook eases the grade by the daylight; setTime is the grain's clock. render(dt)
-   draws the whole frame to the canvas, replacing renderer.render. */
+   draws the whole frame to the canvas, replacing renderer.render. materials is the RawShaderMaterials the chain draws with
+   (finalMat always; the bright, down and blur materials only when there is bloom), for the warm-up to link before the first
+   frame (warmup.js, WR-01). */
 export function createPost(renderer, scene, camera, budget) {
   const samples = Math.max(0, Math.min(budget.msaa | 0, renderer.capabilities.maxSamples | 0));
   const levels = budget.bloom === true ? Math.max(1, Math.min(3, budget.bloomMips | 0 || 3)) : 0;
@@ -255,5 +257,7 @@ export function createPost(renderer, scene, camera, budget) {
     quad.dispose();
   };
 
-  return { render, resize, setLook, setTime, dispose, sceneRT };
+  const materials = levels > 0 ? [brightMat, downMat, blurMat, finalMat] : [finalMat];
+
+  return { render, resize, setLook, setTime, dispose, sceneRT, materials };
 }
