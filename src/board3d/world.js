@@ -414,6 +414,20 @@ export async function createWorld(canvas, options = {}) {
       return null;
     }
     stop();
+    /* The canvas listeners go on last in the build (they are the last thing a failed build would leave), so a context lost
+       during the stages was seen by nobody: look now, and tell the owner as a lost world is told (the caller falls back to
+       Classic). */
+    let lost = false;
+    try {
+      lost = renderer.getContext().isContextLost() === true;
+    } catch {
+      lost = true;
+    }
+    if (lost) {
+      free();
+      if (typeof onLost === 'function') onLost();
+      return null;
+    }
     return built.world;
   } catch {
     stop();

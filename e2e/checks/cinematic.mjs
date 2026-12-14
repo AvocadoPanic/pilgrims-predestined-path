@@ -124,7 +124,23 @@ async function play(ctx, preset, game, graphics, extra = {}, beforeStart = null)
   for (let n = 0; n < 40 && m.state.phase === 'play' && (draws < DRAWS || m.state.ts !== 'draw'); n++) {
     if ((await tap(page, m)) === 'draw') draws += 1;
   }
-  // The world draws its first frames after the chunk loads; give it a moment to settle on the final state.
+  // The world is built in stages after Start (plans 06.1-30 and 06.1-34: a 700 ms hold, then a few seconds of construction),
+  // so wait for its first frame (the canvas turns opaque) or for the session to settle on Classic, and then give it a moment
+  // to settle on the final state.
+  if (graphics !== 'classic') {
+    await page
+      .waitForFunction(
+        () => {
+          const w = document.querySelector('[data-camera-target]');
+          if (!w) return false;
+          const c = w.querySelector('canvas');
+          return w.getAttribute('data-tier') === 'classic' || (c !== null && c.style.opacity === '1');
+        },
+        null,
+        { timeout: 20000, polling: 100 },
+      )
+      .catch(() => {});
+  }
   await page.waitForTimeout(600);
   return { page, context, errors, cdp, m, draws };
 }
