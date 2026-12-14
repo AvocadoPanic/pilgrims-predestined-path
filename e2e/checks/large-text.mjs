@@ -389,9 +389,15 @@ async function midGame(ctx, preset) {
     await startGame(page, { pilgrims: 2 });
     await draw(page);
     mm.draw();
-    await camRest(page);
+    // On a 3D tier the board's rest is the view and the active marker settling on the pilgrim's space.
+    const solid = is3D(await boardTier(page));
+    const space = () => mm.state.players[mm.state.cur].position;
+    const rest = () => (solid ? restAt3D(page, space()) : camRest(page));
+    await rest();
     const before = await readMid(page, PLAY.pilgrims);
     const tOff = await unitPx(page, 't');
+    const markerBefore = solid ? (await readLabels3D(page)).active : null;
+    const distBefore = solid ? await readDistance(page) : null;
 
     await page.locator('#settings-button').click();
     const opened = await page.waitForSelector('dialog[data-sheet="settings"][open]', { timeout: 5000 }).then(() => true, () => false);
@@ -402,9 +408,11 @@ async function midGame(ctx, preset) {
     ctx.check(`${label}: focus is on the sheet's first control, the switch`, open.focus !== null && open.focus.inSheet && open.focus.role === 'switch', JSON.stringify(open.focus));
 
     await page.locator('dialog[data-sheet="settings"]').getByRole('switch', { name: SETTINGS.large, exact: true }).click();
-    await camRest(page);
+    await rest();
     const after = await readMid(page, PLAY.pilgrims);
     const tOn = await unitPx(page, 't');
+    const markerAfter = solid ? (await readLabels3D(page)).active : null;
+    const distAfter = solid ? await readDistance(page) : null;
     const checked = await page.locator('dialog[data-sheet="settings"]').getByRole('switch', { name: SETTINGS.large, exact: true }).getAttribute('aria-checked');
     ctx.check(`${label}: the switch is on, data-large-text is on and the sheet is still open`, checked === 'true' && after.large === 'on' && after.sheetOpen, `aria-checked ${checked}, data-large-text ${after.large}, sheet open ${after.sheetOpen}`);
     ctx.check(`${label}: the text unit grew by ${RATIO}`, near(tOn / tOff, RATIO, RATIO_TOLERANCE), `${tOff}px then ${tOn}px`);
@@ -415,12 +423,34 @@ async function midGame(ctx, preset) {
       `${before.barPx}px then ${after.barPx}px`,
     );
     ctx.check(`${label}: the sheet's own title grew by ${RATIO}`, near(after.sheetTitlePx, open.sheetTitlePx * RATIO, FONT_TOLERANCE), `${open.sheetTitlePx}px then ${after.sheetTitlePx}px`);
-    ctx.check(
-      `${label}: the board label "${before.labelText}" is ${RATIO} times higher`,
-      before.labelText === after.labelText && near(after.labelH, before.labelH * RATIO, 2),
-      `${r2(before.labelH)}px then ${r2(after.labelH)}px`,
-    );
-    note(`${preset}.mid`, { tOff: r2(tOff), tOn: r2(tOn), message: [before.messagePx, after.messagePx], bar: [before.barPx, after.barPx], title: [open.sheetTitlePx, after.sheetTitlePx], label: [r2(before.labelH), r2(after.labelH)] });
+    if (solid) {
+      // The 3D board has no SVG label: its words are the pilgrim markers, which follow the text unit, and its growth is
+      // the camera moving in to CAMERA.largeFactor of its distance.
+      ctx.check(
+        `${label}: the pilgrim markers are ${RATIO} times larger`,
+        markerBefore !== null && markerAfter !== null && near(markerAfter, markerBefore * RATIO, FONT_TOLERANCE),
+        `${markerBefore}px then ${markerAfter}px`,
+      );
+      ctx.check(
+        `${label}: the camera moved in to ${CAMERA.largeFactor} of its distance`,
+        distBefore !== null && distAfter !== null && near(distAfter / distBefore, CAMERA.largeFactor, DISTANCE_RATIO_TOLERANCE),
+        `data-camera-distance ${distBefore} then ${distAfter}`,
+      );
+    } else {
+      ctx.check(
+        `${label}: the board label "${before.labelText}" is ${RATIO} times higher`,
+        before.labelText === after.labelText && near(after.labelH, before.labelH * RATIO, 2),
+        `${r2(before.labelH)}px then ${r2(after.labelH)}px`,
+      );
+    }
+    note(`${preset}.mid`, {
+      tOff: r2(tOff),
+      tOn: r2(tOn),
+      message: [before.messagePx, after.messagePx],
+      bar: [before.barPx, after.barPx],
+      title: [open.sheetTitlePx, after.sheetTitlePx],
+      label: solid ? { marker: [markerBefore, markerAfter], distance: [distBefore, distAfter] } : [r2(before.labelH), r2(after.labelH)],
+    });
 
     await page.keyboard.press('Escape');
     const closed = await page.waitForSelector('dialog[data-sheet="settings"]', { state: 'detached', timeout: 5000 }).then(() => true, () => false);
