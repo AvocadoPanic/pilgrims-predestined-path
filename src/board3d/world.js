@@ -72,8 +72,8 @@ import { boltSchedule, createFlasher, STORM_LOOP_MS } from './lightning.js';
 import { cobbleMaps, softDot, waterNormals, TILE_LENGTH } from './textures.js';
 import { bigScreenScaleFor, budgetFor, countsFor, pixelRatioFor, snapToTexel, FULL } from './budgets.js';
 import { createPost } from './post.js';
-import { materialJobs, shadowPassJob, warmPrograms } from './warmup.js';
-import { runStages } from './stages.js';
+import { materialJobs, pmremMaterials, shadowPassJob, warmPrograms } from './warmup.js';
+import { runStages, yieldToMain } from './stages.js';
 import { placeScenery, landmarkSpots, STRIDE } from './scenery.js';
 import { treeGeometry, grassBladeGeometry, rockGeometry } from './geometry/foliage.js';
 import { landmarkGeometry, sinaiGeometry, tabletsGeometry, mudGeometry, pondGeometry, SINAI_HEIGHT } from './geometry/landmarks.js';
@@ -338,6 +338,17 @@ export async function createWorld(canvas, options = {}) {
       },
     },
     {
+      name: 'env-warm',
+      /* the environment map's programs are built in the background; an abort does not wait for them */
+      run: () => Promise.race([built.envWarm(), aborted]),
+    },
+    {
+      name: 'env',
+      /* the first environment map, now that its programs are linked; the scene's programs come after it because they depend
+         on scene.environment being set */
+      run: () => built.env(),
+    },
+    {
       name: 'warm',
       /* the programs are built in the background; an abort does not wait for them */
       run: () => Promise.race([built.warm(), aborted]),
@@ -360,7 +371,7 @@ export async function createWorld(canvas, options = {}) {
   }
 }
 
-function buildWorld(renderer, canvas, { tier = 'high', size, onSlow, onLost, onReady, onFrameMs, onFocus, onFrame, onMoving, onShot, onBolt, onFinale, onDrawCalls, onResolution }, ctx) {
+function buildWorld(renderer, canvas, { tier = 'high', size, signal, onSlow, onLost, onReady, onFrameMs, onFocus, onFrame, onMoving, onShot, onBolt, onFinale, onDrawCalls, onResolution }, ctx) {
   /* Everything that depends on the tier comes from its budget (budgets.js). */
   const budget = budgetFor(tier);
   renderer.outputColorSpace = SRGBColorSpace;
@@ -488,6 +499,11 @@ function buildWorld(renderer, canvas, { tier = 'high', size, onSlow, onLost, onR
   const pmrem = new PMREMGenerator(renderer);
   let envTarget = null;
   let envAt = Number.NEGATIVE_INFINITY;
+  /* The first environment map waits for its programs (CR-02): until the env stage sets envOn, applyLight paints the lights and
+     the sky but draws no environment map, because the first fromScene links three programs (the sky's, the GGX
+     convolution's and the integration's) in one task, 0.9 s on a phone's GPU. The env-warm stage compiles them in the
+     background first. */
+  let envOn = false;
   scene.environmentIntensity = ENV_INTENSITY;
 
   /* The light: the daylight the world shows now (eased toward the one it was last told), and the numbers it gives. */
@@ -547,7 +563,7 @@ function buildWorld(renderer, canvas, { tier = 'high', size, onSlow, onLost, onR
     }
     if (post !== null) post.setLook(d);
     paintSky(sky, d);
-    if (Math.abs(d - envAt) > ENV_STEP) {
+    if (envOn && Math.abs(d - envAt) > ENV_STEP) {
       envAt = d;
       paintSky(envSky, d);
       const next = pmrem.fromScene(envScene, 0, 0.1, 1000);
@@ -2216,6 +2232,26 @@ function buildWorld(renderer, canvas, { tier = 'high', size, onSlow, onLost, onR
     if (disposed || failed) return;
     raf = globalThis.requestAnimationFrame(frame);
   };
+  /* The environment map's own programs, compiled in the background before the first environment map is drawn (CR-02, stage
+     env-warm): the sky's, and the two a PMREM from a scene links (warmup.js pmremMaterials). Each of the three jobs is issued
+     in a task of its own. They are compiled into the scene buffer's variant, which is what the fromScene draws into too
+     (a render target: the working color space, no tone mapping). */
+  const envWarm = () => {
+    try {
+      const quads = materialJobs(pmremMaterials(pmrem), { target: post.sceneRT });
+      const done = () => quads.dispose();
+      return warmPrograms(renderer, [{ object: envScene, camera, target: post.sceneRT }, ...quads.jobs], { pause: yieldToMain, signal }).then(done, done);
+    } catch {
+      /* the first environment map links what it needs itself */
+      return Promise.resolve();
+    }
+  };
+  /* The first environment map (stage env): from here applyLight draws it whenever daylight has moved ENV_STEP. */
+  const env = () => {
+    envOn = true;
+    envAt = Number.NEGATIVE_INFINITY;
+    applyLight(shownLight);
+  };
   /* The warm-up is the world's last stage (createWorld, CR-02): it runs after the build, in a task of its own, and the promise
      settles when the programs report ready (or WARM_LIMIT_MS passes) and the frames have been started. */
   const warm = () => {
@@ -2355,6 +2391,8 @@ function buildWorld(renderer, canvas, { tier = 'high', size, onSlow, onLost, onR
 
   return {
     world: { update, resize, setView, setLight, rainDensity, cityVisible, cityInFrame, currentFocus, screenTangent, setResolution, setBusy, startShot, endShot, shotNow, startFinale, finishFinale, effectsNow, figureSpaces, dispose },
+    envWarm,
+    env,
     warm,
   };
 }
