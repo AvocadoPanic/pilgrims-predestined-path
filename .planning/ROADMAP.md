@@ -430,7 +430,7 @@ Plans:
 **Goal:** As a player, I want the road to look and feel like a cinematic game, dark with trial until the light of Glorification, and to answer each card as multiple choice, so that the game is exciting to play and the wrong answers teach something.
 **Requirements**: GFX-01, GFX-02, GFX-03, GFX-04, GFX-05, GFX-06, GFX-07, QUIZ-06, QUIZ-07 (QUIZ-01 amended; IDs recorded in REQUIREMENTS.md by plan 06.1-26)
 **Depends on:** Phase 6
-**Plans:** 33/36 plans executed
+**Plans:** 34/36 plans executed
 
 Plans:
 
@@ -520,7 +520,7 @@ Plans:
 
 **Gap closure, wave 6** *(blocked on gap closure wave 5)*
 
-- [ ] 06.1-35-PLAN.md - The contrast group's timeouts root-caused and the group gating again, twice green with every threshold kept (GFX-06)
+- [x] 06.1-35-PLAN.md - The contrast group's timeouts root-caused and the group gating again, twice green with every threshold kept (GFX-06)
 
 **Gap closure, wave 7** *(blocked on gap closure wave 6)*
 

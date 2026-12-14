@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: "06.1"
 current_phase_name: The Cinematic Road
 status: executing
-stopped_at: Completed 06.1-31-PLAN.md
-last_updated: "2026-12-14T13:35:34.546Z"
+stopped_at: Completed 06.1-35-PLAN.md
+last_updated: "2026-12-14T14:29:44.022Z"
 last_activity: 2026-12-14
 last_activity_desc: Phase 06.1 execution started
-state_head: 57319834d76de6740c78ad86a4a939e56ff35adb
+state_head: 94b52b3c833b6b64bd19f71eccf2d8edb7bad426
 progress:
   total_phases: 8
   completed_phases: 6
   total_plans: 129
-  completed_plans: 126
+  completed_plans: 127
   percent: 75
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-12-07)
 ## Current Position
 
 Phase: 06.1 (The Cinematic Road) — EXECUTING
-Plan: 35 of 36
+Plan: 36 of 36
 Status: Ready to execute
 Last activity: 2026-12-14 — Phase 06.1 execution started
 
@@ -190,6 +190,7 @@ Progress: [████████████████████] 93/93 p
 | Phase 06.1 P30 | 97 min | 2 tasks | 5 files |
 | Phase 06.1 P34 | 5h 20min | 2 tasks | 7 files |
 | Phase 06.1 P31 | 15 min | 2 tasks | 3 files |
+| Phase 06.1 P35 | 1h 10min | 2 tasks | 1 files |
 
 ## Accumulated Context
 
@@ -427,6 +428,7 @@ Recent decisions affecting current work:
 - [Phase 06.1]: warmPrograms keeps at most 2 jobs waiting on the GPU and issues cheap jobs in 30 ms slices: a gl.shaderSource call blocked 300 to 995 ms when the GPU process was behind
 - [Phase 06.1]: buildWorld is a generator cut at section boundaries; createWorld runs the sections 30 ms at a time and checks isContextLost when the stages are done
 - [Phase 06.1]: 06.1-31: Large text on the 3D tiers is proved by data-camera-distance (CAMERA distance x 0.85), Label size (14 text units) plates and markers, and the UI-SPEC framing rule; the 8 failing checks read SVG, product was right
+- [Phase 06.1]: 06.1-35: contrast worldUp waits for the canvas to turn opaque (data-daylight is set at mount, before the staged world exists); the floater case walks in the first frame that shows it. No wait lengthened, no threshold moved, no product file changed.
 
 ### Pending Todos
 
@@ -471,6 +473,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-14T13:35:12.375Z
-Stopped at: Completed 06.1-31-PLAN.md
+Last session: 2026-12-14T14:29:35.230Z
+Stopped at: Completed 06.1-35-PLAN.md
 Resume file: None
