@@ -6,7 +6,8 @@
    (The parts hidden at rest need no help: compile walks hidden objects too, WebGLRenderer.js:1464.)
    three is pinned at exactly 0.187.0 and depthVariant copies what WebGLShadowMap.getDepthMaterial copies
    (node_modules/three/src/renderers/webgl/WebGLShadowMap.js:51 and :481-507); a three upgrade must re-read those lines.
-   This module imports three.js, so it is reached only through world.js, in the lazy chunk. */
+   pmremMaterials reads private fields of PMREMGenerator at that same pin (see it). This module imports three.js, so it is reached
+   only through world.js, in the lazy chunk. */
 import { BackSide, DoubleSide, FrontSide, Mesh, MeshDepthMaterial, OrthographicCamera, PlaneGeometry } from 'three';
 
 /* How long the world waits for the programs to report ready before it starts its frames anyway, so a driver without
@@ -118,11 +119,17 @@ export function shadowPassJob(scene, camera, target, cache) {
    remembers the renderer's target, binds `target`, calls renderer.compileAsync(object, camera, targetScene) (inside
    around(fn) when given) and restores the previous target in a finally. A job that throws or whose promise rejects counts as
    done. Resolves { timedOut } when every promise has settled or limitMs has passed, whichever is first; never rejects.
-   All jobs are issued in the one call, with no yield between them: compileAsync runs compile synchronously
-   (WebGLRenderer.js:1519-1521), and only the wait for the programs to link is asynchronous. */
-export function warmPrograms(renderer, jobs, { limitMs = WARM_LIMIT_MS, setTimer = globalThis.setTimeout, clearTimer = globalThis.clearTimeout } = {}) {
+   One job is one main-thread task: compileAsync runs compile synchronously (WebGLRenderer.js:1519-1521) and compile creates
+   every program of the job, each linked by the WebGLProgram constructor (WebGLProgram.js:820, gl.linkProgram); only the wait
+   for the programs to report ready is asynchronous. So without `pause` all jobs are issued in the one call, as plan
+   06.1-33 built it. With `pause` (an async function, yieldToMain in world.js) the first job is issued at once and pause() is
+   awaited before each later job, so every job's synchronous compile runs in a task of its own (CR-02). With `signal`, an
+   abort seen after a pause issues no later job and the result is { timedOut: false, aborted: true } at once. The limit counts
+   from the call, but the result never resolves before the last job is issued (or the abort). */
+export function warmPrograms(renderer, jobs, { limitMs = WARM_LIMIT_MS, setTimer = globalThis.setTimeout, clearTimer = globalThis.clearTimeout, pause = null, signal = null } = {}) {
   const settled = [];
-  for (const job of jobs) {
+  let aborted = false;
+  const issue = (job) => {
     const was = renderer.getRenderTarget();
     try {
       renderer.setRenderTarget(job.target || null);
@@ -141,32 +148,55 @@ export function warmPrograms(renderer, jobs, { limitMs = WARM_LIMIT_MS, setTimer
         /* nothing left to restore on a lost context */
       }
     }
-  }
+  };
+  /* An async function runs synchronously up to its first await, so with no pause every job is issued in this call. */
+  const issuing = (async () => {
+    for (let i = 0; i < jobs.length; i += 1) {
+      if (i > 0 && typeof pause === 'function') {
+        try {
+          await pause();
+        } catch {
+          /* a pause that fails only means the next job shares this task */
+        }
+        if (signal && signal.aborted) {
+          aborted = true;
+          return;
+        }
+      }
+      issue(jobs[i]);
+    }
+  })();
   return new Promise((resolve) => {
     let timer = 0;
     let done = false;
-    const finish = (timedOut) => {
+    const finish = (result) => {
       if (done) return;
       done = true;
       if (timer) clearTimer(timer);
-      resolve({ timedOut });
+      resolve(result);
     };
-    timer = setTimer(() => finish(true), limitMs);
-    Promise.all(settled).then(() => finish(false));
+    timer = setTimer(() => {
+      issuing.then(() => finish(aborted ? { timedOut: false, aborted: true } : { timedOut: true }));
+    }, limitMs);
+    issuing.then(() => {
+      if (aborted) finish({ timedOut: false, aborted: true });
+      else Promise.all(settled).then(() => finish({ timedOut: false }));
+    });
   });
 }
 
-/* materialJobs(materials): warm-up jobs for full-screen materials that belong to no scene (the post chain's): one job per
-   material, on a throwaway quad with one shared orthographic camera. These are raw shader materials, whose program key
-   holds their sources, defines and flags only (WebGLPrograms.js getProgramCacheKey), not the bound target, so the job needs no
-   target. dispose() frees the throwaway geometries; the materials belong to their owner. */
-export function materialJobs(materials) {
+/* materialJobs(materials, { target }): warm-up jobs for full-screen materials that belong to no scene (the post chain's, and
+   the environment map's): one job per material, on a throwaway quad with one shared orthographic camera. These are raw shader
+   materials, whose program key holds their sources, defines and flags only (WebGLPrograms.js getProgramCacheKey) and the
+   bound target's output color space and tone mapping, so a job for a material that is drawn into a render target takes
+   that target (null when none is given). dispose() frees the throwaway geometries; the materials belong to their owner. */
+export function materialJobs(materials, { target = null } = {}) {
   const camera = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
   const geometries = [];
   const jobs = materials.map((material) => {
     const geometry = new PlaneGeometry(2, 2);
     geometries.push(geometry);
-    return { object: new Mesh(geometry, material), camera };
+    return { object: new Mesh(geometry, material), camera, target };
   });
   return {
     jobs,
@@ -174,4 +204,35 @@ export function materialJobs(materials) {
       for (const g of geometries) g.dispose();
     },
   };
+}
+
+/* pmremMaterials(pmrem): the two programs PMREMGenerator.fromScene links the first time it runs, as materials a warm-up job
+   can compile (CR-02: the first environment map linked three programs on the main thread, 0.9 s). The generator makes them
+   itself, inside _applyPMREM, only when it first draws; this runs that method once against a placeholder result with no
+   mip levels (maxLod is -1, so the loop draws nothing) and a placeholder source whose texture is null, so the generator
+   creates and keeps its own _ggxMaterial ('PMREMGGXConvolution') and _integrationMaterial ('PMREMGGXIntegration') without
+   touching the renderer, and puts _sourceTarget back to null. The real run then reuses those very instances, so their
+   programs are the ones already linked. It relies on private fields of three 0.187.0 (PMREMGenerator.js:60-77 for the
+   constructor's fields, :390-435 for _applyPMREM); the test "is pinned to the three it was written for" fails on any other
+   REVISION so a three upgrade sends someone to re-read them. If the generator does not have that shape, or anything throws,
+   it returns [] and changes nothing: the first environment map then links what it needs itself, as before. */
+export function pmremMaterials(pmrem) {
+  try {
+    if (!pmrem || typeof pmrem._applyPMREM !== 'function') return [];
+    if (!('_ggxMaterial' in pmrem) || !('_integrationMaterial' in pmrem) || !('_sourceTarget' in pmrem)) return [];
+    if (pmrem._ggxMaterial === null && pmrem._integrationMaterial === null) {
+      const was = pmrem._sourceTarget;
+      pmrem._sourceTarget = { texture: null };
+      try {
+        pmrem._applyPMREM({ texture: { mipmaps: [] } });
+      } finally {
+        pmrem._sourceTarget = was;
+      }
+    }
+    const ggx = pmrem._ggxMaterial;
+    const integration = pmrem._integrationMaterial;
+    return ggx && integration && ggx.isShaderMaterial === true && integration.isShaderMaterial === true ? [ggx, integration] : [];
+  } catch {
+    return [];
+  }
 }
