@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: "06.1"
 current_phase_name: The Cinematic Road
 status: executing
-stopped_at: Completed 06.1-33-PLAN.md
-last_updated: "2026-12-14T09:06:48.264Z"
+stopped_at: Completed 06.1-30-PLAN.md
+last_updated: "2026-12-14T10:51:17.590Z"
 last_activity: 2026-12-14
 last_activity_desc: Phase 06.1 execution started
-state_head: 6a667870f7a99687127bc9983d031c440ebf1b76
+state_head: 13b731f7469be96263fb1d548d9960abacb086bc
 progress:
   total_phases: 8
   completed_phases: 6
   total_plans: 129
-  completed_plans: 123
+  completed_plans: 124
   percent: 75
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-12-07)
 ## Current Position
 
 Phase: 06.1 (The Cinematic Road) — EXECUTING
-Plan: 31 of 36
+Plan: 32 of 36
 Status: Ready to execute
 Last activity: 2026-12-14 — Phase 06.1 execution started
 
@@ -187,6 +187,7 @@ Progress: [████████████████████] 93/93 p
 | Phase 06.1 P28 | 15 min | 2 tasks | 5 files |
 | Phase 06.1 P29 | 25 min | 2 tasks | 3 files |
 | Phase 06.1 P33 | 30 min | 2 tasks | 5 files |
+| Phase 06.1 P30 | 97 min | 2 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -417,6 +418,9 @@ Recent decisions affecting current work:
 - [Phase 06.1]: 06.1-28: only a click (onClickCapture on the setup root) calls soundStore.unlock; pointerdown does not grant activation for touch
 - [Phase 06.1]: 06.1-29: phone resize and card row checks were wrong, not the product; 3D tiers read the marker with the UI-SPEC framing rule, card rows read with the pointer off them
 - [Phase 06.1]: 06.1-33: the shadow-pass warm-up compiles with scene.fog nulled and over the casters only, because the real shadow pass has no scene fog; the first figurine is made before the warm-up so the non-instanced caster program exists
+- [Phase 06.1]: 06.1-30: buildWorld stays one sync function returning { world, warm }; createWorld's stages are renderer, build, warm (06.1-34 cuts build finer)
+- [Phase 06.1]: 06.1-30: release() guards every resource so an abort or a throwing stage frees whatever exists; the warm stage races the abort
+- [Phase 06.1]: 06.1-30: Board3D mirrors the async world with a worldBuilt counter listed by the seven effects that read worldRef
 
 ### Pending Todos
 
@@ -461,6 +465,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-14T09:06:37.907Z
-Stopped at: Completed 06.1-33-PLAN.md
+Last session: 2026-12-14T10:51:07.574Z
+Stopped at: Completed 06.1-30-PLAN.md
 Resume file: None
