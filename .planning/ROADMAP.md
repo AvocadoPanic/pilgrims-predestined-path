@@ -430,7 +430,7 @@ Plans:
 **Goal:** As a player, I want the road to look and feel like a cinematic game, dark with trial until the light of Glorification, and to answer each card as multiple choice, so that the game is exciting to play and the wrong answers teach something.
 **Requirements**: GFX-01, GFX-02, GFX-03, GFX-04, GFX-05, GFX-06, GFX-07, QUIZ-06, QUIZ-07 (QUIZ-01 amended; IDs recorded in REQUIREMENTS.md by plan 06.1-26)
 **Depends on:** Phase 6
-**Plans:** 29/36 plans executed
+**Plans:** 30/36 plans executed
 
 Plans:
 
@@ -504,7 +504,7 @@ Plans:
 
 **Gap closure, wave 2** *(blocked on gap closure wave 1)*
 
-- [ ] 06.1-33-PLAN.md - The shadow pass and the post chain warmed before the first frame (the scene compile already covers the hidden parts); no program linked inside a frame (WR-01) (split from 06.1-27)
+- [x] 06.1-33-PLAN.md - The shadow pass and the post chain warmed before the first frame (the scene compile already covers the hidden parts); no program linked inside a frame (WR-01) (split from 06.1-27)
 
 **Gap closure, wave 3** *(blocked on gap closure wave 2)*
 

@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: "06.1"
 current_phase_name: The Cinematic Road
 status: executing
-stopped_at: Completed 06.1-29-PLAN.md
-last_updated: "2026-12-14T08:31:26.818Z"
+stopped_at: Completed 06.1-33-PLAN.md
+last_updated: "2026-12-14T09:06:48.264Z"
 last_activity: 2026-12-14
 last_activity_desc: Phase 06.1 execution started
-state_head: ceb1e020ef5fe6705eb3eb5ff00242278f4384f1
+state_head: 6a667870f7a99687127bc9983d031c440ebf1b76
 progress:
   total_phases: 8
   completed_phases: 6
   total_plans: 129
-  completed_plans: 122
+  completed_plans: 123
   percent: 75
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-12-07)
 ## Current Position
 
 Phase: 06.1 (The Cinematic Road) — EXECUTING
-Plan: 30 of 36
+Plan: 31 of 36
 Status: Ready to execute
 Last activity: 2026-12-14 — Phase 06.1 execution started
 
@@ -186,6 +186,7 @@ Progress: [████████████████████] 93/93 p
 | Phase 06.1 P27 | 25min | 1 tasks | 2 files |
 | Phase 06.1 P28 | 15 min | 2 tasks | 5 files |
 | Phase 06.1 P29 | 25 min | 2 tasks | 3 files |
+| Phase 06.1 P33 | 30 min | 2 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -415,6 +416,7 @@ Recent decisions affecting current work:
 - [Phase 06.1]: 06.1-27: startup e2e judges TONE_MAPPING-defining programs (canvas variant) because a source hash cannot see CR-01; the scene compiles into post.sceneRT and frames wait for it (5000 ms fallback)
 - [Phase 06.1]: 06.1-28: only a click (onClickCapture on the setup root) calls soundStore.unlock; pointerdown does not grant activation for touch
 - [Phase 06.1]: 06.1-29: phone resize and card row checks were wrong, not the product; 3D tiers read the marker with the UI-SPEC framing rule, card rows read with the pointer off them
+- [Phase 06.1]: 06.1-33: the shadow-pass warm-up compiles with scene.fog nulled and over the casters only, because the real shadow pass has no scene fog; the first figurine is made before the warm-up so the non-instanced caster program exists
 
 ### Pending Todos
 
@@ -459,6 +461,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-14T08:31:16.031Z
-Stopped at: Completed 06.1-29-PLAN.md
+Last session: 2026-12-14T09:06:37.907Z
+Stopped at: Completed 06.1-33-PLAN.md
 Resume file: None
