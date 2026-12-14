@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { isTap, panByDrag, panByKey } from './cameraRig.js';
 import { createWorld } from './world.js';
 import { daylight, lightState } from './lightCurve.js';
@@ -128,6 +128,9 @@ export default function Board3D({ tier, layout, large, reduced, players, cur, sh
   const wrapRef = useRef(null);
   const canvasRef = useRef(null);
   const worldRef = useRef(null);
+  /* Counts the worlds that have arrived (CR-02): the world is built in stages and arrives after the effects below first ran,
+     so each effect that reads worldRef lists this and runs again once the world exists, taking the state of that moment. */
+  const [worldBuilt, setWorldBuilt] = useState(0);
   /* The latest callbacks and view inputs, so a re-render never has to rebuild the world to change them. */
   const slowRef = useRef(onSlow);
   const lostRef = useRef(onLost);
@@ -262,6 +265,8 @@ export default function Board3D({ tier, layout, large, reduced, players, cur, sh
       watch = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(fit) : null;
       if (watch) watch.observe(wrap);
       window.addEventListener('resize', fit);
+      /* the effects that read the world run again now that it exists (Task 2 of plan 06.1-30) */
+      setWorldBuilt((n) => n + 1);
     });
     return () => {
       controller.abort();
@@ -278,7 +283,7 @@ export default function Board3D({ tier, layout, large, reduced, players, cur, sh
   useEffect(() => {
     if (!worldRef.current) return;
     worldRef.current.setView({ viewport, large: large === true, reduced: reduced === true });
-  }, [tier, viewport, large, reduced]);
+  }, [tier, viewport, large, reduced, worldBuilt]);
 
   /* The view follows the active pilgrim, and any pan is dropped: a new target (or a new snapKey, the next draw, a turn
      passing, a dismissed handoff) glides there over the walk when a move plays (glide), else over the time the distance
@@ -287,7 +292,7 @@ export default function Board3D({ tier, layout, large, reduced, players, cur, sh
     panRef.current = null;
     if (!worldRef.current) return;
     worldRef.current.setView({ focus: targetIndex, glideMs: live.current.glide });
-  }, [tier, targetIndex, snapKey]);
+  }, [tier, targetIndex, snapKey, worldBuilt]);
 
   /* Any tap or key press ends the directed shot playing, at once, on the follow pose for its target (D-11, Phase 6's
      settleMotion rule: a tap on an enabled control finishes every motion, and the shot is the camera's part of it). It is
@@ -400,7 +405,7 @@ export default function Board3D({ tier, layout, large, reduced, players, cur, sh
     /* What the world draws and where the figurines are, in words, for the tests (data-fx, data-at). */
     wrapRef.current.setAttribute('data-fx', worldRef.current.effectsNow());
     wrapRef.current.setAttribute('data-at', worldRef.current.figureSpaces());
-  }, [tier, players, cur, shownPositions, tokenMs, lift, ride, focus, pulse, effects]);
+  }, [tier, players, cur, shownPositions, tokenMs, lift, ride, focus, pulse, effects, worldBuilt]);
 
   /* The opening shot (D-21): on the first turn of a game, before anyone has drawn, the camera shows the road up to the
      glowing Celestial City and then settles into the follow shot (cameraRig.shotPose 'opening', 2000 ms). It plays once per
@@ -440,7 +445,7 @@ export default function Board3D({ tier, layout, large, reduced, players, cur, sh
     });
     watch.observe(document.body, { childList: true, subtree: true });
     return () => watch.disconnect();
-  }, [tier, players, shownPositions]);
+  }, [tier, players, shownPositions, worldBuilt]);
 
   /* The finale plays from the arrival (D-08): the world's timeline starts, the storm's sound is told once, and the end block's
      timer is set for what is left of 6.0 s (a world made by a tier step takes the clock over where it was). Reduced motion has
@@ -459,10 +464,10 @@ export default function Board3D({ tier, layout, large, reduced, players, cur, sh
       if (typeof finaleDoneRef.current === 'function') finaleDoneRef.current({ skipped: false });
     }, left);
     return () => globalThis.clearTimeout(finaleTimerRef.current);
-  }, [tier, finale, reduced]);
+  }, [tier, finale, reduced, worldBuilt]);
   useEffect(() => {
     if (finale === 'done' && reduced !== true && worldRef.current) worldRef.current.finishFinale();
-  }, [tier, finale, reduced]);
+  }, [tier, finale, reduced, worldBuilt]);
 
   /* The light follows the leader. A game where every pilgrim stands on the start is a new game: the mark starts over. It
      also runs when the world arrives (CR-02), which gives the world the light and the rain bed of that moment: the mark only
@@ -493,7 +498,7 @@ export default function Board3D({ tier, layout, large, reduced, players, cur, sh
          win. The sound engine plays it only after a tap, not while muted or hidden, and also under reduced motion. */
       if (!held) soundStore.rain(lightState(d).rain);
     }
-  }, [tier, players, shownPositions, finale]);
+  }, [tier, players, shownPositions, finale, worldBuilt]);
 
   /* The bed stops at once when this board goes away or the tier changes (the next world's light effect starts it again), so
      Classic, which never mounts this component, never hears it. */
