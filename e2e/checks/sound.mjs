@@ -3,7 +3,8 @@
 // it back. An init script runs before the app loads: it replaces AudioContext with a subclass that keeps every
 // context it makes on window.__audio.contexts, and wraps createOscillator so every oscillator records its wave type
 // and start time on window.__audio.oscillators when it is started.
-//   gesture:  no context on load or on setup; Start makes one and plays nothing; Draw leaves one running context
+//   gesture:  no context on load; the first setup tap makes one, Start makes no second and plays only the handoff note;
+//             Draw leaves one running context
 //             and starts at least one triangle oscillator
 //   button:   the Sound button is a switch named Sound, checked; a tap unchecks it and shows the slash icon; a Draw
 //             while off starts no oscillator; a second tap checks it and the next Draw starts one again
@@ -178,10 +179,15 @@ async function gestureAndButton(ctx, game) {
     let a = await readAudio(page);
     ctx.check('gesture: no audio context on load, before any tap', a.contexts.length === 0, say(a));
     const onLoad = a.contexts.length;
+    // The first click anywhere on the setup screen makes the context (WR-04), so Start no longer pays for it.
+    await page.getByRole('button', { name: String(game.numP), exact: true }).click();
+    await quiet(page);
+    a = await readAudio(page);
+    ctx.check('gesture: the first tap on the setup screen makes the one audio context', a.contexts.length === 1, say(a));
     await startGame(page, { pilgrims: game.numP });
     await quiet(page);
     a = await readAudio(page);
-    ctx.check('gesture: Start makes one audio context', a.contexts.length === 1, say(a));
+    ctx.check('gesture: Start makes no second audio context', a.contexts.length === 1, say(a));
     // On a phone the handoff appears after Start, with its one soft note (S9); Start itself plays nothing.
     const atStart = await readOscillators(page);
     ctx.check('gesture: Start plays only the handoff note (one sine at 392 Hz)', atStart.length === 1 && atStart[0].type === 'sine' && near(atStart[0].freq, 392), JSON.stringify(atStart));

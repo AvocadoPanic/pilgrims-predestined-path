@@ -43,11 +43,14 @@ const BAR={position:"relative",flex:"0 0 auto",boxSizing:"border-box",background
    1080p projector without scrolling, so the wide arrangement spends less on air: 8u gaps in the controls block and the
    controls column, 8u above and below the columns, and a reading column only 1.1 times the controls column.
    The root keeps overflowY auto as a last resort and "safe center", so the start of the screen is never out of
-   reach. Its key is its own, so the screen mounts a fresh element and opens at its start. */
+   reach. Its key is its own, so the screen mounts a fresh element and opens at its start.
+   The first click anywhere on the setup screen makes the audio context (actions.onSetupTap, in the capture phase, so it
+   runs before the control's own handler and never stops or changes the click; WR-04), so a Start that follows another
+   tap does not pay for it. */
 const NO_NAMES=["","","",""];
 export function setupScreen({ui,setup,actions}){
   const{numP,names=NO_NAMES,quiz,large=false,applying,updateWaiting,installMode,replaySeed}=setup;
-  const{setNumP,setName,toggleQuiz,toggleLarge,toggleSound,setGraphics,onStart,promptInstall}=actions;
+  const{setNumP,setName,toggleQuiz,toggleLarge,toggleSound,setGraphics,onStart,promptInstall,onSetupTap}=actions;
   const root=rootProps("setup",ui);
   const wide=ui.layout!=="phone";
   /* The Sound controls exist only while the sound store reports on or off; with no Web Audio ('none', and always in
@@ -160,7 +163,7 @@ export function setupScreen({ui,setup,actions}){
 
   if(!wide){
     return(
-      <div key="setup" {...root} style={{...root.style,overflowY:"auto",display:"flex",flexDirection:"column",justifyContent:"safe center"}}>
+      <div key="setup" {...root} onClickCapture={onSetupTap} style={{...root.style,overflowY:"auto",display:"flex",flexDirection:"column",justifyContent:"safe center"}}>
         <SetupBackdrop/>
         <div data-setup-scroll="" style={{position:"relative",flex:"1 1 auto",minHeight:0,overflowY:"auto",overscrollBehavior:"contain",boxSizing:"border-box",padding:u(16),paddingTop:`calc(${u(16)} + env(safe-area-inset-top))`}}>
           <div style={{maxWidth:u(560),margin:"0 auto",display:"flex",flexDirection:"column",gap:u(16)}}>
@@ -177,7 +180,7 @@ export function setupScreen({ui,setup,actions}){
   }
 
   return(
-    <div key="setup" {...root} style={{...root.style,overflowY:"auto",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"safe center",padding:`${u(8)} ${u(32)}`,paddingLeft:`calc(${u(32)} + env(safe-area-inset-left))`,paddingRight:`calc(${u(32)} + env(safe-area-inset-right))`}}>
+    <div key="setup" {...root} onClickCapture={onSetupTap} style={{...root.style,overflowY:"auto",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"safe center",padding:`${u(8)} ${u(32)}`,paddingLeft:`calc(${u(32)} + env(safe-area-inset-left))`,paddingRight:`calc(${u(32)} + env(safe-area-inset-right))`}}>
       <SetupBackdrop/>
       <div data-setup-columns="" style={{position:"relative",flex:"0 1 auto",minHeight:0,width:"100%",maxWidth:u(1120),display:"flex",flexDirection:"row",gap:u(48)}}>
         <div data-setup-reading="" style={{flex:"1.1 1 0",minWidth:0,overflowY:"auto",overscrollBehavior:"contain",display:"flex",flexDirection:"column",gap:u(16)}}>

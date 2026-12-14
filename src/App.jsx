@@ -200,7 +200,7 @@ export default function App(){
      The setup root and the play and end root have different keys so a new screen mounts a fresh element and
      opens at its own start (one shared element would keep the scroll position of the screen before it). */
   /* ─── SETUP ─── */
-  if(phase==="setup")return setupScreen({ui,setup:{numP,names,quiz,large,applying,updateWaiting,installMode,replaySeed},actions:{setNumP,setName,toggleQuiz,toggleLarge,toggleSound,setGraphics,onStart,promptInstall:installs.promptInstall}});
+  if(phase==="setup")return setupScreen({ui,setup:{numP,names,quiz,large,applying,updateWaiting,installMode,replaySeed},actions:{setNumP,setName,toggleQuiz,toggleLarge,toggleSound,setGraphics,onStart,onSetupTap:()=>soundStore.unlock(),promptInstall:installs.promptInstall}});
 
   /* ─── PLAY/END ─── */
   return playScreen({game,ui:{...ui,quiz,snapKey:snap+":"+cur,sheet,handoff},actions:{onDraw,onToggleQuiz:toggleQuiz,onNext:next,onContinue:settle,onAnswer:answer,onPlayAgain:playAgain,onOpenSheet:openSheet,onCloseSheet:closeSheet,onDismissHandoff:dismissHandoff,onToggleLarge:toggleLarge,onToggleSound:toggleSound,onSetGraphics:setGraphics,onSlowBoard,onLostBoard,onFinaleDone},refs:{journal:lr}});
