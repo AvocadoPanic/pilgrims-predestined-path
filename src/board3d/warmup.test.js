@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { BackSide, BoxGeometry, DoubleSide, FogExp2, FrontSide, Group, Mesh, MeshBasicMaterial, MeshDepthMaterial, MeshStandardMaterial, OrthographicCamera, PerspectiveCamera, Scene, Texture } from 'three';
-import { WARM_LIMIT_MS, asShadowPass, depthVariant, materialJobs, shadowPassJob, warmPrograms } from './warmup.js';
+import { BackSide, BoxGeometry, DoubleSide, FogExp2, FrontSide, Group, Mesh, MeshBasicMaterial, MeshDepthMaterial, MeshStandardMaterial, OrthographicCamera, PMREMGenerator, PerspectiveCamera, REVISION, Scene, ShaderMaterial, Texture } from 'three';
+import { WARM_LIMIT_MS, asShadowPass, depthVariant, materialJobs, pmremMaterials, shadowPassJob, warmPrograms } from './warmup.js';
 
 // A renderer with only what warmPrograms touches: the bound target and compileAsync. Every call is recorded in order.
 const fakeRenderer = (compile) => {
@@ -218,6 +218,150 @@ describe('warmPrograms: every job compiled with its own target, the previous tar
 
   it('resolves with no jobs', async () => {
     await expect(warmPrograms(fakeRenderer(() => Promise.resolve()), [])).resolves.toEqual({ timedOut: false });
+  });
+});
+
+describe('warmPrograms with pause and signal: each job is issued in a task of its own', () => {
+  const camera = new PerspectiveCamera();
+  const job = (name) => ({ object: { name }, camera });
+  const names = (r) => r.calls.filter((c) => c[0] === 'compile').map((c) => c[2].name);
+
+  it('issues the first job at once and awaits pause before each later one, with the target put back after each', async () => {
+    const before = { name: 'before' };
+    const r = fakeRenderer(() => Promise.resolve());
+    r.setRenderTarget(before);
+    const events = [];
+    const waits = [];
+    const pause = () => {
+      events.push(`pause after ${names(r).length}`);
+      return new Promise((resolve) => waits.push(resolve));
+    };
+    let result = null;
+    warmPrograms(r, [job('a'), job('b'), job('c')], { pause }).then((v) => {
+      result = v;
+    });
+    expect(names(r)).toEqual(['a']);
+    expect(events).toEqual(['pause after 1']);
+    waits[0]();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(names(r)).toEqual(['a', 'b']);
+    expect(r.getRenderTarget()).toBe(before);
+    waits[1]();
+    await vi.waitFor(() => expect(result).toEqual({ timedOut: false }));
+    expect(names(r)).toEqual(['a', 'b', 'c']);
+    expect(events).toEqual(['pause after 1', 'pause after 2']);
+    expect(r.getRenderTarget()).toBe(before);
+  });
+
+  it('does not resolve before the last job is issued, even when the limit has passed', async () => {
+    const r = fakeRenderer(() => new Promise(() => {}));
+    let release = null;
+    const pause = () => new Promise((resolve) => {
+      release = resolve;
+    });
+    let result = null;
+    warmPrograms(r, [job('a'), job('b')], { pause, limitMs: 0, setTimer: (fn) => fn() && 0 }).then((v) => {
+      result = v;
+    });
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(result).toBeNull();
+    release();
+    await vi.waitFor(() => expect(result).toEqual({ timedOut: true }));
+    expect(names(r)).toEqual(['a', 'b']);
+  });
+
+  it('issues no later job after an abort seen after a pause, and resolves aborted without rejecting', async () => {
+    const before = { name: 'before' };
+    const r = fakeRenderer(() => Promise.resolve());
+    r.setRenderTarget(before);
+    const ctl = new AbortController();
+    let pauses = 0;
+    const pause = async () => {
+      pauses += 1;
+      if (pauses === 2) ctl.abort();
+    };
+    const out = await warmPrograms(r, [job('a'), job('b'), job('c'), job('d')], { pause, signal: ctl.signal });
+    expect(out).toEqual({ timedOut: false, aborted: true });
+    expect(names(r)).toEqual(['a', 'b']);
+    expect(r.getRenderTarget()).toBe(before);
+  });
+
+  it('without pause every job is issued in the same call, as before', () => {
+    const r = fakeRenderer(() => new Promise(() => {}));
+    warmPrograms(r, [job('a'), job('b'), job('c')], { limitMs: 10, setTimer: () => 0 });
+    expect(names(r)).toEqual(['a', 'b', 'c']);
+  });
+
+  it('a pause that throws does not stop the later jobs', async () => {
+    const r = fakeRenderer(() => Promise.resolve());
+    const out = await warmPrograms(r, [job('a'), job('b')], {
+      pause: () => {
+        throw new Error('no scheduler');
+      },
+    });
+    expect(out).toEqual({ timedOut: false });
+    expect(names(r)).toEqual(['a', 'b']);
+  });
+});
+
+describe('pmremMaterials: the two programs a PMREM from a scene links, made without drawing', () => {
+  // a renderer whose every method throws: building the materials must not touch it
+  const stub = new Proxy(
+    {},
+    {
+      get(_, name) {
+        throw new Error(`renderer.${String(name)} used`);
+      },
+    },
+  );
+
+  it('is pinned to the three it was written for: an upgrade fails here so pmremMaterials is re-checked', () => {
+    // pmremMaterials reads PMREMGenerator._applyPMREM, _ggxMaterial, _integrationMaterial and _sourceTarget
+    // (node_modules/three/src/extras/PMREMGenerator.js:60-77 and :390-435); re-read them before changing this number
+    expect(REVISION).toBe('187');
+  });
+
+  it('returns the generator\'s own GGX and integration materials and leaves _sourceTarget null', () => {
+    const pmrem = new PMREMGenerator(stub);
+    const out = pmremMaterials(pmrem);
+    expect(out.length).toBe(2);
+    expect(out[0]).toBeInstanceOf(ShaderMaterial);
+    expect(out[1]).toBeInstanceOf(ShaderMaterial);
+    expect(out[0].name).toBe('PMREMGGXConvolution');
+    expect(out[1].name).toBe('PMREMGGXIntegration');
+    expect(out[0]).toBe(pmrem._ggxMaterial);
+    expect(out[1]).toBe(pmrem._integrationMaterial);
+    expect(pmrem._sourceTarget).toBeNull();
+  });
+
+  it('returns the same two instances the second time', () => {
+    const pmrem = new PMREMGenerator(stub);
+    const a = pmremMaterials(pmrem);
+    const b = pmremMaterials(pmrem);
+    expect(b[0]).toBe(a[0]);
+    expect(b[1]).toBe(a[1]);
+  });
+
+  it('returns [] and does not throw for an object without the private fields', () => {
+    expect(pmremMaterials({})).toEqual([]);
+    expect(pmremMaterials(null)).toEqual([]);
+    expect(pmremMaterials({ _applyPMREM() { throw new Error('changed'); }, _ggxMaterial: null, _integrationMaterial: null, _sourceTarget: null })).toEqual([]);
+  });
+});
+
+describe('materialJobs target option', () => {
+  it('puts the target on every job, and null when there is no option', () => {
+    const a = new MeshBasicMaterial();
+    const b = new MeshBasicMaterial();
+    const rt = { name: 'rt' };
+    const withTarget = materialJobs([a, b], { target: rt });
+    expect(withTarget.jobs.map((j) => j.target)).toEqual([rt, rt]);
+    const without = materialJobs([a]);
+    expect(without.jobs[0].target).toBeNull();
+    withTarget.dispose();
+    without.dispose();
   });
 });
 
