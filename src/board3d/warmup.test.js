@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { BackSide, BoxGeometry, DoubleSide, FrontSide, Group, Mesh, MeshBasicMaterial, MeshDepthMaterial, MeshStandardMaterial, OrthographicCamera, PerspectiveCamera, Scene, Texture } from 'three';
-import { WARM_LIMIT_MS, asShadowPass, depthVariant, materialJobs, warmPrograms } from './warmup.js';
+import { BackSide, BoxGeometry, DoubleSide, FogExp2, FrontSide, Group, Mesh, MeshBasicMaterial, MeshDepthMaterial, MeshStandardMaterial, OrthographicCamera, PerspectiveCamera, Scene, Texture } from 'three';
+import { WARM_LIMIT_MS, asShadowPass, depthVariant, materialJobs, shadowPassJob, warmPrograms } from './warmup.js';
 
 // A renderer with only what warmPrograms touches: the bound target and compileAsync. Every call is recorded in order.
 const fakeRenderer = (compile) => {
@@ -247,5 +247,61 @@ describe('materialJobs: one throwaway quad per material', () => {
     dispose();
     expect(onGeometry).toHaveBeenCalledTimes(1);
     expect(onMaterial).not.toHaveBeenCalled();
+  });
+});
+
+describe('shadowPassJob: the sun camera over the casters only, with no fog, as the real pass has', () => {
+  const camera = new OrthographicCamera();
+  const build = () => {
+    const scene = new Scene();
+    scene.fog = new FogExp2('#ffffff', 0.01);
+    const casterMat = new MeshStandardMaterial();
+    const plainMat = new MeshStandardMaterial();
+    const caster = new Mesh(new BoxGeometry(), casterMat);
+    caster.castShadow = true;
+    const plain = new Mesh(new BoxGeometry(), plainMat);
+    scene.add(caster, plain);
+    return { scene, caster, plain, casterMat, plainMat };
+  };
+
+  it('is a job for the sun camera, the scene as target scene and the given target', () => {
+    const { scene } = build();
+    const rt = { name: 'rt' };
+    const j = shadowPassJob(scene, camera, rt, new Map());
+    expect(j.camera).toBe(camera);
+    expect(j.target).toBe(rt);
+    expect(j.targetScene).toBe(scene);
+  });
+
+  it('hands compile an object that enumerates the casters and no light or non-caster', () => {
+    const { scene, caster } = build();
+    const j = shadowPassJob(scene, camera, null, new Map());
+    const seen = [];
+    j.object.traverse((o) => seen.push(o));
+    expect(seen).toEqual([caster]);
+    const lit = [];
+    j.object.traverseVisible((o) => lit.push(o));
+    expect(lit).toEqual([]);
+  });
+
+  it('draws casters with depth variants and the scene with no fog inside around, and puts both back after, also on a throw', () => {
+    const { scene, caster, casterMat } = build();
+    const fog = scene.fog;
+    const j = shadowPassJob(scene, camera, null, new Map());
+    let during = null;
+    j.around(() => {
+      during = { fog: scene.fog, material: caster.material };
+    });
+    expect(during.fog).toBeNull();
+    expect(during.material).toBeInstanceOf(MeshDepthMaterial);
+    expect(scene.fog).toBe(fog);
+    expect(caster.material).toBe(casterMat);
+    expect(() =>
+      j.around(() => {
+        throw new Error('boom');
+      }),
+    ).toThrow('boom');
+    expect(scene.fog).toBe(fog);
+    expect(caster.material).toBe(casterMat);
   });
 });

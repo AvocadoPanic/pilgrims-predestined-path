@@ -80,6 +80,40 @@ export function asShadowPass(root, cache, fn) {
   }
 }
 
+/* The shadow pass's warm-up job for a scene (the sun's camera `camera`, drawn into `target`).
+   Two things about the real pass decide its shape. It runs with no scene (WebGLRenderer.renderBufferDirect substitutes an
+   empty one), so a depth program's key has no fog, whereas compile reads the fog of its target scene: the job nulls scene.fog
+   while it compiles (restored in a finally). And compile prepares every mesh under its object, so a job over the whole scene
+   would prepare the non-casters with that fogless scene and link programs no frame uses (WebGLRenderer.js:1464); the object
+   the job hands compile is therefore a stand-in that only enumerates the casters (compile reads nothing else of it but the
+   lights under it, and the lights are found through the target scene). The lights are the scene's own, so the depth programs
+   see the same light counts as the real pass. */
+export function shadowPassJob(scene, camera, target, cache) {
+  const casters = {
+    traverse(fn) {
+      scene.traverse((o) => {
+        if ((o.isMesh || o.isLine || o.isPoints) && o.castShadow === true) fn(o);
+      });
+    },
+    traverseVisible() {},
+  };
+  return {
+    object: casters,
+    camera,
+    target,
+    targetScene: scene,
+    around: (fn) => {
+      const fog = scene.fog;
+      scene.fog = null;
+      try {
+        return asShadowPass(scene, cache, fn);
+      } finally {
+        scene.fog = fog;
+      }
+    },
+  };
+}
+
 /* warmPrograms(renderer, jobs, options): for each job { object, camera, target = null, targetScene = null, around } it
    remembers the renderer's target, binds `target`, calls renderer.compileAsync(object, camera, targetScene) (inside
    around(fn) when given) and restores the previous target in a finally. A job that throws or whose promise rejects counts as

@@ -8,9 +8,9 @@
 // Judged here: the first frame within 20 s of Start, no step-down of the tier during startup, no program linked twice,
 // no program built in the canvas variant (a fragment source that defines TONE_MAPPING: the frame draws the scene into a
 // buffer with no tone mapping, so such a program is one no frame uses; its twin in the buffer variant differs in source,
-// which is why the hash alone cannot see CR-01), no page or console error. Recorded and not judged yet: the links that ran
-// inside a frame (plan 06.1-33 warms the shadow pass and the post chain, then judges the count) and the long tasks (plans
-// 06.1-30 and 06.1-34). The record of each case is
+// which is why the hash alone cannot see CR-01), no program linked inside an animation frame (the limit is zero, WR-01,
+// plan 06.1-33: the scene, the shadow pass and the post chain are all warmed before the first frame), no page or console
+// error. Recorded and not judged yet: the long tasks (plans 06.1-30 and 06.1-34). The record of each case is
 // ctx.detail['startup <preset> <graphics>'] = { links, inFrame, dupes, canvasVariants, longestTaskMs, longTasks, readyAfterStartMs }.
 // links counts the programs linked from the Start tap to WINDOW_MS after the first frame.
 import { startGame } from '../lib/harness.mjs';
@@ -140,7 +140,8 @@ async function one(ctx, game, { preset, graphics }) {
     });
     const end = rec.readyAt + WINDOW_MS;
     const links = rec.links.filter((l) => l.t >= rec.startAt && l.t <= end);
-    const inFrame = links.filter((l) => l.inFrame).length;
+    const framed = links.filter((l) => l.inFrame);
+    const inFrame = framed.length;
     const seen = new Map();
     for (const l of links) {
       const e = seen.get(l.key) || { count: 0, name: l.name };
@@ -171,6 +172,11 @@ async function one(ctx, game, { preset, graphics }) {
       `${label}: no program was built in the canvas variant (with tone mapping), which no frame draws with (CR-01)`,
       toned.length === 0,
       toned.length === 0 ? 'none' : `${toned.length} program(s): ${toned.slice(0, 8).map((l) => l.name).join(', ')}`,
+    );
+    ctx.check(
+      `${label}: no shader program was linked inside an animation frame from the Start tap to ${WINDOW_MS / 1000} s after the first frame (WR-01)`,
+      inFrame === 0,
+      inFrame === 0 ? 'none' : `${inFrame} link(s): ${framed.slice(0, 12).map((l) => l.name).join(', ')}`,
     );
     ctx.check(`${label}: no page or console error`, errors.length === 0, errors.join(' | '));
   } finally {

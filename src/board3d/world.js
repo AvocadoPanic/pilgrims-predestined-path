@@ -72,6 +72,7 @@ import { boltSchedule, createFlasher, STORM_LOOP_MS } from './lightning.js';
 import { cobbleMaps, softDot, waterNormals, TILE_LENGTH } from './textures.js';
 import { bigScreenScaleFor, budgetFor, countsFor, pixelRatioFor, snapToTexel, FULL } from './budgets.js';
 import { createPost } from './post.js';
+import { materialJobs, shadowPassJob, warmPrograms } from './warmup.js';
 import { placeScenery, landmarkSpots, STRIDE } from './scenery.js';
 import { treeGeometry, grassBladeGeometry, rockGeometry } from './geometry/foliage.js';
 import { landmarkGeometry, sinaiGeometry, tabletsGeometry, mudGeometry, pondGeometry, SINAI_HEIGHT } from './geometry/landmarks.js';
@@ -2090,38 +2091,47 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
   };
   canvas.addEventListener('webglcontextlost', onContextLost);
   canvas.addEventListener('webglcontextrestored', onContextRestored);
-  /* Every shader program of the scene is built now, in the background, and not the first time its part comes into view: a
+  /* Every shader program the frames draw with is built now, in the background, and not the first time a frame needs it: a
      frame that shows the landmarks, the pond or the city for the first time would otherwise stall for as long as they take
      to compile (a second or more on a modest GPU), which the opening shot (D-21, plan 06.1-16), the first thing that shows
-     the whole road, cannot afford. A browser without parallel compile builds them here in one go; one that cannot compile
-     ahead leaves the first frames to do it, as before.
-     The scene is compiled into the scene buffer (post.sceneRT) the frame draws it to, not to the canvas: a program's cache key
-     holds the bound target's output color space and tone mapping, and the canvas has tone mapping where the scene buffer has
-     none, so a compile with no target bound built every program in the variant no frame uses and the first frame then built
-     them all again (06.1-REVIEW CR-01). The frames wait for the compile to settle, or for COMPILE_WAIT_MS, so a driver without
-     parallel compile still shows the road. */
-  const COMPILE_WAIT_MS = 5000;
-  let startTimer = 0;
+     the whole road, cannot afford. Three jobs, each in the variant the frame draws with (06.1-REVIEW CR-01 and WR-01):
+     the scene, compiled into the scene buffer (post.sceneRT) and not the canvas, because a program's cache key holds the
+     bound target's output color space and tone mapping, and the canvas has tone mapping where the scene buffer has none (the
+     parts hidden at rest are in it: compile walks hidden objects too); the sun's shadow pass, whose depth programs compile
+     builds only when the casters draw with their depth variants (asShadowPass); and the post chain's full-screen materials,
+     which belong to no scene. The frames wait for the programs to report ready, or for WARM_LIMIT_MS, so a driver without
+     parallel compile still shows the road and one that cannot compile ahead leaves the first frames to do it, as before. */
+  /* The first figurine is made now, hidden as every figurine is at rest, and not with the first state: the pilgrims are made
+     by update() and so would not exist when the programs are built, and their casters are the one non-instanced shadow
+     program (their cloaks, faces and staffs); update() reuses it as the first pilgrim's. */
+  if (figures.length === 0) figures.push(figure(0));
+  const depthCache = new Map();
   let started = false;
   const startFrames = () => {
     if (started) return;
     started = true;
-    globalThis.clearTimeout(startTimer);
     if (disposed || failed) return;
     raf = globalThis.requestAnimationFrame(frame);
   };
-  startTimer = globalThis.setTimeout(startFrames, COMPILE_WAIT_MS);
-  const wasTarget = renderer.getRenderTarget();
   try {
-    renderer.setRenderTarget(post.sceneRT);
-    const compiling = renderer.compileAsync(scene, camera);
-    if (compiling && typeof compiling.then === 'function') compiling.then(startFrames, startFrames);
-    else startFrames();
+    const quads = materialJobs(post.materials);
+    warmPrograms(renderer, [
+      { object: scene, camera, target: post.sceneRT },
+      shadowPassJob(scene, sun.shadow.camera, post.sceneRT, depthCache),
+      ...quads.jobs,
+    ]).then(
+      () => {
+        quads.dispose();
+        startFrames();
+      },
+      () => {
+        quads.dispose();
+        startFrames();
+      },
+    );
   } catch {
     /* the first frames compile what they draw */
     startFrames();
-  } finally {
-    renderer.setRenderTarget(wasTarget);
   }
 
   const setResolution = (value) => {
@@ -2215,6 +2225,7 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
     for (const m of materials) m.dispose();
     for (const t of textures) t.dispose();
     post.dispose();
+    for (const m of depthCache.values()) m.dispose();
     if (envTarget !== null) envTarget.dispose();
     pmrem.dispose();
     renderer.dispose();
