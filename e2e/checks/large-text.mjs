@@ -6,6 +6,10 @@
 //   from setup: the switch is the second switch on setup and off; a tap turns it on, the text unit becomes 1.3333
 //     layout units, Body text grows by 1.3333; after Start the turn message is 18 text units, the board stage is
 //     1.75 text units per board unit, the smallest board labels are big enough and the active token is centered.
+// On the 3D tiers (High and Low, which the board wrapper's data-tier says) the board is not an SVG stage: its growth is the
+// camera pushing in to CAMERA.largeFactor of its distance (data-camera-distance, D-12), and its smallest words, the space
+// plates and the pilgrim markers, follow the text unit at Label size (UI-SPEC "Large text"); the active marker is framed by
+// the UI-SPEC Camera rule (central 40 percent across, 35 to 75 percent down). Classic keeps the SVG checks above.
 // LARGE_NOTES=1 prints the measured sizes as one JSON line before the group line.
 import { startGame, draw, passTurn, continueCard, dismissHandoff, unitPx } from '../lib/harness.mjs';
 import { mirror } from '../seeds.mjs';
@@ -13,6 +17,8 @@ import { TEXT_MUTED } from '../../src/ui/tokens.js';
 import { encodeSeed } from '../../src/game/seedCode.js';
 import { SETUP, QUIZ_UI, SETTINGS, PLAY, QUESTION_UI, FLAVORS, CARD, cardLabel } from '../../src/content/copy.js';
 import { viewModel } from '../../src/layout/viewModel.js';
+import { CAMERA } from '../../src/board3d/cameraRig.js';
+import { WRAPPER, restingLayer, markerShare, framed } from './cinematic.mjs';
 
 const RATIO = 1.3333;
 const RATIO_TOLERANCE = 0.01;
@@ -27,6 +33,11 @@ const EDGE_PX = 1;
 const LARGE_BODY = { phone: 24, projector: 43.2 };
 // The board's 7-unit landmark labels with Large text on must be at least this high (7 * 1.75 * 1.3333 on the phone).
 const LEAST_LABEL = { phone: 16, projector: 28 };
+// Label size in text units: a plate or a pilgrim marker on the 3D road (SIZE.label in src/ui/tokens.js:31).
+const LABEL_T = 14;
+// How far the read camera distance may sit from the expected one, in world units, and the ratio's own tolerance.
+const DISTANCE_TOLERANCE = 0.02;
+const DISTANCE_RATIO_TOLERANCE = 0.01;
 
 const NOTES = {};
 const note = (key, value) => {
@@ -113,6 +124,59 @@ function checkBoard(ctx, label, p, tPx, leastLabel) {
   ctx.check(`${label}: the active token is in the middle of the view, or the view is at a board edge`, centered(p.cam), sayCam(p.cam));
 }
 
+// The tier the board wrapper says it draws at ('high', 'low' or 'classic'), or null with no board.
+const boardTier = (page) =>
+  page.evaluate((sel) => {
+    const el = document.querySelector(sel);
+    return el ? el.getAttribute('data-tier') : null;
+  }, WRAPPER);
+const is3D = (tier) => tier === 'high' || tier === 'low';
+
+// The 3D board at rest on the active pilgrim's space, then the camera distance the wrapper says. The attribute is
+// refreshed at most every 250 ms, so the read waits that long after the view is at rest.
+async function restAt3D(page, space) {
+  const L = await restingLayer(page, space);
+  await page.waitForTimeout(600);
+  return L;
+}
+const readDistance = (page) =>
+  page.evaluate((sel) => {
+    const el = document.querySelector(sel);
+    const text = el ? el.getAttribute('data-camera-distance') : null;
+    return text === null ? null : Number(text);
+  }, WRAPPER);
+
+// The computed font sizes, in px, of the pilgrim markers and the space plates inside the 3D wrapper, and the active marker's.
+const readLabels3D = (page) =>
+  page.evaluate((sel) => {
+    const wrap = document.querySelector(sel);
+    const px = (n) => parseFloat(getComputedStyle(n).fontSize);
+    const markers = wrap ? [...wrap.querySelectorAll('[data-marker]')] : [];
+    const plates = wrap ? [...wrap.querySelectorAll('[data-plate]')] : [];
+    const active = markers.find((n) => n.getAttribute('data-active') === 'true') || null;
+    return { markers: markers.map(px), plates: plates.map(px), active: active ? px(active) : null };
+  }, WRAPPER);
+
+// The 3D board's three play checks: the camera has pushed in, every plate and marker is Label size, the active marker is framed.
+function checkBoard3D(ctx, label, preset, tPx, d, labels, L) {
+  const wide = preset !== 'phone';
+  const expected = (wide ? CAMERA.wide.distance : CAMERA.phone.distance) * CAMERA.largeFactor;
+  ctx.check(
+    `${label}: the 3D camera is ${r2(expected)} wu from the pilgrim (CAMERA.${wide ? 'wide' : 'phone'}.distance x ${CAMERA.largeFactor})`,
+    d !== null && near(d, expected, DISTANCE_TOLERANCE),
+    `data-camera-distance ${d}`,
+  );
+  const want = LABEL_T * tPx;
+  const sizes = [...labels.markers, ...labels.plates];
+  ctx.check(
+    `${label}: every plate and pilgrim marker is Label size, ${LABEL_T} text units (${r2(want)}px), and at least ${LEAST_LABEL[preset]}px`,
+    labels.markers.length > 0 && sizes.every((px) => near(px, want, FONT_TOLERANCE) && px >= LEAST_LABEL[preset]),
+    `${labels.markers.length} marker(s), ${labels.plates.length} plate(s), sizes ${JSON.stringify(sizes.map(r2))}`,
+  );
+  const s = markerShare(L);
+  ctx.check(`${label}: the active marker is framed (central 40 percent across, 35 to 75 percent down)`, framed(s), JSON.stringify({ s, board: L && L.board }));
+}
+
 // From setup: the switch, the unit ratio, Body text, then Start and the play screen.
 async function fromSetup(ctx, preset) {
   const label = `${preset} setup`;
@@ -152,13 +216,25 @@ async function fromSetup(ctx, preset) {
     await page.getByRole('button', { name: SETUP.start }).click();
     await page.waitForSelector('#draw-card', { state: 'attached' });
     await dismissHandoff(page);
-    await camRest(page);
+    // The active pilgrim starts on space 0. A 3D tier waits for the world, the view and the marker to rest there.
+    const tier = await boardTier(page);
+    const solid = is3D(tier);
+    let L = null;
+    if (solid) L = await restAt3D(page, 0);
+    else await camRest(page);
     const p = await readPlay(page);
     const tPlay = await unitPx(page, 't');
     ctx.check(`${preset} play: data-large-text is still on after Start`, p.large === 'on', `data-large-text ${p.large}`);
     ctx.check(`${preset} play: the turn message is 18 text units (${r2(18 * tPlay)}px)`, near(p.messagePx, 18 * tPlay, FONT_TOLERANCE), `${p.messagePx}px`);
-    checkBoard(ctx, `${preset} play`, p, tPlay, LEAST_LABEL[preset]);
-    note(`${preset}.play`, { t: r2(tPlay), messagePx: p.messagePx, stageW: r2(p.stageW), zoom: r2(p.stageW / BOARD_W), leastLabel: r2(p.leastLabel) });
+    if (solid) {
+      const d = await readDistance(page);
+      const labels = await readLabels3D(page);
+      checkBoard3D(ctx, `${preset} play`, preset, tPlay, d, labels, L);
+      note(`${preset}.play`, { tier, t: r2(tPlay), messagePx: p.messagePx, distance: d, active: labels.active, markers: labels.markers.length, plates: labels.plates.length });
+    } else {
+      checkBoard(ctx, `${preset} play`, p, tPlay, LEAST_LABEL[preset]);
+      note(`${preset}.play`, { t: r2(tPlay), messagePx: p.messagePx, stageW: r2(p.stageW), zoom: r2(p.stageW / BOARD_W), leastLabel: r2(p.leastLabel) });
+    }
     ctx.check(`${label}: no page error`, errors.length === 0, errors.join(' | '));
   } finally {
     await context.close();

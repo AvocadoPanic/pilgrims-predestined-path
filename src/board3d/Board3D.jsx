@@ -56,6 +56,19 @@ function showCity(wrap, beacon, last, city) {
   }
 }
 
+/* Writes the camera's distance from the road point it follows, in world units, as data-camera-distance (2 decimals) when it
+   changed, at most every CITY_ATTR_MS. A test hook for Large text (D-12); it says nothing a player needs. */
+function showDistance(wrap, last, distance) {
+  if (!Number.isFinite(distance)) return;
+  const now = globalThis.performance.now();
+  if (now - last.at < CITY_ATTR_MS) return;
+  last.at = now;
+  const text = distance.toFixed(2);
+  if (text === last.text) return;
+  last.text = text;
+  wrap.setAttribute('data-camera-distance', text);
+}
+
 /* Moves the view by a drag of dx, dy CSS px along the road (D-10): the part of the drag along the road's screen direction
    at the current focus, cut with no glide. panRef holds the focus the view was last asked to take while it is off the
    active pilgrim. True when the view moved. */
@@ -107,7 +120,8 @@ function panBy(world, panRef, dx, dy) {
    Reaching Glorification is the win and the full light. The wrapper says the daylight it asked for in data-daylight (2
    decimals).
    The Celestial City (plan 06.1-13): the camera leans toward it, and the wrapper says data-city-visible and
-   data-city-in-frame (see showCity).
+   data-city-in-frame (see showCity). The wrapper also says data-camera-distance, the eye's distance in world units from the
+   road point it follows (see showDistance; Large text brings it to 0.85 of its size).
    The storm (plan 06.1-17, D-06): the world draws rain and mist and, while the light allows (daylight 0.40 or lower, never
    in the finale, never under reduced motion), seeded lightning under the three-flash limit (lightning.js). The wrapper says
    data-flash-count, every pulse of lightning fired this game (it starts over with a new game and goes on across a tier
@@ -144,6 +158,8 @@ export default function Board3D({ tier, layout, large, reduced, players, cur, sh
   const leaderRef = useRef(0);
   const beaconRef = useRef(null);
   const cityRef = useRef({ at: 0, x: Number.NaN, y: Number.NaN, inFrame: null });
+  /* The camera distance last written to data-camera-distance, and when (a test hook, refreshed every CITY_ATTR_MS). */
+  const distRef = useRef({ at: 0, text: '' });
   const daylightRef = useRef(daylight(0));
   /* Every pulse of lightning fired this game (data-flash-count). It is the wrapper's, not the world's: a new world after a
      tier step-down carries on from it, and a new game starts it over. */
@@ -216,6 +232,7 @@ export default function Board3D({ tier, layout, large, reduced, players, cur, sh
       onFrame: (data) => {
         if (frameRef.current !== null) frameRef.current(data);
         showCity(wrap, beaconRef.current, cityRef.current, data.city);
+        showDistance(wrap, distRef.current, data.distance);
       },
       onReady: () => {
         canvas.style.transition = live.current.reduced ? 'none' : `opacity ${WORLD_FADE_MS}ms ease-out`;
@@ -244,6 +261,8 @@ export default function Board3D({ tier, layout, large, reduced, players, cur, sh
       wrap.setAttribute('data-flash-count', String(flashesRef.current));
       wrap.removeAttribute('data-city-visible');
       wrap.removeAttribute('data-city-in-frame');
+      wrap.removeAttribute('data-camera-distance');
+      distRef.current.text = '';
       worldRef.current = world;
       /* A new world (the first, or one for a lower tier) starts on the light the game has now, at once. */
       world.setLight(daylightRef.current, { reduced: true });

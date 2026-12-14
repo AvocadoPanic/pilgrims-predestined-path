@@ -1998,7 +1998,8 @@ function* buildWorld(renderer, canvas, { tier = 'high', size, signal, onSlow, on
   /* The city's mark for the DOM layer: in CSS px from the top left of the board rectangle, and whether it is the city itself
      (inFrame) or its glow at the picture's edge. */
   const cityFrame = { visible: false, inFrame: false, x: 0, y: 0 };
-  const frameOut = { spaces: {}, heads: [], city: cityFrame };
+  const frameOut = { spaces: {}, heads: [], city: cityFrame, distance: 0 };
+  const focusPt = { x: 0, z: 0 };
   const plateAnchors = PLATE_SPACES.map((i) => {
     const p = spaceXZ(i);
     frameOut.spaces[i] = { x: 0, y: 0, visible: false };
@@ -2037,6 +2038,9 @@ function* buildWorld(renderer, canvas, { tier = 'high', size, signal, onSlow, on
     const rh = view.inset ? view.inset.height : height;
     cityFrame.x = ((cityOut.x + 1) / 2) * rw;
     cityFrame.y = ((1 - cityOut.y) / 2) * rh;
+    /* A test hook for Large text (D-12): how far the eye is from the road point the view is on, in world units. */
+    roadAt(shownFocus, focusPt);
+    frameOut.distance = Math.hypot(camera.position.x - focusPt.x, camera.position.y, camera.position.z - focusPt.z);
     onFrame(frameOut);
   };
 
