@@ -6,7 +6,10 @@
 // one unit 1.46px); a phone on its side (844 by 390) is the wide layout at compact density with the chips, the
 // Journal row and the turn in its panel; on the end screen the end block sits in the bar, which stays under 60% of
 // the window and scrolls inside; and when the window shrinks from 844 to 750 high (the stand-in for a moving
-// browser toolbar) the bar still touches the bottom edge and the board view re-centers.
+// browser toolbar) the bar still touches the bottom edge and the board view re-centers. The resize case reads the SVG
+// token on Classic and the 3D board's DOM marker on High and Low (the wrapper's data-tier says which): the 3D follow shot
+// looks 3 wu ahead of the pilgrim (D-09), so the UI-SPEC places the active marker within the middle 40 percent across and
+// between 35 and 75 percent down, where Classic's 10 percent rule describes the Phase 6 SVG camera (D-13).
 // The Journal row in the bar shows the newest journal line and opens the Journal sheet: the standings and the whole
 // journal, scrolled to the newest line, closed by its button, Escape or a tap on the dimmed area, with focus back on
 // the Journal row each time.
@@ -17,6 +20,7 @@ import { encodeSeed } from '../../src/game/seedCode.js';
 import { findScenario, mirror } from '../seeds.mjs';
 import { PLAY, END, QUESTION_UI } from '../../src/content/copy.js';
 import { viewModel } from '../../src/layout/viewModel.js';
+import { restingLayer, markerShare, framed, settledView } from './cinematic.mjs';
 
 const TURNS = 8;
 // Journal lines before the sheet is opened: more than the sheet shows at once on a phone.
@@ -373,8 +377,20 @@ async function resize(ctx, game) {
       mm.pass();
     }
     await settle(page);
+    const tier = await page.evaluate(() => {
+      const el = document.querySelector('[data-camera-target]');
+      return el ? el.getAttribute('data-tier') : null;
+    });
+    const solid = tier === 'high' || tier === 'low';
+    const at = mm.state.players[mm.state.cur].position;
     const before = await read(page);
-    ctx.check(`${label}: before the resize the token is centered`, tokenCentered(before), sayToken(before));
+    if (solid) {
+      const L = await restingLayer(page, at);
+      const s = markerShare(L);
+      ctx.check(`${label}: before the resize the active marker is framed (central 40 percent across, 35 to 75 percent down)`, framed(s), JSON.stringify({ s, board: L && L.board }));
+    } else {
+      ctx.check(`${label}: before the resize the token is centered`, tokenCentered(before), sayToken(before));
+    }
     await page.setViewportSize({ width: 390, height: 750 });
     await page.waitForFunction(() => window.innerHeight === 750, null, { timeout: 4000 });
     await settle(page);
@@ -383,7 +399,15 @@ async function resize(ctx, game) {
     ctx.check(`${label}: the window is 750px high`, m.page.innerHeight === 750, `innerHeight ${m.page.innerHeight}`);
     checkFill(ctx, `${label} at 390x750`, m, 120);
     ctx.check(`${label}: the board viewport shrank by the 94px the window lost`, before.view !== null && m.view !== null && Math.abs(before.view.height - m.view.height - 94) <= 1, `before ${before.view && before.view.height}, after ${m.view && m.view.height}`);
-    ctx.check(`${label}: the active token is centered again`, tokenCentered(m), sayToken(m));
+    if (solid) {
+      const v = await settledView(page, 4000);
+      ctx.check(`${label}: after the resize the view is on the active space (data-view-focus equals data-camera-target)`, v !== null && v.focus !== null && v.focus === v.target && v.target === at, JSON.stringify({ focus: v && v.focus, target: v && v.target, want: at }));
+      const L = await restingLayer(page, at);
+      const s = markerShare(L);
+      ctx.check(`${label}: the active marker is framed again`, framed(s), JSON.stringify({ s, board: L && L.board }));
+    } else {
+      ctx.check(`${label}: the active token is centered again`, tokenCentered(m), sayToken(m));
+    }
     ctx.check(`${label}: no page error`, errors.length === 0, errors.join(' | '));
   } finally {
     await context.close();

@@ -1,3 +1,4 @@
+// Readers exported for reuse by the phone and large-text groups: WRAPPER, readView, settledView, readLayer, markerShare, framed, restingLayer.
 // The 3D road group (GFX-01, D-01, D-04): with the stored Graphics choice High the play screen draws a WebGL canvas
 // instead of the SVG board, and with Classic it draws the Phase 6 board unchanged.
 //
@@ -107,7 +108,7 @@ import { followPose, projectPoint, roadDirection, CITY_BIAS } from '../../src/bo
 import { opposingTransitions } from '../../src/board3d/lightning.js';
 import { spaceXZ, tangentAt, cityPoint } from '../../src/board3d/roadMap.js';
 
-const WRAPPER = '[data-camera-target]';
+export const WRAPPER = '[data-camera-target]';
 const DRAWS = 2;
 const MIN_CANVAS_PX = 200;
 // A flat color has a variance of zero; the lit road, the jewels and the figurines against the dark verge make well more.
@@ -387,7 +388,7 @@ async function contextLost(ctx, preset, game) {
 
 // The wrapper's data-camera-target and data-view-focus as numbers (null when absent), and the boxes the camera contract is
 // about: the canvas against the viewport, and the wrapper (the board rectangle) against the canvas.
-const readView = (page) =>
+export const readView = (page) =>
   page.evaluate((sel) => {
     const el = document.querySelector(sel);
     if (!el) return null;
@@ -408,7 +409,7 @@ const readView = (page) =>
   }, WRAPPER);
 
 // Waits until data-view-focus equals data-camera-target and has for 150 ms; returns the view then (or the last view read).
-async function settledView(page, ms) {
+export async function settledView(page, ms) {
   const end = Date.now() + ms;
   let v = await readView(page);
   let since = 0;
@@ -703,7 +704,7 @@ const EDGE_PX = 1.5;
 
 // What the DOM layer over the road shows now: every plate and marker with its computed style and box, the board rectangle
 // (the wrapper), and the hidden question list.
-const readLayer = (page) =>
+export const readLayer = (page) =>
   page.evaluate((sel) => {
     const wrap = document.querySelector(sel);
     if (!wrap) return null;
@@ -817,17 +818,17 @@ async function stacked(ctx, preset, game) {
 }
 
 // Where the active pilgrim's marker is in the board rectangle, as shares of its width and height (null when it is not shown).
-const markerShare = (L) => {
+export const markerShare = (L) => {
   const m = L && L.markers.find((k) => k.active && shown(k));
   if (!m) return null;
   return { x: (m.box.x + m.box.width / 2 - L.board.x) / L.board.width, y: (m.box.y + m.box.height / 2 - L.board.y) / L.board.height };
 };
-const framed = (s) => s !== null && Math.abs(s.x - 0.5) <= 0.2 && s.y >= 0.35 && s.y <= 0.75;
+export const framed = (s) => s !== null && Math.abs(s.x - 0.5) <= 0.2 && s.y >= 0.35 && s.y <= 0.75;
 
 // Reads the layer once the view is at rest on the expected space and the active marker is fully shown and has not moved for
 // 200 ms (the view glides and the marker fades while a move plays, so a read right after a draw would catch it in motion).
 // Returns the last read at the limit if that never happens, and the checks then fail on it.
-async function restingLayer(page, expected, ms = 8000) {
+export async function restingLayer(page, expected, ms = 8000) {
   const end = Date.now() + ms;
   let prev = null;
   let L = null;
