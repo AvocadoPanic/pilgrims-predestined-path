@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: "06.1"
 current_phase_name: The Cinematic Road
 status: executing
-stopped_at: Completed 06.1-27-PLAN.md
-last_updated: "2026-12-14T07:53:17.064Z"
+stopped_at: Completed 06.1-28-PLAN.md
+last_updated: "2026-12-14T08:07:02.144Z"
 last_activity: 2026-12-14
 last_activity_desc: Phase 06.1 execution started
-state_head: ba12d560efa007b2c9188a74f92ab50900c0ad47
+state_head: e17696b47d55869ad9fbe519387c7196073ff594
 progress:
   total_phases: 8
   completed_phases: 6
   total_plans: 129
-  completed_plans: 120
+  completed_plans: 121
   percent: 75
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-12-07)
 ## Current Position
 
 Phase: 06.1 (The Cinematic Road) — EXECUTING
-Plan: 28 of 36
+Plan: 29 of 36
 Status: Ready to execute
 Last activity: 2026-12-14 — Phase 06.1 execution started
 
@@ -184,6 +184,7 @@ Progress: [████████████████████] 93/93 p
 | Phase 06.1 P23 | long | 3 tasks | 131 files |
 | Phase 06.1 P24 | about 4h (browser runs) | 2 tasks | 3 files |
 | Phase 06.1 P27 | 25min | 1 tasks | 2 files |
+| Phase 06.1 P28 | 15 min | 2 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -411,6 +412,7 @@ Recent decisions affecting current work:
 - [Phase 06.1]: Plan 22: look blur gate reads the Sound and Settings buttons on wide because plan 21 took the blur off the side panel
 - [Phase 06.1]: Plan 23: look approved as shown (reply Approve, 2026-12-11); the 128 sign-off images are to be untracked by the orchestrator (reply Un track them)
 - [Phase 06.1]: 06.1-27: startup e2e judges TONE_MAPPING-defining programs (canvas variant) because a source hash cannot see CR-01; the scene compiles into post.sceneRT and frames wait for it (5000 ms fallback)
+- [Phase 06.1]: 06.1-28: only a click (onClickCapture on the setup root) calls soundStore.unlock; pointerdown does not grant activation for touch
 
 ### Pending Todos
 
@@ -455,6 +457,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-14T07:53:06.808Z
-Stopped at: Completed 06.1-27-PLAN.md
+Last session: 2026-12-14T08:06:55.061Z
+Stopped at: Completed 06.1-28-PLAN.md
 Resume file: None
