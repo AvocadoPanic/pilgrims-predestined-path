@@ -82,7 +82,9 @@ function panBy(world, panRef, dx, dy) {
    follows a glide and a pan). The canvas is art and is hidden from assistive technology; the live message, the chips and
    the standings say what it shows. Over it the wrapper holds the DOM layer of PlateLayer.jsx: space-name plates, one
    numbered marker per pilgrim, and the hidden list of question spaces for screen readers. The canvas is transparent until
-   the world's first frame and then fades in over 400 ms (at once when reduced).
+   the world's first frame and then fades in over 400 ms (at once when reduced). The world itself is built in stages that
+   yield to the browser (CR-02, world.js) and arrives after the play screen has painted; until it does, worldRef is null and
+   every effect that reads it waits.
    The view pans along the road only (D-10): a one-finger or mouse drag moves the focus along the path (under 8 CSS px is
    a tap and does nothing; no orbit, no pinch zoom, no inertia; touch-action stays pinch-zoom so the browser's own zoom
    works and the page never scrolls under a drag), the wheel does the same on the wide layout, ArrowUp and ArrowRight move
@@ -160,20 +162,32 @@ export default function Board3D({ tier, layout, large, reduced, players, cur, sh
   finaleRef.current = finale;
   finaleDoneRef.current = onFinaleDone;
 
-  /* One world per mount and per tier (the canvas is keyed by the tier, so each world gets a fresh context). Creating it
-     can fail where WebGL is missing or the scene throws; the world then calls onLost, and the wrapper says so in a data
-     attribute until the session has switched to the Classic board. */
+  /* One world per mount and per tier (the canvas is keyed by the tier, so each world gets a fresh context). The world is
+     built in stages that yield to the browser and arrives a moment after this effect has returned (CR-02, world.js), so the
+     play screen paints first; everything that needs the world waits for it here, and the effects below run again when it
+     arrives (worldBuilt). Leaving, a tier step-down and StrictMode's second mount abort a build still going, which frees what
+     it has made at once. Creating it can fail where WebGL is missing or the scene throws; the world then calls onLost, and
+     the wrapper says so in a data attribute until the session has switched to the Classic board. */
   useEffect(() => {
     const wrap = wrapRef.current;
     const canvas = canvasRef.current;
+    const controller = new AbortController();
+    let world = null;
+    let watch = null;
+    let fit = null;
     const tellSlow = () => {
       if (typeof slowRef.current === 'function') slowRef.current();
     };
     const tellLost = () => {
       if (typeof lostRef.current === 'function') lostRef.current();
     };
-    const world = createWorld(canvas, {
+    /* the size the canvas has now, so the world's buffers are first made at it */
+    const cw0 = canvas.clientWidth;
+    const ch0 = canvas.clientHeight;
+    createWorld(canvas, {
       tier,
+      signal: controller.signal,
+      size: cw0 > 0 && ch0 > 0 ? { width: cw0, height: ch0 } : undefined,
       onSlow: tellSlow,
       onLost: tellLost,
       onFrameMs: (ms) => wrap.setAttribute('data-frame-ms', String(Math.round(ms))),
@@ -204,53 +218,63 @@ export default function Board3D({ tier, layout, large, reduced, players, cur, sh
         canvas.style.transition = live.current.reduced ? 'none' : `opacity ${WORLD_FADE_MS}ms ease-out`;
         canvas.style.opacity = '1';
       },
-    });
-    if (world === null) {
-      wrap.setAttribute('data-world', 'failed');
+    }).then((made) => {
+      if (controller.signal.aborted) {
+        /* the owner left while the world was arriving: nothing is waiting for it */
+        if (made !== null) made.dispose();
+        return;
+      }
+      if (made === null) {
+        wrap.setAttribute('data-world', 'failed');
+        wrap.setAttribute('data-shot', 'none');
+        return;
+      }
+      world = made;
+      wrap.removeAttribute('data-world');
+      wrap.removeAttribute('data-frame-ms');
+      wrap.removeAttribute('data-draw-calls');
+      wrap.removeAttribute('data-view-focus');
+      wrap.setAttribute('data-moving', 'false');
       wrap.setAttribute('data-shot', 'none');
-      return undefined;
-    }
-    wrap.removeAttribute('data-world');
-    wrap.removeAttribute('data-frame-ms');
-    wrap.removeAttribute('data-draw-calls');
-    wrap.removeAttribute('data-view-focus');
-    wrap.setAttribute('data-moving', 'false');
-    wrap.setAttribute('data-shot', 'none');
-    wrap.setAttribute('data-fx', '');
-    wrap.setAttribute('data-at', '');
-    wrap.setAttribute('data-flash-count', String(flashesRef.current));
-    wrap.removeAttribute('data-city-visible');
-    wrap.removeAttribute('data-city-in-frame');
-    worldRef.current = world;
-    /* A new world (the first, or one for a lower tier) starts on the light the game has now, at once. */
-    world.setLight(daylightRef.current, { reduced: true });
-    /* The canvas is the screen and the wrapper is the board rectangle in it: tell the world both, and put the view on the
-       active pilgrim at once (a resize or a rotation never glides). */
-    const fit = () => {
-      const cw = canvas.clientWidth;
-      const ch = canvas.clientHeight;
-      if (!(cw > 0 && ch > 0)) return;
-      const r = wrap.getBoundingClientRect();
-      const c = canvas.getBoundingClientRect();
-      const inset = r.width > 0 && r.height > 0 ? { left: r.left - c.left, top: r.top - c.top, width: r.width, height: r.height } : { left: 0, top: 0, width: cw, height: ch };
-      const l = live.current;
-      panRef.current = null;
-      world.resize(cw, ch);
-      world.setView({ viewport: l.viewport, large: l.large, reduced: l.reduced, inset, focus: l.targetIndex, glideMs: 0 });
-    };
-    fit();
-    const watch = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(fit) : null;
-    if (watch) watch.observe(wrap);
-    window.addEventListener('resize', fit);
+      wrap.setAttribute('data-fx', '');
+      wrap.setAttribute('data-at', '');
+      wrap.setAttribute('data-flash-count', String(flashesRef.current));
+      wrap.removeAttribute('data-city-visible');
+      wrap.removeAttribute('data-city-in-frame');
+      worldRef.current = world;
+      /* A new world (the first, or one for a lower tier) starts on the light the game has now, at once. */
+      world.setLight(daylightRef.current, { reduced: true });
+      /* The canvas is the screen and the wrapper is the board rectangle in it: tell the world both, and put the view on the
+         active pilgrim at once (a resize or a rotation never glides). */
+      fit = () => {
+        const cw = canvas.clientWidth;
+        const ch = canvas.clientHeight;
+        if (!(cw > 0 && ch > 0)) return;
+        const r = wrap.getBoundingClientRect();
+        const c = canvas.getBoundingClientRect();
+        const inset = r.width > 0 && r.height > 0 ? { left: r.left - c.left, top: r.top - c.top, width: r.width, height: r.height } : { left: 0, top: 0, width: cw, height: ch };
+        const l = live.current;
+        panRef.current = null;
+        world.resize(cw, ch);
+        world.setView({ viewport: l.viewport, large: l.large, reduced: l.reduced, inset, focus: l.targetIndex, glideMs: 0 });
+      };
+      fit();
+      watch = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(fit) : null;
+      if (watch) watch.observe(wrap);
+      window.addEventListener('resize', fit);
+    });
     return () => {
+      controller.abort();
       if (watch) watch.disconnect();
-      window.removeEventListener('resize', fit);
-      world.dispose();
-      worldRef.current = null;
+      if (fit) window.removeEventListener('resize', fit);
+      if (world !== null) {
+        world.dispose();
+        worldRef.current = null;
+      }
     };
   }, [tier]);
 
-  /* The class of screen, Large text and reduced motion re-frame the view at once. */
+  /* The class of screen, Large text and reduced motion re-frame the view at once. It also runs when the world arrives (CR-02). */
   useEffect(() => {
     if (!worldRef.current) return;
     worldRef.current.setView({ viewport, large: large === true, reduced: reduced === true });
@@ -258,7 +282,7 @@ export default function Board3D({ tier, layout, large, reduced, players, cur, sh
 
   /* The view follows the active pilgrim, and any pan is dropped: a new target (or a new snapKey, the next draw, a turn
      passing, a dismissed handoff) glides there over the walk when a move plays (glide), else over the time the distance
-     takes. */
+     takes. It also runs when the world arrives (CR-02). */
   useEffect(() => {
     panRef.current = null;
     if (!worldRef.current) return;
@@ -357,7 +381,8 @@ export default function Board3D({ tier, layout, large, reduced, players, cur, sh
 
   /* The state to show: where each pilgrim stands (the spaces the move shows while one plays, else the true ones) and the
      presenter's motion for it (tokenMs, lift, ride, focus). The world plays the beats from these; it keeps no timeline of
-     its own and never advances the game. */
+     its own and never advances the game. It also runs when the world arrives (CR-02), so the figurines stand where the game
+     has them the moment the world exists. */
   useEffect(() => {
     if (!worldRef.current) return;
     worldRef.current.update({
@@ -383,7 +408,8 @@ export default function Board3D({ tier, layout, large, reduced, players, cur, sh
      that is over and begun anew gives it again. It waits while the pass-the-device screen covers the board (the first
      thing a phone shows) and starts when that is dismissed, so it is seen; a tap, a key press or a Draw ends it at once
      (see the listener above); under reduced motion there is none and the view is already on the follow pose. A reload
-     starts a new game from the setup screen, so nothing needs saving. */
+     starts a new game from the setup screen, so nothing needs saving. It also runs when the world arrives (CR-02): the once-per-game
+     refs keep a world made later from playing it twice, and a game that has moved on by then gets no opening. */
   useEffect(() => {
     const atStart = players.every((p) => p.position === 0) && !shownPositions;
     if (!atStart) {
@@ -419,7 +445,8 @@ export default function Board3D({ tier, layout, large, reduced, players, cur, sh
   /* The finale plays from the arrival (D-08): the world's timeline starts, the storm's sound is told once, and the end block's
      timer is set for what is left of 6.0 s (a world made by a tier step takes the clock over where it was). Reduced motion has
      none. A finale that is done puts its last frame up at once, in a world that is there when it ends (a tap, the timer) and in
-     one that is made after. */
+     one that is made after. Both effects also run when the world arrives (CR-02): the start takes the clock over from
+     finaleAtRef and re-arms the end block's timer for what is left of it; the finish puts the last frame up. */
   useEffect(() => {
     if (finale !== 'playing' || reduced === true) return undefined;
     if (finaleAtRef.current === null) {
@@ -437,7 +464,10 @@ export default function Board3D({ tier, layout, large, reduced, players, cur, sh
     if (finale === 'done' && reduced !== true && worldRef.current) worldRef.current.finishFinale();
   }, [tier, finale, reduced]);
 
-  /* The light follows the leader. A game where every pilgrim stands on the start is a new game: the mark starts over. */
+  /* The light follows the leader. A game where every pilgrim stands on the start is a new game: the mark starts over. It
+     also runs when the world arrives (CR-02), which gives the world the light and the rain bed of that moment: the mark only
+     rises, the flash count is reset only by a game that was under way and is over, and the rain bed ignores a repeat of
+     the same level, so a run with nothing new changes nothing. */
   useEffect(() => {
     const wrap = wrapRef.current;
     if (players.every((p) => p.position === 0) && !shownPositions) {

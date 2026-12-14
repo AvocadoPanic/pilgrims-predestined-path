@@ -73,6 +73,7 @@ import { cobbleMaps, softDot, waterNormals, TILE_LENGTH } from './textures.js';
 import { bigScreenScaleFor, budgetFor, countsFor, pixelRatioFor, snapToTexel, FULL } from './budgets.js';
 import { createPost } from './post.js';
 import { materialJobs, shadowPassJob, warmPrograms } from './warmup.js';
+import { runStages } from './stages.js';
 import { placeScenery, landmarkSpots, STRIDE } from './scenery.js';
 import { treeGeometry, grassBladeGeometry, rockGeometry } from './geometry/foliage.js';
 import { landmarkGeometry, sinaiGeometry, tabletsGeometry, mudGeometry, pondGeometry, SINAI_HEIGHT } from './geometry/landmarks.js';
@@ -222,10 +223,13 @@ function ribbonGeometry(points, half, y, uvLength = 1) {
   return g;
 }
 
-/* createWorld(canvas, { tier, onSlow, onLost, onReady, onFrameMs }) returns { update(state), resize(width, height),
+/* createWorld(canvas, { tier, signal, size, onSlow, onLost, onReady, onFrameMs }) is async (plan 06.1-30, CR-02: the world is
+   built in stages that yield to the browser) and resolves { update(state), resize(width, height),
    setView(view), setLight(daylight, { reduced }), cityVisible(), cityInFrame(), rainDensity(), currentFocus(),
    screenTangent(focus), setResolution(scale), setBusy(flag), dispose() }, or null when the world cannot be made (the renderer or the scene
-   throws): onLost is called in that case and nothing is thrown, so the session can fall back to the Classic board.
+   throws): onLost is called in that case and nothing is thrown, so the session can fall back to the Classic board. signal is an
+   AbortSignal: an abort before the world is ready frees what was built at once and resolves null without calling onLost. size is
+   { width, height } in CSS px, the canvas size to build at.
    state = { tier, players: [{ id, position, color }], active, shown, tokenMs, lift, ride, focus }: shown is null or the
    spaces the pilgrims stand on while a move plays, in pilgrim order. The world plays the presenter's beats from these and
    keeps no timeline of its own (plan 06.1-14): a pilgrim whose shown space changes walks stone to stone over tokenMs
@@ -275,25 +279,88 @@ function ribbonGeometry(points, half, y, uvLength = 1) {
    (the owner slides the letterbox bars with state.bars). finishFinale() puts its last frame up at once (a tap, the end of the
    timeline, a world made after it); a pan along the road takes the camera off the finale's view, and the light stays full.
    Neither does anything under reduced motion, which has no timeline. */
-export function createWorld(canvas, options = {}) {
-  const { tier = 'high', onLost } = options;
+export async function createWorld(canvas, options = {}) {
+  const { onLost, signal, size } = options;
+  /* The world is built in stages with a yield to the browser before and between them (CR-02, stages.js): the pause before
+     the first stage lets the effect that called this return at once, so the play screen paints before any of the world
+     exists. The promise resolves the world, or null when it could not be made (onLost is called once, nothing is thrown) or
+     when `signal` aborted first (onLost is not called: the owner left, or a lower tier's world is taking over). An abort
+     frees everything built so far inside the abort event, and the stage in flight touches no GL after it. Each stage
+     records a User Timing measure, world:<stage>. */
   let renderer = null;
-  try {
-    // no canvas anti-aliasing: the scene is drawn into the post chain's own (multisampled, on High) buffer
-    renderer = new WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
-    return buildWorld(renderer, canvas, options);
-  } catch {
+  let built = null;
+  /* What buildWorld has made so far (release frees it), for a stage that throws part way. */
+  const ctx = { release: null };
+  let freed = false;
+  const free = () => {
+    if (freed) return;
+    freed = true;
     try {
-      if (renderer) renderer.dispose();
+      if (built !== null) built.world.dispose();
+      else if (ctx.release !== null) ctx.release();
+      else if (renderer !== null) renderer.dispose();
     } catch {
       // nothing left to free
     }
-    if (typeof onLost === 'function') onLost();
+  };
+  if (signal && signal.aborted) return null;
+  let onAbort = null;
+  const aborted = new Promise((resolve) => {
+    if (!signal) return;
+    onAbort = () => {
+      free();
+      resolve(false);
+    };
+    signal.addEventListener('abort', onAbort, { once: true });
+  });
+  const stop = () => {
+    if (signal && onAbort !== null) signal.removeEventListener('abort', onAbort);
+  };
+  const measure = (name, start, end) => {
+    try {
+      globalThis.performance.measure(`world:${name}`, { start, end });
+    } catch {
+      // a page without User Timing still builds
+    }
+  };
+  const stages = [
+    {
+      name: 'renderer',
+      run: () => {
+        // no canvas anti-aliasing: the scene is drawn into the post chain's own (multisampled, on High) buffer
+        renderer = new WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+      },
+    },
+    {
+      name: 'build',
+      run: () => {
+        built = buildWorld(renderer, canvas, options, ctx);
+      },
+    },
+    {
+      name: 'warm',
+      /* the programs are built in the background; an abort does not wait for them */
+      run: () => Promise.race([built.warm(), aborted]),
+    },
+  ];
+  try {
+    const done = await runStages(stages, { signal, measure });
+    if (!done || (signal && signal.aborted)) {
+      free();
+      return null;
+    }
+    stop();
+    return built.world;
+  } catch {
+    stop();
+    const wasAborted = Boolean(signal && signal.aborted);
+    free();
+    if (!wasAborted && typeof onLost === 'function') onLost();
     return null;
   }
 }
 
-function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, onFrameMs, onFocus, onFrame, onMoving, onShot, onBolt, onFinale, onDrawCalls, onResolution }) {
+function buildWorld(renderer, canvas, { tier = 'high', size, onSlow, onLost, onReady, onFrameMs, onFocus, onFrame, onMoving, onShot, onBolt, onFinale, onDrawCalls, onResolution }, ctx) {
   /* Everything that depends on the tier comes from its budget (budgets.js). */
   const budget = budgetFor(tier);
   renderer.outputColorSpace = SRGBColorSpace;
@@ -304,8 +371,11 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
   const coarse = typeof globalThis.matchMedia === 'function' && globalThis.matchMedia('(pointer: coarse)').matches === true;
   const baseRatio = pixelRatioFor(tier, globalThis.devicePixelRatio, coarse);
   let scale = 1;
-  let width = 1;
-  let height = 1;
+  /* The canvas size the caller measured (CSS px): the post chain's buffers are first made at it, in the build, and not at
+     1 by 1 and then again by the first fit. */
+  const sized = (v) => (Number.isFinite(v) && v >= 1 ? Math.floor(v) : 1);
+  let width = size ? sized(size.width) : 1;
+  let height = size ? sized(size.height) : 1;
   let post = null;
   const applyRatio = () => {
     // a big drawing buffer is drawn a little smaller (the budget's bigScreenScale), then the meter's own share on top
@@ -342,6 +412,34 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
     materials.push(m);
     return m;
   };
+  /* Frees all of it and the renderer, whatever has been made so far: createWorld calls it when a stage throws part way or the
+     build is aborted, and dispose calls it. A name that is not declared yet (the build stopped before it) is skipped. */
+  let released = false;
+  const release = () => {
+    if (released) return;
+    released = true;
+    const each = (fn) => {
+      try {
+        fn();
+      } catch {
+        // not made yet, or already freed
+      }
+    };
+    each(() => meshes.forEach((m) => m.dispose()));
+    each(() => geometries.forEach((g) => g.dispose()));
+    each(() => materials.forEach((m) => m.dispose()));
+    each(() => textures.forEach((t) => t.dispose()));
+    each(() => {
+      if (post !== null) post.dispose();
+    });
+    each(() => depthCache.forEach((m) => m.dispose()));
+    each(() => {
+      if (envTarget !== null) envTarget.dispose();
+    });
+    each(() => pmrem.dispose());
+    each(() => renderer.dispose());
+  };
+  ctx.release = release;
 
   /* One hemisphere and one directional light, enough to read the road and the figurines in the dark. The sun stands at
      sunOffset from its target; the target follows the view (stepShadow) so the one shadow map covers what the camera
@@ -1827,8 +1925,12 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
 
   /* The canvas fills the screen; the view re-frames on the board rectangle at the next frame. */
   const resize = (w, h) => {
-    width = Math.max(1, Math.floor(w));
-    height = Math.max(1, Math.floor(h));
+    const nw = Math.max(1, Math.floor(w));
+    const nh = Math.max(1, Math.floor(h));
+    /* the size the world was built at (or last asked for) needs nothing done to the renderer */
+    if (nw === width && nh === height) return;
+    width = nw;
+    height = nh;
     applyRatio();
     dirty = true;
   };
@@ -2089,8 +2191,6 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
       fail();
     }
   };
-  canvas.addEventListener('webglcontextlost', onContextLost);
-  canvas.addEventListener('webglcontextrestored', onContextRestored);
   /* Every shader program the frames draw with is built now, in the background, and not the first time a frame needs it: a
      frame that shows the landmarks, the pond or the city for the first time would otherwise stall for as long as they take
      to compile (a second or more on a modest GPU), which the opening shot (D-21, plan 06.1-16), the first thing that shows
@@ -2105,6 +2205,9 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
      by update() and so would not exist when the programs are built, and their casters are the one non-instanced shadow
      program (their cloaks, faces and staffs); update() reuses it as the first pilgrim's. */
   if (figures.length === 0) figures.push(figure(0));
+  /* The listeners go on last: a build that throws before here has nothing on the canvas to take off. */
+  canvas.addEventListener('webglcontextlost', onContextLost);
+  canvas.addEventListener('webglcontextrestored', onContextRestored);
   const depthCache = new Map();
   let started = false;
   const startFrames = () => {
@@ -2113,26 +2216,31 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
     if (disposed || failed) return;
     raf = globalThis.requestAnimationFrame(frame);
   };
-  try {
-    const quads = materialJobs(post.materials);
-    warmPrograms(renderer, [
-      { object: scene, camera, target: post.sceneRT },
-      shadowPassJob(scene, sun.shadow.camera, post.sceneRT, depthCache),
-      ...quads.jobs,
-    ]).then(
-      () => {
-        quads.dispose();
-        startFrames();
-      },
-      () => {
-        quads.dispose();
-        startFrames();
-      },
-    );
-  } catch {
-    /* the first frames compile what they draw */
-    startFrames();
-  }
+  /* The warm-up is the world's last stage (createWorld, CR-02): it runs after the build, in a task of its own, and the promise
+     settles when the programs report ready (or WARM_LIMIT_MS passes) and the frames have been started. */
+  const warm = () => {
+    try {
+      const quads = materialJobs(post.materials);
+      return warmPrograms(renderer, [
+        { object: scene, camera, target: post.sceneRT },
+        shadowPassJob(scene, sun.shadow.camera, post.sceneRT, depthCache),
+        ...quads.jobs,
+      ]).then(
+        () => {
+          quads.dispose();
+          startFrames();
+        },
+        () => {
+          quads.dispose();
+          startFrames();
+        },
+      );
+    } catch {
+      /* the first frames compile what they draw */
+      startFrames();
+      return Promise.resolve();
+    }
+  };
 
   const setResolution = (value) => {
     scale = Math.max(0.25, Math.min(1, Number(value) || 1));
@@ -2220,15 +2328,7 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
     globalThis.clearTimeout(restoreTimer);
     canvas.removeEventListener('webglcontextlost', onContextLost);
     canvas.removeEventListener('webglcontextrestored', onContextRestored);
-    for (const m of meshes) m.dispose();
-    for (const g of geometries) g.dispose();
-    for (const m of materials) m.dispose();
-    for (const t of textures) t.dispose();
-    post.dispose();
-    for (const m of depthCache.values()) m.dispose();
-    if (envTarget !== null) envTarget.dispose();
-    pmrem.dispose();
-    renderer.dispose();
+    release();
   };
 
   const rainDensity = () => (finale.rain >= 0 ? finale.rain : light.rain);
@@ -2253,5 +2353,8 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
   /* Ends the shot playing at once, on the follow pose for its target (a tap, a key, a drag). True when one was playing. */
   const endShot = () => closeShot(false);
 
-  return { update, resize, setView, setLight, rainDensity, cityVisible, cityInFrame, currentFocus, screenTangent, setResolution, setBusy, startShot, endShot, shotNow, startFinale, finishFinale, effectsNow, figureSpaces, dispose };
+  return {
+    world: { update, resize, setView, setLight, rainDensity, cityVisible, cityInFrame, currentFocus, screenTangent, setResolution, setBusy, startShot, endShot, shotNow, startFinale, finishFinale, effectsNow, figureSpaces, dispose },
+    warm,
+  };
 }

@@ -10,8 +10,10 @@
 // buffer with no tone mapping, so such a program is one no frame uses; its twin in the buffer variant differs in source,
 // which is why the hash alone cannot see CR-01), no program linked inside an animation frame (the limit is zero, WR-01,
 // plan 06.1-33: the scene, the shadow pass and the post chain are all warmed before the first frame), no page or console
-// error. Recorded and not judged yet: the long tasks (plans 06.1-30 and 06.1-34). The record of each case is
-// ctx.detail['startup <preset> <graphics>'] = { links, inFrame, dupes, canvasVariants, longestTaskMs, longTasks, readyAfterStartMs }.
+// error. Recorded and not judged yet: the long tasks (plan 06.1-34) and the world's build stages (plan 06.1-30: the
+// world:<stage> User Timing measures, as [name, durationMs]). The record of each case is
+// ctx.detail['startup <preset> <graphics>'] = { links, inFrame, dupes, canvasVariants, longestTaskMs, longTasks, measures,
+// readyAfterStartMs }.
 // links counts the programs linked from the Start tap to WINDOW_MS after the first frame.
 import { startGame } from '../lib/harness.mjs';
 import { findScenario } from '../seeds.mjs';
@@ -152,6 +154,12 @@ async function one(ctx, game, { preset, graphics }) {
     const twice = [...seen.values()].filter((e) => e.count > 1);
     const dupes = twice.reduce((n, e) => n + e.count - 1, 0);
     const tasks = rec.longTasks.filter((t) => t.start + t.duration > rec.startAt && t.start < end).sort((a, b) => b.duration - a.duration);
+    const measures = await page.evaluate(() =>
+      performance
+        .getEntriesByType('measure')
+        .filter((m) => m.name.startsWith('world:'))
+        .map((m) => [m.name, Math.round(m.duration)]),
+    );
     const record = {
       links: links.length,
       inFrame,
@@ -159,6 +167,7 @@ async function one(ctx, game, { preset, graphics }) {
       canvasVariants: toned.length,
       longestTaskMs: tasks.length ? Math.round(tasks[0].duration) : 0,
       longTasks: tasks.slice(0, 8).map((t) => [Math.round(t.start - rec.startAt), Math.round(t.duration)]),
+      measures,
       readyAfterStartMs: Math.round(rec.readyAt - rec.startAt),
     };
     ctx.detail[`startup ${label}`] = record;
