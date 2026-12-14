@@ -1,0 +1,1 @@
+No external API integration: phase 06.1 and its gap-closure plans 06.1-27 to 06.1-32 change only in-browser rendering (three.js, bundled), the Web Audio unlock and the e2e checks; the detector matched test-only init scripts that wrap the browser's own WebGL and timing interfaces inside the test browser, which is not an external service.

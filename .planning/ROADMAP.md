@@ -430,7 +430,7 @@ Plans:
 **Goal:** As a player, I want the road to look and feel like a cinematic game, dark with trial until the light of Glorification, and to answer each card as multiple choice, so that the game is exciting to play and the wrong answers teach something.
 **Requirements**: GFX-01, GFX-02, GFX-03, GFX-04, GFX-05, GFX-06, GFX-07, QUIZ-06, QUIZ-07 (QUIZ-01 amended; IDs recorded in REQUIREMENTS.md by plan 06.1-26)
 **Depends on:** Phase 6
-**Plans:** 26/26 plans executed
+**Plans:** 26/36 plans executed
 
 Plans:
 
@@ -495,6 +495,40 @@ Plans:
 **Wave 16** *(blocked on Wave 15)*
 
 - [x] 06.1-24-PLAN.md - Two-deploy check, STOP go-ahead, one push, live update check, todo closed (pushed 024cfcb on 2026-12-11)
+
+**Gap closure, wave 1**
+
+- [ ] 06.1-27-PLAN.md - Tracer: startup e2e group (program links, long tasks, first frame); the scene compiled into the buffer it draws to, no program built twice (CR-01)
+- [ ] 06.1-28-PLAN.md - Tracer: the first setup tap makes the audio context, not the Start click (WR-04)
+- [ ] 06.1-29-PLAN.md - Tracer: phone resize reads the 3D marker at High and Low; card rows read with the pointer off them (GFX-06)
+
+**Gap closure, wave 2** *(blocked on gap closure wave 1)*
+
+- [ ] 06.1-33-PLAN.md - The shadow pass and the post chain warmed before the first frame (the scene compile already covers the hidden parts); no program linked inside a frame (WR-01) (split from 06.1-27)
+
+**Gap closure, wave 3** *(blocked on gap closure wave 2)*
+
+- [ ] 06.1-30-PLAN.md - Tracer: the world built in yielded stages and awaited by Board3D; aborts and failures free a pending build (CR-02)
+
+**Gap closure, wave 4** *(blocked on gap closure wave 3)*
+
+- [ ] 06.1-34-PLAN.md - Short stages and the environment map warmed in the background; no task over 250 ms after Start; the handoff tap guard holds at High and Low (CR-02) (split from 06.1-30)
+
+**Gap closure, wave 5** *(blocked on gap closure wave 4)*
+
+- [ ] 06.1-31-PLAN.md - Tracer: Large text proven on the 3D board (camera distance, Label-size plates and markers, framing) at High and Low (GFX-06)
+
+**Gap closure, wave 6** *(blocked on gap closure wave 5)*
+
+- [ ] 06.1-35-PLAN.md - The contrast group's timeouts root-caused and the group gating again, twice green with every threshold kept (GFX-06)
+
+**Gap closure, wave 7** *(blocked on gap closure wave 6)*
+
+- [ ] 06.1-32-PLAN.md - Tracer: a tap skips the opening shot on hardware GL; the software-GL cinematic run passes twice or stops for the user's decision with its root cause (GFX-07, W-1)
+
+**Gap closure, wave 8** *(blocked on gap closure wave 7)*
+
+- [ ] 06.1-36-PLAN.md - The gate for all three gaps (contrast included), the regression sweep and the review ledger; nothing pushed
 
 ### Phase 7: Your Translation, Even Offline
 
