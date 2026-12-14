@@ -2094,14 +2094,35 @@ function buildWorld(renderer, canvas, { tier = 'high', onSlow, onLost, onReady, 
      frame that shows the landmarks, the pond or the city for the first time would otherwise stall for as long as they take
      to compile (a second or more on a modest GPU), which the opening shot (D-21, plan 06.1-16), the first thing that shows
      the whole road, cannot afford. A browser without parallel compile builds them here in one go; one that cannot compile
-     ahead leaves the first frames to do it, as before. */
+     ahead leaves the first frames to do it, as before.
+     The scene is compiled into the scene buffer (post.sceneRT) the frame draws it to, not to the canvas: a program's cache key
+     holds the bound target's output color space and tone mapping, and the canvas has tone mapping where the scene buffer has
+     none, so a compile with no target bound built every program in the variant no frame uses and the first frame then built
+     them all again (06.1-REVIEW CR-01). The frames wait for the compile to settle, or for COMPILE_WAIT_MS, so a driver without
+     parallel compile still shows the road. */
+  const COMPILE_WAIT_MS = 5000;
+  let startTimer = 0;
+  let started = false;
+  const startFrames = () => {
+    if (started) return;
+    started = true;
+    globalThis.clearTimeout(startTimer);
+    if (disposed || failed) return;
+    raf = globalThis.requestAnimationFrame(frame);
+  };
+  startTimer = globalThis.setTimeout(startFrames, COMPILE_WAIT_MS);
+  const wasTarget = renderer.getRenderTarget();
   try {
+    renderer.setRenderTarget(post.sceneRT);
     const compiling = renderer.compileAsync(scene, camera);
-    if (compiling && typeof compiling.catch === 'function') compiling.catch(() => {});
+    if (compiling && typeof compiling.then === 'function') compiling.then(startFrames, startFrames);
+    else startFrames();
   } catch {
     /* the first frames compile what they draw */
+    startFrames();
+  } finally {
+    renderer.setRenderTarget(wasTarget);
   }
-  raf = globalThis.requestAnimationFrame(frame);
 
   const setResolution = (value) => {
     scale = Math.max(0.25, Math.min(1, Number(value) || 1));
