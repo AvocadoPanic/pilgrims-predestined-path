@@ -377,3 +377,22 @@ describe('the pilgrim name fields (quick 261213-ht7)', () => {
     expect(css.indexOf('::placeholder')).toBeLessThan(css.indexOf('@media (prefers-reduced-motion'));
   });
 });
+
+// WR-04: the first click anywhere on the setup screen makes the audio context, so Start no longer pays for it.
+describe('the setup unlock (plan 06.1-28)', () => {
+  const root = (layout, actions) => setupScreen({ ui: { layout, large: false }, setup: BASE, actions });
+
+  it.each(LAYOUTS)('puts the onSetupTap action on the %s root as a capture-phase click handler', (layout) => {
+    const spy = () => {};
+    const el = root(layout, { ...ACTIONS, onSetupTap: spy });
+    expect(el.props.onClickCapture).toBe(spy);
+    expect(el.props.onClick).toBeUndefined();
+  });
+
+  it.each(LAYOUTS)('leaves the %s root without a handler, and the HTML unchanged, when no onSetupTap is given', (layout) => {
+    const el = root(layout, ACTIONS);
+    expect(el.props.onClickCapture).toBeUndefined();
+    const withTap = renderToString(root(layout, { ...ACTIONS, onSetupTap: NOOP }));
+    expect(withTap).toBe(renderToString(el));
+  });
+});

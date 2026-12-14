@@ -8,8 +8,8 @@
    and finaleStorm() are the storm's methods; with no random option (or no Web Audio) they do nothing.
 
    Rules this module keeps:
-   - The audio context is made, or resumed, only in unlock(), which the app calls from a tap handler (Start, the
-     handoff tap, Draw). Before the first tap there is no context, so nothing can play.
+   - The audio context is made, or resumed, only in unlock(), which the app calls from a tap handler (the first click
+     on the setup screen, Start, the handoff tap, Draw). Before the first tap there is no context, so nothing can play.
    - Every cue runs through one master gain fixed at MASTER_GAIN. There is no volume control.
    - Each note starts at FLOOR, rises to its peak in ATTACK seconds and falls with an exponential ramp back to FLOOR
      (an exponential ramp can never target 0), and its oscillator stops TAIL seconds after that, so nothing clicks.
