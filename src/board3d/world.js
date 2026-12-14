@@ -72,13 +72,28 @@ import { boltSchedule, createFlasher, STORM_LOOP_MS } from './lightning.js';
 import { cobbleMaps, softDot, waterNormals, TILE_LENGTH } from './textures.js';
 import { bigScreenScaleFor, budgetFor, countsFor, pixelRatioFor, snapToTexel, FULL } from './budgets.js';
 import { createPost } from './post.js';
-import { materialJobs, pmremMaterials, shadowPassJob, warmPrograms } from './warmup.js';
+import { materialJobs, pmremMaterials, sceneParts, shadowPassJob, warmPrograms } from './warmup.js';
 import { runStages, yieldToMain } from './stages.js';
 import { placeScenery, landmarkSpots, STRIDE } from './scenery.js';
 import { treeGeometry, grassBladeGeometry, rockGeometry } from './geometry/foliage.js';
 import { landmarkGeometry, sinaiGeometry, tabletsGeometry, mudGeometry, pondGeometry, SINAI_HEIGHT } from './geometry/landmarks.js';
 import { STONE, PLINTH_HEIGHT, RUNE_Y, MARK_Y, TRAP_RING_Y, plinthGeometry, jewelGeometry, runeRingGeometry, trapRingGeometry, questionMarkGeometry, stoneClass, jewelColors } from './geometry/stones.js';
 import { figurineGeometry, faceGeometry, staffGeometry, lanternGeometry, LANTERN_AT } from './geometry/figurine.js';
+
+/* How many warm-up jobs may be waiting for their programs at once (warmup.js warmPrograms `ahead`). */
+const WARM_AHEAD = 2;
+/* The pause between steps of the world's start-up is a frame (stages.js yieldToMain), so cheap steps share a task: the build
+   runs sections, and the warm-up issues jobs, until this many ms of work have gone by since the last pause (CR-02). Each step
+   is at most this long plus its own length, which the startup group holds under LONG_TASK_MS. */
+const SLICE_MS = 30;
+/* How long the world waits after it is asked for before it starts to build (CR-02). The Pass-to dialog that opens on Start
+   ignores a tap for 400 ms after its first painted frame (Phase 6, user decision 2A), a frame a cold browser paints 260 to
+   350 ms after the dialog opens, and the page has to hand a tap to the dialog in that time: measured with the e2e handoff
+   check, a tap sent 150 ms after that frame reached it 170 to 180 ms after it with the build held this long, and 730 to
+   830 ms after it (so past the guard, which then let it close the dialog) with the build running at once, although no task
+   ran longer than 200 ms: the construction and its program compiles keep the page busy enough in its first second that the
+   harness's own round trips and the browser's frames come late. 700 is 400 plus 300. */
+const HOLD_MS = 700;
 
 /* The jewel color of every space, exactly the board's color for that space (the same table the Classic board paints
    its stones with). */
@@ -323,20 +338,13 @@ export async function createWorld(canvas, options = {}) {
       // a page without User Timing still builds
     }
   };
-  const stages = [
-    {
-      name: 'renderer',
-      run: () => {
-        // no canvas anti-aliasing: the scene is drawn into the post chain's own (multisampled, on High) buffer
-        renderer = new WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
-      },
-    },
-    {
-      name: 'build',
-      run: () => {
-        built = buildWorld(renderer, canvas, options, ctx);
-      },
-    },
+  /* The build is a generator (buildWorld yields at the boundaries between its sections), so the one build stage is run many
+     times, a few sections at a time (up to SLICE_MS of work), each run in a task of its own with a frame's pause before it:
+     after its sections it pushes itself on the end of the list, and when the build is done it pushes the stages that follow.
+     It takes the name of the sections that just ran (measure reads the name after the stage ran), so the startup group lists
+     world:lights..ground, world:cobble-maps and so on. */
+  let sections = null;
+  const tail = [
     {
       name: 'env-warm',
       /* the environment map's programs are built in the background; an abort does not wait for them */
@@ -353,6 +361,51 @@ export async function createWorld(canvas, options = {}) {
       /* the programs are built in the background; an abort does not wait for them */
       run: () => Promise.race([built.warm(), aborted]),
     },
+  ];
+  const section = {
+    name: 'start',
+    run: () => {
+      const t0 = globalThis.performance.now();
+      const labels = [];
+      for (;;) {
+        if (sections === null) sections = buildWorld(renderer, canvas, options, ctx);
+        const step = sections.next();
+        if (step.done) {
+          built = step.value;
+          labels.push('finish');
+          stages.push(...tail);
+          break;
+        }
+        labels.push(step.value);
+        if (globalThis.performance.now() - t0 >= SLICE_MS) {
+          stages.push(section);
+          break;
+        }
+      }
+      section.name = labels.length > 1 ? `${labels[0]}..${labels[labels.length - 1]}` : labels[0];
+    },
+  };
+  const stages = [
+    {
+      name: 'hold',
+      /* the first stage waits (an abort ends the wait): see HOLD_MS */
+      run: () =>
+        new Promise((resolve) => {
+          const timer = globalThis.setTimeout(resolve, HOLD_MS);
+          aborted.then(() => {
+            globalThis.clearTimeout(timer);
+            resolve();
+          });
+        }),
+    },
+    {
+      name: 'renderer',
+      run: () => {
+        // no canvas anti-aliasing: the scene is drawn into the post chain's own (multisampled, on High) buffer
+        renderer = new WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+      },
+    },
+    section,
   ];
   try {
     const done = await runStages(stages, { signal, measure });
@@ -371,7 +424,7 @@ export async function createWorld(canvas, options = {}) {
   }
 }
 
-function buildWorld(renderer, canvas, { tier = 'high', size, signal, onSlow, onLost, onReady, onFrameMs, onFocus, onFrame, onMoving, onShot, onBolt, onFinale, onDrawCalls, onResolution }, ctx) {
+function* buildWorld(renderer, canvas, { tier = 'high', size, signal, onSlow, onLost, onReady, onFrameMs, onFocus, onFrame, onMoving, onShot, onBolt, onFinale, onDrawCalls, onResolution }, ctx) {
   /* Everything that depends on the tier comes from its budget (budgets.js). */
   const budget = budgetFor(tier);
   renderer.outputColorSpace = SRGBColorSpace;
@@ -479,6 +532,7 @@ function buildWorld(renderer, canvas, { tier = 'high', size, signal, onSlow, onL
   const shadowTexel = (2 * budget.shadowReach) / budget.shadowSize;
   let shadowFrame = 0;
 
+  yield 'lights';
   /* The sky (D-05): a Preetham sky dome around the whole road, and the same sky rendered into an environment map that
      lights the figurines and stones. Its sun stands behind the city (the final tangent) at the elevation the light curve
      gives. The map is rebuilt only when daylight has moved by more than ENV_STEP since the last one (T-06.1-21). */
@@ -488,6 +542,7 @@ function buildWorld(renderer, canvas, { tier = 'high', size, signal, onSlow, onL
   sky.renderOrder = LAST_ORDER + 1;
   geo(sky.geometry);
   mat(sky.material);
+  sky.name = 'sky';
   scene.add(sky);
   const envSky = new Sky();
   envSky.scale.setScalar(ENV_SKY_SCALE);
@@ -606,6 +661,7 @@ function buildWorld(renderer, canvas, { tier = 'high', size, signal, onSlow, onL
     applyLight(shownLight);
   };
 
+  yield 'sky';
   /* Textures made in code (textures.js): arrays handed to DataTextures, freed with everything else. */
   const textures = [];
   const maxAnisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
@@ -632,6 +688,7 @@ function buildWorld(renderer, canvas, { tier = 'high', size, signal, onSlow, onL
   ground.renderOrder = LAST_ORDER;
   ground.matrixAutoUpdate = false;
   ground.updateMatrix();
+  ground.name = 'ground';
   scene.add(ground);
 
   const curve = new CatmullRomCurve3(SPACES.map((s) => {
@@ -643,8 +700,11 @@ function buildWorld(renderer, canvas, { tier = 'high', size, signal, onSlow, onL
   verge.matrixAutoUpdate = false;
   verge.receiveShadow = true;
   verge.renderOrder = LAST_ORDER;
+  verge.name = 'verge';
   scene.add(verge);
+  yield 'ground';
   const cobbles = cobbleMaps();
+  yield 'cobble-maps';
   const roadMat = mat(
     new MeshStandardMaterial({
       color: '#d6cab6',
@@ -661,8 +721,10 @@ function buildWorld(renderer, canvas, { tier = 'high', size, signal, onSlow, onL
   const road = new Mesh(geo(ribbonGeometry(samples, ROAD_HALF, 0.012, TILE_LENGTH)), roadMat);
   road.matrixAutoUpdate = false;
   road.receiveShadow = true;
+  road.name = 'road';
   scene.add(road);
 
+  yield 'road';
   /* The spaces (D-04: all built in code). A plinth in each stone's size is set in the road, a cut jewel on it in exactly the
      space's color, a dark ring in the trap's color about each trap's stone, and a turning ring of runes and a carved
      question mark over each question stone. Every stone takes a turn and a small change of size from a stream of its own,
@@ -690,10 +752,12 @@ function buildWorld(renderer, canvas, { tier = 'high', size, signal, onSlow, onL
     plinths.castShadow = true;
     plinths.receiveShadow = true;
     plinths.matrixAutoUpdate = false;
+    plinths.name = `plinths-${cls}`;
     scene.add(plinths);
     meshes.push(plinths);
   }
 
+  yield 'plinths';
   /* One cut jewel per space, on its plinth: one instanced mesh for all of them, each instance in exactly the space's color (the
      instance color, which the material's own white lets through unchanged to the diffuse and, by the patch below, to the
      emissive term; the emissive term, at least 1.2, UI-SPEC, lets the hue read in the darkest light). */
@@ -728,9 +792,11 @@ function buildWorld(renderer, canvas, { tier = 'high', size, signal, onSlow, onL
   jewels.instanceMatrix.needsUpdate = true;
   jewels.instanceColor.needsUpdate = true;
   jewels.matrixAutoUpdate = false;
+  jewels.name = 'jewels';
   scene.add(jewels);
   meshes.push(jewels);
 
+  yield 'jewels';
   /* The dark ring about each trap's stone, in the trap's own color darkened: one instanced mesh, the color per instance. */
   const trapRingGeo = geo(trapRingGeometry());
   const trapRings = new InstancedMesh(trapRingGeo, mat(new MeshStandardMaterial({ color: '#ffffff', roughness: 0.85, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 })), Object.keys(DOT_IDX).length);
@@ -746,9 +812,11 @@ function buildWorld(renderer, canvas, { tier = 'high', size, signal, onSlow, onL
   trapRings.instanceMatrix.needsUpdate = true;
   trapRings.instanceColor.needsUpdate = true;
   trapRings.matrixAutoUpdate = false;
+  trapRings.name = 'trap-rings';
   scene.add(trapRings);
   meshes.push(trapRings);
 
+  yield 'trap-rings';
   /* The question stones: a ring of runes in ACCENT that turns slowly (the shader turns it about its own middle by uTime, so
      it is still under reduced motion), and a carved question mark hovering over the jewel, turned to face back down the road
      where the camera stands. Neither carries a word. */
@@ -787,10 +855,13 @@ function buildWorld(renderer, canvas, { tier = 'high', size, signal, onSlow, onL
     marks.instanceMatrix.needsUpdate = true;
     runes.matrixAutoUpdate = false;
     marks.matrixAutoUpdate = false;
+    runes.name = 'runes';
+    marks.name = 'marks';
     scene.add(runes, marks);
     meshes.push(runes, marks);
   }
 
+  yield 'question-stones';
   /* One hooded figurine per pilgrim (D-04, D-07): a cloak and hood in the pilgrim's color, an ivory face, a staff with a
      lantern hung from it. The lantern is the emissive warm LANTERN on every figurine, with a soft glow about it; the active
      pilgrim's is LANTERN_ACTIVE times brighter (set in update). */
@@ -851,6 +922,7 @@ function buildWorld(renderer, canvas, { tier = 'high', size, signal, onSlow, onL
   );
   const activeRing = new Mesh(geo(new PlaneGeometry(1.5, 1.5).rotateX(-Math.PI / 2)), activeRingMat);
   activeRing.visible = false;
+  activeRing.name = 'active-ring';
   scene.add(activeRing);
 
   /* The gold ribbon of each shortcut (48 to 60 and 85 to 97): a strip laid across the ground, dim at rest and full while
@@ -858,6 +930,7 @@ function buildWorld(renderer, canvas, { tier = 'high', size, signal, onSlow, onL
   const ribbons = Object.entries(SHORTCUT_IDX).map(([from, to]) => {
     const material = mat(new MeshStandardMaterial({ color: ACCENT, emissive: ACCENT, emissiveIntensity: 0.4, roughness: 0.5, metalness: 0.5, transparent: true, opacity: RIBBON_REST, side: DoubleSide, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
     const mesh = new Mesh(geo(ribbonGeometry(ribbonPath(Number(from), Number(to)), RIBBON_HALF, RIBBON_Y)), material);
+    mesh.name = `ribbon-${from}`;
     scene.add(mesh);
     return { from: Number(from), material, level: 0, target: 0 };
   });
@@ -866,12 +939,14 @@ function buildWorld(renderer, canvas, { tier = 'high', size, signal, onSlow, onL
     r.material.emissiveIntensity = 0.4 + 1.3 * r.level;
   };
 
+  yield 'figures';
   /* The scenery (plan 06.1-15, D-03, D-04): grass, trees and rocks over the land, the landmarks beside the road and a few
      banks of mist. scenery.js places everything from a constant seed, so every game shows the same land; here each cell of
      the placement becomes instanced meshes built once, each with a bounding sphere so three culls whole cells that are
      out of the picture. Grass is cut into quarter cells and drawn only within GRASS_RANGE of the view's focus. The leaves
      and blades sway in the vertex shader on uTime (still under reduced motion). Nothing is made after this block. */
   const scenery = placeScenery({ tier });
+  yield 'scenery-placed';
   const tintRng = makeRng((SEEDS.scenery ^ 0x71a7ed) >>> 0);
   const sway = (m, amount) => {
     m.onBeforeCompile = (shader) => {
@@ -899,7 +974,9 @@ function buildWorld(renderer, canvas, { tier = 'high', size, signal, onSlow, onL
   const oakGeo = geo(treeGeometry('oak'));
   const pineGeo = geo(treeGeometry('pine'));
   const rockGeo = geo(rockGeometry(3));
+  yield 'scenery-forms';
   const grassGroup = new Group();
+  grassGroup.name = 'grass';
   scene.add(grassGroup);
   const tint = new Color();
   /* One instanced mesh for a run of instances (STRIDE numbers each), with a tint from the seeded stream when one is asked for
@@ -961,6 +1038,7 @@ function buildWorld(renderer, canvas, { tier = 'high', size, signal, onSlow, onL
     return out;
   };
   for (const cells of regions.values()) {
+    yield 'scenery-region';
     const trees = gather(cells, 'trees');
     const pines = gather(cells, 'pines');
     const rocks = gather(cells, 'rocks');
@@ -971,6 +1049,7 @@ function buildWorld(renderer, canvas, { tier = 'high', size, signal, onSlow, onL
     if (blades.length > 0) grassGroup.add(instancesOf(grassGeo, grassMat, blades, paintGrass, false, GRASS_REACH));
   }
 
+  yield 'scenery';
   /* The landmarks (GFX-01, D-04): a form of its own at each landmark space, set beside the road and turned to face it. The
      slough has its glossy mud, Mount Sinai its glowing tablets and the Sea of Providence its pond (water that reflects the
      sky on High, a flat glossy disc on Low). Only forms: the names are on plates. */
@@ -999,7 +1078,9 @@ function buildWorld(renderer, canvas, { tier = 'high', size, signal, onSlow, onL
   };
   const waterTex = waterNormals();
   const waterMap = dataTexture(waterTex.normal, waterTex.size, waterTex.size, { repeat: true });
+  yield 'water-maps';
   for (const spot of landmarkSpots()) {
+    yield 'landmark';
     if (!landmarkGeos.has(spot.kind)) landmarkGeos.set(spot.kind, geo(landmarkGeometry(spot.kind)));
     // the forms are made a little large for the road's scale; the slough, the sea and Sinai are already sized to their ground
     bake(landmarkGeos.get(spot.kind), spot, 0, ['slough', 'sea', 'sinai'].includes(spot.kind) ? 1 : LANDMARK_SCALE);
@@ -1014,6 +1095,7 @@ function buildWorld(renderer, canvas, { tier = 'high', size, signal, onSlow, onL
       const gleam = new Sprite(mat(new SpriteMaterial({ map: glowMap, color: '#ffd98a', transparent: true, opacity: 0.6, depthWrite: false, blending: AdditiveBlending, fog: false })));
       gleam.position.set(spot.x, SINAI_HEIGHT + 0.2, spot.z);
       gleam.scale.set(1.5, 1.5, 1);
+      gleam.name = 'gleam';
       scene.add(gleam);
     } else if (spot.kind === 'sea') {
       const surface = geo(pondGeometry());
@@ -1036,6 +1118,7 @@ function buildWorld(renderer, canvas, { tier = 'high', size, signal, onSlow, onL
       pond.position.set(spot.x, 0.05, spot.z);
       pond.matrixAutoUpdate = false;
       pond.updateMatrix();
+      pond.name = 'pond';
       scene.add(pond);
     }
   }
@@ -1047,6 +1130,7 @@ function buildWorld(renderer, canvas, { tier = 'high', size, signal, onSlow, onL
   for (const g of landmarkWhole) {
     const landmarks = new Mesh(geo(g), landmarkMat);
     landmarks.matrixAutoUpdate = false;
+    landmarks.name = 'landmarks';
     scene.add(landmarks);
   }
 
@@ -1066,6 +1150,7 @@ function buildWorld(renderer, canvas, { tier = 'high', size, signal, onSlow, onL
     if (waterSurface !== null) waterSurface.material.uniforms.time.value = uTime.value * 0.6;
   };
 
+  yield 'landmarks';
   /* The Celestial City (GFX-01): procedural walls, a gate toward the road, a ring of towers with lit windows and a keep,
      beyond Glorification along the final tangent, with a gold pillar of light above it. Heights come from a stream of
      their own, so two renders of the same game are identical. The pillar is additive, writes no depth and ignores the fog,
@@ -1073,6 +1158,7 @@ function buildWorld(renderer, canvas, { tier = 'high', size, signal, onSlow, onL
   const cityAt = cityXZ();
   const city = new Group();
   city.position.set(cityAt.x, 0, cityAt.z);
+  city.name = 'city';
   scene.add(city);
   {
     const rng = makeRng((SEEDS.scenery ^ CITY_SEED) >>> 0);
@@ -1454,6 +1540,7 @@ function buildWorld(renderer, canvas, { tier = 'high', size, signal, onSlow, onL
     return len > 1e-6 ? { x: dx / len, y: dy / len, pxPerSpace: len } : { x: 0, y: -1, pxPerSpace: 60 };
   };
 
+  yield 'city-and-view';
   /* The celebrations (plan 06.1-14, D-01, UI-SPEC "Motion"). The presenter's effects arrive in state.effects as plain data
      ({ id, kind, at, player?, n?, still? }); an effect starts when its id first appears and is released when it leaves the
      list. Each is drawn where `at` names (a space, never a figurine's place) on its EFFECT_MS schedule from pools built
@@ -1951,6 +2038,7 @@ function buildWorld(renderer, canvas, { tier = 'high', size, signal, onSlow, onL
     dirty = true;
   };
 
+  yield 'effects';
   /* The storm (plan 06.1-17, D-06): rain streaks around the camera, and lightning from the seeded schedule of lightning.js.
      Nothing here is random in the frame: the rain's places are made once from the weather stream, and a bolt's level
      comes from the flasher, which walks a schedule made ahead of time and is gated by the light curve (no bolt once the
@@ -2022,6 +2110,7 @@ function buildWorld(renderer, canvas, { tier = 'high', size, signal, onSlow, onL
   // the tier draws the first rainDrawn of the streaks (two vertices each): a draw range, so nothing is made after this
   rainGeometry.setDrawRange(0, rainDrawn * 2);
   rain.frustumCulled = false;
+  rain.name = 'rain';
   scene.add(rain);
 
   /* The flash: a flat dome over the sky (drawn only behind everything else) and one point light, both off at rest. */
@@ -2033,6 +2122,7 @@ function buildWorld(renderer, canvas, { tier = 'high', size, signal, onSlow, onL
   // drawn (at no opacity) for its first frames so its shader is built with the rest, then hidden until a bolt
   let domeWarm = 2;
   flashDome.renderOrder = -1;
+  flashDome.name = 'flash-dome';
   scene.add(flashDome);
   const pop = new PointLight(FLASH_COLOR, 0, 0, 2);
   scene.add(pop);
@@ -2095,10 +2185,12 @@ function buildWorld(renderer, canvas, { tier = 'high', size, signal, onSlow, onL
   /* The world's own frame loop. It draws nothing while the page is hidden or the context is lost, allocates nothing per
      frame while the view is at rest, and feeds each interval between frames to the meter. The interval of the first frame, of a frame after the
      page was hidden and of the first after a restore is not measured. */
+  yield 'storm';
   /* The post chain (post.js): the scene is drawn into it and it draws the canvas. */
   post = createPost(renderer, scene, camera, budget);
   post.setLook(shownLight);
   applyRatio();
+  yield 'post';
 
   const meter = createMeterState();
   const ring = new Float64Array(RING_FRAMES);
@@ -2217,6 +2309,7 @@ function buildWorld(renderer, canvas, { tier = 'high', size, signal, onSlow, onL
      builds only when the casters draw with their depth variants (asShadowPass); and the post chain's full-screen materials,
      which belong to no scene. The frames wait for the programs to report ready, or for WARM_LIMIT_MS, so a driver without
      parallel compile still shows the road and one that cannot compile ahead leaves the first frames to do it, as before. */
+  yield 'frame-loop';
   /* The first figurine is made now, hidden as every figurine is at rest, and not with the first state: the pilgrims are made
      by update() and so would not exist when the programs are built, and their casters are the one non-instanced shadow
      program (their cloaks, faces and staffs); update() reuses it as the first pilgrim's. */
@@ -2240,7 +2333,7 @@ function buildWorld(renderer, canvas, { tier = 'high', size, signal, onSlow, onL
     try {
       const quads = materialJobs(pmremMaterials(pmrem), { target: post.sceneRT });
       const done = () => quads.dispose();
-      return warmPrograms(renderer, [{ object: envScene, camera, target: post.sceneRT }, ...quads.jobs], { pause: yieldToMain, signal }).then(done, done);
+      return warmPrograms(renderer, [{ object: envScene, camera, target: post.sceneRT }, ...quads.jobs], { pause: yieldToMain, signal, ahead: WARM_AHEAD, slice: SLICE_MS }).then(done, done);
     } catch {
       /* the first environment map links what it needs itself */
       return Promise.resolve();
@@ -2254,14 +2347,36 @@ function buildWorld(renderer, canvas, { tier = 'high', size, signal, onSlow, onL
   };
   /* The warm-up is the world's last stage (createWorld, CR-02): it runs after the build, in a task of its own, and the promise
      settles when the programs report ready (or WARM_LIMIT_MS passes) and the frames have been started. */
+  /* One job still links all of its programs in one task (WebGLRenderer.js:1519-1521, WebGLProgram.js:820), so the scene's job
+     and the shadow pass's job are cut into one job per direct child of the scene (warmup.js sceneParts), each compiled
+     against the scene as target scene (its lights, fog and environment, so the program keys are the ones the whole scene's
+     job would have built) and issued in a task of its own (warmPrograms pause). Each part's compile records a User Timing
+     measure, world:warm-<part> (and world:warm-<part>-shadow for its depth programs). */
+  const timedJob = (name, job) => {
+    const inner = job.around;
+    return {
+      ...job,
+      around: (fn) => {
+        const t0 = globalThis.performance.now();
+        try {
+          return typeof inner === 'function' ? inner(fn) : fn();
+        } finally {
+          try {
+            globalThis.performance.measure(`world:warm-${name}`, { start: t0, end: globalThis.performance.now() });
+          } catch {
+            // a page without User Timing still warms
+          }
+        }
+      },
+    };
+  };
   const warm = () => {
     try {
       const quads = materialJobs(post.materials);
-      return warmPrograms(renderer, [
-        { object: scene, camera, target: post.sceneRT },
-        shadowPassJob(scene, sun.shadow.camera, post.sceneRT, depthCache),
-        ...quads.jobs,
-      ]).then(
+      const parts = sceneParts(scene);
+      const sceneJobs = parts.map(({ name, object }) => timedJob(name, { object, camera, target: post.sceneRT, targetScene: scene }));
+      const shadowJobs = parts.filter((part) => part.casts).map(({ name, object }) => timedJob(`${name}-shadow`, shadowPassJob(scene, sun.shadow.camera, post.sceneRT, depthCache, object)));
+      return warmPrograms(renderer, [...sceneJobs, ...shadowJobs, ...quads.jobs], { pause: yieldToMain, signal, ahead: WARM_AHEAD, slice: SLICE_MS }).then(
         () => {
           quads.dispose();
           startFrames();

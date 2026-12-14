@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { BackSide, BoxGeometry, DoubleSide, FogExp2, FrontSide, Group, Mesh, MeshBasicMaterial, MeshDepthMaterial, MeshStandardMaterial, OrthographicCamera, PMREMGenerator, PerspectiveCamera, REVISION, Scene, ShaderMaterial, Texture } from 'three';
-import { WARM_LIMIT_MS, asShadowPass, depthVariant, materialJobs, pmremMaterials, shadowPassJob, warmPrograms } from './warmup.js';
+import { BackSide, BoxGeometry, DirectionalLight, DoubleSide, FogExp2, FrontSide, Group, Mesh, MeshBasicMaterial, MeshDepthMaterial, MeshStandardMaterial, Object3D, OrthographicCamera, PMREMGenerator, PerspectiveCamera, REVISION, Scene, ShaderMaterial, Sprite, Texture } from 'three';
+import { WARM_LIMIT_MS, asShadowPass, depthVariant, materialJobs, pmremMaterials, sceneParts, shadowPassJob, warmPrograms } from './warmup.js';
 
 // A renderer with only what warmPrograms touches: the bound target and compileAsync. Every call is recorded in order.
 const fakeRenderer = (compile) => {
@@ -288,6 +288,57 @@ describe('warmPrograms with pause and signal: each job is issued in a task of it
     expect(r.getRenderTarget()).toBe(before);
   });
 
+  it('with ahead, issues a job only when the job ahead + 1 before it has settled', async () => {
+    const resolvers = [];
+    const r = fakeRenderer(() => new Promise((resolve) => resolvers.push(resolve)));
+    const flush = async () => {
+      for (let i = 0; i < 8; i += 1) await Promise.resolve();
+    };
+    warmPrograms(r, [job('a'), job('b'), job('c'), job('d')], { pause: async () => {}, ahead: 1 });
+    await flush();
+    expect(names(r)).toEqual(['a', 'b']);
+    resolvers[0]();
+    await flush();
+    expect(names(r)).toEqual(['a', 'b', 'c']);
+    resolvers[1]();
+    await flush();
+    expect(names(r)).toEqual(['a', 'b', 'c', 'd']);
+  });
+
+  it('with ahead, stops waiting at the limit and issues the rest', async () => {
+    vi.useFakeTimers();
+    const r = fakeRenderer(() => new Promise(() => {}));
+    let result = null;
+    warmPrograms(r, [job('a'), job('b'), job('c')], { pause: async () => {}, ahead: 0, limitMs: 1000 }).then((v) => {
+      result = v;
+    });
+    await vi.advanceTimersByTimeAsync(500);
+    expect(names(r)).toEqual(['a']);
+    await vi.advanceTimersByTimeAsync(600);
+    expect(names(r)).toEqual(['a', 'b', 'c']);
+    expect(result).toEqual({ timedOut: true });
+  });
+
+  it('with slice, pauses only when a slice has passed since the last pause, so cheap jobs share a task', async () => {
+    let clock = 0;
+    const r = fakeRenderer(() => {
+      clock += 10;
+      return Promise.resolve();
+    });
+    let pauses = 0;
+    const out = await warmPrograms(r, [job('a'), job('b'), job('c'), job('d'), job('e'), job('f'), job('g')], {
+      pause: async () => {
+        pauses += 1;
+      },
+      slice: 25,
+      now: () => clock,
+    });
+    expect(out).toEqual({ timedOut: false });
+    expect(names(r)).toEqual(['a', 'b', 'c', 'd', 'e', 'f', 'g']);
+    // a at 0 to 10, b to 20, c to 30; the pause before d (30 since the start), then d, e, f; the pause before g
+    expect(pauses).toBe(2);
+  });
+
   it('without pause every job is issued in the same call, as before', () => {
     const r = fakeRenderer(() => new Promise(() => {}));
     warmPrograms(r, [job('a'), job('b'), job('c')], { limitMs: 10, setTimer: () => 0 });
@@ -447,5 +498,52 @@ describe('shadowPassJob: the sun camera over the casters only, with no fog, as t
     ).toThrow('boom');
     expect(scene.fog).toBe(fog);
     expect(caster.material).toBe(casterMat);
+  });
+});
+
+describe('sceneParts: the direct children of the scene that hold something to compile', () => {
+  it('lists a mesh, a group with a mesh under it and a sprite, in order, and leaves out lights, the sun target and empty groups', () => {
+    const scene = new Scene();
+    const mesh = new Mesh(new BoxGeometry(), new MeshBasicMaterial());
+    mesh.name = 'ground';
+    const group = new Group();
+    group.add(new Mesh(new BoxGeometry(), new MeshBasicMaterial()));
+    const sprite = new Sprite();
+    const light = new DirectionalLight();
+    scene.add(light, light.target, new Group(), new Object3D(), mesh, group, sprite);
+    const parts = sceneParts(scene);
+    expect(parts.map((p) => p.object)).toEqual([mesh, group, sprite]);
+    expect(parts.map((p) => p.name)).toEqual(['ground', 'Group5', 'Sprite6']);
+    expect(parts.map((p) => p.casts)).toEqual([false, false, false]);
+    mesh.castShadow = true;
+    expect(sceneParts(scene).map((p) => p.casts)).toEqual([true, false, false]);
+  });
+});
+
+describe('shadowPassJob over one part of the scene', () => {
+  it('enumerates only the casters under the root, draws only those with depth variants and still nulls the scene fog', () => {
+    const scene = new Scene();
+    scene.fog = new FogExp2('#ffffff', 0.01);
+    const a = new Group();
+    const b = new Group();
+    const ca = new Mesh(new BoxGeometry(), new MeshStandardMaterial());
+    const cb = new Mesh(new BoxGeometry(), new MeshStandardMaterial());
+    ca.castShadow = true;
+    cb.castShadow = true;
+    a.add(ca);
+    b.add(cb);
+    scene.add(a, b);
+    const j = shadowPassJob(scene, new OrthographicCamera(), null, new Map(), a);
+    const seen = [];
+    j.object.traverse((o) => seen.push(o));
+    expect(seen).toEqual([ca]);
+    expect(j.targetScene).toBe(scene);
+    let during = null;
+    j.around(() => {
+      during = { fog: scene.fog, a: ca.material, b: cb.material };
+    });
+    expect(during.fog).toBeNull();
+    expect(during.a).toBeInstanceOf(MeshDepthMaterial);
+    expect(during.b).toBeInstanceOf(MeshStandardMaterial);
   });
 });

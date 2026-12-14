@@ -10,8 +10,8 @@
 // buffer with no tone mapping, so such a program is one no frame uses; its twin in the buffer variant differs in source,
 // which is why the hash alone cannot see CR-01), no program linked inside an animation frame (the limit is zero, WR-01,
 // plan 06.1-33: the scene, the shadow pass and the post chain are all warmed before the first frame), no page or console
-// error. Recorded and not judged yet: the long tasks (plan 06.1-34) and the world's build stages (plan 06.1-30: the
-// world:<stage> User Timing measures, as [name, durationMs]). The record of each case is
+// error, and no main-thread task longer than LONG_TASK_MS (plan 06.1-34, CR-02). Recorded beside it: the world's build
+// stages and warm-up jobs (plan 06.1-30 and 06.1-34: the world:<name> User Timing measures, as [name, durationMs]). The record of each case is
 // ctx.detail['startup <preset> <graphics>'] = { links, inFrame, dupes, canvasVariants, longestTaskMs, longTasks, measures,
 // readyAfterStartMs }.
 // links counts the programs linked from the Start tap to WINDOW_MS after the first frame.
@@ -20,6 +20,11 @@ import { findScenario } from '../seeds.mjs';
 
 const WINDOW_MS = 3000;
 const READY_LIMIT_MS = 20000;
+// The longest main-thread task allowed from the Start tap to WINDOW_MS after the first frame (CR-02). It comes from the Pass-to
+// handoff's rule (Phase 6, e2e/checks/handoff.mjs): a tap is ignored for 400 ms after the first painted frame, and the probe
+// taps 150 ms after it, so that tap must reach the dialog within 400 ms; a task over 250 ms leaves too little margin for the
+// tap to be handled in time. Fixed: it is never raised to make a run pass.
+const LONG_TASK_MS = 250;
 
 // Run in the page before its own scripts (an init script, so it takes nothing from this module). Read back as
 // window.__startup = { startAt, readyAt, links, longTasks }, all in page time (performance.now()).
@@ -186,6 +191,15 @@ async function one(ctx, game, { preset, graphics }) {
       `${label}: no shader program was linked inside an animation frame from the Start tap to ${WINDOW_MS / 1000} s after the first frame (WR-01)`,
       inFrame === 0,
       inFrame === 0 ? 'none' : `${inFrame} link(s): ${framed.slice(0, 12).map((l) => l.name).join(', ')}`,
+    );
+    const over = tasks.filter((t) => t.duration > LONG_TASK_MS);
+    const slowParts = measures.filter(([, ms]) => ms >= 100).map(([name, ms]) => `${name} ${ms} ms`);
+    ctx.check(
+      `${label}: no main-thread task longer than ${LONG_TASK_MS} ms from the Start tap to ${WINDOW_MS / 1000} s after the first frame (CR-02)`,
+      over.length === 0,
+      over.length === 0
+        ? `longest ${record.longestTaskMs} ms`
+        : `${over.length} task(s): ${over.slice(0, 6).map((t) => `${Math.round(t.duration)} ms at ${Math.round(t.start - rec.startAt)}`).join(', ')}; world measures of 100 ms or more: ${slowParts.join(', ') || 'none'}`,
     );
     ctx.check(`${label}: no page or console error`, errors.length === 0, errors.join(' | '));
   } finally {

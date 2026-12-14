@@ -20,6 +20,8 @@ const SHADOW_SIDE = { [FrontSide]: BackSide, [BackSide]: FrontSide, [DoubleSide]
 
 const idOf = (t) => (t ? t.uuid : '-');
 
+const clock = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
+
 /* depthVariant(material, cache): the MeshDepthMaterial WebGLShadowMap draws a caster of `material` with, set up from the same
    fields (side, map, alphaMap, alphaTest with 0.5 for alphaToCoverage, displacement, clipping, wireframe, visible). One
    instance per distinct combination, kept in cache (a Map) so its owner disposes them. The default depth material has the
@@ -88,11 +90,13 @@ export function asShadowPass(root, cache, fn) {
    would prepare the non-casters with that fogless scene and link programs no frame uses (WebGLRenderer.js:1464); the object
    the job hands compile is therefore a stand-in that only enumerates the casters (compile reads nothing else of it but the
    lights under it, and the lights are found through the target scene). The lights are the scene's own, so the depth programs
-   see the same light counts as the real pass. */
-export function shadowPassJob(scene, camera, target, cache) {
+   see the same light counts as the real pass. `root` (the scene by default) is the part of the scene the job covers: world.js
+   makes one job per direct child of the scene (sceneParts), so each runs in a task of its own; the casters, the lights and the
+   fog are still the scene's. */
+export function shadowPassJob(scene, camera, target, cache, root = scene) {
   const casters = {
     traverse(fn) {
-      scene.traverse((o) => {
+      root.traverse((o) => {
         if ((o.isMesh || o.isLine || o.isPoints) && o.castShadow === true) fn(o);
       });
     },
@@ -107,12 +111,30 @@ export function shadowPassJob(scene, camera, target, cache) {
       const fog = scene.fog;
       scene.fog = null;
       try {
-        return asShadowPass(scene, cache, fn);
+        return asShadowPass(root, cache, fn);
       } finally {
         scene.fog = fog;
       }
     },
   };
+}
+
+/* sceneParts(scene): the direct children of the scene that hold something compile prepares (a mesh, points, line or sprite, in
+   the child or under it), as [{ name, object, casts }] in the scene's order (casts: something under it casts a shadow, so it has a shadow job), the name being the child's own name or else its type
+   and index. Lights, the sun's target and empty groups are left out: a light under a job's object is counted a second time
+   when the object is not the target scene (WebGLRenderer.js:1428-1446) and would build a variant no frame draws. */
+export function sceneParts(scene) {
+  const parts = [];
+  scene.children.forEach((object, i) => {
+    let holds = false;
+    let casts = false;
+    object.traverse((o) => {
+      if (o.isMesh || o.isPoints || o.isLine || o.isSprite) holds = true;
+      if ((o.isMesh || o.isPoints || o.isLine) && o.castShadow === true) casts = true;
+    });
+    if (holds) parts.push({ name: object.name || `${object.type}${i}`, object, casts });
+  });
+  return parts;
 }
 
 /* warmPrograms(renderer, jobs, options): for each job { object, camera, target = null, targetScene = null, around } it
@@ -125,10 +147,25 @@ export function shadowPassJob(scene, camera, target, cache) {
    06.1-33 built it. With `pause` (an async function, yieldToMain in world.js) the first job is issued at once and pause() is
    awaited before each later job, so every job's synchronous compile runs in a task of its own (CR-02). With `signal`, an
    abort seen after a pause issues no later job and the result is { timedOut: false, aborted: true } at once. The limit counts
-   from the call, but the result never resolves before the last job is issued (or the abort). */
-export function warmPrograms(renderer, jobs, { limitMs = WARM_LIMIT_MS, setTimer = globalThis.setTimeout, clearTimer = globalThis.clearTimeout, pause = null, signal = null } = {}) {
+   from the call, but the result never resolves before the last job is issued (or the abort).
+   `ahead` (a whole number, unlimited by default) is how many jobs may be waiting for their programs at once: with a pause, a
+   job is issued only when the jobs more than `ahead` before it have settled. The driver takes each program's shader sources
+   through the page's command buffer, and when the GPU process is still translating the earlier ones the page's call to
+   gl.shaderSource blocks until there is room, for 0.3 to 1 s in one task on a phone's GPU (measured with a CPU profile,
+   plan 06.1-34); keeping the backlog short keeps each call short. The wait ends at limitMs, after which the rest are issued
+   without waiting.
+   `slice` (ms, 0 by default) lets cheap jobs share a task: with a pause, pause() is awaited only when at least `slice` ms have
+   passed (by `now`) since the last pause, so most jobs (a few ms each) are issued together up to about one slice and only
+   the slice boundaries cost a pause; 0 pauses before every job. */
+export function warmPrograms(renderer, jobs, { limitMs = WARM_LIMIT_MS, setTimer = globalThis.setTimeout, clearTimer = globalThis.clearTimeout, pause = null, signal = null, ahead = Infinity, slice = 0, now = clock } = {}) {
   const settled = [];
+  let sliceStart = now();
   let aborted = false;
+  let late = false;
+  let lateNow = () => {};
+  const isLate = new Promise((resolve) => {
+    lateNow = resolve;
+  });
   const issue = (job) => {
     const was = renderer.getRenderTarget();
     try {
@@ -141,6 +178,7 @@ export function warmPrograms(renderer, jobs, { limitMs = WARM_LIMIT_MS, setTimer
       ));
     } catch {
       /* the frames build whatever this job would have */
+      settled.push(Promise.resolve());
     } finally {
       try {
         renderer.setRenderTarget(was);
@@ -153,15 +191,22 @@ export function warmPrograms(renderer, jobs, { limitMs = WARM_LIMIT_MS, setTimer
   const issuing = (async () => {
     for (let i = 0; i < jobs.length; i += 1) {
       if (i > 0 && typeof pause === 'function') {
-        try {
-          await pause();
-        } catch {
-          /* a pause that fails only means the next job shares this task */
+        let paused = false;
+        if (now() - sliceStart >= slice) {
+          paused = true;
+          try {
+            await pause();
+          } catch {
+            /* a pause that fails only means the next job shares this task */
+          }
         }
+        const gate = i - ahead - 1;
+        if (!late && gate >= 0) await Promise.race([settled[gate], isLate]);
         if (signal && signal.aborted) {
           aborted = true;
           return;
         }
+        if (paused) sliceStart = now();
       }
       issue(jobs[i]);
     }
@@ -176,6 +221,8 @@ export function warmPrograms(renderer, jobs, { limitMs = WARM_LIMIT_MS, setTimer
       resolve(result);
     };
     timer = setTimer(() => {
+      late = true;
+      lateNow();
       issuing.then(() => finish(aborted ? { timedOut: false, aborted: true } : { timedOut: true }));
     }, limitMs);
     issuing.then(() => {
