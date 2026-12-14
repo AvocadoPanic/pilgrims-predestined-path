@@ -1,0 +1,251 @@
+import { describe, it, expect, vi, afterEach } from 'vitest';
+import { BackSide, BoxGeometry, DoubleSide, FrontSide, Group, Mesh, MeshBasicMaterial, MeshDepthMaterial, MeshStandardMaterial, OrthographicCamera, PerspectiveCamera, Scene, Texture } from 'three';
+import { WARM_LIMIT_MS, asShadowPass, depthVariant, materialJobs, warmPrograms } from './warmup.js';
+
+// A renderer with only what warmPrograms touches: the bound target and compileAsync. Every call is recorded in order.
+const fakeRenderer = (compile) => {
+  let current = null;
+  const calls = [];
+  return {
+    calls,
+    getRenderTarget: () => current,
+    setRenderTarget: (t) => {
+      current = t;
+      calls.push(['set', t]);
+    },
+    compileAsync: (object, camera, targetScene) => {
+      calls.push(['compile', current, object, camera, targetScene]);
+      return compile(object, camera, targetScene);
+    },
+  };
+};
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe('depthVariant: the depth material WebGLShadowMap draws a caster with', () => {
+  it('flips the side the way three does: front to back, back to front, double stays double', () => {
+    const cache = new Map();
+    expect(depthVariant(new MeshStandardMaterial({ side: FrontSide }), cache).side).toBe(BackSide);
+    expect(depthVariant(new MeshStandardMaterial({ side: BackSide }), cache).side).toBe(FrontSide);
+    expect(depthVariant(new MeshStandardMaterial({ side: DoubleSide }), cache).side).toBe(DoubleSide);
+  });
+
+  it('gives a set shadowSide as it is', () => {
+    const cache = new Map();
+    const m = new MeshStandardMaterial({ side: FrontSide });
+    m.shadowSide = DoubleSide;
+    expect(depthVariant(m, cache).side).toBe(DoubleSide);
+  });
+
+  it('is a MeshDepthMaterial with the default depth packing', () => {
+    const v = depthVariant(new MeshStandardMaterial(), new Map());
+    expect(v).toBeInstanceOf(MeshDepthMaterial);
+    expect(v.depthPacking).toBe(new MeshDepthMaterial().depthPacking);
+  });
+
+  it('copies map and alphaTest, and gives alphaToCoverage an alphaTest of 0.5', () => {
+    const cache = new Map();
+    const map = new Texture();
+    const a = depthVariant(new MeshStandardMaterial({ map, alphaTest: 0.3 }), cache);
+    expect(a.map).toBe(map);
+    expect(a.alphaTest).toBe(0.3);
+    const m = new MeshStandardMaterial({ map });
+    m.alphaToCoverage = true;
+    expect(depthVariant(m, cache).alphaTest).toBe(0.5);
+  });
+
+  it('keeps one instance for the same fields and another for a different side', () => {
+    const cache = new Map();
+    const a = depthVariant(new MeshStandardMaterial({ side: FrontSide }), cache);
+    const b = depthVariant(new MeshBasicMaterial({ side: FrontSide }), cache);
+    const c = depthVariant(new MeshStandardMaterial({ side: DoubleSide }), cache);
+    expect(b).toBe(a);
+    expect(c).not.toBe(a);
+    expect(cache.size).toBe(2);
+    expect(new Set(cache.values())).toEqual(new Set([a, c]));
+  });
+});
+
+describe('asShadowPass: casters draw with their depth variants while fn runs', () => {
+  const build = () => {
+    const root = new Group();
+    const parent = new Group();
+    const casterMat = new MeshStandardMaterial();
+    const hiddenMat = new MeshStandardMaterial({ side: DoubleSide });
+    const plainMat = new MeshStandardMaterial();
+    const caster = new Mesh(new BoxGeometry(), casterMat);
+    caster.castShadow = true;
+    const hidden = new Mesh(new BoxGeometry(), hiddenMat);
+    hidden.castShadow = true;
+    parent.visible = false;
+    parent.add(hidden);
+    const plain = new Mesh(new BoxGeometry(), plainMat);
+    const arr = [new MeshStandardMaterial(), new MeshStandardMaterial({ side: BackSide })];
+    const multi = new Mesh(new BoxGeometry(), arr);
+    multi.castShadow = true;
+    root.add(caster, parent, plain, multi);
+    return { root, caster, hidden, plain, multi, casterMat, hiddenMat, plainMat, arr, parent };
+  };
+
+  it('draws a caster and a hidden caster with depth variants, a non-caster as it was, and changes no visibility', () => {
+    const w = build();
+    const cache = new Map();
+    let seen = null;
+    const result = asShadowPass(w.root, cache, () => {
+      seen = {
+        caster: w.caster.material,
+        hidden: w.hidden.material,
+        plain: w.plain.material,
+        multi: w.multi.material,
+        parentVisible: w.parent.visible,
+        hiddenVisible: w.hidden.visible,
+      };
+      return 'done';
+    });
+    expect(result).toBe('done');
+    expect(seen.caster).toBeInstanceOf(MeshDepthMaterial);
+    expect(seen.hidden).toBeInstanceOf(MeshDepthMaterial);
+    expect(seen.hidden.side).toBe(DoubleSide);
+    expect(seen.plain).toBe(w.plainMat);
+    expect(Array.isArray(seen.multi)).toBe(true);
+    expect(seen.multi.map((m) => m.side)).toEqual([BackSide, FrontSide]);
+    expect(seen.parentVisible).toBe(false);
+    expect(seen.hiddenVisible).toBe(true);
+  });
+
+  it('restores every material after fn', () => {
+    const w = build();
+    asShadowPass(w.root, new Map(), () => {});
+    expect(w.caster.material).toBe(w.casterMat);
+    expect(w.hidden.material).toBe(w.hiddenMat);
+    expect(w.plain.material).toBe(w.plainMat);
+    expect(w.multi.material).toBe(w.arr);
+    expect(w.multi.material[0]).toBe(w.arr[0]);
+  });
+
+  it('restores every material when fn throws, and lets the error through', () => {
+    const w = build();
+    expect(() =>
+      asShadowPass(w.root, new Map(), () => {
+        throw new Error('boom');
+      }),
+    ).toThrow('boom');
+    expect(w.caster.material).toBe(w.casterMat);
+    expect(w.hidden.material).toBe(w.hiddenMat);
+    expect(w.multi.material).toBe(w.arr);
+  });
+});
+
+describe('warmPrograms: every job compiled with its own target, the previous target put back', () => {
+  const camera = new PerspectiveCamera();
+  const job = (name, extra = {}) => ({ object: { name }, camera, ...extra });
+
+  it('binds each job target for its compile and restores the previous target after each', async () => {
+    const before = { name: 'before' };
+    const rt = { name: 'rt' };
+    const r = fakeRenderer(() => Promise.resolve());
+    r.setRenderTarget(before);
+    r.calls.length = 0;
+    const scene = new Scene();
+    const out = await warmPrograms(r, [job('a', { target: rt, targetScene: scene }), job('b')]);
+    expect(out).toEqual({ timedOut: false });
+    const compiles = r.calls.filter((c) => c[0] === 'compile');
+    expect(compiles.map((c) => [c[1], c[2].name, c[4]])).toEqual([
+      [rt, 'a', scene],
+      [null, 'b', null],
+    ]);
+    expect(r.getRenderTarget()).toBe(before);
+    // the target is back to the previous one right after each compile call, before the next job's compile
+    const order = r.calls.map((c) => (c[0] === 'set' ? `set:${c[1] && c[1].name}` : `compile:${c[2].name}`));
+    expect(order).toEqual(['set:rt', 'compile:a', 'set:before', 'set:null', 'compile:b', 'set:before']);
+  });
+
+  it('runs a job inside its around(fn) when given', async () => {
+    const r = fakeRenderer(() => Promise.resolve());
+    const log = [];
+    const around = (fn) => {
+      log.push('in');
+      try {
+        return fn();
+      } finally {
+        log.push('out');
+      }
+    };
+    await warmPrograms(r, [{ ...job('a'), around }]);
+    expect(log).toEqual(['in', 'out']);
+    expect(r.calls.filter((c) => c[0] === 'compile').length).toBe(1);
+  });
+
+  it('issues every job before any of them settles', async () => {
+    const r = fakeRenderer(() => new Promise(() => {}));
+    const done = warmPrograms(r, [job('a'), job('b'), job('c')], { limitMs: 10, setTimer: (fn) => fn() && 0 });
+    expect(r.calls.filter((c) => c[0] === 'compile').length).toBe(3);
+    await done;
+  });
+
+  it('resolves timedOut true at limitMs when a compile never settles', async () => {
+    vi.useFakeTimers();
+    const r = fakeRenderer(() => new Promise(() => {}));
+    let result = null;
+    warmPrograms(r, [job('a')]).then((v) => {
+      result = v;
+    });
+    await vi.advanceTimersByTimeAsync(WARM_LIMIT_MS - 1);
+    expect(result).toBeNull();
+    await vi.advanceTimersByTimeAsync(2);
+    expect(result).toEqual({ timedOut: true });
+  });
+
+  it('counts a job that throws as done, never rejects, and still restores the target', async () => {
+    const before = { name: 'before' };
+    const r = fakeRenderer((object) => {
+      if (object.name === 'bad') throw new Error('no context');
+      return Promise.resolve();
+    });
+    r.setRenderTarget(before);
+    const out = await warmPrograms(r, [job('bad', { target: { name: 'rt' } }), job('ok')]);
+    expect(out).toEqual({ timedOut: false });
+    expect(r.getRenderTarget()).toBe(before);
+    expect(r.calls.filter((c) => c[0] === 'compile').length).toBe(2);
+  });
+
+  it('counts a rejected compile as done', async () => {
+    const r = fakeRenderer(() => Promise.reject(new Error('lost')));
+    await expect(warmPrograms(r, [job('a')])).resolves.toEqual({ timedOut: false });
+  });
+
+  it('resolves with no jobs', async () => {
+    await expect(warmPrograms(fakeRenderer(() => Promise.resolve()), [])).resolves.toEqual({ timedOut: false });
+  });
+});
+
+describe('materialJobs: one throwaway quad per material', () => {
+  it('makes a job per material, each on its own mesh with that material and the one shared orthographic camera', () => {
+    const a = new MeshBasicMaterial();
+    const b = new MeshBasicMaterial();
+    const { jobs, dispose } = materialJobs([a, b]);
+    expect(jobs.length).toBe(2);
+    expect(jobs[0].object).toBeInstanceOf(Mesh);
+    expect(jobs[0].object.material).toBe(a);
+    expect(jobs[1].object.material).toBe(b);
+    expect(jobs[0].object).not.toBe(jobs[1].object);
+    expect(jobs[0].camera).toBeInstanceOf(OrthographicCamera);
+    expect(jobs[1].camera).toBe(jobs[0].camera);
+    dispose();
+  });
+
+  it('dispose frees the geometries and leaves the materials alone', () => {
+    const a = new MeshBasicMaterial();
+    const { jobs, dispose } = materialJobs([a]);
+    const geometry = jobs[0].object.geometry;
+    const onGeometry = vi.fn();
+    const onMaterial = vi.fn();
+    geometry.addEventListener('dispose', onGeometry);
+    a.addEventListener('dispose', onMaterial);
+    dispose();
+    expect(onGeometry).toHaveBeenCalledTimes(1);
+    expect(onMaterial).not.toHaveBeenCalled();
+  });
+});
