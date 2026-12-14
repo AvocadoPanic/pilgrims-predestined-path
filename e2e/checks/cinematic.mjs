@@ -1557,13 +1557,24 @@ export async function shots(ctx, preset) {
       // The Sound button's place is read first: the question card that opens at the end of a flight or a trap landing is
       // heavy to draw and makes the box inert, so the press is a mouse click at that place the moment the shot is seen.
       const box = await page.locator('#sound-button').boundingBox();
-      await c.act(page, mm);
-      const playing = await page
+      // A reply from a High page takes up to about a second to reach this script on this machine's GPU (a page.evaluate measured
+      // 60 ms on Classic and up to 770 ms at High, with no page task over 160 ms), and the shortcut ride is shown for 1200 ms.
+      // So nothing waits on anything else between the shot being seen and the press: the wait for the shot is armed before the
+      // move that starts it, the move's own round trips are not waited for, and the press is sent as one pipelined move, down
+      // and up the moment the page says the shot plays. (It was the move's replies, the wait's reply and the move to the button
+      // in turn, so a slow reply or two put the press after the 1200 ms ride had ended.)
+      const playingP = page
         .waitForFunction((sel) => document.querySelector(sel)?.getAttribute('data-shot') !== 'none', WRAPPER, { timeout: 4000, polling: 10 })
         .then(() => true, () => false);
+      const acted = c.act(page, mm);
+      const playing = await playingP;
       ctx.check(`${label} ${c.name} skip: the shot started`, playing);
-      if (!playing) continue;
-      await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+      if (!playing) {
+        await acted;
+        continue;
+      }
+      const pressed = [page.mouse.move(box.x + box.width / 2, box.y + box.height / 2), page.mouse.down(), page.mouse.up()];
+      await Promise.all([acted, ...pressed]);
       await page.waitForTimeout(250);
       const rec = await page.evaluate(() => window.__shot);
       const f = shotFacts(rec);
@@ -1603,6 +1614,8 @@ const WATCH_OPENING = () => {
   const rec = { shot: [], city: [], presses: [] };
   window.__open = rec;
   const at = () => Math.round(performance.now() - t0);
+  // The page's own clock in the same time base, so a wait inside the page can name a time after a recorded one.
+  window.__openNow = at;
   new MutationObserver((list) => {
     for (const m of list) {
       const v = m.target.getAttribute(m.attributeName);
@@ -1675,14 +1688,31 @@ export async function opening(ctx, preset) {
   {
     const { page, context, errors } = await begin(true);
     try {
+      // The button is measured and the pointer put on it before the opening starts (it starts seconds after Start): see below.
+      const box = await page.locator('#sound-button').boundingBox();
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
       const saw = await page.waitForFunction(() => window.__open.shot.some((e) => e.shot === 'opening'), null, { timeout: 8000, polling: 10 }).then(() => true, () => false);
       ctx.check(`${label} skip: the opening started`, saw);
       if (saw) {
-        const box = await page.locator('#sound-button').boundingBox();
+        // Every step between the shot's first frame and the press is a round trip to the page, and on a hardware GPU running the
+        // High world a reply takes up to about a second to come back (a page.evaluate measured at 60 ms on Classic and up to 770 ms
+        // at High while the page itself ran no task over 160 ms). The 2 s shot ended before the old chain of five or six round
+        // trips (box, wait, timer, move, down, up) delivered the press. So the button is measured and the pointer put on it
+        // first (above), the wait for the first drawn frame and the 200 ms after it happen inside the page, and the press is a
+        // single down and up: one reply, then one press.
         // Wait for a frame drawn on the opening's first pose (its first frame can take seconds), then press a little later.
-        await page.waitForFunction(() => { const r = window.__open; const s = r.shot.find((e) => e.shot === 'opening'); return r.city.some((c) => c.t >= s.t); }, null, { timeout: 15000, polling: 10 });
-        await page.waitForTimeout(200);
-        await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+        await page.waitForFunction(
+          () => {
+            const r = window.__open;
+            const s = r.shot.find((e) => e.shot === 'opening');
+            const c = s === undefined ? undefined : r.city.find((f) => f.t >= s.t);
+            return c !== undefined && window.__openNow() >= c.t + 200;
+          },
+          null,
+          { timeout: 15000, polling: 10 },
+        );
+        await page.mouse.down();
+        await page.mouse.up();
         await page.waitForTimeout(900);
         const rec = await read(page);
         const s = started(rec);
