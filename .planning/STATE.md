@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: "06.1"
 current_phase_name: The Cinematic Road
 status: executing
-stopped_at: Completed 06.1-30-PLAN.md
-last_updated: "2026-12-14T10:51:17.590Z"
+stopped_at: Completed 06.1-34-PLAN.md
+last_updated: "2026-12-14T13:16:10.110Z"
 last_activity: 2026-12-14
 last_activity_desc: Phase 06.1 execution started
-state_head: 13b731f7469be96263fb1d548d9960abacb086bc
+state_head: 5e825a00df4c285d03f1ab501f7f50a442cd01ab
 progress:
   total_phases: 8
   completed_phases: 6
   total_plans: 129
-  completed_plans: 124
+  completed_plans: 125
   percent: 75
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-12-07)
 ## Current Position
 
 Phase: 06.1 (The Cinematic Road) — EXECUTING
-Plan: 32 of 36
+Plan: 34 of 36
 Status: Ready to execute
 Last activity: 2026-12-14 — Phase 06.1 execution started
 
@@ -188,6 +188,7 @@ Progress: [████████████████████] 93/93 p
 | Phase 06.1 P29 | 25 min | 2 tasks | 3 files |
 | Phase 06.1 P33 | 30 min | 2 tasks | 5 files |
 | Phase 06.1 P30 | 97 min | 2 tasks | 5 files |
+| Phase 06.1 P34 | 5h 20min | 2 tasks | 7 files |
 
 ## Accumulated Context
 
@@ -421,6 +422,9 @@ Recent decisions affecting current work:
 - [Phase 06.1]: 06.1-30: buildWorld stays one sync function returning { world, warm }; createWorld's stages are renderer, build, warm (06.1-34 cuts build finer)
 - [Phase 06.1]: 06.1-30: release() guards every resource so an abort or a throwing stage frees whatever exists; the warm stage races the abort
 - [Phase 06.1]: 06.1-30: Board3D mirrors the async world with a worldBuilt counter listed by the seven effects that read worldRef
+- [Phase 06.1]: yieldToMain waits for a frame and the world holds 700 ms before it builds: with the build running at once the Pass-to tap reached the dialog 550 to 650 ms later than at Classic although no task ran over 200 ms
+- [Phase 06.1]: warmPrograms keeps at most 2 jobs waiting on the GPU and issues cheap jobs in 30 ms slices: a gl.shaderSource call blocked 300 to 995 ms when the GPU process was behind
+- [Phase 06.1]: buildWorld is a generator cut at section boundaries; createWorld runs the sections 30 ms at a time and checks isContextLost when the stages are done
 
 ### Pending Todos
 
@@ -465,6 +469,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-14T10:51:07.574Z
-Stopped at: Completed 06.1-30-PLAN.md
+Last session: 2026-12-14T13:15:59.863Z
+Stopped at: Completed 06.1-34-PLAN.md
 Resume file: None
