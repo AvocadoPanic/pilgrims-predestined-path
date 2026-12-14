@@ -760,8 +760,24 @@ async function boardHalo(ctx) {
   }
 }
 
-export default async function contrast(ctx) {
-  await boardHalo(ctx);
+// The group records where each case starts in its check count (detail.caseStarts) and, on a throw, the case and the
+// contrast.mjs line that was waiting (detail.threwIn): quick task 261213-ht7's three timeouts could not be placed in a case.
+export default async function contrast(base) {
+  let counted = 0;
+  const ctx = { ...base, check: (...a) => { counted++; return base.check(...a); } };
+  const caseStarts = [];
+  base.detail.caseStarts = caseStarts;
+  const inCase = async (label, run) => {
+    caseStarts.push([label, counted]);
+    try {
+      await run();
+    } catch (e) {
+      const at = String((e && e.stack) || '').split(/\r?\n/).find((l) => l.includes('contrast.mjs')) || null;
+      base.detail.threwIn = { label, checksBefore: counted, at: at === null ? null : at.trim() };
+      throw e;
+    }
+  };
+  await inCase('boardHalo', () => boardHalo(ctx));
   const short = findScenario('shortGame');
   const trap = findScenario('trap');
   const bonus = findScenario('quizBonus');
@@ -770,16 +786,17 @@ export default async function contrast(ctx) {
   for (const tier of ['classic', 'high']) {
     for (const preset of ['phone', 'projector']) {
       for (const large of [false, true]) {
-        await shortGame(ctx, short, preset, large, tier, tally);
-        await trappedDeck(ctx, trap, preset, large, tier, tally);
-        await quiz(ctx, bonus, preset, large, tier, tally);
+        const at = `${tier} ${preset} large ${large ? 'on' : 'off'}`;
+        await inCase(`${at} shortGame`, () => shortGame(ctx, short, preset, large, tier, tally));
+        await inCase(`${at} trappedDeck`, () => trappedDeck(ctx, trap, preset, large, tier, tally));
+        await inCase(`${at} quiz`, () => quiz(ctx, bonus, preset, large, tier, tally));
       }
     }
   }
   for (const preset of ['phone', 'projector']) {
-    for (const large of [false, true]) await loadingPlate(ctx, preset, large, tally);
-    await floater(ctx, bonus, preset, tally);
-    await lightning(ctx, preset, short, tally);
+    for (const large of [false, true]) await inCase(`${preset} loadingPlate large ${large ? 'on' : 'off'}`, () => loadingPlate(ctx, preset, large, tally));
+    await inCase(`${preset} floater`, () => floater(ctx, bonus, preset, tally));
+    await inCase(`${preset} lightning`, () => lightning(ctx, preset, short, tally));
   }
   ctx.check(`the walk covered at least ${LEAST_SCREENS} screens`, tally.screens >= LEAST_SCREENS, `${tally.screens} screens`);
   ctx.check(`the walk measured at least ${LEAST_ELEMENTS} text elements`, tally.elements >= LEAST_ELEMENTS, `${tally.elements} elements`);
