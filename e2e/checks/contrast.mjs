@@ -276,8 +276,10 @@ async function quiet(page) {
 }
 
 // Walks the page as it is now and records one screen. Exported for the live check in live-update.mjs.
-export async function walk(ctx, page, label, tally, { quick = false } = {}) {
-  if (quick) await settle(page);
+export async function walk(ctx, page, label, tally, { quick = false, now = false } = {}) {
+  if (now) {
+    // read the page as it is: a screen that lasts under a second is gone by the time two frames have passed
+  } else if (quick) await settle(page);
   else await quiet(page);
   let r = null;
   // A plate caught in a fade is looked at again (up to 5 times, 250 ms apart); a failure that is not a fade is final.
@@ -346,9 +348,20 @@ async function tap(page, mm, { phone, onHandoff = null }) {
   await settle(page);
 }
 
-// At High: the 3D board has mounted and drawn (the wrapper says its daylight), so the plates and markers can show.
+// At High: the 3D board has mounted and drawn its first frame, so the plates and markers can show. The wrapper says its daylight
+// from the moment it mounts, before the world exists (plan 06.1-34 builds the world in stages after a 700 ms hold, and its first
+// frame comes 2.2 to 4.4 s after Start), so data-daylight alone does not say the world is up: the canvas turns opaque in the
+// world's onReady, on its first frame, and that is the signal the cinematic group waits for too.
 async function worldUp(page) {
-  await page.waitForFunction(() => document.querySelector('[data-camera-target][data-tier="high"]')?.hasAttribute('data-daylight'), null, { timeout: 20000 });
+  await page.waitForFunction(
+    () => {
+      const w = document.querySelector('[data-camera-target][data-tier="high"]');
+      const c = w === null ? null : w.querySelector('canvas');
+      return w !== null && w.hasAttribute('data-daylight') && c !== null && c.style.opacity === '1';
+    },
+    null,
+    { timeout: 20000 },
+  );
 }
 
 // Opens the setup screen, sets the count, Quiz mode and Large text, walks setup when asked, and presses Start.
@@ -518,8 +531,10 @@ async function floater(ctx, game, preset, tally) {
     // caught half open; only the page's own styles are changed, never what the walker measures.
     await page.addStyleTag({ content: '*, *::before, *::after { animation: none !important; transition: none !important; }' });
     await page.locator('dialog[open]').getByRole('button', { name: QUESTION_UI.continue }).click();
-    await page.waitForSelector('[data-floater]', { state: 'attached', timeout: 8000 });
-    const r = await walk(ctx, page, `${label} floater`, tally, { quick: true });
+    // The floater lives 900 ms and shows only while its pilgrim's marker is on the board, which the camera's glide to the next
+    // pilgrim can end first: it is walked in the first frame that shows it, with no frame pair waited out before the walk.
+    await page.waitForFunction(() => [...document.querySelectorAll('[data-floater]')].some((e) => e.style.visibility === 'visible'), null, { timeout: 8000, polling: 'raf' });
+    const r = await walk(ctx, page, `${label} floater`, tally, { quick: true, now: true });
     ctx.check(`${label} floater: the floater's words were measured (${r.floaters} element(s))`, r.floaters > 0, `${r.floaters} element(s)`);
     ctx.check(`${label} floater: no page error`, errors.length === 0, errors.join(' | '));
   } finally {
