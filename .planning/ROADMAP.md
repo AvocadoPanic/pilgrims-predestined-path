@@ -19,7 +19,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [x] **Phase 4: Hard Questions on the Special Spaces** - The 18 named, trap, shortcut and landmark spaces each ask and answer a verified question (completed 2026-10-19)
 - [x] **Phase 5: A Question Every Third Draw** - New question spaces deal from a verified pool, with an optional quiz and a small bonus (completed 2026-12-05)
 - [x] **Phase 6: Phone and Projector Play** - Readable on one phone passed around a table and on a screen across a room (completed 2026-12-07)
-- [ ] **Phase 06.1: The Cinematic Road** - A GPU-rendered storm-to-glory road, a matching restyle of every screen, and multiple-choice cards whose wrong answers name the error
+- [x] **Phase 06.1: The Cinematic Road** - A GPU-rendered storm-to-glory road, a matching restyle of every screen, and multiple-choice cards whose wrong answers name the error (completed 2026-12-15)
 - [ ] **Phase 7: Your Translation, Even Offline** - Choose BSB, ESV, KJV or NET with proper credit; play the whole game with no network
 
 ## Phase Details
@@ -430,7 +430,7 @@ Plans:
 **Goal:** As a player, I want the road to look and feel like a cinematic game, dark with trial until the light of Glorification, and to answer each card as multiple choice, so that the game is exciting to play and the wrong answers teach something.
 **Requirements**: GFX-01, GFX-02, GFX-03, GFX-04, GFX-05, GFX-06, GFX-07, QUIZ-06, QUIZ-07 (QUIZ-01 amended; IDs recorded in REQUIREMENTS.md by plan 06.1-26)
 **Depends on:** Phase 6
-**Plans:** 36/36 plans executed
+**Plans:** 36/36 plans complete
 
 Plans:
 
