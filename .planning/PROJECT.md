@@ -33,6 +33,7 @@ Every hard question the game raises gets an answer that is both funny and correc
 - ✓ New question spaces deal from a 40-card verified pool with no repeats in a game, core questions first and a rest stop if it runs out (0 of 4000 simulated 4-player games ran out) (QST-03, QST-04), Phase 5
 - ✓ Optional quiz mode, off by default at setup: pick one of 3 options or Pass, the reveal names each wrong option's misconception, and a right answer moves the pilgrim 2 plain spaces (capped at 132, never while trapped) (QUIZ-01 to QUIZ-05), Phase 5
 - ✓ Readable on one phone passed around a table and on a laptop or projector across a room: a camera board that follows the active pilgrim on phones, a side panel on wide screens, a Large text switch, AA contrast on every text pair, a "Pass to {name}" handoff between turns and a screen wake lock during play; plus the approved look, motion, celebrations and synthesized sound with a remembered mute (LAY-01 to LAY-06; look signed off by the user; live update check 42/42 after the release), Phase 6
+- ✓ A cinematic 3D road on the GPU (High and Low tiers, auto-picked with step-down and a remembered override, Classic SVG kept), dark with trial until daylight at Glorification, a High follow shot with drag pan and skippable shots, a storm that never flashes more than 3 times a second, 4.5:1 text over the scene, self-hosted display type; quiz mode now on by default with tagged, verified answers (GFX-01 to GFX-07, QUIZ-06, QUIZ-07; first 3D frame staged so no main-thread task tops 250 ms), Phase 6.1
 
 ### Active
 
@@ -109,6 +110,8 @@ Every hard question the game raises gets an answer that is both funny and correc
 | Phase 6 executors on Opus instead of Fable 5.2 (D-22 amended) | User's choice during execution ("A Opus") | ✓ Phase 6, from 06-06 Task 3 on |
 | Look approved from a 40-screenshot sign-off sheet before release (D-24) | User reviews the finished look once; Claude does all other testing | ✓ Phase 6; reply "approve" 2026-12-07 |
 | One release push per phase, plus a deploy rerun (not a push) when the deploy is blocked | A GitHub billing lock stopped the Phase 6 deploy after the push; rerunning keeps D-25's single push | ✓ Phase 6; user said "Push", then "redeploy" after clearing billing |
+| Accept the software-GL (SwiftShader) cinematic run as a known limit (W-1 deferred) | On this 2-core machine the setup screen's rain animation repaints at about 500 ms a frame under software rendering, so every test action takes 10 to 60 s | ✓ Phase 6.1 (06.1-32), user's choice; rain repaint is a possible later fix |
+| Build the 3D world in staged 30 ms slices and warm every program before the first frame | The first tap after Start stalled 1.3 to 1.9 s on program links and synchronous construction | ✓ Phase 6.1 (06.1-27, 30, 33, 34); longest task about 180 ms, first 3D frame later (phone High about 4.4 s) |
 
 ## Evolution
 
@@ -128,4 +131,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-12-07 after Phase 6*
+*Last updated: 2026-12-15 after Phase 6.1*
