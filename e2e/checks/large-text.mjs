@@ -215,6 +215,10 @@ async function fromSetup(ctx, preset) {
 
     await page.getByRole('button', { name: SETUP.start }).click();
     await page.waitForSelector('#draw-card', { state: 'attached' });
+    // The board is a lazy chunk on the 3D tiers: until it loads there is no wrapper to read the tier from (as startGame in
+    // the harness waits). Without this wait a projector, which has no handoff to dismiss, read the tier before the chunk
+    // mounted and judged the 3D board with the Classic checks.
+    await page.waitForSelector(WRAPPER, { state: 'attached', timeout: 20000 }).catch(() => {});
     await dismissHandoff(page);
     // The active pilgrim starts on space 0. A 3D tier waits for the world, the view and the marker to rest there.
     const tier = await boardTier(page);
