@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: "06.1"
 current_phase_name: The Cinematic Road
 status: executing
-stopped_at: Completed 06.1-35-PLAN.md
-last_updated: "2026-12-14T14:29:44.022Z"
+stopped_at: Completed 06.1-32-PLAN.md
+last_updated: "2026-12-15T00:08:58.121Z"
 last_activity: 2026-12-14
 last_activity_desc: Phase 06.1 execution started
-state_head: 94b52b3c833b6b64bd19f71eccf2d8edb7bad426
+state_head: 76c2bff35f211536d972cd805fda2538eaf0d1e2
 progress:
   total_phases: 8
   completed_phases: 6
   total_plans: 129
-  completed_plans: 127
+  completed_plans: 128
   percent: 75
 ---
 
@@ -191,6 +191,7 @@ Progress: [████████████████████] 93/93 p
 | Phase 06.1 P34 | 5h 20min | 2 tasks | 7 files |
 | Phase 06.1 P31 | 15 min | 2 tasks | 3 files |
 | Phase 06.1 P35 | 1h 10min | 2 tasks | 1 files |
+| Phase 06.1 P32 | two sessions | 2 tasks | 1 files |
 
 ## Accumulated Context
 
@@ -429,6 +430,7 @@ Recent decisions affecting current work:
 - [Phase 06.1]: buildWorld is a generator cut at section boundaries; createWorld runs the sections 30 ms at a time and checks isContextLost when the stages are done
 - [Phase 06.1]: 06.1-31: Large text on the 3D tiers is proved by data-camera-distance (CAMERA distance x 0.85), Label size (14 text units) plates and markers, and the UI-SPEC framing rule; the 8 failing checks read SVG, product was right
 - [Phase 06.1]: 06.1-35: contrast worldUp waits for the canvas to turn opaque (data-daylight is set at mount, before the staged world exists); the floater case walks in the first frame that shows it. No wait lengthened, no threshold moved, no product file changed.
+- [Phase 06.1]: 06.1-32: software-GL cinematic run (W-1) accepted by the user as a known limit of software GL and deferred; root cause is the setup screen ppp-rain animation costing about 500 ms per frame under SwiftShader. Opening and shots skip failures on hardware GL were harness round-trip latency, fixed in cinematic.mjs only.
 
 ### Pending Todos
 
@@ -473,6 +475,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-14T14:29:35.230Z
-Stopped at: Completed 06.1-35-PLAN.md
+Last session: 2026-12-15T00:08:48.082Z
+Stopped at: Completed 06.1-32-PLAN.md
 Resume file: None

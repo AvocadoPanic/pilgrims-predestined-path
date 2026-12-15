@@ -430,7 +430,7 @@ Plans:
 **Goal:** As a player, I want the road to look and feel like a cinematic game, dark with trial until the light of Glorification, and to answer each card as multiple choice, so that the game is exciting to play and the wrong answers teach something.
 **Requirements**: GFX-01, GFX-02, GFX-03, GFX-04, GFX-05, GFX-06, GFX-07, QUIZ-06, QUIZ-07 (QUIZ-01 amended; IDs recorded in REQUIREMENTS.md by plan 06.1-26)
 **Depends on:** Phase 6
-**Plans:** 34/36 plans executed
+**Plans:** 35/36 plans executed
 
 Plans:
 
@@ -524,7 +524,7 @@ Plans:
 
 **Gap closure, wave 7** *(blocked on gap closure wave 6)*
 
-- [ ] 06.1-32-PLAN.md - Tracer: a tap skips the opening shot on hardware GL; the software-GL cinematic run passes twice or stops for the user's decision with its root cause (GFX-07, W-1)
+- [x] 06.1-32-PLAN.md - Tracer: a tap skips the opening shot on hardware GL; the software-GL cinematic run passes twice or stops for the user's decision with its root cause (GFX-07, W-1)
 
 **Gap closure, wave 8** *(blocked on gap closure wave 7)*
 
