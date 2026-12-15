@@ -62,13 +62,13 @@ Requirements for the initial release. Each maps to a roadmap phase.
 
 No plan in this phase pins an executor model (D-20).
 
-- [ ] **GFX-01**: The board is a GPU-rendered 3D road with the Celestial City visible from turn one, and the Classic SVG board shows the same state (D-01, D-04)
+- [x] **GFX-01**: The board is a GPU-rendered 3D road with the Celestial City visible from turn one, and the Classic SVG board shows the same state (D-01, D-04)
 - [ ] **GFX-02**: The graphics tier (High, Low, Classic) is picked automatically, steps down on sustained slow frames, can be overridden in Settings and is remembered on the device under a ppp: key (D-02, D-03)
 - [ ] **GFX-03**: The light rises with the leading pilgrim, full daylight comes only at Glorification, and the Glorification finale can be skipped with a tap (D-05, D-08)
 - [ ] **GFX-04**: The storm (rain, mist, lightning and synthesized thunder) never flashes more than three times in any one second, and under reduced motion there are no flashes and the weather is still (D-06)
 - [ ] **GFX-05**: Every word over the 3D scene meets 4.5:1 on a backing that guarantees it against any scene pixel (D-07)
-- [ ] **GFX-06**: Every screen is restyled in the cinematic look with self-hosted display and body type, and AA contrast and Large text hold on every screen (D-07)
-- [ ] **GFX-07**: The camera follows the active pilgrim in a high follow shot tuned to the viewport, pans along the road on a drag and plays short skippable shots for big moments (D-09 to D-12)
+- [x] **GFX-06**: Every screen is restyled in the cinematic look with self-hosted display and body type, and AA contrast and Large text hold on every screen (D-07)
+- [x] **GFX-07**: The camera follows the active pilgrim in a high follow shot tuned to the viewport, pans along the road on a drag and plays short skippable shots for big moments (D-09 to D-12)
 
 ### Bible
 
@@ -152,13 +152,13 @@ Which phases cover which requirements. Updated during roadmap creation.
 | QUIZ-05 | Phase 5 | Complete |
 | QUIZ-06 | Phase 06.1 | Pending |
 | QUIZ-07 | Phase 06.1 | Pending |
-| GFX-01 | Phase 06.1 | Pending |
+| GFX-01 | Phase 06.1 | Complete |
 | GFX-02 | Phase 06.1 | Pending |
 | GFX-03 | Phase 06.1 | Pending |
 | GFX-04 | Phase 06.1 | Pending |
 | GFX-05 | Phase 06.1 | Pending |
-| GFX-06 | Phase 06.1 | Pending |
-| GFX-07 | Phase 06.1 | Pending |
+| GFX-06 | Phase 06.1 | Complete |
+| GFX-07 | Phase 06.1 | Complete |
 | BIB-01 | Phase 7 | Pending |
 | BIB-02 | Phase 7 | Pending |
 | BIB-03 | Phase 7 | Pending |

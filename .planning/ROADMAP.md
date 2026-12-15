@@ -430,7 +430,7 @@ Plans:
 **Goal:** As a player, I want the road to look and feel like a cinematic game, dark with trial until the light of Glorification, and to answer each card as multiple choice, so that the game is exciting to play and the wrong answers teach something.
 **Requirements**: GFX-01, GFX-02, GFX-03, GFX-04, GFX-05, GFX-06, GFX-07, QUIZ-06, QUIZ-07 (QUIZ-01 amended; IDs recorded in REQUIREMENTS.md by plan 06.1-26)
 **Depends on:** Phase 6
-**Plans:** 35/36 plans executed
+**Plans:** 36/36 plans executed
 
 Plans:
 
@@ -528,7 +528,7 @@ Plans:
 
 **Gap closure, wave 8** *(blocked on gap closure wave 7)*
 
-- [ ] 06.1-36-PLAN.md - The gate for all three gaps (contrast included), the regression sweep and the review ledger; nothing pushed
+- [x] 06.1-36-PLAN.md - The gate for all three gaps (contrast included), the regression sweep and the review ledger; nothing pushed
 
 ### Phase 7: Your Translation, Even Offline
 
