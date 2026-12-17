@@ -8,7 +8,7 @@
 
 Players pick BSB, ESV, KJV or NET on the setup screen and from the in-game Settings sheet. Every quoted verse switches to that translation, followed by its abbreviation and a "read in context" link. A credits panel holds each translation's required notice. Plain answers do not depend on one translation's wording, and "Go deeper" notes where translations differ on Acts 13:48, Romans 9:22 and 1 Timothy 2:4. The translation and Large text choices are remembered on the device. After one visit the whole game works with no network (all questions, all four translations' verses, fonts, icons, credits), and the player sees a one-time "Ready to play offline" note. External links are labeled as needing internet while offline.
 
-Requirements: BIB-01 to BIB-06, PWA-03, PWA-05. Not in this phase: a side-by-side parallel verse view (V2-02), read-aloud (V2-01), multi-device play (out of scope).
+Requirements: BIB-01 to BIB-06, PWA-03, PWA-05. Not in this phase: a side-by-side parallel verse view (V2-02), read-aloud (V2-01), moving the site to pilgrims.519green.net (Phase 8), one game across separate devices (Phase 9).
 
 </domain>
 
@@ -117,7 +117,6 @@ Requirements: BIB-01 to BIB-06, PWA-03, PWA-05. Not in this phase: a side-by-sid
 <deferred>
 ## Deferred Ideas
 
-- Same game on separate devices (each player on their own phone): raised by the user mid-discussion. Not built; out of scope per `.planning/PROJECT.md:59` and `.planning/REQUIREMENTS.md:110` (hot-seat on one device, static host). Would need a server or peer connection; its own milestone if wanted. Only the `?seed=` link replays the same deck on two devices today.
 - Parallel verse view (V2-02) and read-aloud (V2-01) stay in v2.
 
 </deferred>

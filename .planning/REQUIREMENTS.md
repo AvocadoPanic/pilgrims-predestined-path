@@ -107,7 +107,7 @@ Deferred. Tracked but not in the current roadmap.
 | Remembering seen questions across games | User chose per-game only |
 | Family filter for heavy topics | User chose to include all topics, warmly worded |
 | Pastor or elder sign-off step | User chose citation verification against primary sources |
-| Online multiplayer, accounts, saved games, cloud sync | Hot-seat on one device; static host |
+| Accounts, saved games, cloud sync | Not chosen (one game across separate devices is in scope as Phase 9) |
 | Timers, buzzers, scores, leaderboards, wrong-answer penalties | Punishes kids and slow readers; turns doctrine into a contest |
 | Runtime Bible API calls | Breaks offline play and would expose an API key |
 | Live AI answers | Accuracy rule requires verified, static content |

@@ -41,6 +41,8 @@ Every hard question the game raises gets an answer that is both funny and correc
 
 **Get it running**
 - [ ] The game is fully playable offline after the first visit (Bible text and content bundled) (PWA-03, Phase 7; install and safe updates shipped in Phase 2)
+- [ ] The game moves to https://pilgrims.519green.net on our own server (Phase 8)
+- [ ] Each player can join one shared game from their own device (Phase 9; requirements to be written at its discussion)
 
 **Hard questions**
 - [ ] Players can choose the Bible translation for quoted verses: BSB, ESV, KJV or NET, each shown with a link and the attribution its license requires
@@ -56,7 +58,7 @@ Every hard question the game raises gets an answer that is both funny and correc
 - End-of-game theology debrief: not chosen
 - Question cards added to the deck: not chosen; questions live on spaces
 - Remembering seen questions across games: user chose per-game only
-- Online multiplayer, accounts, saved games: the game is hot-seat on one device
+- Accounts, saved games: not chosen (playing one game across separate devices moved into scope as Phase 9 on 2026-12-16)
 - A pastor or elder sign-off step: user chose citation verification against primary sources instead
 
 ## Context
@@ -71,7 +73,7 @@ Every hard question the game raises gets an answer that is both funny and correc
 
 ## Constraints
 
-- **Hosting:** static site on GitHub Pages with no server, so no secret API keys. Any Bible API key shipped in client JavaScript is public; verse text likely has to be bundled.
+- **Hosting:** static site on GitHub Pages with no server, so no secret API keys, until Phase 8 moves the site to https://pilgrims.519green.net on our own (Home Hetzner) server; the static-host rule was lifted 2026-12-16. Any Bible API key shipped in client JavaScript is public; verse text likely has to be bundled.
 - **Licensing:** ESV and NET are copyrighted with quotation allowances and required notices; BSB and KJV are public domain (KJV has Crown patent status in the UK). Exact limits and notice wording must be verified during research, not assumed.
 - **Accuracy:** no quotation or citation ships unless checked against a primary source; where a translation of Calvin or Luther is quoted, use one that can be legally reproduced and name it.
 - **Audience:** content must work for children, outsiders and theologically literate adults at once, which is the reason for the layered format.
@@ -98,6 +100,7 @@ Every hard question the game raises gets an answer that is both funny and correc
 | No family filter; heavy topics included with warm wording | User's choice | Pending |
 | Ship ESV on our reading of the "commentary" clause | User's choice; ESV notice and verse limits still enforced by tests | ⚠️ Revisit if Crossway objects |
 | Quote the original 1646/1647 Westminster Confession | User's choice; research verified refs against the American text, so section numbers need re-checking | ✓ Phase 4; cited from the 1647 text in Schaff vol. III, American-altered sections refused |
+| Move hosting to pilgrims.519green.net on the Home Hetzner server | User decision 2026-12-16; lifts the static-host rule so shared games can have a server | Pending (Phase 8) |
 | Ship as a PWA (installable, offline) | User requirement added 2026-09-29; suits phones passed around in rooms with poor Wi-Fi | ◐ Install and safe updates shipped Phase 2; offline pending (Phase 7) |
 | Switch GitHub Pages source from legacy branch to GitHub Actions | Legacy mode serves unbuilt source; repo setting change needs user go-ahead when executed | ✓ Switched 2026-09-30 on the user's "flip-now"; legacy build had kept serving raw source even after a green Actions deploy |
 | React 19 + Vite 8 instead of React 18 (D-01) | Current majors; pins vetted at a package-legitimacy gate before the first install | ✓ Phase 1; Windows lockfile works under Linux `npm ci` |

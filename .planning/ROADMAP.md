@@ -21,6 +21,8 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [x] **Phase 6: Phone and Projector Play** - Readable on one phone passed around a table and on a screen across a room (completed 2026-12-07)
 - [x] **Phase 06.1: The Cinematic Road** - A GPU-rendered storm-to-glory road, a matching restyle of every screen, and multiple-choice cards whose wrong answers name the error (completed 2026-12-15)
 - [ ] **Phase 7: Your Translation, Even Offline** - Choose BSB, ESV, KJV or NET with proper credit; play the whole game with no network
+- [ ] **Phase 8: Move to pilgrims.519green.net** - The game moves off GitHub Pages to its own address on our server
+- [ ] **Phase 9: Same Game on Separate Devices** - Each pilgrim joins one shared game from their own device
 
 ## Phase Details
 
@@ -553,10 +555,50 @@ Plans:
 - ESV ships on our reading of Crossway's "commentary" clause (user's decision; revisit if Crossway objects). NET is held to the ESV caps as policy. Still unverified: KJV UK Crown patent wording and NET numeric caps.
 - Needs real-device tests: an airplane-mode translation switch and credits check, including in iOS installed mode, and the two-deploy update check (service worker live since Phase 2).
 
+### Phase 8: Move to pilgrims.519green.net
+
+**Goal:** As a player, I want to open the game at https://pilgrims.519green.net, so that it runs on our own server and can later host shared games.
+**Mode:** mvp
+**Depends on:** Phase 7
+**Requirements**: TBD (to be written at /gsd-discuss-phase 8)
+**Plans:** 0 plans
+
+Plans:
+- [ ] TBD (run /gsd-plan-phase 8 to break down)
+
+**UI hint**: no
+
+**Notes:**
+
+- Added 2026-12-16 at the user's request: "we've servers avaliable. the whole site can move there. it doesn't have to be a static github site. pilgrims.519green.net I already own 519green.net". Server: the Home (personal) Hetzner target (user's choice), not CrewUP or FCCB.
+- DNS for 519green.net is on Hurricane Electric (dns.he.net, user 2026-12-16); the `henetdns` CLI skill can list and add records. Not yet known: what already runs on the Home server (reverse proxy, TLS). Change no DNS record or server without the user's go-ahead.
+- The base path changes from `/pilgrims-predestined-path/` to `/` (vite.config.js, manifest scope, start_url, id; the build-output and live smoke checks).
+- A new origin is a fresh install. Copies installed from avocadopanic.github.io stay tied to that origin, and saved settings (names, sound, graphics, translation, Large text) do not carry over. GitHub Pages cannot send a server redirect, so the old address needs a last build that sends players to the new one, and a plan for its service worker (docs/PWA.md kill switch). docs/PWA.md standing rule 1 applies afresh on the new origin.
+- CI deploys to the server instead of GitHub Pages; tests still gate the deploy. Phase 7's offline check and the two-deploy update check are re-run on the new address.
+
+### Phase 9: Same Game on Separate Devices
+
+**Goal:** As a player, I want to join one shared game from my own device, so that each pilgrim can play on their own phone instead of passing one around.
+**Mode:** mvp
+**Depends on:** Phase 8
+**Requirements**: TBD (to be written at /gsd-discuss-phase 9)
+**Plans:** 0 plans
+
+Plans:
+- [ ] TBD (run /gsd-plan-phase 9 to break down)
+
+**UI hint**: yes
+
+**Notes:**
+
+- Added 2026-12-16 at the user's request; online multiplayer was removed from Out of Scope in PROJECT.md and REQUIREMENTS.md the same day. The static-host rule was lifted the same day (Phase 8 moves the site to our own server), so a game server on the Home Hetzner target is available.
+- The engine is already a pure seeded reducer (Phase 3), so devices could share a seed plus each player's actions rather than full state; the hot-seat flow (Pass to, wake lock, handoff) must keep working on one device, and offline single-device play must keep working.
+- Service worker live since Phase 2: verification includes the two-deploy update check, including devices on different builds joining the same game.
+
 ## Progress
 
 **Execution Order:**
-Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7
+Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 → 9
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
@@ -567,3 +609,5 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7
 | 5. A Question Every Third Draw | 28/28 | Complete    | 2026-12-05 |
 | 6. Phone and Projector Play | 29/29 | Complete    | 2026-12-07 |
 | 7. Your Translation, Even Offline | 0/TBD | Not started | - |
+| 8. Move to pilgrims.519green.net | 0/TBD | Not started | - |
+| 9. Same Game on Separate Devices | 0/TBD | Not started | - |

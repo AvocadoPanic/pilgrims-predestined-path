@@ -149,5 +149,5 @@
 
 ## Deferred Ideas
 
-- Same game on separate devices: user asked mid-discussion how far it got. Not built; out of scope (PROJECT.md:59, REQUIREMENTS.md:110).
+- Same game on separate devices: user asked mid-discussion how far it got. Not built; was out of scope (PROJECT.md:59, REQUIREMENTS.md:110). After the discussion the user removed that exclusion and it became Phase 9 (Same Game on Separate Devices), after Phase 8 moves the site to pilgrims.519green.net.
 - V2-01 read-aloud, V2-02 parallel verse view stay in v2.

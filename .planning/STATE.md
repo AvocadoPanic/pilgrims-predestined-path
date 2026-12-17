@@ -469,6 +469,8 @@ None. (The Game-feel UI pass todo was folded into Phases 6 and 6.1 and is in `.p
 ### Roadmap Evolution
 
 - Phase 06.1 inserted after Phase 6: The Cinematic Road (URGENT)
+- Phase 8 added (2026-12-16): Move to pilgrims.519green.net (Home Hetzner server; static-host rule lifted at the user's request)
+- Phase 9 added (2026-12-16): Same Game on Separate Devices; online multiplayer removed from Out of Scope in PROJECT.md and REQUIREMENTS.md at the user's request
 
 ## Deferred Items
 
