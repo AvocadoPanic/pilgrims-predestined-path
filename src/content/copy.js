@@ -163,6 +163,12 @@ export const INSTALL = {
   ios: 'On iPhone or iPad: tap Share, then Add to Home Screen',
 };
 
+// The one-time note that the game now works offline (Phase 7, D-14, D-16): plain fact first, then the joke. Plain periods
+// and no exclamation mark. Plan 07-11 adds the "(needs internet)" label to this group.
+export const OFFLINE = {
+  note: 'Ready to play offline. The road no longer depends on the Wi-Fi.',
+};
+
 // Play screen.
 export const PLAY = {
   header: "✠ The Pilgrim's Predestined Path ✠",

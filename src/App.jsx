@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useCallback, useMemo, useReducer, useSyncExternalStore } from "react";
 import { updates, installs } from "./pwa/store.js";
-import { layoutStore, wake, soundStore, motionStore, presenter, graphicsStore, namesStore } from "./ui/store.js";
+import { layoutStore, wake, soundStore, motionStore, presenter, graphicsStore, namesStore, offlineNoteStore } from "./ui/store.js";
 import { uiCues } from "./ui/presenter.js";
 import { finishAnimations } from "./ui/motion.js";
 import { setupScreen } from "./layout/setupScreen.jsx";
@@ -81,6 +81,9 @@ export default function App(){
   const lr=useRef(null);
   useEffect(()=>{if(lr.current)lr.current.scrollTop=lr.current.scrollHeight;},[game.log]);
   const updateWaiting=useSyncExternalStore(updates.subscribe,updates.getSnapshot,updates.getServerSnapshot);
+  /* True once the game is known to be cached for offline play: the service worker finished its first install, or this page
+     loads under a controlling worker (D-14). Always false in Node and the hook harness. */
+  const offlineReady=useSyncExternalStore(updates.subscribe,updates.getOfflineReady,updates.getServerOfflineReady);
   const installMode=useSyncExternalStore(installs.subscribe,installs.getSnapshot,installs.getServerSnapshot);
   const layout=useSyncExternalStore(layoutStore.subscribe,layoutStore.getSnapshot,layoutStore.getServerSnapshot);
   /* Sound (D-20, D-21): "on", "off", or "none" when the browser has no Web Audio (and always in Node). */
@@ -104,7 +107,10 @@ export default function App(){
   finaleNow.current=finale;
   const onFinaleDone=useCallback((info)=>setFinaleDone(info&&info.skipped===true?"skipped":"timeline"),[]);
   /* Motion never blocks play (see settleView): the finale is one more motion a tap finishes. */
-  const settleMotion=useCallback(()=>{settleView();if(finaleNow.current==="playing")setFinaleDone("skipped");},[]);
+  const[offlineNote,setOfflineNote]=useState(false);
+  const onOfflineNoteDone=useCallback(()=>setOfflineNote(false),[]);
+  /* Any tap that settles motion also removes the one-time offline note (UI-SPEC "Offline note"). */
+  const settleMotion=useCallback(()=>{settleView();if(finaleNow.current==="playing")setFinaleDone("skipped");setOfflineNote(false);},[]);
   /* The spaces the presenter last saw. In the one render between a new reducer state and the effect that presents
      it, the board keeps the tokens there, so no token shows at its destination before it sets out. */
   const seen=useRef(null);
@@ -179,6 +185,17 @@ export default function App(){
      draws past it. A tap on the deck while the view holds the move that ended the previous turn finishes that motion at
      once, and the handoff it was waiting for appears (the tap lands before it opens, so its tap guard still applies).
      Wide at full density has no handoff: there the tap draws at once. */
+  /* The one-time offline note (D-14, D-16): shown when the game is ready for offline play, the screen is at rest and the
+     flag is not set on this device. On setup nothing is ever open; on play and end a question card, a sheet, a handoff or a
+     move still playing is not at rest, and the note waits (and its clock pauses). The flag is written the moment the note
+     first shows, so a second visit, a reload or a second trigger never shows it again. */
+  const atRest=phase==="setup"||(game.question===null&&sheet===null&&!handoff&&!holding);
+  useEffect(()=>{
+    if(!offlineReady||!atRest||offlineNote||offlineNoteStore.readShown())return;
+    offlineNoteStore.writeShown();
+    setOfflineNote(true);
+  },[offlineReady,atRest,offlineNote]);
+  const offlineUi={offlineNote,offlineNotePaused:!atRest};
   const onDraw=ts!=="draw"?undefined:holding&&handoffDue?settleMotion:draw;
   /* Wide at full density has no handoff, so every turn there counts as dismissed: a handoff showing when the window
      becomes wide goes away with the deck ready, and a window that turns back mid-turn shows none until the next turn. */
@@ -200,8 +217,8 @@ export default function App(){
      The setup root and the play and end root have different keys so a new screen mounts a fresh element and
      opens at its own start (one shared element would keep the scroll position of the screen before it). */
   /* ─── SETUP ─── */
-  if(phase==="setup")return setupScreen({ui,setup:{numP,names,quiz,large,applying,updateWaiting,installMode,replaySeed},actions:{setNumP,setName,toggleQuiz,toggleLarge,toggleSound,setGraphics,onStart,onSetupTap:()=>soundStore.unlock(),promptInstall:installs.promptInstall}});
+  if(phase==="setup")return setupScreen({ui:{...ui,...offlineUi},setup:{numP,names,quiz,large,applying,updateWaiting,installMode,replaySeed},actions:{setNumP,setName,toggleQuiz,toggleLarge,toggleSound,setGraphics,onStart,onSetupTap:()=>soundStore.unlock(),promptInstall:installs.promptInstall,onOfflineNoteDone}});
 
   /* ─── PLAY/END ─── */
-  return playScreen({game,ui:{...ui,quiz,snapKey:snap+":"+cur,sheet,handoff},actions:{onDraw,onToggleQuiz:toggleQuiz,onNext:next,onContinue:settle,onAnswer:answer,onPlayAgain:playAgain,onOpenSheet:openSheet,onCloseSheet:closeSheet,onDismissHandoff:dismissHandoff,onToggleLarge:toggleLarge,onToggleSound:toggleSound,onSetGraphics:setGraphics,onSlowBoard,onLostBoard,onFinaleDone},refs:{journal:lr}});
+  return playScreen({game,ui:{...ui,...offlineUi,quiz,snapKey:snap+":"+cur,sheet,handoff},actions:{onDraw,onToggleQuiz:toggleQuiz,onNext:next,onContinue:settle,onAnswer:answer,onPlayAgain:playAgain,onOpenSheet:openSheet,onCloseSheet:closeSheet,onDismissHandoff:dismissHandoff,onToggleLarge:toggleLarge,onToggleSound:toggleSound,onSetGraphics:setGraphics,onSlowBoard,onLostBoard,onFinaleDone,onOfflineNoteDone},refs:{journal:lr}});
 }

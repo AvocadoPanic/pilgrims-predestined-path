@@ -1,8 +1,9 @@
-import { SETUP, PLAYER_NAMES, UPDATE, INSTALL, WAYSIDE, QUIZ_UI, SETTINGS } from "../content/copy.js";
-import { SIZE, FONT, FONT_DISPLAY, u, RADIUS, SURFACE, SURFACE_LOW, EDGE_GOLD, EDGE_LIGHT, ELEV_2, GLOW_GOLD, GOLD_FILL, CTA_INK, TEXT, TEXT_MUTED, ACCENT, MESSAGE } from "../ui/tokens.js";
+import { SETUP, PLAYER_NAMES, UPDATE, INSTALL, OFFLINE, WAYSIDE, QUIZ_UI, SETTINGS } from "../content/copy.js";
+import { SIZE, FONT, FONT_DISPLAY, u, RADIUS, SURFACE, SURFACE_LOW, EDGE_GOLD, EDGE_LIGHT, ELEV_2, GLOW_GOLD, GOLD_FILL, CTA_INK, TEXT, TEXT_MUTED, ACCENT, MESSAGE, VISUALLY_HIDDEN } from "../ui/tokens.js";
 import { rootProps } from "./shell.js";
 import { switchRow, countButtons, graphicsControl } from "./controls.jsx";
 import SoundButton from "./SoundButton.jsx";
+import OfflineNote from "./OfflineNote.jsx";
 import SetupBackdrop from "./SetupBackdrop.jsx";
 import { MAX_NAME_LENGTH } from "../ui/namesStore.js";
 
@@ -23,10 +24,14 @@ const BAR={position:"relative",flex:"0 0 auto",boxSizing:"border-box",background
 /* ═══════════════════ SETUP SCREEN ═══════════════════ */
 /* A plain function that App calls and returns; it is never rendered as a component, so the hook harness
    and the recorded screen baselines read every text run of it straight from App's element tree.
-   ui is { layout, large, sound, graphics, tier }; tier here is the tier a Start would draw on. setup is { numP, names, quiz, large,
+   ui is { layout, large, sound, graphics, tier, reduced, offlineNote, offlineNotePaused }; tier here is the tier a Start would draw on.
+   offlineNote is true while the one-time note of D-14 shows. setup is { numP, names, quiz, large,
    applying, updateWaiting, installMode, replaySeed }; names is the raw list of four typed names (blank means the default
    name, shown as the placeholder) and may be missing.
-   actions is { setNumP, setName, toggleQuiz, toggleLarge, toggleSound, setGraphics, onStart, promptInstall }.
+   actions is { setNumP, setName, toggleQuiz, toggleLarge, toggleSound, setGraphics, onStart, promptInstall, onOfflineNoteDone }.
+   The one-time note is the first row of the phone bottom bar and of the wide footer, in normal flow. Both roots hold
+   one persistent, visually hidden status region (polite) that is empty until the note shows, so the note is announced
+   once; the visible pill is hidden from assistive technology.
    The controls block holds three switch rows, the quiz switch first, then the Graphics choice; the third (Sound) and, on a phone, the round Sound
    button floating at the top right of the screen show only while ui.sound is on or off. Both flip the one sound
    store, so they always agree. The floating button comes last in the document, after the bar, so it never becomes
@@ -50,12 +55,16 @@ const BAR={position:"relative",flex:"0 0 auto",boxSizing:"border-box",background
 const NO_NAMES=["","","",""];
 export function setupScreen({ui,setup,actions}){
   const{numP,names=NO_NAMES,quiz,large=false,applying,updateWaiting,installMode,replaySeed}=setup;
-  const{setNumP,setName,toggleQuiz,toggleLarge,toggleSound,setGraphics,onStart,promptInstall,onSetupTap}=actions;
+  const{setNumP,setName,toggleQuiz,toggleLarge,toggleSound,setGraphics,onStart,promptInstall,onSetupTap,onOfflineNoteDone}=actions;
   const root=rootProps("setup",ui);
   const wide=ui.layout!=="phone";
   /* The Sound controls exist only while the sound store reports on or off; with no Web Audio ('none', and always in
      Node) there is no trace of them. */
   const hasSound=ui.sound==="on"||ui.sound==="off";
+  /* The one-time offline note and its announcement (D-14). The status region is always mounted, so the text arriving in it is announced. */
+  const noteShowing=ui.offlineNote===true;
+  const notePill=noteShowing&&<OfflineNote key="offline-note" paused={ui.offlineNotePaused===true} reduced={ui.reduced===true} onDone={onOfflineNoteDone}/>;
+  const noteStatus=<p key="offline-status" role="status" aria-live="polite" data-offline-status="" style={VISUALLY_HIDDEN}>{noteShowing?OFFLINE.note:null}</p>;
 
   const title=(
     <div key="title" data-setup-block="title" style={{textAlign:"center"}}>
@@ -153,6 +162,7 @@ export function setupScreen({ui,setup,actions}){
   const updateLine=updateWaiting&&<p key="update" data-setup-update="" style={{...footLine,fontStyle:"italic"}}>{applying?UPDATE.loading:UPDATE.waiting}</p>;
   const footer=(
     <div key="footer" data-setup-block="footer" style={{display:"flex",flexDirection:"column",alignItems:"center",gap:u(8),textAlign:"center"}}>
+      {wide&&notePill}
       {wide&&updateLine}
       {installMode==="prompt"&&<button type="button" onClick={promptInstall} style={{...LABEL,minHeight:u(44),boxSizing:"border-box",padding:`${u(8)} ${u(16)}`,borderRadius:RADIUS.button,background:"transparent",border:`1px solid ${TEXT_MUTED}`,color:TEXT,fontFamily:FONT,cursor:"pointer"}}>{INSTALL.button}</button>}
       {installMode==="ios"&&<p style={footLine}>{INSTALL.ios}</p>}
@@ -165,12 +175,14 @@ export function setupScreen({ui,setup,actions}){
     return(
       <div key="setup" {...root} onClickCapture={onSetupTap} style={{...root.style,overflowY:"auto",display:"flex",flexDirection:"column",justifyContent:"safe center"}}>
         <SetupBackdrop/>
+        {noteStatus}
         <div data-setup-scroll="" style={{position:"relative",flex:"1 1 auto",minHeight:0,overflowY:"auto",overscrollBehavior:"contain",boxSizing:"border-box",padding:u(16),paddingTop:`calc(${u(16)} + env(safe-area-inset-top))`}}>
           <div style={{maxWidth:u(560),margin:"0 auto",display:"flex",flexDirection:"column",gap:u(16)}}>
             {title}{controls}{epigraph}{howToPlay}{tulip}{footer}
           </div>
         </div>
         <div data-setup-bar="" style={BAR}>
+          {notePill}
           {updateLine}
           {start}
         </div>
@@ -182,6 +194,7 @@ export function setupScreen({ui,setup,actions}){
   return(
     <div key="setup" {...root} onClickCapture={onSetupTap} style={{...root.style,overflowY:"auto",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"safe center",padding:`${u(8)} ${u(32)}`,paddingLeft:`calc(${u(32)} + env(safe-area-inset-left))`,paddingRight:`calc(${u(32)} + env(safe-area-inset-right))`}}>
       <SetupBackdrop/>
+      {noteStatus}
       <div data-setup-columns="" style={{position:"relative",flex:"0 1 auto",minHeight:0,width:"100%",maxWidth:u(1120),display:"flex",flexDirection:"row",gap:u(48)}}>
         <div data-setup-reading="" style={{flex:"1.1 1 0",minWidth:0,overflowY:"auto",overscrollBehavior:"contain",display:"flex",flexDirection:"column",gap:u(16)}}>
           {title}{namesBlock}{epigraph}{howToPlay}{tulip}

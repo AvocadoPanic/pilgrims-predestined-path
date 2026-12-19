@@ -74,6 +74,9 @@ describe('copy module owns the words', () => {
     // Quick 261213-ht7: the pilgrim name fields on setup.
     'leave a box blank',
     'Pilgrim 1',
+    // Phase 7 (D-14, D-16): the one-time offline note.
+    'Ready to play offline',
+    'no longer depends on the Wi-Fi',
   ];
 
   it('reads App.jsx and every non-test file under src/layout and src/ui', () => {

@@ -98,13 +98,17 @@ export const PRESETS = {
 // 'low', and 'auto' removes the key. The value is written once per page (the page's own sessionStorage remembers that
 // it was), so a reload inside the same page keeps whatever the app stored since. run.mjs hands the groups a ctx.openPage that
 // fills in the --graphics flag's value (classic when the flag is absent) for a call that gives no graphics of its own.
+// offlineNote: the stored one-time offline note flag (ppp:offline-note, D-14) the app finds on its first load. 'shown' by
+// default, so no group but the offline group ever sees the note over its own checks; 'unset' removes the key, for the
+// group that checks the note itself. Written in the same once-per-page init script as the graphics pin.
 // beforeGoto: an async function (page, context) run after the page is made and before the first navigation, for routes and
 // request listeners that must exist before the app's own first requests (the idle prefetch of the 3D chunk starts at load).
-export async function openPage(ctx, presetName, { seed, motion = false, query = '', init, serviceWorkers = 'block', graphics = 'classic', beforeGoto } = {}) {
+export async function openPage(ctx, presetName, { seed, motion = false, query = '', init, serviceWorkers = 'block', graphics = 'classic', offlineNote = 'shown', beforeGoto } = {}) {
   const preset = PRESETS[presetName];
   if (!preset) throw new Error(`unknown preset: ${presetName}`);
   if (serviceWorkers !== 'block' && serviceWorkers !== 'allow') throw new Error(`serviceWorkers must be 'block' or 'allow': ${serviceWorkers}`);
   if (!['auto', 'high', 'low', 'classic'].includes(graphics)) throw new Error(`graphics must be auto, high, low or classic: ${graphics}`);
+  if (offlineNote !== 'shown' && offlineNote !== 'unset') throw new Error(`offlineNote must be 'shown' or 'unset': ${offlineNote}`);
   const context = await ctx.browser.newContext({
     viewport: { width: preset.width, height: preset.height },
     deviceScaleFactor: preset.deviceScaleFactor,
@@ -114,16 +118,18 @@ export async function openPage(ctx, presetName, { seed, motion = false, query = 
     serviceWorkers,
   });
   const page = await context.newPage();
-  await page.addInitScript((choice) => {
+  await page.addInitScript(({ choice, note }) => {
     try {
       if (sessionStorage.getItem('ppp-e2e-graphics-pinned')) return;
       sessionStorage.setItem('ppp-e2e-graphics-pinned', '1');
       if (choice === 'auto') localStorage.removeItem('ppp:graphics');
       else localStorage.setItem('ppp:graphics', choice);
+      if (note === 'unset') localStorage.removeItem('ppp:offline-note');
+      else localStorage.setItem('ppp:offline-note', 'shown');
     } catch {
-      // storage blocked: the app reads auto
+      // storage blocked: the app reads auto and shows the note once
     }
-  }, graphics);
+  }, { choice: graphics, note: offlineNote });
   if (init !== undefined) await page.addInitScript(init);
   const errors = [];
   page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));

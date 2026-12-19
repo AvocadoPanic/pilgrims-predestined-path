@@ -4,6 +4,7 @@ import { createInstallStore } from './install.js';
 export const updates = createUpdateController({
   reload: () => window.location.reload(),
   doc: typeof document !== 'undefined' ? document : undefined,
+  nav: typeof navigator !== 'undefined' ? navigator : undefined,
 });
 
 // Created at module scope so beforeinstallprompt is captured even if it fires before React mounts.
