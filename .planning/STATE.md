@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 07
 current_phase_name: Your Translation, Even Offline
 status: executing
-stopped_at: Completed 07-03-PLAN.md
-last_updated: "2026-12-19T21:13:20.598Z"
+stopped_at: Completed 07-01-PLAN.md
+last_updated: "2026-12-19T21:24:29.357Z"
 last_activity: 2026-12-19
 last_activity_desc: Phase 07 execution started
-state_head: 6793ad2dd9d2f902116e2a50ca9a3d5b00d77a09
+state_head: 006885d39c3ebc08a0d4ab10d84a0a41a989ecc1
 progress:
   total_phases: 10
   completed_phases: 6
   total_plans: 146
-  completed_plans: 130
+  completed_plans: 131
   percent: 60
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-12-15)
 ## Current Position
 
 Phase: 07 (Your Translation, Even Offline) — EXECUTING
-Plan: 2 of 17
+Plan: 3 of 17
 Status: Ready to execute
 Last activity: 2026-12-19 — Phase 07 execution started
 
@@ -195,6 +195,7 @@ Progress: [████████████████████] 129/129
 | Phase 06.1 P32 | two sessions | 2 tasks | 1 files |
 | Phase 06.1 P36 | 2h 15min | 2 tasks | 2 files |
 | Phase 07 P03 | 18 min | 2 tasks | 15 files |
+| Phase 07 P01 | 35min | 2 tasks | 8 files |
 
 ## Accumulated Context
 
@@ -436,6 +437,7 @@ Recent decisions affecting current work:
 - [Phase 06.1]: 06.1-32: software-GL cinematic run (W-1) accepted by the user as a known limit of software GL and deferred; root cause is the setup screen ppp-rain animation costing about 500 ms per frame under SwiftShader. Opening and shots skip failures on hardware GL were harness round-trip latency, fixed in cinematic.mjs only.
 - [Phase 06.1]: 06.1-36: the large-text group waits for the 3D board wrapper before reading the tier (harness race, no limit changed); gate passed on the Intel HD 4600 with CR-01, CR-02, WR-01 and WR-04 recorded fixed; WR-02 and WR-03 stay open with no owner
 - [Phase 07]: 07-03: offline-ready is one snapshot fed by onOfflineReady and a controlled-at-load page; the ppp:offline-note flag is written before the note shows
+- [Phase 07]: 07-01: NET terms rest on netbible.com/copyright (user choice A, 2026-12-19); labs.bible.org and bible.org terms pages unreadable by automation (Cloudflare 403); NET text fetched from the anonymous labs API
 
 ### Pending Todos
 
@@ -484,6 +486,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-19T21:13:09.586Z
-Stopped at: Completed 07-03-PLAN.md
+Last session: 2026-12-19T21:24:21.127Z
+Stopped at: Completed 07-01-PLAN.md
 Resume file: None
