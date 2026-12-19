@@ -472,7 +472,16 @@ workbox: { cleanupOutdatedCaches: true, globPatterns: ['**/*.{js,css,html,woff2}
 | A8 | The recommended skeleton-hash second-source design is acceptable under D-01's "a test" wording | Item 1 | User wants the second text committed |
 | A9 | bible-api.com's KJV and helloao's BSB are independent enough of eBible and bsb.txt to count as "independent" | Item 1 | A shared upstream hides a shared error; both agreed 99 of 99 |
 
-## Open Questions
+## Open Questions (RESOLVED)
+
+Resolution record, 2026-12-19 (plan revision after the plan checker): every question below is closed or routed to a named, blocking user question in the plans; nothing is left for an executor to guess. The original text of each question follows the record.
+
+- Q1 RESOLVED by CONTEXT D-21 (user choice at /gsd-ui-phase 7, 2026-12-18): no ESV verse text is fetched, stored, shipped or checked; ESV is a link-out only; the game ships BSB, KJV and NET.
+- ESV link-out placement (left to the UI-SPEC by D-21; UI-SPEC default 8) RESOLVED by CONTEXT D-23 (user choice at /gsd-plan-phase 7, 2026-12-19): one "Read the ESV on esv.org" link in the credits panel to the home page, https://www.esv.org/, and no per-verse ESV link, so the verified esv.org chapter pattern (Item 4) is not used. Built in plan 07-12; not asked on the D-18 look sheet.
+- Q2 RESOLVED as recommended: UI-SPEC default 5 drops the translation suffix on cite-only references; plan 07-05 builds it and the user confirms or changes it as question 5 of the D-18 look sheet (plan 07-16).
+- Q3 RESOLVED by CONTEXT D-22 (user choice at /gsd-plan-phase 7, 2026-12-19): BSB "Read in context" links go to the Bible Hub chapter page, https://biblehub.com/bsb/<book_slug>/<chapter>.htm (for example https://biblehub.com/bsb/romans/9.htm), overriding D-08's "Berean Bible's site" for the chapter link because berean.bible has no chapter pages; berean.bible stays in the BSB credits. Built in plan 07-10 (link) and plan 07-12 (credits); not asked on the D-18 look sheet.
+- Q4 ROUTED (default shown): plan 07-02 measures the NET edition-drift list against the 2016 eBible file (expected: the eight refs listed below; at most 10 allowed by the test); the default is to accept it, and the user answers it as question 13 of the D-18 look sheet (plan 07-16), by reference only (D-04: the verse text itself is not reviewed).
+- Q5 DISCHARGED AT EXECUTION with the D-01 fallback: plan 07-01 reads https://labs.bible.org/api_web_service in headless Chrome (Claude does all testing, D-20, so no user browser check); if the page cannot be read or bars scripted retrieval or public storage, it switches to the NET file offered at https://bible.org/downloads, records the switch here with the date and a fixed marker phrase that plan's acceptance check greps for, and halts only if that route is barred too.
 
 1. **Does the user accept the ESV on the AI-clause reading, and with which protocol?**
    - What we know: both Crossway pages (quoted above) say the ESV text may not be used, accessed or processed by an AI system; the project has Claude run all tests (D-20) and the ESV cross-check (D-04). I fetched no ESV verse text.

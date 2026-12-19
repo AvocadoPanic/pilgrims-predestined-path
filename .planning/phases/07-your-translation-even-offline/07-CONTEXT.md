@@ -48,6 +48,10 @@ Requirements: BIB-01 to BIB-06, PWA-03, PWA-05. Not in this phase: a side-by-sid
 ### Amendment 2026-12-18 (UI-SPEC checker block, Research Open Question 1)
 - **D-21:** Drop ESV text. Crossway's terms say ESV text may not be used, accessed or processed by an AI system, and Claude does all testing (D-20), so no ESV verse text is fetched, stored, shipped or checked. The game ships BSB, KJV and NET verse text. ESV becomes a "read on esv.org" link-out only (no stored verses). This overrides D-01 (no ESV API fetch or key), D-02 and D-04 (stores and caps cover three translations; NET still held to the ESV-style caps as policy), D-05 (the picker has three buttons: BSB, KJV, NET), D-07 (the credits panel has no ESV notice section), D-08 (the verified esv.org chapter pattern serves the link-out; where it appears is the UI-SPEC's choice, marked as a default to review), and D-10 (difference notes name BSB, KJV and NET only). User choice at /gsd-ui-phase 7, 2026-12-18.
 
+### Amendment 2026-12-19 (plan-checker warnings, Research Open Question 3 and UI-SPEC default 8)
+- **D-22:** BSB "Read in context" links go to the Bible Hub chapter page, `https://biblehub.com/bsb/<book_slug>/<chapter>.htm` (for example `https://biblehub.com/bsb/romans/9.htm`). berean.bible has no chapter pages, so this overrides D-08's "Berean Bible's site" for the chapter link; berean.bible stays in the BSB credits. User choice at /gsd-plan-phase 7, 2026-12-19.
+- **D-23:** The ESV link-out is one "Read the ESV on esv.org" link in the credits panel to the home page, `https://www.esv.org/`. No per-verse ESV link. This settles where D-21's link-out appears. User choice at /gsd-plan-phase 7, 2026-12-19.
+
 ### Claude's Discretion
 - Whether verse stores are statically imported or split per translation, as long as all four are in the precache (the workbox glob `**/*.{js,css,html,woff2}` already takes every built `.js` file).
 - How the four EB Garamond woff2 files that docs/PWA.md reports missing from the precache are brought in.

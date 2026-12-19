@@ -545,7 +545,26 @@ Plans:
   3. After one visit, with the network off, the whole game works in a browser tab and in the installed app: all questions, all four translations' verses, fonts, icons and the credits panel.
   4. The player sees a one-time "Ready to play offline" message, and external links are labeled as needing internet.
 
-**Plans:** TBD
+**Plans:** 17 plans
+
+Plans:
+- [ ] 07-01-PLAN.md — Verse stores for BSB, KJV and NET from a dev-time script (labs.bible.org, or the bible.org/downloads fallback per D-01), with the coverage gates (D-21: no ESV text)
+- [ ] 07-02-PLAN.md — Second-source cross-check, NET/KJV policy caps and the verse terms README
+- [ ] 07-03-PLAN.md — One-time "Ready to play offline" note on setup (two triggers, ppp:offline-note)
+- [ ] 07-04-PLAN.md — The offline note in play: chrome slots, waits for rest, never moves the board
+- [ ] 07-05-PLAN.md — Cards show the current translation's verse with its abbreviation; NET by default with "(NET)" linked
+- [ ] 07-06-PLAN.md — Prose audit, fixed cards: the echo test and rewrites so no wording depends on one translation (BIB-06)
+- [ ] 07-07-PLAN.md — Prose audit, pool cards: the echo test's pool half and rewrites (BIB-06)
+- [ ] 07-08-PLAN.md — Three-button picker on setup, remembered under ppp:translation
+- [ ] 07-09-PLAN.md — Picker in the Settings sheet mid-game; Large text remembered under ppp:large
+- [ ] 07-10-PLAN.md — "Read in context" links to each translation's reader
+- [ ] 07-11-PLAN.md — "(needs internet)" label on external links while offline
+- [ ] 07-12-PLAN.md — Bible credits panel (three notices, ESV link-out) from setup and Settings
+- [ ] 07-13-PLAN.md — "Where translations differ" notes with linked "(NET)"; every-card NET label gate (BIB-04) and ACC-01 records for the new quotations
+- [ ] 07-14-PLAN.md — D-13 wording sign-off (blocking)
+- [ ] 07-15-PLAN.md — Whole game offline: icons in the precache, every card and verse in the precache, offline e2e, PWA docs
+- [ ] 07-16-PLAN.md — D-18 look sign-off screenshots and questions, including the BSB reader, ESV link-out address and NET exception list (blocking)
+- [ ] 07-17-PLAN.md — Release: two-deploy check, D-21 requirement record, one push after go-ahead (after the held 6.1 release is live)
 **UI hint**: yes
 
 **Notes:**
