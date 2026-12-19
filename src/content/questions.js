@@ -1839,7 +1839,7 @@ export const QUESTIONS = {
     deeper: {
       body: [
         [
-          'Paul writes that God chose us in Christ before the foundation of the world, to be holy and blameless in his presence ',
+          'Paul writes that, in Christ, God chose us before the world was made, so that we would be holy and without fault before him ',
           { cite: 'bsb-ephesians-1-4' },
           '. He also writes that those God foreknew he predestined, in the verse shown below.',
         ],
@@ -1851,7 +1851,7 @@ export const QUESTIONS = {
           '.',
         ],
         [
-          'In Acts, after the Gentiles heard the message, they rejoiced and glorified the word of the Lord, and all who were appointed for eternal life believed ',
+          'In Acts, the Gentiles heard the message and were glad, and they praised the word of the Lord. Everyone who was marked out for eternal life came to believe ',
           { cite: 'bsb-acts-13-48' },
           '.',
         ],
@@ -1886,7 +1886,7 @@ export const QUESTIONS = {
           kind: 'error',
           label: 'One proof text',
           note: [
-            'It is not one verse. Paul writes that God chose us in Christ before the world began ',
+            'It is not one verse. Paul writes that, in Christ, God chose us before the world began ',
             { cite: 'bsb-ephesians-1-4' },
             ', and Jesus speaks of all the Father gives him ',
             { cite: 'bsb-john-6-37' },
@@ -1900,7 +1900,7 @@ export const QUESTIONS = {
           kind: 'error',
           label: 'Invented later',
           note: [
-            'The idea is in the Bible itself. Paul wrote that God chose us in Christ before the foundation of the world ',
+            'The idea is in the Bible itself. Paul wrote that, in Christ, God chose us before the world was made ',
             { cite: 'bsb-ephesians-1-4' },
             '. The Canons of Dort point to verses in Acts and Ephesians for it ',
             { cite: 'dort-I.6' },
