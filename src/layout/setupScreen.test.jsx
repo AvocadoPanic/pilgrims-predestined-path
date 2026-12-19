@@ -2,7 +2,8 @@ import { describe, it, expect, afterAll } from 'vitest';
 import { renderToString } from 'react-dom/server';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { SETUP, UPDATE, INSTALL, OFFLINE, QUIZ_UI, WAYSIDE, PLAYER_NAMES } from '../content/copy.js';
+import { SETUP, UPDATE, INSTALL, OFFLINE, QUIZ_UI, WAYSIDE, PLAYER_NAMES, BIBLE } from '../content/copy.js';
+import { TRANSLATIONS } from '../content/translations.js';
 import { MAX_NAME_LENGTH } from '../ui/namesStore.js';
 import { SIZE, TEXT, TEXT_MUTED, FONT_SIZES, FONT_WEIGHTS, TEXT_COLORS, RETIRED_TEXT_COLORS, FONT_DISPLAY, RADIUS, SURFACE, SURFACE_LOW, EDGE_GOLD, ELEV_2, GOLD_FILL, CTA_INK, HATCH, u } from '../ui/tokens.js';
 import { setupScreen } from './setupScreen.jsx';
@@ -269,6 +270,109 @@ describe('the setup screen', () => {
   afterAll(() => {
     expect(rendered).toBeGreaterThanOrEqual(8);
     expect(ALL).toHaveLength(LAYOUTS.length * Object.keys(STATES).length);
+  });
+});
+
+// Plan 07-08 (BIB-01, D-05, UI-SPEC defaults 1 and 4): the translation choice is its own setup block.
+describe('the translation block on setup', () => {
+  const at = (html, needle) => html.indexOf(needle);
+  const blockText = (html, name) => {
+    const start = html.indexOf(`data-setup-block="${name}"`);
+    return html.slice(start, html.indexOf('data-setup-block=', start + 10) === -1 ? undefined : html.indexOf('data-setup-block=', start + 10));
+  };
+
+  it('is one block with the group, the label and the helper in it, in every arrangement and state', () => {
+    for (const { html } of ALL) {
+      expect(html.match(/data-setup-block="translation"/g)).toHaveLength(1);
+      expect(html.match(/data-translation-group=""/g)).toHaveLength(1);
+      const block = blockText(html, 'translation');
+      expect(block).toContain(`>${BIBLE.label}<`);
+      expect(block).toContain(`>${BIBLE.helper(TRANSLATIONS.net.name)}<`);
+      expect(block.match(/data-translation-option="/g)).toHaveLength(3);
+    }
+  });
+
+  it('follows the controls block and comes before the epigraph on a phone', () => {
+    for (const { layout, html } of ALL.filter((v) => v.layout === 'phone')) {
+      const controls = at(html, 'data-setup-block="controls"');
+      const translation = at(html, 'data-setup-block="translation"');
+      const epigraph = at(html, 'data-setup-block="epigraph"');
+      expect(controls).toBeGreaterThan(-1);
+      expect(controls).toBeLessThan(translation);
+      expect(translation).toBeLessThan(epigraph);
+      expect(layout).toBe('phone');
+    }
+  });
+
+  it('sits in the wide reading column after the names block and before the epigraph, and the controls column holds none of it', () => {
+    for (const { html } of ALL.filter((v) => v.layout !== 'phone')) {
+      const reading = at(html, 'data-setup-reading=""');
+      const side = at(html, 'data-setup-side=""');
+      const names = at(html, 'data-setup-block="names"');
+      const translation = at(html, 'data-setup-block="translation"');
+      const epigraph = at(html, 'data-setup-block="epigraph"');
+      expect(reading).toBeLessThan(names);
+      expect(names).toBeLessThan(translation);
+      expect(translation).toBeLessThan(epigraph);
+      expect(translation).toBeLessThan(side);
+      const sideHtml = html.slice(side);
+      expect(sideHtml).not.toContain('data-translation-group');
+      expect(sideHtml).not.toContain(`>${BIBLE.label}<`);
+    }
+  });
+
+  it('keeps Quiz mode the first switch, so the translation buttons never come before it', () => {
+    for (const { html } of ALL) {
+      const first = html.match(/<button[^>]*role="switch"[^>]*>/)[0];
+      expect(first).toContain('aria-describedby="quiz-help"');
+    }
+  });
+
+  it('puts the block on the same glass as the others', () => {
+    for (const { html } of ALL) {
+      const tag = html.match(/<div data-setup-block="translation" style="([^"]*)"/);
+      expect(tag).not.toBeNull();
+      expect(prop(tag[1], 'background')).toBe(SURFACE);
+      expect(prop(tag[1], 'border-radius')).toBe(RADIUS.panel);
+      expect(prop(tag[1], 'border')).toBe(`1px solid ${EDGE_GOLD}`);
+      expect(prop(tag[1], 'padding')).toBe(u(24));
+    }
+  });
+
+  it('presses the NET with no stored pick, and the picked id when ui carries one', () => {
+    const pressed = (ui) => {
+      const html = decoded(renderToString(setupScreen({ ui: { layout: 'phone', large: false, ...ui }, setup: BASE, actions: ACTIONS })));
+      return [...html.matchAll(/<button[^>]*data-translation-option="([a-z]+)"[^>]*>/g)].filter((m) => m[0].includes('aria-pressed="true"')).map((m) => m[1]);
+    };
+    expect(pressed({})).toEqual(['net']);
+    expect(pressed({ translation: 'kjv' })).toEqual(['kjv']);
+    expect(pressed({ translation: 'bsb' })).toEqual(['bsb']);
+    expect(pressed({ translation: 'esv' })).toEqual(['net']);
+  });
+
+  it('disables the three buttons while an update applies, with the other setup controls, and not otherwise', () => {
+    for (const { name, html } of ALL) {
+      const tags = [...html.matchAll(/<button[^>]*data-translation-option="[a-z]+"[^>]*>/g)].map((m) => m[0]);
+      expect(tags).toHaveLength(3);
+      tags.forEach((t) => expect(/ disabled=""/.test(t)).toBe(name === 'applying'));
+    }
+  });
+
+  it('hands a pick to the setTranslation action', () => {
+    const picked = [];
+    const tree = setupScreen({ ui: { layout: 'phone', large: false }, setup: BASE, actions: { ...ACTIONS, setTranslation: (id) => picked.push(id) } });
+    const found = [];
+    const walk = (node) => {
+      if (Array.isArray(node)) return node.forEach(walk);
+      if (!node || typeof node !== 'object') return;
+      const props = node.props || {};
+      if (props['data-translation-option'] && typeof props.onClick === 'function') found.push(props);
+      walk(props.children);
+    };
+    walk(tree);
+    expect(found.map((p) => p['data-translation-option'])).toEqual(['bsb', 'kjv', 'net']);
+    found.forEach((p) => p.onClick());
+    expect(picked).toEqual(['bsb', 'kjv', 'net']);
   });
 });
 

@@ -175,7 +175,70 @@ async function pickPart(ctx) {
   }
 }
 
+async function fitPart(ctx) {
+  // The UI-SPEC writes the check at 1280 by 650; the laptop preset is 1366 by 650, so this page sets its own viewport.
+  const wide = await ctx.openPage(ctx, 'laptop', { translation: 'default' });
+  try {
+    const { page, errors } = wide;
+    await page.setViewportSize({ width: 1280, height: 650 });
+    await page.waitForSelector('[data-setup-block="translation"]', { state: 'attached' });
+    await page.getByRole('button', { name: '2', exact: true }).click();
+    await settle(page);
+    const m = await page.evaluate(() => {
+      const root = document.querySelector('[data-screen="setup"]');
+      const box = (el) => {
+        if (!el) return null;
+        const r = el.getBoundingClientRect();
+        return { top: r.top, bottom: r.bottom, left: r.left, right: r.right };
+      };
+      return {
+        innerWidth: window.innerWidth,
+        innerHeight: window.innerHeight,
+        root: root ? { sh: root.scrollHeight, ch: root.clientHeight } : null,
+        start: box(document.querySelector('[data-setup-start]')),
+        block: box(document.querySelector('[data-setup-block="translation"]')),
+        side: (() => {
+          const side = document.querySelector('[data-setup-side]');
+          return side ? { sh: side.scrollHeight, ch: side.clientHeight } : null;
+        })(),
+      };
+    });
+    const inside = (b) => b !== null && b.top >= 0 && b.bottom <= m.innerHeight && b.left >= 0 && b.right <= m.innerWidth;
+    ctx.check('fit: at 1280 by 650 the window is that size', m.innerWidth === 1280 && m.innerHeight === 650, `${m.innerWidth} by ${m.innerHeight}`);
+    ctx.check('fit: at 1280 by 650 with two pilgrims the setup root does not scroll', m.root !== null && m.root.sh <= m.root.ch, JSON.stringify(m.root));
+    ctx.check('fit: at 1280 by 650 Start is fully inside the window', inside(m.start), JSON.stringify(m.start));
+    ctx.check("fit: at 1280 by 650 the translation block's bottom edge is inside the window", inside(m.block), JSON.stringify(m.block));
+    ctx.check('fit: the controls column still does not scroll', m.side !== null && m.side.sh <= m.side.ch + 1, JSON.stringify(m.side));
+    ctx.check('fit: no page error on the laptop', errors.length === 0, errors.join(' | '));
+  } finally {
+    await wide.context.close();
+  }
+
+  const small = await ctx.openPage(ctx, 'phoneSmall', { translation: 'default' });
+  try {
+    const { page, errors } = small;
+    await page.waitForSelector('[data-translation-group]', { state: 'attached' });
+    await page.getByRole('switch', { name: /large text/i }).click();
+    await settle(page);
+    const m = await page.evaluate(() => {
+      const group = document.querySelector('[data-translation-group]');
+      const buttons = [...group.querySelectorAll('button')].map((b) => ({ id: b.getAttribute('data-translation-option'), sw: b.scrollWidth, cw: b.clientWidth, sh: b.scrollHeight, ch: b.clientHeight }));
+      const g = group.getBoundingClientRect();
+      const tops = [...group.querySelectorAll('button')].map((b) => Math.round(b.getBoundingClientRect().top));
+      return { buttons, tops, groupRight: g.right, innerWidth: window.innerWidth, docW: document.documentElement.scrollWidth };
+    });
+    ctx.check('fit: at 320 by 568 with Large text three buttons are there', m.buttons.length === 3, JSON.stringify(m.buttons));
+    ctx.check('fit: at 320 by 568 with Large text no picker label is clipped', m.buttons.every((b) => b.sw <= b.cw && b.sh <= b.ch), JSON.stringify(m.buttons));
+    ctx.check('fit: at 320 by 568 with Large text the three buttons stay in one row', new Set(m.tops).size === 1, JSON.stringify(m.tops));
+    ctx.check('fit: at 320 by 568 with Large text the group stays inside the window and the page does not scroll sideways', m.groupRight <= m.innerWidth && m.docW <= m.innerWidth, JSON.stringify([m.groupRight, m.docW, m.innerWidth]));
+    ctx.check('fit: no page error on the small phone', errors.length === 0, errors.join(' | '));
+  } finally {
+    await small.context.close();
+  }
+}
+
 export default async function translation(ctx) {
   await defaultPart(ctx);
   await pickPart(ctx);
+  await fitPart(ctx);
 }

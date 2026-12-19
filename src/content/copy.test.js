@@ -77,6 +77,9 @@ describe('copy module owns the words', () => {
     // Phase 7 (D-14, D-16): the one-time offline note.
     'Ready to play offline',
     'no longer depends on the Wi-Fi',
+    // Phase 7 (D-05): the translation choice on setup.
+    'Bible translation',
+    'Change it any time',
   ];
 
   it('reads App.jsx and every non-test file under src/layout and src/ui', () => {
@@ -874,6 +877,35 @@ describe('the Graphics wording and the loading plate (Phase 6.1, D-02)', () => {
     expect(flattenCopy()).toContain(GRAPHICS.helper);
     expect(flattenCopy()).toContain(BOARD_LOADING);
     expect(flattenCopy()).toContain('Now showing: Low');
+  });
+});
+
+describe('the Bible translation wording (Phase 7, D-05)', () => {
+  const NAMES = ['Berean Standard Bible', 'King James Version', 'NET Bible'];
+  const strings = () => [BIBLE.label, ...NAMES.map((n) => BIBLE.helper(n))];
+
+  it('holds the UI-SPEC wording', () => {
+    expect(BIBLE.label).toBe('Bible translation');
+    expect(BIBLE.helper('Berean Standard Bible')).toBe('Verses show in the Berean Standard Bible. Change it any time.');
+    expect(BIBLE.helper('King James Version')).toBe('Verses show in the King James Version. Change it any time.');
+    expect(BIBLE.helper('NET Bible')).toBe('Verses show in the NET Bible. Change it any time.');
+    expect(Object.keys(BIBLE)).toEqual(['label', 'helper']);
+  });
+
+  it('has no em-dash, en-dash, curly quote, ellipsis or exclamation mark, no retired phrase and no status word', () => {
+    const all = strings();
+    expect(all.filter((s) => /[\u2014\u2013\u2018\u2019\u201c\u201d\u2026!]/.test(s))).toEqual([]);
+    expect(offenders(all)).toEqual([]);
+    expect(all.filter((s) => STATUS_WORDS.test(s))).toEqual([]);
+  });
+
+  it('holds the helper to the reading level', () => {
+    NAMES.forEach((n) => expect(gradeRounded(BIBLE.helper(n))).toBeLessThanOrEqual(READABILITY_MAX));
+  });
+
+  it('is part of what the copy-wide scan reads', () => {
+    expect(flattenCopy()).toContain(BIBLE.label);
+    expect(flattenCopy()).toContain(BIBLE.helper('King James Version'));
   });
 });
 
