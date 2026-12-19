@@ -2,7 +2,7 @@ import { describe, it, expect, afterAll } from 'vitest';
 import { renderToString } from 'react-dom/server';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { SETUP, UPDATE, INSTALL, QUIZ_UI, WAYSIDE, PLAYER_NAMES } from '../content/copy.js';
+import { SETUP, UPDATE, INSTALL, OFFLINE, QUIZ_UI, WAYSIDE, PLAYER_NAMES } from '../content/copy.js';
 import { MAX_NAME_LENGTH } from '../ui/namesStore.js';
 import { SIZE, TEXT, TEXT_MUTED, FONT_SIZES, FONT_WEIGHTS, TEXT_COLORS, RETIRED_TEXT_COLORS, FONT_DISPLAY, RADIUS, SURFACE, SURFACE_LOW, EDGE_GOLD, ELEV_2, GOLD_FILL, CTA_INK, HATCH, u } from '../ui/tokens.js';
 import { setupScreen } from './setupScreen.jsx';
@@ -394,5 +394,79 @@ describe('the setup unlock (plan 06.1-28)', () => {
     expect(el.props.onClickCapture).toBeUndefined();
     const withTap = renderToString(root(layout, { ...ACTIONS, onSetupTap: NOOP }));
     expect(withTap).toBe(renderToString(el));
+  });
+});
+
+// The one-time offline note (plan 07-03, D-14, D-16): its slot in each arrangement and its announcement region.
+describe('the one-time offline note on setup', () => {
+  const noteHtml = (layout, offlineNote, patch = {}) =>
+    decoded(renderToString(setupScreen({ ui: { layout, large: false, offlineNote }, setup: { ...BASE, ...patch }, actions: ACTIONS })));
+  const status = (html) => html.match(/<p\b[^>]*data-offline-status[^>]*>([^<]*)<\/p>/);
+
+  it('is the first row of the phone bottom bar, above the update line and Start', () => {
+    const html = noteHtml('phone', true, { updateWaiting: true });
+    expect(/data-setup-bar="" style="[^"]*"><div data-offline-note=""/.test(html)).toBe(true);
+    const bar = html.indexOf('data-setup-bar');
+    const pill = html.indexOf('data-offline-note');
+    const update = html.indexOf('data-setup-update');
+    const start = html.indexOf('data-setup-start');
+    expect(bar).toBeLessThan(pill);
+    expect(pill).toBeLessThan(update);
+    expect(update).toBeLessThan(start);
+    expect(html.split('data-offline-note').length - 1).toBe(1);
+  });
+
+  it.each(['wide-full', 'wide-compact'])('is the first row of the %s footer, above the update line', (layout) => {
+    const html = noteHtml(layout, true, { updateWaiting: true });
+    expect(/data-setup-block="footer" style="[^"]*"><div data-offline-note=""/.test(html)).toBe(true);
+    expect(html.indexOf('data-setup-block="footer"')).toBeLessThan(html.indexOf('data-offline-note'));
+    expect(html.indexOf('data-offline-note')).toBeLessThan(html.indexOf('data-setup-update'));
+    expect(html.split('data-offline-note').length - 1).toBe(1);
+  });
+
+  it.each(LAYOUTS)('shows the exact copy in a pill hidden from assistive technology on the %s screen', (layout) => {
+    const html = noteHtml(layout, true);
+    const pill = html.match(/<div data-offline-note=""[^>]*>([^<]*)<\/div>/);
+    expect(pill).not.toBeNull();
+    expect(pill[1]).toBe(OFFLINE.note);
+    expect(pill[0]).toContain('aria-hidden="true"');
+    expect(pill[0]).not.toContain('tabindex');
+  });
+
+  it.each(LAYOUTS)('holds the same words in a polite status region on the %s screen', (layout) => {
+    const html = noteHtml(layout, true);
+    const region = status(html);
+    expect(region).not.toBeNull();
+    expect(region[0]).toContain('role="status"');
+    expect(region[0]).toContain('aria-live="polite"');
+    expect(region[1]).toBe(OFFLINE.note);
+  });
+
+  it.each(LAYOUTS)('renders no pill and no status text on the %s screen when the note is not showing, with the region present and empty', (layout) => {
+    for (const offlineNote of [false, undefined]) {
+      const html = noteHtml(layout, offlineNote);
+      expect(html).not.toContain('data-offline-note');
+      expect(html).not.toContain(OFFLINE.note);
+      const region = status(html);
+      expect(region).not.toBeNull();
+      expect(region[0]).toContain('role="status"');
+      expect(region[0]).toContain('aria-live="polite"');
+      expect(region[1]).toBe('');
+      expect(html.split('data-offline-status').length - 1).toBe(1);
+    }
+  });
+
+  it.each(LAYOUTS)('keeps the status region visually hidden and out of the flow on the %s screen', (layout) => {
+    const tag = status(noteHtml(layout, false))[0];
+    expect(tag).toContain('position:absolute');
+    expect(tag).toContain('width:1px');
+    expect(tag).toContain('height:1px');
+  });
+
+  it('puts the status region after the storm backdrop, so the backdrop stays the first child of the root', () => {
+    for (const layout of LAYOUTS) {
+      const html = noteHtml(layout, true);
+      expect(html.indexOf('data-offline-status')).toBeGreaterThan(html.indexOf('data-setup-backdrop'));
+    }
   });
 });

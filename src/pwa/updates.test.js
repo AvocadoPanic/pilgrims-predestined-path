@@ -212,3 +212,73 @@ describe('update controller: activation progress (G-03-2)', () => {
     expect(c.getSnapshot()).toBe(before);
   });
 });
+
+describe('update controller: offline-ready snapshot (PWA-05, D-14)', () => {
+  const controlled = { serviceWorker: { controller: {} } };
+
+  it('is false at the start and on the server, whatever happens', () => {
+    const { c, registerSW, cb } = setup();
+    expect(c.getOfflineReady()).toBe(false);
+    c.start(registerSW);
+    expect(c.getOfflineReady()).toBe(false);
+    cb().onOfflineReady();
+    expect(c.getServerOfflineReady()).toBe(false);
+  });
+
+  it('flips on the plugin callback and notifies subscribers once', () => {
+    const { c, registerSW, cb } = setup();
+    c.start(registerSW);
+    const l = vi.fn();
+    c.subscribe(l);
+    cb().onOfflineReady();
+    expect(c.getOfflineReady()).toBe(true);
+    expect(l).toHaveBeenCalledTimes(1);
+    cb().onOfflineReady();
+    expect(l).toHaveBeenCalledTimes(1);
+  });
+
+  it('flips at start when the page loads already controlled by a worker', () => {
+    const { c, registerSW } = setup({ nav: controlled });
+    expect(c.getOfflineReady()).toBe(false);
+    const l = vi.fn();
+    c.subscribe(l);
+    c.start(registerSW);
+    expect(c.getOfflineReady()).toBe(true);
+    expect(l).toHaveBeenCalledTimes(1);
+  });
+
+  it('notifies once when both triggers fire', () => {
+    const { c, registerSW, cb } = setup({ nav: controlled });
+    const l = vi.fn();
+    c.subscribe(l);
+    c.start(registerSW);
+    cb().onOfflineReady();
+    expect(l).toHaveBeenCalledTimes(1);
+  });
+
+  it('stays false with no navigator, no serviceWorker or a null controller', () => {
+    for (const nav of [undefined, {}, { serviceWorker: {} }, { serviceWorker: { controller: null } }]) {
+      const { c, registerSW } = setup({ nav });
+      c.start(registerSW);
+      expect(c.getOfflineReady()).toBe(false);
+    }
+  });
+
+  it('leaves the update-waiting snapshot alone in both directions', () => {
+    const a = setup({ nav: controlled });
+    a.c.start(a.registerSW);
+    expect(a.c.getOfflineReady()).toBe(true);
+    expect(a.c.getSnapshot()).toBe(false);
+    const b = setup();
+    b.c.start(b.registerSW);
+    b.cb().onNeedRefresh();
+    expect(b.c.getSnapshot()).toBe(true);
+    expect(b.c.getOfflineReady()).toBe(false);
+  });
+
+  it('adds no worker takeover: only the callbacks are passed to registerSW', () => {
+    const { c, registerSW, cb } = setup({ nav: controlled });
+    c.start(registerSW);
+    expect(Object.keys(cb()).sort()).toEqual(['onNeedRefresh', 'onNeedReload', 'onOfflineReady', 'onRegisteredSW']);
+  });
+});

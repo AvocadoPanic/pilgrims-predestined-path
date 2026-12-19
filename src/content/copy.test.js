@@ -3,7 +3,7 @@ import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { COLORS, NAMED_IDX, DOT_IDX, SHORTCUT_IDX, LANDMARK_IDX, QUESTION_IDX, SPACES } from '../game/board.js';
 import * as copy from './copy.js';
-import { PLAYER_NAMES, SPACE_TEXT, FLAVORS, CARD, BOARD, SETUP, UPDATE, INSTALL, PLAY, SETTINGS, GRAPHICS, BOARD_LOADING, END, QUESTION_UI, QUIZ_UI, WAYSIDE, ANCHORS, narrate, cardLabel } from './copy.js';
+import { PLAYER_NAMES, SPACE_TEXT, FLAVORS, CARD, BOARD, SETUP, UPDATE, INSTALL, OFFLINE, PLAY, SETTINGS, GRAPHICS, BOARD_LOADING, END, QUESTION_UI, QUIZ_UI, WAYSIDE, ANCHORS, narrate, cardLabel } from './copy.js';
 import { QUESTIONS } from './questions.js';
 import { TAGS } from './tags.js';
 import { BANNED_PHRASES, OLD_PLAYER_NAMES, STATUS_WORDS, normalize } from '../test-utils/bannedPhrases.js';
@@ -897,5 +897,39 @@ describe('the pilgrim name field wording (quick 261213-ht7)', () => {
   it('is part of what the copy-wide scan reads', () => {
     expect(flattenCopy()).toContain(SETUP.namesHelper);
     expect(flattenCopy()).toContain(SETUP.nameLabels[3]);
+  });
+});
+
+describe('the one-time offline note wording (Phase 7, D-14, D-16)', () => {
+  const strings = () => [OFFLINE.note];
+
+  it('holds the D-16 wording exactly', () => {
+    expect(OFFLINE.note).toBe('Ready to play offline. The road no longer depends on the Wi-Fi.');
+  });
+
+  it('has no em-dash, en-dash, curly quote, ellipsis or exclamation mark, no retired phrase and no status word', () => {
+    const all = strings();
+    expect(all.filter((s) => /[—–‘’“”…!]/.test(s))).toEqual([]);
+    expect(offenders(all)).toEqual([]);
+    expect(all.filter((s) => STATUS_WORDS.test(s))).toEqual([]);
+  });
+
+  it('labels no player and implies no fatalism (ACC-05, ACC-06)', () => {
+    expect(OFFLINE.note).not.toMatch(/\b(elect|elected|reprobate|reprobates|passed over|fated|doomed|destined|predestined)\b/i);
+  });
+
+  it('is plain: the fact comes first, then one joke, in sentence case', () => {
+    const sentences = OFFLINE.note.split(/(?<=\.)\s+/);
+    expect(sentences).toHaveLength(2);
+    expect(sentences[0]).toBe('Ready to play offline.');
+    expect(sentences.every((s) => /^[A-Z]/.test(s))).toBe(true);
+  });
+
+  it('holds the note to the reading level', () => {
+    expect(gradeRounded(OFFLINE.note)).toBeLessThanOrEqual(READABILITY_MAX);
+  });
+
+  it('is part of what the copy-wide scan reads', () => {
+    expect(flattenCopy()).toContain(OFFLINE.note);
   });
 });
