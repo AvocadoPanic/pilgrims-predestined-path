@@ -88,7 +88,7 @@ Every one of the 99 stored verses in BSB, KJV and NET is now compared with an in
 
 - 3 commits, 7 files, plus this SUMMARY.
 - `npm test`: 73 files, 2510 passed, 1 skipped.
-- The cross-check stage made about 99 requests to bible-api.com (2.2 s apart), 28 to bible.helloao.org (one per distinct chapter, 0.3 s apart) and one download of the eBible NET zip. The NET labs API was not called again.
+- The cross-check stage made about 99 requests to bible-api.com (2.2 s apart), 61 to bible.helloao.org (one per distinct chapter, 0.3 s apart) and one download of the eBible NET zip. The NET labs API was not called again.
 
 ## Accomplishments
 
