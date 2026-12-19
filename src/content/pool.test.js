@@ -548,6 +548,7 @@ const poolView = (over) =>
         at: 5,
         card: POOL[0],
         kind: 'pool',
+        translation: 'bsb',
         again: false,
         shortcut: false,
         revealed: false,

@@ -56,6 +56,17 @@ describe('rootProps (UI-SPEC "Verification Hooks", D-06, D-08)', () => {
     expect(html).toContain('data-graphics="auto"');
   });
 
+  it('data-translation is present when ui carries a translation and absent otherwise (D-09)', () => {
+    for (const id of ['bsb', 'kjv', 'net']) {
+      const on = rootProps('play', { layout: 'phone', large: false, translation: id });
+      expect(on['data-translation']).toBe(id);
+      expect(Object.keys(on).sort()).toEqual(['data-large-text', 'data-layout', 'data-screen', 'data-translation', 'style']);
+    }
+    expect('data-translation' in rootProps('play', { layout: 'phone', large: false })).toBe(false);
+    const html = renderToString(<div {...rootProps('setup', { layout: 'phone', large: false, translation: 'net' })} />);
+    expect(html).toContain('data-translation="net"');
+  });
+
   it('the root style is fixed, full height and never scrolls on its own', () => {
     expect(rootProps('play', { layout: 'phone', large: false }).style).toEqual({
       '--u': SCALE.phone,

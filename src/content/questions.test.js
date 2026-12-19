@@ -3,6 +3,7 @@ import { createElement } from 'react';
 import { renderToString } from 'react-dom/server';
 import { QUESTIONS, CITES, citeLabel } from './questions.js';
 import { QUESTION_UI } from './copy.js';
+import { verseText } from './translations.js';
 import { QuestionView } from '../QuestionCard.jsx';
 import { NAMED_IDX, DOT_IDX, SHORTCUT_IDX, LANDMARK_IDX } from '../game/board.js';
 import {
@@ -710,7 +711,7 @@ describe('the six character cards (QST-02, QST-10, D-05, D-11)', () => {
 // The card as the player sees it with Go deeper open, rendered from props alone (the view is pure).
 const NOOP = () => {};
 function seen(at, shortcut) {
-  const props = { at, card: QUESTIONS[at], again: false, shortcut, revealed: true, deeperOpen: true, onReveal: NOOP, onToggleDeeper: NOOP, onContinue: NOOP };
+  const props = { at, card: QUESTIONS[at], translation: 'bsb', again: false, shortcut, revealed: true, deeperOpen: true, onReveal: NOOP, onToggleDeeper: NOOP, onContinue: NOOP };
   return renderToString(createElement(QuestionView, props))
     .replace(/<!--[\s\S]*?-->/g, '')
     .replace(/&#x27;|&#39;/g, "'")
@@ -777,7 +778,7 @@ describe('the Castle of Rome card (QST-06, ACC-08, D-13, D-14)', () => {
     const html = seen(118, false);
     const at = (s) => html.indexOf(s);
     expect(at(QUESTION_UI.tradition.catholic)).toBeGreaterThan(at('The second difference'));
-    expect(at(QUESTION_UI.tradition.catholic)).toBeLessThan(at(CITES[card.deeper.verse].quote));
+    expect(at(QUESTION_UI.tradition.catholic)).toBeLessThan(at(verseText('bsb', CITES[card.deeper.verse].loc)));
   });
 });
 
@@ -839,7 +840,7 @@ describe('the Path of Election and The Narrow Way cards (QST-06, QST-09, ACC-07,
     const html = seen(85, true);
     expect(html).toContain(QUESTION_UI.tradition.arminian);
     expect(html.indexOf(QUESTION_UI.tradition.arminian)).toBeGreaterThan(html.indexOf('Paul raises this very objection'));
-    expect(html.indexOf(QUESTION_UI.tradition.arminian)).toBeLessThan(html.indexOf(CITES['bsb-romans-9-16'].quote));
+    expect(html.indexOf(QUESTION_UI.tradition.arminian)).toBeLessThan(html.indexOf(verseText('bsb', CITES['bsb-romans-9-16'].loc)));
   });
 });
 

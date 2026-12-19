@@ -6,6 +6,8 @@ import { join } from 'node:path';
 import { BANNED_PHRASES, normalize } from './test-utils/bannedPhrases.js';
 import { fold, loadSources } from './test-utils/sources.js';
 import { CITES } from './content/questions.js';
+import { verseText } from './content/translations.js';
+import { verses as bsbVerses } from './content/verses/bsb.js';
 
 const BASE = '/pilgrims-predestined-path/';
 const VITE_BIN = join(process.cwd(), 'node_modules', 'vite', 'bin', 'vite.js');
@@ -161,7 +163,8 @@ describe('PWA build output', () => {
 // names a host the page could ask for anything. The URLs below are the only ones the bundle carries today: four XML
 // namespace identifiers React compares strings against (never fetched), the XHTML namespace identifier three.js hands to
 // createElementNS (a name, never fetched), the prefix of React's error message link, and the documentation link inside
-// one of Workbox's error messages (text in a thrown error, never requested).
+// one of Workbox's error messages (text in a thrown error, never requested), and the NET label's link target: the NET
+// terms require the "(NET)" label that follows quoted words, and it is a link to netbible.org (Phase 7, BIB-04).
 const ALLOWED_URL_TEXT = [
   'http://www.w3.org/1998/Math/MathML',
   'http://www.w3.org/1999/xhtml',
@@ -170,6 +173,7 @@ const ALLOWED_URL_TEXT = [
   'http://www.w3.org/XML/1998/namespace',
   'https://react.dev/errors/',
   'https://bit.ly/wb-precache',
+  'https://netbible.org',
 ];
 const FORBIDDEN_HOSTS = ['fonts.googleapis.com', 'fonts.gstatic.com', 'cdn.jsdelivr.net', 'cdnjs.cloudflare.com', 'unpkg.com'];
 const precacheUrls = () => [...readFileSync(join(out, 'sw.js'), 'utf8').matchAll(/url:"([^"]+)"/g)].map((m) => m[1]);
@@ -270,6 +274,8 @@ describe('copy guard in the build output', () => {
     const built = scanned().map((f) => readFileSync(f, 'utf8'));
     expect(built.length).toBeGreaterThan(0);
     const quotes = new Set(Object.values(CITES).filter((c) => typeof c.quote === 'string').map((c) => fold(c.quote)));
+    // Every BSB store verse ships on purpose, whole (Phase 7, D-08 of Phase 4): the card shows the stored words of the chosen translation.
+    for (const loc of Object.keys(bsbVerses)) quotes.add(fold(verseText('bsb', loc)));
     let sections = 0;
     for (const [id, e] of entries) {
       expect(typeof e.url === 'string' && e.url.length > 0, `${id} url`).toBe(true);

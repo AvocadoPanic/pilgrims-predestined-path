@@ -11,6 +11,7 @@ import { saveStartHandoff, consumeStartHandoff, clearStartHandoff, handoffStart 
 import { createStartWithUpdate } from "./pwa/startWithUpdate.js";
 import { reducer, initialState } from "./game/engine.js";
 import { POOL, POOL_CORE } from "./content/questions.js";
+import { DEFAULT_TRANSLATION } from "./content/translations.js";
 import { freshSeed, decodeSeed, readSeedParam, withoutSeedParam } from "./game/seedCode.js";
 import { pickTier, probeWebGL2, stepDown } from "./board3d/tier.js";
 import { finaleView } from "./board3d/finale.js";
@@ -44,6 +45,9 @@ export default function App(){
   const[quiz,setQuiz]=useState(true);
   /* Big type (LAY-03, D-15, D-16): view state outside the reducer, so switching it never touches the game. */
   const[large,setLarge]=useState(false);
+  /* The Bible translation the cards quote (D-09): view state like the big-type and Graphics settings, never seen by the reducer, the deck, the seed or the start handoff.
+     It starts at the default; plan 07-08 reads the stored choice here. */
+  const[translation]=useState(DEFAULT_TRANSLATION);
   /* Graphics (D-02, D-03): graphics is the stored choice, read once and written only when the player picks one (setGraphics), never by the game. tier is what this
      session draws: picked on each Start (pickSessionTier), lowered one step at a time by the board when frames stay slow
      (onSlowBoard) or to Classic when the 3D road cannot run (onLostBoard), and never raised inside a game. Before the
@@ -123,7 +127,7 @@ export default function App(){
     for(let i=Math.min(pres.done,g.events.length)-1;i>=0&&mover===null;i--)if(g.events[i].type==="turn")mover=g.events[i].player;
     if(mover===null)mover=0;
   }
-  const ui={layout,large,sound,graphics,tier:phase==='setup'?setupTier:tier,reduced:motion!=="full",finale,finaleFade:finaleDone==="timeline",motion:{holding,shown,focus:holding?pres.focus:null,tokenMs:pres.tokenMs,lift:pres.lift,ride:pres.ride,flip:pres.flip,effects:pres.effects,endHold:pres.endHold,active:mover}};
+  const ui={layout,large,translation,sound,graphics,tier:phase==='setup'?setupTier:tier,reduced:motion!=="full",finale,finaleFade:finaleDone==="timeline",motion:{holding,shown,focus:holding?pres.focus:null,tokenMs:pres.tokenMs,lift:pres.lift,ride:pres.ride,flip:pres.flip,effects:pres.effects,endHold:pres.endHold,active:mover}};
   /* The open sheet on the play and end screens: null or "journal". The Journal sheet belongs to the phone and the
      short wide layouts, so a window that becomes wide at full density closes it. */
   const[sheet,setSheet]=useState(null);

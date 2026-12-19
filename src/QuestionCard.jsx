@@ -1,6 +1,7 @@
 import { Fragment, useState, useEffect, useRef } from 'react';
 import { QUESTIONS, POOL, CITES, citeLabel } from './content/questions.js';
 import { SPACE_TEXT, QUESTION_UI, QUIZ_UI, WAYSIDE } from './content/copy.js';
+import { DEFAULT_TRANSLATION, TRANSLATIONS, NET_LINK, isTranslation, verseText } from './content/translations.js';
 import { tagOf } from './content/tags.js';
 import TagChip from './layout/TagChip.jsx';
 import { FONT, FONT_DISPLAY, SIZE, u, RADIUS, CARD, SURFACE_LOW, TEXT, TEXT_MUTED, ACCENT, CTA_INK, SCRIM_BG, GOLD_FILL, ELEV_2, EDGE_GOLD, EDGE_LIGHT, CHX, DIVIDER as DIVIDER_COLOR, ROW_TINT, RIGHT_ROW_TINT, RIGHT_ROW_BORDER, PICKED_ROW_TINT, PICKED_BORDER } from './ui/tokens.js';
@@ -38,6 +39,9 @@ const DIALOG_RESET = { position: 'fixed', inset: 0, width: '100%', height: '100%
 const OPTION_BUTTON = { ...SECONDARY_BUTTON, width: '100%', minHeight: u(56), padding: u(16), textAlign: 'left', display: 'flex', gap: u(16), alignItems: 'flex-start', background: ROW_TINT, border: '1px solid ' + EDGE_GOLD, borderRadius: RADIUS.card };
 const LETTER_CHIP = { flex: '0 0 auto', width: u(32), height: u(32), boxSizing: 'border-box', borderRadius: '50%', border: '1px solid ' + ACCENT, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: FONT_DISPLAY, fontSize: SIZE_LABEL, lineHeight: 1, fontWeight: 700, color: TEXT };
 const PASS_BUTTON = { ...SECONDARY_BUTTON, width: '100%', minHeight: u(48) };
+// The NET label is a link (BIB-04): TEXT, underlined (offset 2px, thickness 1px, as plain numbers so React adds the unit),
+// and the size and weight of the line it sits in (an anchor sets neither, so it keeps them).
+const LABEL_LINK = { color: TEXT, textDecoration: 'underline', textUnderlineOffset: 2, textDecorationThickness: 1 };
 const SCRIM = { width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: u(60) + ' ' + u(16) + ' ' + u(16), boxSizing: 'border-box', background: SCRIM_BG };
 
 /* Two shells for the same card (D-05, D-09). On a phone the card is a bottom sheet: the scrim puts it on the bottom
@@ -93,6 +97,18 @@ export function openCard(dialog, ...targets) {
   if (first) first.focus();
 }
 
+// The translation abbreviation in parentheses, for example "(KJV)". For the NET it is the link to netbible.org that its
+// terms ask for (BIB-04); target _blank always carries noopener noreferrer, and the href is the registry constant.
+function abbrLabel(translation) {
+  const text = '(' + TRANSLATIONS[translation].abbr + ')';
+  if (translation !== 'net') return text;
+  return (
+    <a href={NET_LINK} target="_blank" rel="noopener noreferrer" style={LABEL_LINK}>
+      {text}
+    </a>
+  );
+}
+
 // A Segment is a string, { cite } or { quote }. Called as a function so the runs stay plain children.
 // Citation text is built from the record, never typed on the card; nothing is inserted between segments.
 function segments(list) {
@@ -117,6 +133,39 @@ function segments(list) {
   });
 }
 
+// The verse block in the deeper panel (D-06, BIB-02). A scripture record (src 'bsb') shows the words stored for the current
+// translation and the label "{Reference} ({ABBR})". When that store has no text for the reference, the block holds
+// the bare citation alone and never another translation's words under this label. Any other record keeps its own
+// quote and label.
+function verseBlock(rec, citeId, translation) {
+  const frame = { marginTop: u(16), borderLeft: u(4) + ' solid ' + ACCENT, paddingLeft: u(16) };
+  if (rec.src !== 'bsb') {
+    return (
+      <div style={frame}>
+        <p style={BODY_TEXT}>{rec.quote}</p>
+        <p style={{ ...LABEL_TEXT, marginTop: u(4) }}>{citeLabel(citeId)}</p>
+      </div>
+    );
+  }
+  const text = verseText(translation, rec.loc);
+  if (text === null) {
+    return (
+      <div style={frame}>
+        <p style={LABEL_TEXT}>{'(' + rec.loc + ')'}</p>
+      </div>
+    );
+  }
+  return (
+    <div data-verse-translation={translation} style={frame}>
+      <p style={BODY_TEXT}>{text}</p>
+      <p style={{ ...LABEL_TEXT, marginTop: u(4) }}>
+        {rec.loc + ' '}
+        {abbrLabel(translation)}
+      </p>
+    </div>
+  );
+}
+
 function paragraphs(list) {
   return list.map((para, i) => (
     <p key={i} style={{ ...BODY_TEXT, marginTop: i === 0 ? 0 : u(16) }}>
@@ -131,8 +180,10 @@ function paragraphs(list) {
 // kind is 'fixed' (default) or 'pool'; a pool card swaps the space icon and name for the shared name (D-06). The quiz
 // props (quiz, order, pick, result, trapped, bonus, onAnswer, resultRef) matter only when quizActive() holds for the
 // record. bonus is the reducer's preview of the right-answer move; the view only chooses a note for it and computes nothing.
-export function QuestionView({ at, card, again, shortcut, revealed, deeperOpen, onReveal, onToggleDeeper, onContinue, answerRef, kind = 'fixed', quiz = false, order = null, pick = null, result = null, trapped = false, bonus = null, onAnswer = () => {}, resultRef, firstRef, layout = 'overlay', spaceColor = null }) {
+export function QuestionView({ at, card, again, shortcut, revealed, deeperOpen, onReveal, onToggleDeeper, onContinue, answerRef, kind = 'fixed', quiz = false, order = null, pick = null, result = null, trapped = false, bonus = null, onAnswer = () => {}, resultRef, firstRef, layout = 'overlay', spaceColor = null, translation: translationProp = DEFAULT_TRANSLATION }) {
   const sheet = layout === 'sheet';
+  // The words on the card come from the store of this translation; an id that is not one of the three reads as the default.
+  const translation = isTranslation(translationProp) ? translationProp : DEFAULT_TRANSLATION;
   // The 3px top bar takes the space's color from CHX; a card shown without a known color draws no bar.
   const barColor = typeof spaceColor === 'string' && Object.hasOwn(CHX, spaceColor) ? CHX[spaceColor] : null;
   const pool = kind === 'pool';
@@ -277,12 +328,7 @@ export function QuestionView({ at, card, again, shortcut, revealed, deeperOpen, 
                     {paragraphs(card.compare.body)}
                   </div>
                 ) : null}
-                {verse ? (
-                  <div style={{ marginTop: u(16), borderLeft: u(4) + ' solid ' + ACCENT, paddingLeft: u(16) }}>
-                    <p style={BODY_TEXT}>{verse.quote}</p>
-                    <p style={{ ...LABEL_TEXT, marginTop: u(4) }}>{citeLabel(card.deeper.verse)}</p>
-                  </div>
-                ) : null}
+                {verse ? verseBlock(verse, card.deeper.verse, translation) : null}
                 <p style={{ ...LABEL_TEXT, marginTop: u(24) }}>{QUESTION_UI.talkItOver}</p>
                 <p style={{ ...BODY_TEXT, marginTop: u(4) }}>{card.deeper.discuss}</p>
               </div>
@@ -319,7 +365,7 @@ export function QuestionView({ at, card, again, shortcut, revealed, deeperOpen, 
 // record (ANSWER), never here: the view reads them from props, so a re-render shows the same card.
 // layout is 'sheet' on a phone and 'overlay' everywhere else. extra is rendered last inside the dialog, after the
 // scrim, so a control the caller owns stays reachable while the card is open.
-export default function QuestionCard({ question, onContinue, onNext, onAnswer = () => {}, layout = 'overlay', extra = null, spaceColor = null }) {
+export default function QuestionCard({ question, onContinue, onNext, onAnswer = () => {}, layout = 'overlay', extra = null, spaceColor = null, translation = DEFAULT_TRANSLATION }) {
   const shell = layout === 'sheet' ? 'sheet' : 'overlay';
   const [revealed, setRevealed] = useState(false);
   const [deeperOpen, setDeeperOpen] = useState(false);
@@ -393,6 +439,7 @@ export default function QuestionCard({ question, onContinue, onNext, onAnswer = 
           firstRef={firstRef}
           layout={shell}
           spaceColor={spaceColor}
+          translation={translation}
         />
       </div>
       {extra}

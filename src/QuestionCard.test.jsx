@@ -5,6 +5,8 @@ import { renderToString } from 'react-dom/server';
 import QuestionCard, { QuestionView, cardState, continueTurn, openCard, quizReady } from './QuestionCard.jsx';
 import { QUESTIONS, CITES, citeLabel } from './content/questions.js';
 import { QUESTION_UI, QUIZ_UI, WAYSIDE, SPACE_TEXT } from './content/copy.js';
+import { TRANSLATION_IDS, TRANSLATIONS, NET_LINK, verseText } from './content/translations.js';
+import { verses as kjvStore } from './content/verses/kjv.js';
 import { ACCENT, SIZE, ELEV_2, EDGE_LIGHT, CARD as CARD_GLASS, CHX, EDGE_GOLD, FONT_DISPLAY, ROW_TINT, FONT_SIZES, TEXT_COLORS, TEXT_MUTED, RETIRED_TEXT_COLORS, RIGHT_ROW_BORDER, RIGHT_ROW_TINT, PICKED_BORDER, PICKED_ROW_TINT, TAG } from './ui/tokens.js';
 
 // The quiz options every test-local record in this file carries: authored index 0 is right, then an error named
@@ -49,7 +51,8 @@ const CARD = (() => {
   return phase4;
 })();
 const NOOP = () => {};
-const BASE = { at: 103, card: CARD, again: false, shortcut: false, revealed: false, deeperOpen: false, onReveal: NOOP, onToggleDeeper: NOOP, onContinue: NOOP };
+// The tests below read the card in the BSB, the translation its stored quotes were verified against; the translation cases pass their own.
+const BASE = { at: 103, card: CARD, translation: 'bsb', again: false, shortcut: false, revealed: false, deeperOpen: false, onReveal: NOOP, onToggleDeeper: NOOP, onContinue: NOOP };
 
 const view = (over = {}) => renderToString(<QuestionView {...BASE} {...over} />);
 
@@ -163,7 +166,7 @@ describe('the region order, top to bottom (UI-SPEC)', () => {
       CARD.answer,
       '>' + QUESTION_UI.showLess + '<',
       'God does not only decide where the road ends.',
-      verse.quote,
+      verseText('bsb', verse.loc),
       QUESTION_UI.talkItOver,
       CARD.deeper.discuss,
       '>' + QUESTION_UI.continue + '<',
@@ -192,7 +195,7 @@ describe('quotations and citations (QST-05, ACC-01)', () => {
   });
 
   it('shows the whole verse and its reference, and every cite as a parenthesized label', () => {
-    expect(text).toContain(CITES[CARD.deeper.verse].quote);
+    expect(text).toContain(verseText('bsb', CITES[CARD.deeper.verse].loc));
     expect(text).toContain('Acts 27:31 (BSB)');
     ['wcf-3.6', 'wcf-5.2', 'bsb-acts-27-22'].forEach((id) => expect(text, id).toContain('(' + citeLabel(id) + ')'));
   });
@@ -236,7 +239,7 @@ describe('the comparison block and the shortcut note appear only where they belo
     const last = html.indexOf('The promise and the means went together.');
     const label = html.indexOf(QUESTION_UI.tradition.lutheran);
     const body = html.indexOf('Lutherans put it this way.');
-    const verse = html.indexOf(CITES[card.deeper.verse].quote);
+    const verse = html.indexOf(verseText('bsb', CITES[card.deeper.verse].loc));
     expect(last).toBeGreaterThan(-1);
     expect(label).toBeGreaterThan(last);
     expect(body).toBeGreaterThan(label);
@@ -248,6 +251,120 @@ describe('the comparison block and the shortcut note appear only where they belo
     expect(on).toContain(QUESTION_UI.shortcutNote);
     expect(on.indexOf(QUESTION_UI.shortcutNote)).toBeLessThan(on.indexOf('>' + QUESTION_UI.continue + '<'));
     expect(decoded(view({ shortcut: false }))).not.toContain(QUESTION_UI.shortcutNote);
+  });
+});
+
+describe('the verse block follows the translation (BIB-02, BIB-04, D-06, D-09)', () => {
+  const verseRec = CITES[CARD.deeper.verse];
+  const open = (over = {}) => view({ revealed: true, deeperOpen: true, ...over });
+  // The verse block's own markup: the element that carries data-verse-translation, from its tag to the next block.
+  const blockOf = (html) => {
+    const at = html.indexOf('data-verse-translation=');
+    return at < 0 ? null : html.slice(at, html.indexOf('</div>', at));
+  };
+
+  it('card 103 quotes a scripture reference that every store holds', () => {
+    expect(verseRec.src).toBe('bsb');
+    for (const id of TRANSLATION_IDS) expect(typeof verseText(id, verseRec.loc), id).toBe('string');
+  });
+
+  it.each(TRANSLATION_IDS)('%s: the block holds the stored words, exactly, and the label "{Reference} ({ABBR})"', (id) => {
+    const html = decoded(open({ translation: id }));
+    const block = blockOf(html);
+    expect(block, id).not.toBeNull();
+    expect(block).toContain('data-verse-translation="' + id + '"');
+    expect(plain('<div ' + block)).toContain(verseText(id, verseRec.loc));
+    expect(plain('<div ' + block)).toContain(verseRec.loc + ' (' + TRANSLATIONS[id].abbr + ')');
+  });
+
+  it('shows no other translation\'s words under a translation\'s label', () => {
+    for (const id of TRANSLATION_IDS) {
+      const text = plain(open({ translation: id }));
+      for (const other of TRANSLATION_IDS.filter((o) => o !== id)) {
+        expect(text, id + ' shows ' + other).not.toContain(verseText(other, verseRec.loc));
+      }
+    }
+  });
+
+  it('net: the label is an anchor to netbible.org that opens a new tab with noopener noreferrer, and its text is "(NET)"', () => {
+    const block = blockOf(decoded(open({ translation: 'net' })));
+    const anchors = [...block.matchAll(/<a\b([^>]*)>(.*?)<\/a>/g)];
+    expect(anchors).toHaveLength(1);
+    const [, attrs, text] = anchors[0];
+    expect(attrs).toContain('href="' + NET_LINK + '"');
+    expect(NET_LINK).toBe('https://netbible.org');
+    expect(attrs).toContain('target="_blank"');
+    expect(attrs).toContain('rel="noopener noreferrer"');
+    expect(text).toBe('(NET)');
+  });
+
+  it('bsb and kjv: the abbreviation is plain text with no anchor anywhere on the card', () => {
+    for (const id of ['bsb', 'kjv']) {
+      const html = decoded(open({ translation: id }));
+      expect(html, id).not.toContain('<a ');
+      expect(html, id).not.toContain('netbible.org');
+    }
+  });
+
+  it('the NET anchor sets no size or weight of its own, so it keeps the label line\'s, and is TEXT and underlined', () => {
+    const html = decoded(open({ translation: 'net' }));
+    const style = /<a [^>]*style="([^"]*)"/.exec(html)[1];
+    expect(style).toContain('text-decoration:underline');
+    expect(style).toContain('text-underline-offset:2px');
+    expect(style).toContain('text-decoration-thickness:1px');
+    expect(style).not.toContain('font-size');
+    expect(style).not.toContain('font-weight');
+  });
+
+  it('a reference missing from the chosen store renders the bare citation alone, never another translation\'s words', () => {
+    const saved = kjvStore[verseRec.loc];
+    delete kjvStore[verseRec.loc];
+    try {
+      const html = decoded(open({ translation: 'kjv' }));
+      const text = plain(html);
+      expect(text).toContain('(' + verseRec.loc + ')');
+      expect(text).not.toContain(verseText('bsb', verseRec.loc));
+      expect(text).not.toContain(verseText('net', verseRec.loc));
+      expect(text).not.toContain('(KJV)');
+      expect(html).not.toContain('data-verse-translation');
+    } finally {
+      kjvStore[verseRec.loc] = saved;
+    }
+  });
+
+  it('a card that quotes no verse renders no verse block, no translation label and no link', () => {
+    const card = structuredClone(CARD);
+    delete card.deeper.verse;
+    card.deeper.body = [['Only the plain words of the explanation.']];
+    for (const id of TRANSLATION_IDS) {
+      const html = decoded(view({ card, translation: id, revealed: true, deeperOpen: true }));
+      expect(html, id).not.toContain('data-verse-translation');
+      expect(html, id).not.toContain('<a ');
+      expect(plain(html), id).not.toContain('(' + TRANSLATIONS[id].abbr + ')');
+    }
+  });
+
+  it('with no translation prop the view reads the NET, the default (D-06)', () => {
+    const html = decoded(renderToString(<QuestionView {...BASE} translation={undefined} revealed deeperOpen />));
+    expect(html).toContain('data-verse-translation="net"');
+    expect(plain(html)).toContain(verseText('net', verseRec.loc));
+  });
+
+  it('an id that is not one of the three reads as the NET, never as a missing store', () => {
+    const html = decoded(view({ translation: 'esv', revealed: true, deeperOpen: true }));
+    expect(html).toContain('data-verse-translation="net"');
+  });
+
+  it('the stored words render as text children: markup in a verse is escaped, never parsed', () => {
+    const saved = kjvStore[verseRec.loc];
+    kjvStore[verseRec.loc] = '<b>bold</b> & "plain"';
+    try {
+      const html = open({ translation: 'kjv' });
+      expect(html).not.toContain('<b>bold</b>');
+      expect(html).toContain('&lt;b&gt;bold&lt;/b&gt;');
+    } finally {
+      kjvStore[verseRec.loc] = saved;
+    }
   });
 });
 
@@ -393,14 +510,23 @@ describe('the card source (T-04-02, UI-SPEC)', () => {
     expect(app).not.toContain('dangerouslySetInnerHTML');
   });
 
-  it('the card holds no anchor element and no href, in source or in any rendered state', () => {
-    expect(/<a[\s>]/.test(card)).toBe(false);
-    expect(card).not.toContain('href');
-    [{}, { revealed: true, deeperOpen: true }, { again: true }].forEach((over) => {
-      const html = view(over);
-      expect(/<a[\s>]/.test(html)).toBe(false);
-      expect(html).not.toContain('href');
+  it('the card holds one anchor, the NET label, and its href is the registry constant (T-07-09)', () => {
+    expect(card.match(/<a[\s>]/g)).toHaveLength(1);
+    expect(card.match(/href=/g)).toHaveLength(1);
+    expect(card).toContain('href={NET_LINK}');
+    expect(card).toContain('target="_blank" rel="noopener noreferrer"');
+    // No state of the BSB or KJV card holds a link; the NET card holds one only where its label follows quoted words.
+    ['bsb', 'kjv'].forEach((translation) => {
+      [{}, { revealed: true, deeperOpen: true }, { again: true }].forEach((over) => {
+        const html = view({ translation, ...over });
+        expect(/<a[\s>]/.test(html)).toBe(false);
+        expect(html).not.toContain('href');
+      });
     });
+    [{}, { revealed: true }, { again: true }].forEach((over) => expect(/<a[\s>]/.test(view({ translation: 'net', ...over }))).toBe(false));
+    const hrefs = [...view({ translation: 'net', revealed: true, deeperOpen: true }).matchAll(/href="([^"]*)"/g)].map((m) => m[1]);
+    expect(hrefs.length).toBeGreaterThan(0);
+    hrefs.forEach((h) => expect(h).toBe(NET_LINK));
   });
 
   it('the card imports nothing from the game engine', () => {
