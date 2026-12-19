@@ -504,7 +504,7 @@ describe('the board area while the 3D chunk loads', () => {
         expect(html).not.toContain('data-camera-target');
         expect(html).not.toContain(BOARD_LOADING);
         // The loading plate is the only status here; the offline note's own empty region is on every play root (plan 07-04).
-        expect(html.replace(/<p\b[^>]*data-offline-status[^>]*><\/p>/, '')).not.toContain('role="status"');
+        expect(html.replace(/<div\b[^>]*data-offline-status[^>]*><\/div>/, '')).not.toContain('role="status"');
       }
     }
   });
@@ -745,7 +745,7 @@ describe('the end block waits for the finale of the 3D road (plan 06.1-20, D-08)
 
 // ─── Plan 07-04, D-14, D-16: the one-time offline note in the chrome slots of the play screen ───
 describe('the one-time offline note in play', () => {
-  const region = (html) => html.match(/<p\b[^>]*data-offline-status[^>]*>([^<]*)<\/p>/);
+  const region = (html) => html.match(/<div\b[^>]*data-offline-status[^>]*>([^<]*)<\/div>/);
   const noteHtml = (g, layout, offlineNote, more = {}) => decoded(render(g, layout, { offlineNote, ...more }).html);
 
   it('puts the pill first in the phone bar, before the Journal row', () => {
@@ -816,6 +816,17 @@ describe('the one-time offline note in play', () => {
           expect(region(html)[1], layout).toBe('');
           expect(html, layout).not.toContain('data-offline-note');
         }
+      }
+    }
+  });
+
+  it('keeps the turn message the first paragraph with aria-live polite in every layout (the browser checks read it so)', () => {
+    for (const layout of LAYOUTS) {
+      for (const off of [false, true]) {
+        const html = noteHtml(fresh2, layout, off);
+        expect(html, layout).not.toMatch(/<p\b[^>]*data-offline-status/);
+        const first = html.match(/<p\b[^>]*aria-live="polite"[^>]*>/);
+        expect(first[0], layout).toContain(`color:${MESSAGE}`);
       }
     }
   });

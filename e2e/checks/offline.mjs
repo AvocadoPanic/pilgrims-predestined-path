@@ -106,12 +106,15 @@ export default async function offline(ctx) {
     }
   }
 
-  // ─── phone, play: the note reaches a game in progress (plan 07-04, D-14) ───
+  // ─── phone and laptop, play: the note reaches a game in progress (plan 07-04, D-14) ───
   // The worker script is held for 3 seconds, so Start is pressed and the game is on the draw screen before the install
-  // ends. When readiness arrives the note shows in the phone bar at rest, over no dialog, and the board's camera target
-  // is the same before it shows, while it shows and after it goes (UI-SPEC E5).
-  {
-    const { page, context, errors } = await ctx.openPage(ctx, 'phone', {
+  // ends. When readiness arrives the note shows in its chrome slot (the phone bar, the wide side panel) at rest, over no
+  // dialog, and the board's camera target is the same before it shows, while it shows and after it goes (UI-SPEC E5).
+  for (const { preset, slot, slotName } of [
+    { preset: 'phone', slot: '[data-bar]', slotName: 'the phone bar' },
+    { preset: 'laptop', slot: 'aside', slotName: 'the side panel' },
+  ]) {
+    const { page, context, errors } = await ctx.openPage(ctx, preset, {
       seed: encodeSeed(4242),
       serviceWorkers: 'allow',
       offlineNote: 'unset',
@@ -137,39 +140,39 @@ export default async function offline(ctx) {
       const camera = () => page.evaluate(() => { const el = document.querySelector('[data-camera-target]'); return el ? el.getAttribute('data-camera-target') : null; });
       const before = await camera();
       const noteBeforeStart = await pillCount(page);
-      ctx.check('play: the game is on the draw screen before the note arrives', noteBeforeStart === 0 && (await page.locator('#draw-card').count()) === 1, `pills ${noteBeforeStart}`);
+      ctx.check(`play ${preset}: the game is on the draw screen before the note arrives`, noteBeforeStart === 0 && (await page.locator('#draw-card').count()) === 1, `pills ${noteBeforeStart}`);
 
-      const inBar = page.locator(`[data-bar] ${PILL}`);
-      await inBar.waitFor({ state: 'attached', timeout: 30000 });
+      const inSlot = page.locator(`${slot} ${PILL}`);
+      await inSlot.waitFor({ state: 'attached', timeout: 30000 });
       const shownAt = Date.now();
-      const text = await inBar.textContent();
-      ctx.check('play: the note shows in the phone bar with the exact copy', text === OFFLINE.note, text);
-      ctx.check('play: it is the first row of the bar', await page.evaluate(() => document.querySelector('[data-bar]').firstElementChild.hasAttribute('data-offline-note')));
-      ctx.check('play: no dialog is open when it shows', (await page.locator('dialog[open]').count()) === 0);
-      ctx.check('play: the flag is written as shown', (await flag(page)) === 'shown', await flag(page));
-      ctx.check('play: the status region holds the same words', (await statusText(page)) === OFFLINE.note, await statusText(page));
+      const text = await inSlot.textContent();
+      const p = `play ${preset}`;
+      ctx.check(`${p}: the note shows in ${slotName} with the exact copy`, text === OFFLINE.note, text);
+      ctx.check(`${p}: it is the first row of ${slotName}`, await page.evaluate((s) => { const first = document.querySelector(s).firstElementChild; return first.hasAttribute('data-offline-note') || (first.firstElementChild !== null && first.firstElementChild.hasAttribute('data-offline-note')); }, slot));
+      ctx.check(`${p}: no dialog is open when it shows`, (await page.locator('dialog[open]').count()) === 0);
+      ctx.check(`${p}: the flag is written as shown`, (await flag(page)) === 'shown', await flag(page));
+      ctx.check(`${p}: the status region holds the same words`, (await statusText(page)) === OFFLINE.note, await statusText(page));
       const during = await camera();
-      ctx.check('play: the camera target is unchanged while the note shows', during === before && before !== null, `${before} -> ${during}`);
-      const geometry = await page.evaluate((sel) => {
+      ctx.check(`${p}: the camera target is unchanged while the note shows`, during === before && before !== null, `${before} -> ${during}`);
+      const geometry = await page.evaluate(({ sel, slotSel }) => {
         const el = document.querySelector(sel);
-        const bar = document.querySelector('[data-bar]');
         const a = el.getBoundingClientRect();
-        const b = bar.getBoundingClientRect();
-        const pill = el.closest('[data-bar]') !== null;
+        const b = document.querySelector(slotSel).getBoundingClientRect();
         const board = document.querySelector('[data-camera-target]').getBoundingClientRect();
-        return { inFlow: getComputedStyle(el).position === 'static', inside: a.left >= b.left - 0.5 && a.right <= b.right + 0.5 && a.top >= b.top - 0.5 && a.bottom <= b.bottom + 0.5, pill, clearOfBoard: a.top >= board.bottom - 0.5 };
-      }, PILL);
-      ctx.check('play: the pill is in normal flow, inside the bar and clear of the board', geometry.inFlow && geometry.inside && geometry.pill && geometry.clearOfBoard, JSON.stringify(geometry));
+        const apart = a.bottom <= board.top + 0.5 || a.top >= board.bottom - 0.5 || a.right <= board.left + 0.5 || a.left >= board.right - 0.5;
+        return { inFlow: getComputedStyle(el).position === 'static', inside: a.left >= b.left - 0.5 && a.right <= b.right + 0.5 && a.top >= b.top - 0.5 && a.bottom <= b.bottom + 0.5, inSlot: el.closest(slotSel) !== null, apart };
+      }, { sel: PILL, slotSel: slot });
+      ctx.check(`${p}: the pill is in normal flow, inside its slot and clear of the board`, geometry.inFlow && geometry.inside && geometry.inSlot && geometry.apart, JSON.stringify(geometry));
 
       await page.locator(PILL).waitFor({ state: 'detached', timeout: 15000 });
       const visibleMs = Date.now() - shownAt;
-      ctx.check('play: with no tap the note is gone after about 8 seconds', visibleMs >= 7000 && visibleMs <= 9500, `${visibleMs}ms`);
+      ctx.check(`${p}: with no tap the note is gone after about 8 seconds`, visibleMs >= 7000 && visibleMs <= 9500, `${visibleMs}ms`);
       const after = await camera();
-      ctx.check('play: the camera target is unchanged after the note goes', after === before, `${before} -> ${after}`);
-      ctx.check('play: the status region is emptied when the note goes', (await statusText(page)) === '', String(await statusText(page)));
-      ctx.check('play: the note and an open dialog were never on the page together', (await page.evaluate(() => window.__noteOverDialog)) === false);
-      ctx.check('play: the game kept its place (the deck is still waiting for a draw)', (await page.locator('#draw-card').count()) === 1);
-      ctx.check('play: no page error', errors.length === 0, errors.join(' | '));
+      ctx.check(`${p}: the camera target is unchanged after the note goes`, after === before, `${before} -> ${after}`);
+      ctx.check(`${p}: the status region is emptied when the note goes`, (await statusText(page)) === '', String(await statusText(page)));
+      ctx.check(`${p}: the note and an open dialog were never on the page together`, (await page.evaluate(() => window.__noteOverDialog)) === false);
+      ctx.check(`${p}: the game kept its place (the deck is still waiting for a draw)`, (await page.locator('#draw-card').count()) === 1);
+      ctx.check(`${p}: no page error`, errors.length === 0, errors.join(' | '));
     } finally {
       await context.close();
     }

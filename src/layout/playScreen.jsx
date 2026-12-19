@@ -47,12 +47,13 @@ function BoardLoading({style}){
 
 /* The one-time offline note on a play root (D-14, D-16): the pill, which each layout puts first in its chrome slot (in
    normal flow, so it covers neither the board nor a card), and the persistent visually hidden status region, mounted
-   on every play root so the text arriving in it is announced once. The region is empty while the note is off. */
+   on every play root so the text arriving in it is announced once. The region is empty while the note is off. It is a div,
+   not a paragraph: the browser checks find the turn message as the first p with aria-live polite in the root. */
 function noteParts(ui,actions){
   const showing=ui.offlineNote===true;
   return{
     pill:showing&&<OfflineNote key="offline-note" paused={ui.offlineNotePaused===true} reduced={ui.reduced===true} onDone={actions.onOfflineNoteDone}/>,
-    status:<p key="offline-status" role="status" aria-live="polite" data-offline-status="" style={VISUALLY_HIDDEN}>{showing?OFFLINE.note:null}</p>,
+    status:<div key="offline-status" role="status" aria-live="polite" data-offline-status="" style={VISUALLY_HIDDEN}>{showing?OFFLINE.note:null}</div>,
   };
 }
 
@@ -369,6 +370,7 @@ function phoneScreen({game,ui,actions}){
    window (room for a second row of chips), and the panel scrolls, as a last resort, only to reach the Journal row. */
 function compactScreen({game,ui,actions}){
   const root=rootProps(game.phase,ui);
+  const note=noteParts(ui,actions);
   const panel={
     position:"relative",boxSizing:"border-box",background:SURFACE,boxShadow:EDGE_LIGHT,padding:u(8),
     display:"flex",flexDirection:"column",gap:u(8),overflowY:"auto",overflowWrap:"break-word",
@@ -377,8 +379,10 @@ function compactScreen({game,ui,actions}){
   return(
     <div key="game" {...root} style={{...root.style,display:"flex",flexDirection:"row",paddingLeft:"env(safe-area-inset-left)",paddingRight:"env(safe-area-inset-right)"}}>
       <h1 style={VISUALLY_HIDDEN}>{PLAY.header}</h1>
+      {note.status}
       {board(game,ui,actions,{flex:"1 1 auto",minWidth:0,height:"100%"})}
       <aside data-glass="" style={panel}>
+        {note.pill}
         <div data-strip="" style={{flex:"0 0 auto",minHeight:u(44),display:"flex",alignItems:"center",justifyContent:"center"}}>
           {chips(game,0)}
         </div>
@@ -421,12 +425,16 @@ export function playScreen({game,ui,actions,refs}){
     flex:"0 0 auto",width:`min(${u(340)}, 40vw)`,height:"100%",borderLeft:`1px solid ${EDGE_GOLD}`,borderRadius:PANEL_RADIUS,
   };
   const active=game.players[game.cur];
+  const note=noteParts(ui,actions);
   return(
     <div key="game" {...root} style={{...root.style,display:"flex",flexDirection:"row",paddingLeft:"env(safe-area-inset-left)",paddingRight:"env(safe-area-inset-right)"}}>
       <h1 style={VISUALLY_HIDDEN}>{PLAY.header}</h1>
+      {note.status}
       {board(game,ui,actions,{flex:"1 1 auto",minWidth:0,height:"100%"})}
 
       <aside data-glass="" style={panel}>
+        {/* The one-time offline note: the first row of the panel, in normal flow, with the panel's own 16u rhythm below it. */}
+        {note.pill&&<div style={{flex:"0 0 auto",display:"flex",flexDirection:"column",marginBottom:u(16)}}>{note.pill}</div>}
         {/* Standings, in pilgrim id order (turn order), never sorted by position. */}
         {standings(game)}
 
