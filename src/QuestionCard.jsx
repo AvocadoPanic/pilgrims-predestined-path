@@ -109,14 +109,45 @@ function abbrLabel(translation) {
   );
 }
 
+// The reference a card prints for a citation record: for a scripture record (src 'bsb') just its reference, such as
+// "Acts 27:22", because a bare reference quotes no translation's words and so names none; for any other record its
+// full label, as before. A label that follows quoted words adds the abbreviation itself (see segments).
+export function cardCiteLabel(citeId) {
+  const rec = CITES[citeId];
+  return rec && rec.src === 'bsb' ? rec.loc : citeLabel(citeId);
+}
+
 // A Segment is a string, { cite } or { quote }. Called as a function so the runs stay plain children.
 // Citation text is built from the record, never typed on the card; nothing is inserted between segments.
-function segments(list) {
+// A scripture quote shows the stored words of the current translation inside straight double quotes, then the label
+// "(Reference (ABBR))", all in a span that carries data-verse-translation; with no stored words it is the bare
+// citation. A scripture cite is the bare citation in every translation.
+function segments(list, translation) {
   return list.map((seg, i) => {
     if (typeof seg === 'string') return <Fragment key={i}>{seg}</Fragment>;
     const id = seg.quote !== undefined ? seg.quote : seg.cite;
     const rec = CITES[id];
     if (!rec) return null;
+    if (rec.src === 'bsb') {
+      const words = seg.quote !== undefined ? verseText(translation, rec.loc) : null;
+      if (words === null) {
+        return (
+          <span key={i} style={{ fontSize: SIZE_LABEL, color: MUTED }}>
+            {'(' + rec.loc + ')'}
+          </span>
+        );
+      }
+      return (
+        <span key={i} data-verse-translation={translation}>
+          {'"' + words + '" '}
+          <span style={{ fontSize: SIZE_LABEL, color: MUTED }}>
+            {'(' + rec.loc + ' '}
+            {abbrLabel(translation)}
+            {')'}
+          </span>
+        </span>
+      );
+    }
     const label = citeLabel(id);
     const cite = label ? <span style={{ fontSize: SIZE_LABEL, color: MUTED }}>{'(' + label + ')'}</span> : null;
     if (seg.quote !== undefined) {
@@ -166,10 +197,10 @@ function verseBlock(rec, citeId, translation) {
   );
 }
 
-function paragraphs(list) {
+function paragraphs(list, translation) {
   return list.map((para, i) => (
     <p key={i} style={{ ...BODY_TEXT, marginTop: i === 0 ? 0 : u(16) }}>
-      {segments(para)}
+      {segments(para, translation)}
     </p>
   ));
 }
@@ -243,7 +274,7 @@ export function QuestionView({ at, card, again, shortcut, revealed, deeperOpen, 
           // when the record carries one; anything less is a common error, and nothing here names a tradition's view as a heresy.
           const tag = tagOf(opt);
           const name = tag === 'heresy' || tag === 'error' ? opt.name : tag === 'common' ? (typeof opt.label === 'string' && opt.label.length > 0 ? opt.label : null) : tag === 'tradition' ? QUIZ_UI.traditionName[opt.tradition] || null : null;
-          const cite = (tag === 'heresy' || tag === 'error') && CITES[opt.cite] ? citeLabel(opt.cite) : null;
+          const cite = (tag === 'heresy' || tag === 'error') && CITES[opt.cite] ? cardCiteLabel(opt.cite) : null;
           const pickChip = mine ? <span style={{ ...WRAP, fontSize: SIZE_LABEL, lineHeight: 1.4, fontWeight: 700, color: TEXT, border: '1px solid ' + MUTED, borderRadius: u(4), padding: u(4) + ' ' + u(8) }}>{QUIZ_UI.yourPick}</span> : null;
           // The right row is green; a wrong pick is neutral, never red (UI-SPEC, ACC-06, ACC-08).
           const rowStyle = right ? { border: '2px solid ' + RIGHT_ROW_BORDER, background: RIGHT_ROW_TINT } : mine ? { border: '1px solid ' + PICKED_BORDER, background: PICKED_ROW_TINT } : { border: DIVIDER, background: ROW_TINT };
@@ -261,7 +292,7 @@ export function QuestionView({ at, card, again, shortcut, revealed, deeperOpen, 
                 {cite ? <span style={{ ...WRAP, fontSize: SIZE_LABEL, lineHeight: 1.4, color: MUTED }}>{'(' + cite + ')'}</span> : null}
               </div>
               {right ? <p style={{ ...BODY_TEXT, marginLeft: u(48), marginTop: u(8), fontStyle: 'italic', color: MUTED }}>{card.quip}</p> : null}
-              {hasNote ? <p style={{ ...BODY_TEXT, marginLeft: u(48), marginTop: u(8) }}>{segments(opt.note)}</p> : null}
+              {hasNote ? <p style={{ ...BODY_TEXT, marginLeft: u(48), marginTop: u(8) }}>{segments(opt.note, translation)}</p> : null}
             </li>
           );
         })}
@@ -321,11 +352,11 @@ export function QuestionView({ at, card, again, shortcut, revealed, deeperOpen, 
             ) : null}
             {open && deeperOpen ? (
               <div id={deeperId} style={{ marginTop: u(16), paddingTop: u(16), borderTop: DIVIDER }}>
-                {paragraphs(card.deeper.body)}
+                {paragraphs(card.deeper.body, translation)}
                 {card.compare ? (
                   <div style={{ marginTop: u(16), paddingTop: u(16), borderTop: DIVIDER }}>
                     <p style={{ ...LABEL_TEXT, marginBottom: u(8), textTransform: 'uppercase', letterSpacing: u(1) }}>{QUESTION_UI.tradition[card.compare.tradition]}</p>
-                    {paragraphs(card.compare.body)}
+                    {paragraphs(card.compare.body, translation)}
                   </div>
                 ) : null}
                 {verse ? verseBlock(verse, card.deeper.verse, translation) : null}
