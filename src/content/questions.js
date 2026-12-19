@@ -781,7 +781,7 @@ export const QUESTIONS = {
           '.',
         ],
         [
-          'Paul traces the trouble back to Adam. Sin entered the world through one man, and death through sin, and death was passed on to all, because all sinned ',
+          'Paul traces the trouble back to Adam. One man brought sin into the world, and sin brought death. Death then spread to everyone, since everyone sinned ',
           { cite: 'bsb-romans-5-12' },
           '.',
         ],
@@ -1255,7 +1255,7 @@ export const QUESTIONS = {
     voice: 'first-person',
     tone: 'wry',
     question: 'Are Calvinists the only ones going to heaven?',
-    quip: 'I am a city, not a club. The crowd around the throne comes from every nation and tribe, and nobody there is checking membership cards.',
+    quip: 'I am a city, not a club. The crowd around the throne gathers from every nation on earth, and nobody there is checking membership cards.',
     answer:
       'No. The church God gathers comes from the whole human race, and it is bigger than any one denomination, the Reformed churches included. Only God knows everyone who belongs to it.',
     deeper: {
@@ -1698,7 +1698,7 @@ export const QUESTIONS = {
         [
           'What we are told to do is send messengers. Dort says that God mercifully sends the messengers of the good news to whom he will, and at what time he pleases, and that through their ministry people are called to repentance and faith in Christ crucified ',
           { cite: 'dort-I.3' },
-          '. Paul asks how people can believe in someone they have never heard of, and how they can hear without someone to preach ',
+          '. Paul asks how people can believe in someone they have never heard of, and how they can hear about him if no one tells them ',
           { cite: 'bsb-romans-10-14' },
           '. His next question, shown below, is how anyone can preach unless they are sent.',
         ],
@@ -1761,7 +1761,7 @@ export const QUESTIONS = {
           '.',
         ],
         [
-          "Paul says that no one will be justified in God's sight by works of the law, because the law brings awareness of sin ",
+          'Paul says that God will not declare anyone justified by doing what the law commands, because the law brings awareness of sin ',
           { cite: 'bsb-romans-3-20' },
           '. The Confession adds that the law shows believers the sinful pollutions of their nature, hearts and lives, so that, as they examine themselves by it, they may come to further conviction of sin and to a clearer sight of their need of Christ and of the perfection of his obedience ',
           { cite: 'wcf-19.6' },
@@ -1802,7 +1802,7 @@ export const QUESTIONS = {
           name: 'Pelagianism',
           cite: 'trent-6-canon-i',
           note: [
-            "Paul says no one will be justified in God's sight by works of the law ",
+            'Paul says nobody is justified by keeping the law ',
             { cite: 'bsb-romans-3-20' },
             '. The Confession says true believers are not under the law as a covenant of works, to be justified or condemned by it ',
             { cite: 'wcf-19.6' },
@@ -1928,7 +1928,7 @@ export const QUESTIONS = {
         [
           "The Westminster Confession calls good works done in obedience to God's commandments the fruits and evidences of a true and lively faith. By them believers show their thankfulness, strengthen their assurance, build up others, and glorify God ",
           { cite: 'wcf-16.2' },
-          '. Paul wants Titus to stress these things, so that those who have believed God will take care to devote themselves to good deeds ',
+          '. Paul wants Titus to stress these things, so that people who have put their trust in God will make it their aim to do good ',
           { cite: 'bsb-titus-3-8' },
           '.',
         ],
@@ -2031,10 +2031,10 @@ export const QUESTIONS = {
           '.',
         ],
         [
-          'Scripture puts God\'s plan and a wrong act side by side. In Acts, the verse shown below says that Jesus was delivered up by God\'s set plan and foreknowledge, and that the lawless put him to death.',
+          'Scripture puts God\'s plan and a wrong act side by side. In Acts, the verse shown below says that Jesus was handed over according to a plan God had made and known beforehand, and that lawless men killed him.',
         ],
         [
-          'James writes that no one who is tempted should say God is tempting them, because God cannot be tempted by evil and does not tempt anyone ',
+          'James writes that nobody who is tempted may blame God for it, because evil has no pull on God and he tempts no one ',
           { cite: 'bsb-james-1-13' },
           '.',
         ],
@@ -2069,7 +2069,7 @@ export const QUESTIONS = {
           note: [
             "The Confession says God's rule reaches even to sin. It is no bare permission, since God wisely and powerfully bounds and orders it ",
             { cite: 'wcf-5.4-providence' },
-            ". In Acts, Jesus was delivered up by God's set plan, and lawless men did the deed ",
+            ". In Acts, Jesus was handed over according to God's plan, and lawless men did the deed ",
             { cite: 'bsb-acts-2-23' },
             '.',
           ],
@@ -2119,11 +2119,11 @@ export const QUESTIONS = {
           '.',
         ],
         [
-          'Then there is Hebrews 6. It says it is impossible for those who have once been enlightened, who have tasted the heavenly gift and shared in the Holy Spirit, and then have fallen away, to be restored to repentance ',
+          'Then there is Hebrews 6. It says that people who were once enlightened, who have known the heavenly gift and taken part in the Holy Spirit, cannot be brought back to repentance if they fall away ',
           { cite: 'bsb-hebrews-6-4' },
           ' ',
           { cite: 'bsb-hebrews-6-6' },
-          '. A few verses later the writer tells his readers that, even though he speaks like this, he is convinced of better things in their case, things that accompany salvation ',
+          '. A few verses later the writer tells his readers that, even though he speaks like this, he expects better things from them, the kind that go with salvation ',
           { cite: 'bsb-hebrews-6-9' },
           '.',
         ],
