@@ -1,5 +1,5 @@
 // Offline group: the one-time "ready to play offline" note on a real service worker (Phase 7, plan 07-03, D-14, D-16,
-// PWA-05). Setup parts only; plan 07-04 adds the play parts to this group.
+// PWA-05). Setup parts (plan 07-03) and the play part (plan 07-04).
 //
 //   node e2e/run.mjs offline
 //
@@ -12,7 +12,12 @@
 // Laptop, one controlled visit, then the flag cleared in the page and a reload: the page loads controlled with the flag
 // absent, and the pill shows in the footer (the second trigger). With no tap it is gone after about 8 seconds of
 // visible time, and a further reload shows nothing.
+// Phone, play: the worker script is held 3 seconds so a game is started before the install ends; the note then shows
+// in the bar at rest, over no dialog, for about 8 seconds, and the board's data-camera-target is the same before, during
+// and after.
 import { waitForWorker } from './two-deploy.mjs';
+import { startGame } from '../lib/harness.mjs';
+import { encodeSeed } from '../../src/game/seedCode.js';
 import { OFFLINE } from '../../src/content/copy.js';
 
 const PILL = '[data-offline-note]';
@@ -96,6 +101,75 @@ export default async function offline(ctx) {
       await page.waitForTimeout(2000);
       ctx.check('laptop: a reload after it was shown shows nothing', (await pillCount(page)) === 0);
       ctx.check('laptop: no page error', errors.length === 0, errors.join(' | '));
+    } finally {
+      await context.close();
+    }
+  }
+
+  // ─── phone, play: the note reaches a game in progress (plan 07-04, D-14) ───
+  // The worker script is held for 3 seconds, so Start is pressed and the game is on the draw screen before the install
+  // ends. When readiness arrives the note shows in the phone bar at rest, over no dialog, and the board's camera target
+  // is the same before it shows, while it shows and after it goes (UI-SPEC E5).
+  {
+    const { page, context, errors } = await ctx.openPage(ctx, 'phone', {
+      seed: encodeSeed(4242),
+      serviceWorkers: 'allow',
+      offlineNote: 'unset',
+      beforeGoto: async (p, c) => {
+        await c.route('**/sw.js', async (route) => {
+          await new Promise((done) => setTimeout(done, 3000));
+          await route.continue();
+        });
+        // Records any moment in which the note and an open dialog are on the page together.
+        await p.addInitScript(() => {
+          window.__noteOverDialog = false;
+          const look = () => {
+            if (document.querySelector('[data-offline-note]') && document.querySelector('dialog[open]')) window.__noteOverDialog = true;
+          };
+          document.addEventListener('DOMContentLoaded', () => {
+            new MutationObserver(look).observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ['open'] });
+          });
+        });
+      },
+    });
+    try {
+      await startGame(page, { pilgrims: 2 });
+      const camera = () => page.evaluate(() => { const el = document.querySelector('[data-camera-target]'); return el ? el.getAttribute('data-camera-target') : null; });
+      const before = await camera();
+      const noteBeforeStart = await pillCount(page);
+      ctx.check('play: the game is on the draw screen before the note arrives', noteBeforeStart === 0 && (await page.locator('#draw-card').count()) === 1, `pills ${noteBeforeStart}`);
+
+      const inBar = page.locator(`[data-bar] ${PILL}`);
+      await inBar.waitFor({ state: 'attached', timeout: 30000 });
+      const shownAt = Date.now();
+      const text = await inBar.textContent();
+      ctx.check('play: the note shows in the phone bar with the exact copy', text === OFFLINE.note, text);
+      ctx.check('play: it is the first row of the bar', await page.evaluate(() => document.querySelector('[data-bar]').firstElementChild.hasAttribute('data-offline-note')));
+      ctx.check('play: no dialog is open when it shows', (await page.locator('dialog[open]').count()) === 0);
+      ctx.check('play: the flag is written as shown', (await flag(page)) === 'shown', await flag(page));
+      ctx.check('play: the status region holds the same words', (await statusText(page)) === OFFLINE.note, await statusText(page));
+      const during = await camera();
+      ctx.check('play: the camera target is unchanged while the note shows', during === before && before !== null, `${before} -> ${during}`);
+      const geometry = await page.evaluate((sel) => {
+        const el = document.querySelector(sel);
+        const bar = document.querySelector('[data-bar]');
+        const a = el.getBoundingClientRect();
+        const b = bar.getBoundingClientRect();
+        const pill = el.closest('[data-bar]') !== null;
+        const board = document.querySelector('[data-camera-target]').getBoundingClientRect();
+        return { inFlow: getComputedStyle(el).position === 'static', inside: a.left >= b.left - 0.5 && a.right <= b.right + 0.5 && a.top >= b.top - 0.5 && a.bottom <= b.bottom + 0.5, pill, clearOfBoard: a.top >= board.bottom - 0.5 };
+      }, PILL);
+      ctx.check('play: the pill is in normal flow, inside the bar and clear of the board', geometry.inFlow && geometry.inside && geometry.pill && geometry.clearOfBoard, JSON.stringify(geometry));
+
+      await page.locator(PILL).waitFor({ state: 'detached', timeout: 15000 });
+      const visibleMs = Date.now() - shownAt;
+      ctx.check('play: with no tap the note is gone after about 8 seconds', visibleMs >= 7000 && visibleMs <= 9500, `${visibleMs}ms`);
+      const after = await camera();
+      ctx.check('play: the camera target is unchanged after the note goes', after === before, `${before} -> ${after}`);
+      ctx.check('play: the status region is emptied when the note goes', (await statusText(page)) === '', String(await statusText(page)));
+      ctx.check('play: the note and an open dialog were never on the page together', (await page.evaluate(() => window.__noteOverDialog)) === false);
+      ctx.check('play: the game kept its place (the deck is still waiting for a draw)', (await page.locator('#draw-card').count()) === 1);
+      ctx.check('play: no page error', errors.length === 0, errors.join(' | '));
     } finally {
       await context.close();
     }

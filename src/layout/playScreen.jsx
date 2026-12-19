@@ -1,5 +1,5 @@
 import { Fragment, Suspense, lazy, useEffect, useRef, useState } from "react";
-import { PLAY, END, SETTINGS, QUIZ_UI, BOARD_LOADING } from "../content/copy.js";
+import { PLAY, END, SETTINGS, QUIZ_UI, BOARD_LOADING, OFFLINE } from "../content/copy.js";
 import { encodeSeed } from "../game/seedCode.js";
 import { BG, CHX, SIZE, t, u, RADIUS, FONT_DISPLAY, SURFACE, SURFACE_LOW, SURFACE_HIGH, CARD, DIVIDER, EDGE_GOLD, EDGE_LIGHT, ELEV_1, ELEV_2, GLOW_GOLD, GOLD_FILL, GOLD_BRIGHT, CTA_INK, PROGRESS_TRACK, PROGRESS_FILL, MESSAGE, TEXT, TEXT_MUTED, ACCENT, VISUALLY_HIDDEN, journalStyle } from "../ui/tokens.js";
 import { FINAL_IDX } from "../game/board.js";
@@ -11,6 +11,7 @@ import CardView from "./CardView.jsx";
 import Sheet from "./Sheet.jsx";
 import SetupBackdrop from "./SetupBackdrop.jsx";
 import Handoff from "./Handoff.jsx";
+import OfflineNote from "./OfflineNote.jsx";
 import { GearIcon } from "./icons.jsx";
 import SoundButton, { ICON_BUTTON, ICON_BUTTON_HOOK } from "./SoundButton.jsx";
 import { switchRow, graphicsControl } from "./controls.jsx";
@@ -42,6 +43,17 @@ function BoardLoading({style}){
       {plate&&<div role="status" style={{position:"relative",boxSizing:"border-box",maxWidth:"100%",padding:`${u(8)} ${u(16)}`,borderRadius:RADIUS.card,background:SURFACE_LOW,border:`1px solid ${EDGE_GOLD}`,boxShadow:`${EDGE_LIGHT}, ${ELEV_1}`,fontSize:SIZE.label,fontWeight:400,lineHeight:1.4,color:TEXT,textAlign:"center",overflowWrap:"break-word"}}>{BOARD_LOADING}</div>}
     </div>
   );
+}
+
+/* The one-time offline note on a play root (D-14, D-16): the pill, which each layout puts first in its chrome slot (in
+   normal flow, so it covers neither the board nor a card), and the persistent visually hidden status region, mounted
+   on every play root so the text arriving in it is announced once. The region is empty while the note is off. */
+function noteParts(ui,actions){
+  const showing=ui.offlineNote===true;
+  return{
+    pill:showing&&<OfflineNote key="offline-note" paused={ui.offlineNotePaused===true} reduced={ui.reduced===true} onDone={actions.onOfflineNoteDone}/>,
+    status:<p key="offline-status" role="status" aria-live="polite" data-offline-status="" style={VISUALLY_HIDDEN}>{showing?OFFLINE.note:null}</p>,
+  };
 }
 
 /* ═══════════════════ SMALL PARTS ═══════════════════ */
@@ -322,14 +334,17 @@ function actionRow(game,ui,actions){
 function phoneScreen({game,ui,actions}){
   const root=rootProps(game.phase,ui);
   const ended=game.phase==="end";
+  const note=noteParts(ui,actions);
   return(
     <div key="game" {...root} style={{...root.style,display:"flex",flexDirection:"column"}}>
       <h1 style={VISUALLY_HIDDEN}>{PLAY.header}</h1>
+      {note.status}
       <div data-strip="" data-glass="" style={{flex:"0 0 auto",boxSizing:"content-box",minHeight:u(48),paddingTop:"env(safe-area-inset-top)",paddingLeft:u(8),paddingRight:u(8),background:SURFACE_LOW,boxShadow:EDGE_LIGHT,borderBottom:`1px solid ${EDGE_GOLD}`,display:"flex",alignItems:"center",justifyContent:"center"}}>
         {chips(game)}
       </div>
       {board(game,ui,actions,{flex:"1 1 auto",minHeight:0})}
       <div data-bar="" data-glass="" style={{flex:"0 0 auto",position:"relative",boxSizing:"border-box",background:SURFACE_LOW,borderTop:`1px solid ${EDGE_GOLD}`,boxShadow:`0 ${u(-4)} ${u(16)} rgba(0,0,0,0.5), ${EDGE_LIGHT}`,padding:u(8),paddingBottom:`max(${u(8)}, env(safe-area-inset-bottom))`,display:"flex",flexDirection:"column",gap:u(8),overflowWrap:"break-word",...(ended?{maxHeight:"60dvh",overflowY:"auto",overscrollBehavior:"contain"}:{})}}>
+        {note.pill}
         {journalRow(game,actions)}
         <p aria-live="polite" style={messageStyle(game,0)}>{game.msg}</p>
         {game.phase==="play"&&actionRow(game,ui,actions)}
@@ -388,8 +403,10 @@ function compactScreen({game,ui,actions}){
    stored choice and tier is "high", "low" or "classic" (a caller that passes none gets the Classic board); sheet is null, "journal" or
    "settings"; sound is the sound store's snapshot, "on", "off" or "none"; motion (optional) is
    { holding, shown, focus, tokenMs, lift, ride, flip, effects, endHold, active } from App's presenter.
+   ui also carries offlineNote (true while the one-time note of D-14 shows), offlineNotePaused (true while the screen is not at
+   rest, which stops the note's clock) and reduced (reduced motion).
    actions is { onDraw, onNext, onContinue, onAnswer, onPlayAgain, onOpenSheet, onCloseSheet, onDismissHandoff,
-   onToggleQuiz, onToggleLarge, onToggleSound, onSetGraphics }; onDraw is a function only while a draw is due. refs is { journal }.
+   onToggleQuiz, onToggleLarge, onToggleSound, onSetGraphics, onOfflineNoteDone }; onDraw is a function only while a draw is due. refs is { journal }.
    The harness has no matchMedia, so it always sees the wide layout at full density; the phone and compact trees
    are built by phoneScreen and compactScreen above and are checked by their render tests and the phone e2e group.
    Wide (UI-SPEC "Layout: Wide"): the board viewport on the left, the side panel on the right, and nothing but the

@@ -186,10 +186,10 @@ export default function App(){
      once, and the handoff it was waiting for appears (the tap lands before it opens, so its tap guard still applies).
      Wide at full density has no handoff: there the tap draws at once. */
   /* The one-time offline note (D-14, D-16): shown when the game is ready for offline play, the screen is at rest and the
-     flag is not set on this device. On setup nothing is ever open; on play and end a question card, a sheet, a handoff or a
-     move still playing is not at rest, and the note waits (and its clock pauses). The flag is written the moment the note
+     flag is not set on this device. On setup nothing is ever open; on play and end a question card, a sheet, a handoff, a
+     move still playing or the road's finale is not at rest, and the note waits (and its clock pauses). The flag is written the moment the note
      first shows, so a second visit, a reload or a second trigger never shows it again. */
-  const atRest=phase==="setup"||(game.question===null&&sheet===null&&!handoff&&!holding);
+  const atRest=phase==="setup"||(game.question===null&&sheet===null&&!handoff&&!holding&&finale!=="playing");
   useEffect(()=>{
     if(!offlineReady||!atRest||offlineNote||offlineNoteStore.readShown())return;
     offlineNoteStore.writeShown();
