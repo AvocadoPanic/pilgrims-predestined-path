@@ -2,7 +2,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { renderToString } from 'react-dom/server';
-import QuestionCard, { QuestionView, cardState, continueTurn, openCard, quizReady } from './QuestionCard.jsx';
+import QuestionCard, { QuestionView, cardState, continueTurn, openCard, quizReady, cardCiteLabel } from './QuestionCard.jsx';
 import { QUESTIONS, CITES, citeLabel } from './content/questions.js';
 import { QUESTION_UI, QUIZ_UI, WAYSIDE, SPACE_TEXT } from './content/copy.js';
 import { TRANSLATION_IDS, TRANSLATIONS, NET_LINK, verseText } from './content/translations.js';
@@ -197,7 +197,10 @@ describe('quotations and citations (QST-05, ACC-01)', () => {
   it('shows the whole verse and its reference, and every cite as a parenthesized label', () => {
     expect(text).toContain(verseText('bsb', CITES[CARD.deeper.verse].loc));
     expect(text).toContain('Acts 27:31 (BSB)');
-    ['wcf-3.6', 'wcf-5.2', 'bsb-acts-27-22'].forEach((id) => expect(text, id).toContain('(' + citeLabel(id) + ')'));
+    ['wcf-3.6', 'wcf-5.2'].forEach((id) => expect(text, id).toContain('(' + citeLabel(id) + ')'));
+    // A scripture reference that shows no words is a bare citation, with no translation abbreviation (UI-SPEC default 5).
+    expect(text).toContain('(Acts 27:22)');
+    expect(text).not.toContain('(Acts 27:22 (BSB))');
   });
 
   it('never renders empty parentheses, in any state', () => {
@@ -365,6 +368,98 @@ describe('the verse block follows the translation (BIB-02, BIB-04, D-06, D-09)',
     } finally {
       kjvStore[verseRec.loc] = saved;
     }
+  });
+});
+
+describe('inline quotes and cite-only references follow the translation (BIB-02, D-12, UI-SPEC default 5)', () => {
+  const FAIRNESS = QUESTIONS[85];
+  const ROMANS = CITES['bsb-romans-9-16'];
+  // The quote sits in a wrong option's note, so it is read in the quiz reveal, with Go deeper closed (no verse block).
+  const open = (over = {}) => decoded(view({ at: 85, card: FAIRNESS, quiz: true, order: [0, 1, 2], pick: 0, result: 'correct', ...over }));
+  const withBody = (body, over = {}) => {
+    const card = structuredClone(CARD);
+    card.deeper.body = body;
+    delete card.deeper.verse;
+    return decoded(view({ card, revealed: true, deeperOpen: true, ...over }));
+  };
+
+  it('the one inline quote is the Romans 9:16 segment in a Path of Election option note', () => {
+    expect(ROMANS.loc).toBe('Romans 9:16');
+    expect(JSON.stringify(FAIRNESS.quiz.options)).toContain('"quote":"bsb-romans-9-16"');
+    expect(JSON.stringify(FAIRNESS.deeper.body) + JSON.stringify(FAIRNESS.compare)).not.toContain('bsb-romans-9-16');
+  });
+
+  it.each(['bsb', 'kjv'])('%s: the inline quote shows that translation\'s words in straight double quotes, then "(Romans 9:16 (ABBR))"', (id) => {
+    const html = open({ translation: id });
+    const abbr = TRANSLATIONS[id].abbr;
+    expect(plain(html)).toContain('"' + verseText(id, 'Romans 9:16') + '" (Romans 9:16 (' + abbr + '))');
+    expect(html).toContain('<span data-verse-translation="' + id + '"');
+    expect(html).not.toContain('<a ');
+  });
+
+  it('net: the inline label is "(Romans 9:16 " then an anchor "(NET)" to netbible.org, then ")"', () => {
+    const html = open({ translation: 'net' });
+    expect(plain(html)).toContain('"' + verseText('net', 'Romans 9:16') + '" (Romans 9:16 (NET))');
+    expect(html).toContain('<span data-verse-translation="net"');
+    expect(html).toMatch(/\(Romans 9:16 <a href="https:\/\/netbible\.org" target="_blank" rel="noopener noreferrer"[^>]*>\(NET\)<\/a>\)/);
+  });
+
+  it('the inline quote carries only the current translation\'s words', () => {
+    for (const id of TRANSLATION_IDS) {
+      const text = plain(open({ translation: id }));
+      for (const other of TRANSLATION_IDS.filter((o) => o !== id)) {
+        expect(text, id + ' shows ' + other).not.toContain('"' + verseText(other, 'Romans 9:16') + '"');
+      }
+    }
+  });
+
+  it.each(TRANSLATION_IDS)('%s: a cite-only scripture reference is "(Acts 27:22)" with no abbreviation, no anchor and no translation hook', (id) => {
+    const html = withBody([['Before ', { cite: 'bsb-acts-27-22' }, ' after.']], { translation: id });
+    expect(plain(html)).toContain('Before (Acts 27:22) after.');
+    expect(html).not.toContain('<a ');
+    expect(html).not.toContain('data-verse-translation');
+    expect(plain(html)).not.toContain('(' + TRANSLATIONS[id].abbr + ')');
+  });
+
+  it('a quote of a scripture reference missing from the chosen store renders only the bare citation', () => {
+    const saved = kjvStore['Romans 9:16'];
+    delete kjvStore['Romans 9:16'];
+    try {
+      const html = withBody([['Before ', { quote: 'bsb-romans-9-16' }, ' after.']], { translation: 'kjv' });
+      expect(plain(html)).toContain('Before (Romans 9:16) after.');
+      expect(plain(html)).not.toContain(verseText('bsb', 'Romans 9:16'));
+      expect(plain(html)).not.toContain(verseText('net', 'Romans 9:16'));
+      expect(html).not.toContain('data-verse-translation');
+    } finally {
+      kjvStore['Romans 9:16'] = saved;
+    }
+  });
+
+  it('quotes and cites of other sources render exactly as before, in every translation', () => {
+    for (const id of TRANSLATION_IDS) {
+      const html = withBody([['Calvin: ', { quote: 'inst-III.20.3' }, ' and ', { cite: 'wcf-3.6' }, '.']], { translation: id });
+      expect(plain(html), id).toContain('Calvin: "' + CITES['inst-III.20.3'].quote + '" (' + citeLabel('inst-III.20.3') + ') and (' + citeLabel('wcf-3.6') + ').');
+      expect(html, id).not.toContain('<a ');
+      expect(html, id).not.toContain('data-verse-translation');
+    }
+  });
+
+  it('quiz option notes follow the same rules for a scripture quote and a scripture cite', () => {
+    const card = quizCard();
+    card.quiz.options[1] = { ...card.quiz.options[1], note: ['Note: ', { quote: 'bsb-romans-9-16' }, ' See ', { cite: 'bsb-acts-27-22' }, '.'] };
+    for (const id of TRANSLATION_IDS) {
+      const html = decoded(view({ card, quiz: true, order: ORDER, pick: 1, result: 'correct', translation: id }));
+      const text = plain(html);
+      expect(text, id).toContain('"' + verseText(id, 'Romans 9:16') + '" (Romans 9:16 (' + TRANSLATIONS[id].abbr + '))');
+      expect(text, id).toContain('See (Acts 27:22).');
+    }
+  });
+
+  it('cardCiteLabel is the reference for a scripture record and the full citation for any other', () => {
+    expect(cardCiteLabel('bsb-acts-27-22')).toBe('Acts 27:22');
+    expect(cardCiteLabel('bsb-romans-9-16')).toBe('Romans 9:16');
+    expect(cardCiteLabel('wcf-3.6')).toBe(citeLabel('wcf-3.6'));
+    expect(cardCiteLabel('inst-III.20.3')).toBe(citeLabel('inst-III.20.3'));
   });
 });
 
