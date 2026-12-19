@@ -779,6 +779,70 @@ describe('the one-time offline note in play', () => {
     const html = noteHtml(ended, 'phone', true);
     expect(/data-bar="" data-glass="" style="[^"]*"><div data-offline-note=""/.test(html)).toBe(true);
   });
+
+  it('puts the pill first in the wide side panel, before the standings', () => {
+    for (const g of [fresh2, four, ended]) {
+      const html = noteHtml(g, 'wide-full', true);
+      const panel = html.indexOf('<aside');
+      const pill = html.indexOf('data-offline-note');
+      const standings = html.indexOf(`aria-label="${PLAY.pilgrims}"`);
+      expect(panel).toBeGreaterThan(-1);
+      expect(pill).toBeGreaterThan(panel);
+      expect(standings).toBeGreaterThan(pill);
+      // Nothing but the pill's own wrapper sits between the panel's open tag and the pill.
+      expect(/<aside[^>]*>(<div[^>]*>)?<div data-offline-note=""/.test(html)).toBe(true);
+      expect(count(html, 'data-offline-note')).toBe(1);
+    }
+  });
+
+  it('puts the pill first in the compact panel, before the chip strip', () => {
+    for (const g of [fresh2, four, ended]) {
+      const html = noteHtml(g, 'wide-compact', true);
+      const pill = html.indexOf('data-offline-note');
+      expect(/<aside[^>]*><div data-offline-note=""/.test(html)).toBe(true);
+      expect(html.indexOf('data-strip')).toBeGreaterThan(pill);
+      expect(count(html, 'data-offline-note')).toBe(1);
+    }
+  });
+
+  it('mounts the empty status region exactly once on every play root, in every layout, while the note is off', () => {
+    for (const layout of LAYOUTS) {
+      for (const g of [fresh2, afterDraw, withQuestion, ended]) {
+        for (const off of [false, undefined]) {
+          const html = noteHtml(g, layout, off);
+          expect(count(html, 'data-offline-status'), layout).toBe(1);
+          expect(region(html)[0], layout).toContain('role="status"');
+          expect(region(html)[0], layout).toContain('aria-live="polite"');
+          expect(region(html)[1], layout).toBe('');
+          expect(html, layout).not.toContain('data-offline-note');
+        }
+      }
+    }
+  });
+
+  it('puts the note text in the same region while it shows, in every layout, and nowhere else but the pill', () => {
+    for (const layout of LAYOUTS) {
+      const html = noteHtml(fresh2, layout, true);
+      expect(region(html)[1], layout).toBe(OFFLINE.note);
+      expect(count(html, OFFLINE.note), layout).toBe(2);
+    }
+  });
+
+  it('keeps the pill inside its chrome slot, never in the board holder, the dialogs or the sheets', () => {
+    for (const layout of LAYOUTS) {
+      const html = noteHtml(withQuestion, layout, true, { sheet: null });
+      const pill = html.indexOf('data-offline-note');
+      const boardAt = html.indexOf('data-camera-target');
+      const dialogAt = html.indexOf('<dialog');
+      expect(pill, layout).toBeGreaterThan(-1);
+      // The board and the open question card are not the pill's parent: it comes after the board's open tag only because
+      // the bar or panel follows the board, and it never sits between a dialog's open and close tags.
+      if (dialogAt > -1) expect(html.slice(dialogAt, html.indexOf('</dialog>', dialogAt)), layout).not.toContain('data-offline-note');
+      expect(boardAt, layout).toBeGreaterThan(-1);
+      const boardEnd = html.indexOf('</svg>', boardAt);
+      expect(html.slice(boardAt, boardEnd), layout).not.toContain('data-offline-note');
+    }
+  });
 });
 
 describe('coverage of these pins', () => {
