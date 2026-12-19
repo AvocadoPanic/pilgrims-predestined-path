@@ -27,7 +27,8 @@ vi.mock('./game/rng.js', async (importOriginal) => {
 });
 
 import App from './App.jsx';
-import { PLAYER_NAMES, END, PLAY, SETUP, SPACE_TEXT, WAYSIDE, QUIZ_UI, SETTINGS, GRAPHICS, narrate } from './content/copy.js';
+import { PLAYER_NAMES, END, PLAY, SETUP, SPACE_TEXT, WAYSIDE, QUIZ_UI, SETTINGS, GRAPHICS, BIBLE, narrate } from './content/copy.js';
+import { TRANSLATION_IDS, TRANSLATIONS } from './content/translations.js';
 
 // Characterization of the legacy App (commit 04ee760). The recorder only runs while src/App.jsx
 // is the untouched legacy file, so the fixture can never be re-recorded from refactored code.
@@ -115,6 +116,14 @@ export const INTENTIONAL_COPY_CHANGES = [
     where: 'screen',
     legacy: null,
     current: new RegExp('^(' + [GRAPHICS.label, ...Object.values(GRAPHICS.options), GRAPHICS.helper, ...['High', 'Low', 'Classic'].map((n) => GRAPHICS.nowShowing(n))].map(escapeRe).join('|') + ')$'),
+  },
+  // D-05, plan 07-08: the translation choice on setup adds its label, the three abbreviations and its helper, which names the
+  // picked translation in full.
+  {
+    id: 'setup-translation-control',
+    where: 'screen',
+    legacy: null,
+    current: new RegExp('^(' + [BIBLE.label, ...TRANSLATION_IDS.map((id) => TRANSLATIONS[id].abbr), ...TRANSLATION_IDS.map((id) => BIBLE.helper(TRANSLATIONS[id].name))].map(escapeRe).join('|') + ')$'),
   },
   // Quick 261213-ht7: the pilgrim name fields on setup add their label, the four field labels and their helper.
   {

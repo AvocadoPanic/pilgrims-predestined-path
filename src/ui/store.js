@@ -8,6 +8,7 @@ import { createSound } from './sound.js';
 import { makeRng, SEEDS } from '../board3d/prng.js';
 import { createSettingsStore } from './settingsStore.js';
 import { createGraphicsStore } from './graphicsStore.js';
+import { createTranslationStore } from './translationStore.js';
 import { createNamesStore } from './namesStore.js';
 import { createOfflineNoteStore } from './offlineNoteStore.js';
 
@@ -41,6 +42,10 @@ export const soundStore = createSound({
 /* The app's one Graphics choice (D-02): 'auto', 'high', 'low' or 'classic', kept on the device (localStorage, ppp:graphics).
    With no window (Node, the hook harness, renderToString) it has no storage and always reads 'auto'. */
 export const graphicsStore = typeof window !== 'undefined' ? createGraphicsStore() : createGraphicsStore({ storage: null });
+
+/* The app's one translation pick (D-09): 'bsb', 'kjv' or 'net', kept on the device (localStorage, ppp:translation).
+   With no window (Node, the hook harness, renderToString) it has no storage and always reads the default. */
+export const translationStore = typeof window !== 'undefined' ? createTranslationStore() : createTranslationStore({ storage: null });
 
 /* The pilgrim names typed on setup, kept on the device (localStorage, ppp:names). With no window (Node, the hook harness,
    renderToString) it has no storage and keeps the names in memory only. */

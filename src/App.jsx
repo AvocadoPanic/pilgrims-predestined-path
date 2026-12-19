@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useCallback, useMemo, useReducer, useSyncExternalStore } from "react";
 import { updates, installs } from "./pwa/store.js";
-import { layoutStore, wake, soundStore, motionStore, presenter, graphicsStore, namesStore, offlineNoteStore } from "./ui/store.js";
+import { layoutStore, wake, soundStore, motionStore, presenter, graphicsStore, translationStore, namesStore, offlineNoteStore } from "./ui/store.js";
 import { uiCues } from "./ui/presenter.js";
 import { finishAnimations } from "./ui/motion.js";
 import { setupScreen } from "./layout/setupScreen.jsx";
@@ -11,7 +11,6 @@ import { saveStartHandoff, consumeStartHandoff, clearStartHandoff, handoffStart 
 import { createStartWithUpdate } from "./pwa/startWithUpdate.js";
 import { reducer, initialState } from "./game/engine.js";
 import { POOL, POOL_CORE } from "./content/questions.js";
-import { DEFAULT_TRANSLATION } from "./content/translations.js";
 import { freshSeed, decodeSeed, readSeedParam, withoutSeedParam } from "./game/seedCode.js";
 import { pickTier, probeWebGL2, stepDown } from "./board3d/tier.js";
 import { finaleView } from "./board3d/finale.js";
@@ -45,9 +44,9 @@ export default function App(){
   const[quiz,setQuiz]=useState(true);
   /* Big type (LAY-03, D-15, D-16): view state outside the reducer, so switching it never touches the game. */
   const[large,setLarge]=useState(false);
-  /* The Bible translation the cards quote (D-09): view state like the big-type and Graphics settings, never seen by the reducer, the deck, the seed or the start handoff.
-     It starts at the default; plan 07-08 reads the stored choice here. */
-  const[translation]=useState(DEFAULT_TRANSLATION);
+  /* The translation the cards quote (D-09): view state like the big-type and Graphics settings, never seen by the reducer, the deck, the seed or the start handoff.
+     It is read once from the device before the first render, so a reload, Start and Play Again all keep the pick, and written only when the player picks one (setTranslation). */
+  const[translation,setTranslationChoice]=useState(()=>translationStore.readTranslation());
   /* Graphics (D-02, D-03): graphics is the stored choice, read once and written only when the player picks one (setGraphics), never by the game. tier is what this
      session draws: picked on each Start (pickSessionTier), lowered one step at a time by the board when frames stay slow
      (onSlowBoard) or to Classic when the 3D road cannot run (onLostBoard), and never raised inside a game. Before the
@@ -174,6 +173,9 @@ export default function App(){
      on screen it sets the session tier now, from the same props, so nothing in the game changes. Only the four exact
      values are ever written; an unknown one leaves the stored choice as it was. */
   const setGraphics=(choice)=>{settleMotion();graphicsStore.writeGraphics(choice);const now=graphicsStore.readGraphics();setGraphicsChoice(now);if(phase==="play"||phase==="end")setTier(pickSessionTier(now));};
+  /* A translation pick (D-06, D-09) is stored and applies at once: only a re-render, so the next card speaks it. Only the three
+     exact ids are ever written; an unknown one leaves the stored pick as it was. */
+  const setTranslation=(id)=>{settleMotion();translationStore.writeTranslation(id);setTranslationChoice(translationStore.readTranslation());};
   const openSheet=(name)=>{settleMotion();setSheet(name);};
   const closeSheet=()=>{settleMotion();setSheet(null);};
 
@@ -221,7 +223,7 @@ export default function App(){
      The setup root and the play and end root have different keys so a new screen mounts a fresh element and
      opens at its own start (one shared element would keep the scroll position of the screen before it). */
   /* ─── SETUP ─── */
-  if(phase==="setup")return setupScreen({ui:{...ui,...offlineUi},setup:{numP,names,quiz,large,applying,updateWaiting,installMode,replaySeed},actions:{setNumP,setName,toggleQuiz,toggleLarge,toggleSound,setGraphics,onStart,onSetupTap:()=>soundStore.unlock(),promptInstall:installs.promptInstall,onOfflineNoteDone}});
+  if(phase==="setup")return setupScreen({ui:{...ui,...offlineUi},setup:{numP,names,quiz,large,applying,updateWaiting,installMode,replaySeed},actions:{setNumP,setName,toggleQuiz,toggleLarge,toggleSound,setGraphics,setTranslation,onStart,onSetupTap:()=>soundStore.unlock(),promptInstall:installs.promptInstall,onOfflineNoteDone}});
 
   /* ─── PLAY/END ─── */
   return playScreen({game,ui:{...ui,...offlineUi,quiz,snapKey:snap+":"+cur,sheet,handoff},actions:{onDraw,onToggleQuiz:toggleQuiz,onNext:next,onContinue:settle,onAnswer:answer,onPlayAgain:playAgain,onOpenSheet:openSheet,onCloseSheet:closeSheet,onDismissHandoff:dismissHandoff,onToggleLarge:toggleLarge,onToggleSound:toggleSound,onSetGraphics:setGraphics,onSlowBoard,onLostBoard,onFinaleDone,onOfflineNoteDone},refs:{journal:lr}});

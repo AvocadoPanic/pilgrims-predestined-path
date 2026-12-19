@@ -3,7 +3,7 @@ import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { COLORS, NAMED_IDX, DOT_IDX, SHORTCUT_IDX, LANDMARK_IDX, QUESTION_IDX, SPACES } from '../game/board.js';
 import * as copy from './copy.js';
-import { PLAYER_NAMES, SPACE_TEXT, FLAVORS, CARD, BOARD, SETUP, UPDATE, INSTALL, OFFLINE, PLAY, SETTINGS, GRAPHICS, BOARD_LOADING, END, QUESTION_UI, QUIZ_UI, WAYSIDE, ANCHORS, narrate, cardLabel } from './copy.js';
+import { PLAYER_NAMES, SPACE_TEXT, FLAVORS, CARD, BOARD, SETUP, UPDATE, INSTALL, OFFLINE, PLAY, SETTINGS, GRAPHICS, BIBLE, BOARD_LOADING, END, QUESTION_UI, QUIZ_UI, WAYSIDE, ANCHORS, narrate, cardLabel } from './copy.js';
 import { QUESTIONS } from './questions.js';
 import { TAGS } from './tags.js';
 import { BANNED_PHRASES, OLD_PLAYER_NAMES, STATUS_WORDS, normalize } from '../test-utils/bannedPhrases.js';
@@ -271,6 +271,8 @@ const FUNCTION_SAMPLES = {
   floater: (f) => [f(1), f(2)],
   // Phase 6.1: the Graphics status line, for each tier name it can show.
   nowShowing: (f) => ['High', 'Low', 'Classic'].map((n) => f(n)),
+  // Phase 7: the translation helper, for each full name it can show.
+  helper: (f) => ['Berean Standard Bible', 'King James Version', 'NET Bible'].map((n) => f(n)),
 };
 
 // Every string reachable from a copy export. Functions are called with sample arguments; a function with

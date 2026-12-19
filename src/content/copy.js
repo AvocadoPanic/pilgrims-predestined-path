@@ -208,6 +208,14 @@ export const GRAPHICS = {
   nowShowing: (tierName) => 'Now showing: ' + tierName,
 };
 
+// The Bible translation choice on the setup screen (Phase 7, D-05). helper takes the full name of the picked translation
+// (Berean Standard Bible, King James Version or NET Bible), so the line reads the same wherever it shows. The button names
+// come from the translation registry, not from here.
+export const BIBLE = {
+  label: 'Bible translation',
+  helper: (fullName) => 'Verses show in the ' + fullName + '. Change it any time.',
+};
+
 // The plate that shows when the 3D road takes more than a moment to load (Phase 6.1). Three plain periods, no ellipsis glyph.
 export const BOARD_LOADING = 'Laying the road...';
 

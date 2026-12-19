@@ -101,14 +101,20 @@ export const PRESETS = {
 // offlineNote: the stored one-time offline note flag (ppp:offline-note, D-14) the app finds on its first load. 'shown' by
 // default, so no group but the offline group ever sees the note over its own checks; 'unset' removes the key, for the
 // group that checks the note itself. Written in the same once-per-page init script as the graphics pin.
+// translation: the stored Bible translation (ppp:translation, D-09) the app finds on its first load. 'bsb' by default, so every
+// existing group keeps reading the BSB words it checks against and only the translation groups see the NET (the app's own
+// default); 'kjv' and 'net' pin that choice, and 'default' removes the key, for the group that checks the first-visit default
+// itself. Written in the same once-per-page init script as the graphics pin. run.mjs fills the --translation flag's value
+// (bsb when the flag is absent) for a call that gives no translation of its own.
 // beforeGoto: an async function (page, context) run after the page is made and before the first navigation, for routes and
 // request listeners that must exist before the app's own first requests (the idle prefetch of the 3D chunk starts at load).
-export async function openPage(ctx, presetName, { seed, motion = false, query = '', init, serviceWorkers = 'block', graphics = 'classic', offlineNote = 'shown', beforeGoto } = {}) {
+export async function openPage(ctx, presetName, { seed, motion = false, query = '', init, serviceWorkers = 'block', graphics = 'classic', offlineNote = 'shown', translation = 'bsb', beforeGoto } = {}) {
   const preset = PRESETS[presetName];
   if (!preset) throw new Error(`unknown preset: ${presetName}`);
   if (serviceWorkers !== 'block' && serviceWorkers !== 'allow') throw new Error(`serviceWorkers must be 'block' or 'allow': ${serviceWorkers}`);
   if (!['auto', 'high', 'low', 'classic'].includes(graphics)) throw new Error(`graphics must be auto, high, low or classic: ${graphics}`);
   if (offlineNote !== 'shown' && offlineNote !== 'unset') throw new Error(`offlineNote must be 'shown' or 'unset': ${offlineNote}`);
+  if (!['bsb', 'kjv', 'net', 'default'].includes(translation)) throw new Error(`translation must be bsb, kjv, net or default: ${translation}`);
   const context = await ctx.browser.newContext({
     viewport: { width: preset.width, height: preset.height },
     deviceScaleFactor: preset.deviceScaleFactor,
@@ -118,7 +124,7 @@ export async function openPage(ctx, presetName, { seed, motion = false, query = 
     serviceWorkers,
   });
   const page = await context.newPage();
-  await page.addInitScript(({ choice, note }) => {
+  await page.addInitScript(({ choice, note, bible }) => {
     try {
       if (sessionStorage.getItem('ppp-e2e-graphics-pinned')) return;
       sessionStorage.setItem('ppp-e2e-graphics-pinned', '1');
@@ -126,10 +132,12 @@ export async function openPage(ctx, presetName, { seed, motion = false, query = 
       else localStorage.setItem('ppp:graphics', choice);
       if (note === 'unset') localStorage.removeItem('ppp:offline-note');
       else localStorage.setItem('ppp:offline-note', 'shown');
+      if (bible === 'default') localStorage.removeItem('ppp:translation');
+      else localStorage.setItem('ppp:translation', bible);
     } catch {
       // storage blocked: the app reads auto and shows the note once
     }
-  }, { choice: graphics, note: offlineNote });
+  }, { choice: graphics, note: offlineNote, bible: translation });
   if (init !== undefined) await page.addInitScript(init);
   const errors = [];
   page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));

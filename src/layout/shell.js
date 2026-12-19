@@ -9,7 +9,7 @@ import { rootScaleStyle, PAGE_GRADIENT, FONT, TEXT } from '../ui/tokens.js';
    data-density is present for a wide layout only. data-sound reports the sound store's snapshot ('on', 'off', or
    'none' when the browser has no Web Audio) and is present only when ui.sound is defined. data-tier is the graphics tier
    this session draws ('high', 'low' or 'classic') and data-graphics the stored Graphics choice ('auto', 'high', 'low'
-   or 'classic'); each is present only when ui.tier or ui.graphics is defined. data-translation is the Bible translation in use ('bsb', 'kjv' or 'net') and is present only when ui.translation is defined. Each call returns a fresh style object. */
+   or 'classic'); each is present only when ui.tier or ui.graphics is defined. data-translation is the translation in use ('bsb', 'kjv' or 'net') and is present only when ui.translation is defined. Each call returns a fresh style object. */
 export function rootProps(screen, ui) {
   const wide = ui.layout !== 'phone';
   return {
