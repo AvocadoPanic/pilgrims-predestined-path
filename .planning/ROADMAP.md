@@ -545,7 +545,7 @@ Plans:
   3. After one visit, with the network off, the whole game works in a browser tab and in the installed app: all questions, all four translations' verses, fonts, icons and the credits panel.
   4. The player sees a one-time "Ready to play offline" message, and external links are labeled as needing internet.
 
-**Plans:** 5/17 plans executed
+**Plans:** 6/17 plans executed
 
 Plans:
 - [x] 07-01-PLAN.md — Verse stores for BSB, KJV and NET from a dev-time script (labs.bible.org, or the bible.org/downloads fallback per D-01), with the coverage gates (D-21: no ESV text)
@@ -553,7 +553,7 @@ Plans:
 - [x] 07-03-PLAN.md — One-time "Ready to play offline" note on setup (two triggers, ppp:offline-note)
 - [x] 07-04-PLAN.md — The offline note in play: chrome slots, waits for rest, never moves the board
 - [x] 07-05-PLAN.md — Cards show the current translation's verse with its abbreviation; NET by default with "(NET)" linked
-- [ ] 07-06-PLAN.md — Prose audit, fixed cards: the echo test and rewrites so no wording depends on one translation (BIB-06)
+- [x] 07-06-PLAN.md — Prose audit, fixed cards: the echo test and rewrites so no wording depends on one translation (BIB-06)
 - [ ] 07-07-PLAN.md — Prose audit, pool cards: the echo test's pool half and rewrites (BIB-06)
 - [ ] 07-08-PLAN.md — Three-button picker on setup, remembered under ppp:translation
 - [ ] 07-09-PLAN.md — Picker in the Settings sheet mid-game; Large text remembered under ppp:large
@@ -627,6 +627,6 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 →
 | 4. Hard Questions on the Special Spaces | 15/15 | Complete    | 2026-10-19 |
 | 5. A Question Every Third Draw | 28/28 | Complete    | 2026-12-05 |
 | 6. Phone and Projector Play | 29/29 | Complete    | 2026-12-07 |
-| 7. Your Translation, Even Offline | 5/17 | In Progress | - |
+| 7. Your Translation, Even Offline | 6/17 | In Progress | - |
 | 8. Move to pilgrims.519green.net | 0/TBD | Not started | - |
 | 9. Same Game on Separate Devices | 0/TBD | Not started | - |

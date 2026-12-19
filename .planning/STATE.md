@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 07
 current_phase_name: Your Translation, Even Offline
 status: executing
-stopped_at: Completed 07-05-PLAN.md
-last_updated: "2026-12-19T23:25:18.753Z"
+stopped_at: Completed 07-06-PLAN.md
+last_updated: "2026-12-19T23:39:25.540Z"
 last_activity: 2026-12-19
 last_activity_desc: Phase 07 execution started
-state_head: a980ff47d63f1ee5e8a9f301a1275cfb2da500ba
+state_head: df19c40d387bad51ae78fa4f884896b0bf0e8fcd
 progress:
   total_phases: 10
   completed_phases: 6
   total_plans: 146
-  completed_plans: 134
+  completed_plans: 135
   percent: 60
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-12-15)
 ## Current Position
 
 Phase: 07 (Your Translation, Even Offline) — EXECUTING
-Plan: 6 of 17
+Plan: 7 of 17
 Status: Ready to execute
 Last activity: 2026-12-19 — Phase 07 execution started
 
@@ -199,6 +199,7 @@ Progress: [████████████████████] 129/129
 | Phase 07 P02 | 25 min | 2 tasks | 7 files |
 | Phase 07 P04 | 38 min | 2 tasks | 5 files |
 | Phase 07 P05 | 48 min | 2 tasks | 12 files |
+| Phase 07 P06 | 12 min | 2 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -444,6 +445,7 @@ Recent decisions affecting current work:
 - [Phase 07]: 07-02: NET second source is the eBible 2016 zip (shared upstream with labs); measured NET edition drift equals research's eight refs and is kept as measured
 - [Phase 07]: 07-04: the play status region is a div (browser checks find the turn message as the first p with aria-live polite); the note also waits out the road's finale
 - [Phase 07]: 07-05: the NET link style sets color and underline only; an anchor keeps its line's size and weight, and the style scan forbids literal sizes
+- [Phase 07]: 07-06: the neutral-prose rule is a five-word run held by exactly one of BSB, KJV and NET; EXCEPTIONS ships empty after 15 fixed-card rewrites
 
 ### Pending Todos
 
@@ -492,6 +494,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-19T23:25:10.251Z
-Stopped at: Completed 07-05-PLAN.md
+Last session: 2026-12-19T23:39:17.613Z
+Stopped at: Completed 07-06-PLAN.md
 Resume file: None
