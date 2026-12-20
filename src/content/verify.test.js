@@ -1,5 +1,10 @@
 import { describe, it, expect } from 'vitest';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { meta as bsbMeta, verses as bsbVerses } from './verses/bsb.js';
+import { meta as kjvMeta, verses as kjvVerses } from './verses/kjv.js';
+import { meta as netMeta, verses as netVerses } from './verses/net.js';
+import { TRANSLATION_IDS, TRANSLATIONS } from './translations.js';
 import { CITES, QUESTIONS, POOL, SOURCES } from './questions.js';
 import * as copy from './copy.js';
 import { SETUP } from './copy.js';
@@ -780,5 +785,109 @@ describe('fold and matchQuote (fold-v1)', () => {
     expect(matchQuote(',', 'some, text').ok).toBe(false);
     expect(matchQuote('text', '').ok).toBe(false);
     expect(matchQuote('text', undefined).ok).toBe(false);
+  });
+});
+
+// ─── ACC-01 for the verse stores and the difference-note phrases (Phase 7, plan 07-13) ───
+// Every verse a card can show, in each of the three translations, and every phrase a difference note quotes, has a
+// verification record: the store's meta (edition, source URL, retrieved date) plus its scripts/verses/crosscheck.json
+// entry (second source, checked date, and a hash for that reference). A missing piece fails this test, and so the CI
+// build that runs npm test. Failure messages name the translation and the reference only, never verse text.
+
+const VERSE_STORES = { bsb: { meta: bsbMeta, verses: bsbVerses }, kjv: { meta: kjvMeta, verses: kjvVerses }, net: { meta: netMeta, verses: netVerses } };
+const CROSSCHECK = JSON.parse(readFileSync(ROOT + 'scripts/verses/crosscheck.json', 'utf8'));
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const filled = (v) => typeof v === 'string' && v.trim().length > 0;
+
+// The scripture references the cards can show: every record whose source is the BSB reference list.
+const SHOWN_REFS = [...new Set(Object.values(CITES).filter((c) => c.src === 'bsb').map((c) => c.loc))].sort();
+
+// Reports, by translation and reference, each missing piece of a verification record. stores holds each translation's
+// meta and verses, crosscheck is the parsed cross-check file, refs are the references to check, notes are the
+// difference notes (ref, groups of phrase and abbreviations), today is a YYYY-MM-DD date.
+function verificationOffenders({ stores, crosscheck, refs, notes, ids, abbrToId, today }) {
+  const out = [];
+  for (const id of ids) {
+    const store = stores[id];
+    const meta = store?.meta;
+    for (const field of ['edition', 'url', 'source']) if (!filled(meta?.[field])) out.push(`${id}: meta ${field} is missing`);
+    if (!DATE.test(meta?.retrievedAt ?? '')) out.push(`${id}: meta retrievedAt is missing or not a date`);
+    else if (meta.retrievedAt > today) out.push(`${id}: meta retrievedAt is in the future`);
+    const entry = crosscheck?.[id];
+    for (const field of ['source', 'url']) if (!filled(entry?.[field])) out.push(`${id}: cross-check ${field} is missing`);
+    if (!DATE.test(entry?.checkedOn ?? '')) out.push(`${id}: cross-check checkedOn is missing or not a date`);
+    else if (entry.checkedOn > today) out.push(`${id}: cross-check checkedOn is in the future`);
+  }
+  const recordOf = (id, ref) => {
+    const missing = [];
+    if (!Object.hasOwn(stores[id]?.verses ?? {}, ref)) missing.push('stored text');
+    if (!/^[0-9a-f]{64}$/.test(crosscheck?.[id]?.hashes?.[ref] ?? '')) missing.push('cross-check hash');
+    return missing;
+  };
+  for (const id of ids) for (const ref of refs) for (const m of recordOf(id, ref)) out.push(`${id} ${ref}: ${m} is missing`);
+  for (const n of notes) {
+    for (const g of n.groups) {
+      for (const abbr of g.abbrs) {
+        const id = abbrToId[abbr];
+        if (id === undefined) {
+          out.push(`${n.ref}: ${abbr} is not a translation`);
+          continue;
+        }
+        for (const m of recordOf(id, n.ref)) out.push(`${id} ${n.ref}: ${m} is missing for a difference-note phrase`);
+        const text = stores[id]?.verses?.[n.ref];
+        if (typeof text === 'string' && !text.toLowerCase().includes(g.phrase.toLowerCase())) out.push(`${id} ${n.ref}: a difference-note phrase is not in the stored verse`);
+      }
+    }
+  }
+  return out.sort();
+}
+
+describe('every verse the cards can show and every difference-note phrase has a verification record (ACC-01)', () => {
+  const real = {
+    stores: VERSE_STORES,
+    crosscheck: CROSSCHECK,
+    refs: SHOWN_REFS,
+    notes: copy.DIFFERENCES.notes,
+    ids: TRANSLATION_IDS,
+    abbrToId: Object.fromEntries(TRANSLATION_IDS.map((id) => [TRANSLATIONS[id].abbr, id])),
+    today: TODAY,
+  };
+
+  it('store meta plus cross-check entry: edition, source URL, retrieved date, second source, checked date and a hash for every reference', () => {
+    expect(SHOWN_REFS.length).toBeGreaterThan(20);
+    expect(copy.DIFFERENCES.notes).toHaveLength(3);
+    expect(verificationOffenders(real)).toEqual([]);
+  });
+
+  it('a note whose reference is in no store is reported, by translation and reference only', () => {
+    const notes = [{ ref: 'Jude 99:99', groups: [{ phrase: 'x', abbrs: ['BSB', 'KJV', 'NET'] }], why: 'x' }];
+    expect(verificationOffenders({ ...real, notes })).toEqual([
+      'bsb Jude 99:99: cross-check hash is missing for a difference-note phrase',
+      'bsb Jude 99:99: stored text is missing for a difference-note phrase',
+      'kjv Jude 99:99: cross-check hash is missing for a difference-note phrase',
+      'kjv Jude 99:99: stored text is missing for a difference-note phrase',
+      'net Jude 99:99: cross-check hash is missing for a difference-note phrase',
+      'net Jude 99:99: stored text is missing for a difference-note phrase',
+    ]);
+  });
+
+  it('a meta with an empty edition is reported, by translation only', () => {
+    const stores = { ...VERSE_STORES, net: { ...VERSE_STORES.net, meta: { ...VERSE_STORES.net.meta, edition: '' } } };
+    expect(verificationOffenders({ ...real, stores })).toEqual(['net: meta edition is missing']);
+  });
+
+  it('a missing cross-check entry, a future date and a dropped hash are each reported', () => {
+    const noKjv = Object.fromEntries(Object.entries(CROSSCHECK).filter(([id]) => id !== 'kjv'));
+    expect(verificationOffenders({ ...real, crosscheck: noKjv }).filter((m) => m.startsWith('kjv: '))).toEqual(['kjv: cross-check checkedOn is missing or not a date', 'kjv: cross-check source is missing', 'kjv: cross-check url is missing']);
+    expect(verificationOffenders({ ...real, today: '2000-01-01' }).length).toBeGreaterThan(0);
+    const hashes = { ...CROSSCHECK.bsb.hashes };
+    delete hashes['Acts 13:48'];
+    const dropped = { ...CROSSCHECK, bsb: { ...CROSSCHECK.bsb, hashes } };
+    expect(verificationOffenders({ ...real, crosscheck: dropped })).toEqual(['bsb Acts 13:48: cross-check hash is missing', 'bsb Acts 13:48: cross-check hash is missing for a difference-note phrase']);
+  });
+
+  it('a phrase that is not in the stored verse is reported by translation and reference, never printing the verse', () => {
+    const notes = [{ ref: 'Acts 13:48', groups: [{ phrase: 'foreordained', abbrs: ['KJV'] }], why: 'x' }];
+    expect(verificationOffenders({ ...real, notes })).toEqual(['kjv Acts 13:48: a difference-note phrase is not in the stored verse']);
   });
 });
