@@ -231,6 +231,69 @@ export const BIBLE = {
   },
 };
 
+// The "Where translations differ" notes in Go deeper (Phase 7, BIB-06, D-10, D-11, D-21). One note per verse where the
+// wording of the key phrase matters. A group is the phrase in quotes and the abbreviations of the translations that use
+// it, in picker order (BSB, KJV, NET). The wording is fixed and the same whichever translation is picked; the lines are
+// approved on the D-13 sheet. This module has no import statement, so parts() takes the abbreviations as plain strings
+// and marks the NET designation with the object { net: true }; the card turns that marker into the linked "(NET)" that
+// the NET's terms ask for after every NET quotation (BIB-04). line() writes the same line as plain text.
+function joinAbbrs(abbrs) {
+  if (abbrs.length < 2) return abbrs.join('');
+  return abbrs.slice(0, -1).join(', ') + ' and ' + abbrs[abbrs.length - 1];
+}
+
+export const DIFFERENCES = {
+  heading: 'Where translations differ',
+  notes: [
+    {
+      ref: 'Acts 13:48',
+      groups: [
+        { phrase: 'appointed', abbrs: ['BSB', 'NET'] },
+        { phrase: 'ordained', abbrs: ['KJV'] },
+      ],
+      why: 'The old word sounds like a decree and the newer word like a schedule, so it pays to hear both.',
+    },
+    {
+      ref: 'Romans 9:22',
+      groups: [
+        { phrase: 'prepared for destruction', abbrs: ['BSB', 'NET'] },
+        { phrase: 'fitted to destruction', abbrs: ['KJV'] },
+      ],
+      why: 'None of these wordings says who does the preparing, so read the verses around it before you decide.',
+    },
+    {
+      ref: '1 Timothy 2:4',
+      groups: [
+        { phrase: 'everyone', abbrs: ['BSB'] },
+        { phrase: 'all men', abbrs: ['KJV'] },
+        { phrase: 'all people', abbrs: ['NET'] },
+      ],
+      why: 'Each word can be heard as every single person or as people of every kind, which is the very thing this card is about.',
+    },
+  ],
+  // The phrase line as a list of strings and { net: true } markers: the reference, a colon, then each group as the phrase
+  // in straight double quotes, " in " and the members; a space and the marker follow a group that has NET among its members.
+  parts: (note) => {
+    const out = [note.ref + ': '];
+    const add = (piece) => {
+      if (typeof piece === 'string' && typeof out[out.length - 1] === 'string') out[out.length - 1] += piece;
+      else out.push(piece);
+    };
+    note.groups.forEach((g, i) => {
+      if (i > 0) add('; ');
+      add('"' + g.phrase + '" in ' + joinAbbrs(g.abbrs));
+      if (g.abbrs.includes('NET')) {
+        add(' ');
+        add({ net: true });
+      }
+    });
+    add('.');
+    return out;
+  },
+  // The same line as plain text, with each marker written "(NET)".
+  line: (note) => DIFFERENCES.parts(note).map((p) => (typeof p === 'string' ? p : '(NET)')).join(''),
+};
+
 // The plate that shows when the 3D road takes more than a moment to load (Phase 6.1). Three plain periods, no ellipsis glyph.
 export const BOARD_LOADING = 'Laying the road...';
 

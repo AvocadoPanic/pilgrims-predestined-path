@@ -1,6 +1,6 @@
 import { Fragment, useState, useEffect, useRef } from 'react';
 import { QUESTIONS, POOL, CITES, citeLabel } from './content/questions.js';
-import { SPACE_TEXT, QUESTION_UI, QUIZ_UI, WAYSIDE, BIBLE } from './content/copy.js';
+import { SPACE_TEXT, QUESTION_UI, QUIZ_UI, WAYSIDE, BIBLE, DIFFERENCES } from './content/copy.js';
 import { DEFAULT_TRANSLATION, TRANSLATIONS, NET_LINK, READER_HOSTS, isTranslation, verseText, readLink } from './content/translations.js';
 import { tagOf } from './content/tags.js';
 import TagChip from './layout/TagChip.jsx';
@@ -233,6 +233,50 @@ function verseBlock(rec, citeId, translation, online) {
   );
 }
 
+// The scripture references a card's deeper panel cites or shows: every scripture segment of the deeper body and the
+// comparison body, and the verse block. The difference notes (BIB-06) key on these, so the note follows the card's content.
+function deeperRefs(card) {
+  const refs = new Set();
+  const add = (id) => {
+    const rec = CITES[id];
+    if (rec && rec.src === 'bsb') refs.add(rec.loc);
+  };
+  const walk = (list) => list.forEach((para) => para.forEach((seg) => seg !== null && typeof seg === 'object' && add(seg.quote !== undefined ? seg.quote : seg.cite)));
+  walk(card.deeper.body);
+  if (card.compare) walk(card.compare.body);
+  add(card.deeper.verse);
+  return refs;
+}
+
+// The "Where translations differ" block (BIB-06, D-10, D-11): fixed copy, the same in every translation, so it takes no
+// translation prop. Each { net: true } marker in the phrase line is the NET label link of the verse blocks (BIB-04),
+// followed by the offline label.
+function differenceNotes(card) {
+  const refs = deeperRefs(card);
+  return DIFFERENCES.notes.filter((note) => refs.has(note.ref));
+}
+
+function DifferenceNote({ note, online }) {
+  return (
+    <div data-diff-note={note.ref} style={{ marginTop: u(16), paddingTop: u(16), borderTop: DIVIDER }}>
+      <p style={{ ...LABEL_TEXT, fontWeight: 700, marginBottom: u(8), textTransform: 'uppercase', letterSpacing: u(1) }}>{DIFFERENCES.heading}</p>
+      <p style={BODY_TEXT}>
+        {DIFFERENCES.parts(note).map((piece, i) =>
+          typeof piece === 'string' ? (
+            <Fragment key={i}>{piece}</Fragment>
+          ) : (
+            <Fragment key={i}>
+              {abbrLabel('net')}
+              <NeedsInternet online={online} />
+            </Fragment>
+          ),
+        )}
+      </p>
+      <p style={{ ...BODY_TEXT, marginTop: u(8), color: MUTED }}>{note.why}</p>
+    </div>
+  );
+}
+
 function paragraphs(list, translation, online = true) {
   return list.map((para, i) => (
     <p key={i} style={{ ...BODY_TEXT, marginTop: i === 0 ? 0 : u(16) }}>
@@ -396,6 +440,9 @@ export function QuestionView({ at, card, again, shortcut, revealed, deeperOpen, 
                   </div>
                 ) : null}
                 {verse ? verseBlock(verse, card.deeper.verse, translation, online) : null}
+                {differenceNotes(card).map((note) => (
+                  <DifferenceNote key={note.ref} note={note} online={online} />
+                ))}
                 <p style={{ ...LABEL_TEXT, marginTop: u(24) }}>{QUESTION_UI.talkItOver}</p>
                 <p style={{ ...BODY_TEXT, marginTop: u(4) }}>{card.deeper.discuss}</p>
               </div>

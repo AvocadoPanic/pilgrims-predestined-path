@@ -3,7 +3,7 @@ import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { COLORS, NAMED_IDX, DOT_IDX, SHORTCUT_IDX, LANDMARK_IDX, QUESTION_IDX, SPACES } from '../game/board.js';
 import * as copy from './copy.js';
-import { PLAYER_NAMES, SPACE_TEXT, FLAVORS, CARD, BOARD, SETUP, UPDATE, INSTALL, OFFLINE, PLAY, SETTINGS, GRAPHICS, BIBLE, BOARD_LOADING, END, QUESTION_UI, QUIZ_UI, WAYSIDE, ANCHORS, narrate, cardLabel } from './copy.js';
+import { PLAYER_NAMES, SPACE_TEXT, FLAVORS, CARD, BOARD, SETUP, UPDATE, INSTALL, OFFLINE, PLAY, SETTINGS, GRAPHICS, BIBLE, DIFFERENCES, BOARD_LOADING, END, QUESTION_UI, QUIZ_UI, WAYSIDE, ANCHORS, narrate, cardLabel } from './copy.js';
 import { QUESTIONS } from './questions.js';
 import { TAGS } from './tags.js';
 import { BANNED_PHRASES, OLD_PLAYER_NAMES, STATUS_WORDS, normalize } from '../test-utils/bannedPhrases.js';
@@ -286,6 +286,9 @@ const FUNCTION_SAMPLES = {
   helper: (f) => ['Berean Standard Bible', 'King James Version', 'NET Bible'].map((n) => f(n)),
   // Phase 7: the accessible name of a read-in-context link, for each reader host.
   readInContextName: (f) => [f('Romans 9:22', 'biblehub.com'), f('Psalm 23:4', 'ebible.org'), f('1 Timothy 2:4', 'netbible.org')],
+  // Phase 7: the difference-note phrase lines, for each shipped note.
+  parts: (f) => DIFFERENCES.notes.map((n) => f(n)),
+  line: (f) => DIFFERENCES.notes.map((n) => f(n)),
 };
 
 // Every string reachable from a copy export. Functions are called with sample arguments; a function with

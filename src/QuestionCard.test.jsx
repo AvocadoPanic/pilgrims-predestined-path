@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { renderToString } from 'react-dom/server';
 import QuestionCard, { QuestionView, cardState, continueTurn, openCard, quizReady, cardCiteLabel } from './QuestionCard.jsx';
 import { QUESTIONS, CITES, citeLabel } from './content/questions.js';
-import { QUESTION_UI, QUIZ_UI, WAYSIDE, SPACE_TEXT, BIBLE } from './content/copy.js';
+import { QUESTION_UI, QUIZ_UI, WAYSIDE, SPACE_TEXT, BIBLE, DIFFERENCES } from './content/copy.js';
 import { TRANSLATION_IDS, TRANSLATIONS, NET_LINK, READER_HOSTS, verseText, readLink } from './content/translations.js';
 import { verses as kjvStore } from './content/verses/kjv.js';
 import { ACCENT, SIZE, ELEV_2, EDGE_LIGHT, CARD as CARD_GLASS, CHX, EDGE_GOLD, FONT_DISPLAY, ROW_TINT, FONT_SIZES, TEXT_COLORS, TEXT_MUTED, RETIRED_TEXT_COLORS, RIGHT_ROW_BORDER, RIGHT_ROW_TINT, PICKED_BORDER, PICKED_ROW_TINT, TAG } from './ui/tokens.js';
@@ -1883,5 +1883,73 @@ describe('the card shell in cinematic glass (plan 06.1-07, D-07)', () => {
       expect([...h.matchAll(/<li [^>]*style="([^"]*)"/g)].every((m) => !/(^|;)height:/.test(m[1]))).toBe(true);
       expect([...h.matchAll(/data-tag-chip="[a-z]+"\s+style="([^"]*)"/g)].every((m) => /min-height:/.test(m[1]) && !/(^|;)height:/.test(m[1]))).toBe(true);
     });
+  });
+});
+
+describe('the "Where translations differ" note on the scripture card (BIB-06, BIB-04, D-10, D-11, D-15)', () => {
+  const ACTS = QUESTIONS[17];
+  const NOTE = DIFFERENCES.notes.find((n) => n.ref === 'Acts 13:48');
+  const open = (over = {}) => decoded(view({ at: 17, card: ACTS, revealed: true, deeperOpen: true, ...over }));
+  // The note's own markup: from its container tag to the Talk it over label that follows it.
+  const noteOf = (html) => {
+    const at = html.indexOf('data-diff-note="Acts 13:48"');
+    if (at < 0) return null;
+    return html.slice(html.lastIndexOf('<div', at), html.indexOf(QUESTION_UI.talkItOver, at));
+  };
+
+  it('card 17 cites Acts 13:48 in Go deeper', () => {
+    expect(JSON.stringify(ACTS.deeper)).toContain('bsb-acts-13-48');
+  });
+
+  it('renders the heading, the phrase line and the why sentence after the verse block and before Talk it over', () => {
+    const html = open();
+    const block = noteOf(html);
+    expect(block).not.toBeNull();
+    const text = plain(block);
+    expect(text).toContain(DIFFERENCES.heading);
+    expect(text).toContain(DIFFERENCES.line(NOTE));
+    expect(text).toContain(NOTE.why);
+    const at = html.indexOf('data-diff-note=');
+    expect(html.indexOf('data-verse-translation=')).toBeGreaterThan(-1);
+    expect(html.lastIndexOf('data-verse-translation=', at)).toBeGreaterThan(-1);
+    expect(at).toBeLessThan(html.indexOf(QUESTION_UI.talkItOver));
+  });
+
+  it('has the compare block treatment: 16u margin, 16u padding, a top border', () => {
+    const block = noteOf(open());
+    const style = /^<div [^>]*style="([^"]*)"/.exec(block)[1];
+    expect(style).toContain('border-top:1px solid');
+    expect(style).toMatch(/margin-top:/);
+    expect(style).toMatch(/padding-top:/);
+  });
+
+  it('holds exactly one anchor, "(NET)" to netbible.org in a new tab, placed after "appointed" and before "ordained"', () => {
+    const block = noteOf(open());
+    const anchors = [...block.matchAll(/<a\b([^>]*)>(.*?)<\/a>/g)];
+    expect(anchors).toHaveLength(1);
+    const [, attrs, label] = anchors[0];
+    expect(label).toBe('(NET)');
+    expect(attrs).toContain('href="' + NET_LINK + '"');
+    expect(NET_LINK).toBe('https://netbible.org');
+    expect(attrs).toContain('target="_blank"');
+    expect(attrs).toContain('rel="noopener noreferrer"');
+    const at = block.indexOf('<a ');
+    expect(block.indexOf('appointed')).toBeLessThan(at);
+    expect(block.indexOf('ordained')).toBeGreaterThan(at);
+  });
+
+  it('is the same markup in bsb, kjv and net', () => {
+    const [a, b, c] = TRANSLATION_IDS.map((id) => noteOf(open({ translation: id })));
+    expect(a).toBe(b);
+    expect(b).toBe(c);
+  });
+
+  it('while offline, the anchor is followed by one needs-internet label; online it is not', () => {
+    const offline = noteOf(open({ online: false }));
+    expect([...offline.matchAll(/data-needs-internet/g)]).toHaveLength(1);
+    expect(offline.indexOf('data-needs-internet')).toBeGreaterThan(offline.indexOf('</a>'));
+    expect(offline.indexOf('data-needs-internet')).toBeLessThan(offline.indexOf('ordained'));
+    expect(noteOf(open({ online: true }))).not.toContain('data-needs-internet');
+    expect(noteOf(open())).not.toContain('data-needs-internet');
   });
 });
