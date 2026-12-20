@@ -84,6 +84,10 @@ describe('copy module owns the words', () => {
     'Read in context',
     // Phase 7 (D-15): the offline label beside an external link.
     'needs internet',
+    // Phase 7 (BIB-03, D-07, D-23): the credits panel and its ESV link-out line.
+    'Bible credits',
+    'Close credits',
+    'does not include the ESV',
   ];
 
   it('reads App.jsx and every non-test file under src/layout and src/ui', () => {
@@ -941,6 +945,51 @@ describe('the Bible translation wording (Phase 7, D-05)', () => {
   it('is part of what the copy-wide scan reads', () => {
     expect(flattenCopy()).toContain(BIBLE.label);
     expect(flattenCopy()).toContain(BIBLE.helper('King James Version'));
+  });
+});
+
+describe('the Bible credits wording (Phase 7, BIB-03, D-07, D-21, D-23)', () => {
+  const C = BIBLE.credits;
+  const strings = () => [C.button, C.title, C.intro, ...Object.values(C.headings), C.esvSentence, C.esvLink, C.close];
+
+  it('holds the UI-SPEC strings exactly', () => {
+    expect(C).toEqual({
+      button: 'Bible credits',
+      title: 'Bible credits',
+      intro: 'Notices for the three translations. This page works with no internet.',
+      headings: { bsb: 'Berean Standard Bible (BSB)', kjv: 'King James Version (KJV)', net: 'NET Bible (NET)' },
+      esvSentence: 'This game does not include the ESV.',
+      esvLink: 'Read the ESV on esv.org',
+      close: 'Close credits',
+    });
+  });
+
+  it('has one heading per translation, in picker order, and none for the ESV', () => {
+    expect(Object.keys(C.headings)).toEqual(['bsb', 'kjv', 'net']);
+    expect(JSON.stringify(C.headings)).not.toMatch(/ESV/);
+  });
+
+  it('has no em-dash, en-dash, curly quote, ellipsis or exclamation mark, no retired phrase and no status word', () => {
+    const all = strings();
+    expect(all.filter((s) => /[\u2014\u2013\u2018\u2019\u201c\u201d\u2026!]/.test(s))).toEqual([]);
+    expect(offenders(all)).toEqual([]);
+    expect(all.filter((s) => STATUS_WORDS.test(s))).toEqual([]);
+  });
+
+  it('makes the ESV line a plain statement and a link-out, with no ESV copyright claim (D-21)', () => {
+    expect(C.esvSentence).toMatch(/does not include the ESV/);
+    expect(strings().filter((s) => /Crossway|English Standard Version|Scripture quotations|\u00AE|\u00A9/.test(s))).toEqual([]);
+    expect(C.esvLink.startsWith('Read the ESV')).toBe(true);
+  });
+
+  it('holds the intro to the reading level', () => {
+    expect(gradeRounded(C.intro)).toBeLessThanOrEqual(READABILITY_MAX);
+  });
+
+  it('is part of what the copy-wide scan reads', () => {
+    expect(flattenCopy()).toContain(C.intro);
+    expect(flattenCopy()).toContain(C.esvSentence);
+    expect(flattenCopy()).toContain(C.close);
   });
 });
 

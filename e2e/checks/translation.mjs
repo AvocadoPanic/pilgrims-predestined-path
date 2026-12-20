@@ -25,6 +25,14 @@
 // copy module, the notice equal to NOTICES and the link rows of CREDIT_LINKS (new tab, noopener noreferrer), then exactly one
 // [data-esv-link] to https://www.esv.org/ after the last section. Escape closes it and focus is back on #setup-credits-link.
 //
+// Part "credits-settings" (07-12, BIB-03): a started game, on a phone and on a laptop. Settings holds the Bible credits button;
+// pressing it opens the credits dialog above Settings, so two dialogs are open and the credits one is the one on top. Escape,
+// a tap on the scrim and the Close credits button each close the credits sheet alone: Settings stays open beneath it and
+// focus is back on #settings-credits-link. D-23: the ESV link-out is the one esv.org anchor, opened or not.
+//
+// Part "credits-fit" (07-12, UI-SPEC "Layout rules"): at 320 by 568 with Large text the credits body scrolls inside its frame,
+// the Close credits button stays in the window, nothing scrolls sideways and no notice is cut.
+//
 // Part "fit" (07-08, UI-SPEC backstop): at 1280 by 650 with two pilgrims and normal text the setup root does not scroll,
 // Start is fully in the window and the translation block's bottom edge is inside it; at 320 by 568 with Large text on, no
 // picker button clips its label.
@@ -362,6 +370,101 @@ async function creditsSetupPart(ctx) {
   }
 }
 
+// Which dialogs are open and which is on top, and where focus is: the stacking facts the credits-settings part reads.
+const readStack = (page) =>
+  page.evaluate(() => {
+    const open = [...document.querySelectorAll('dialog[open]')].map((d) => d.getAttribute('data-sheet'));
+    const credits = document.querySelector('dialog[data-sheet="credits"][open] [data-frame]');
+    let topAtCenter = null;
+    if (credits) {
+      const r = credits.getBoundingClientRect();
+      const hit = document.elementFromPoint(r.left + r.width / 2, r.top + Math.min(r.height / 2, 60));
+      topAtCenter = hit && hit.closest('dialog') ? hit.closest('dialog').getAttribute('data-sheet') : null;
+    }
+    return { open, topAtCenter, focus: document.activeElement ? document.activeElement.id : null };
+  });
+
+async function creditsSettingsPart(ctx, preset) {
+  const tag = `credits-settings ${preset}`;
+  const { page, context, errors } = await ctx.openPage(ctx, preset, { translation: 'default' });
+  try {
+    await startGame(page, { pilgrims: 2, quiz: false });
+    await page.locator('#settings-button').click();
+    await page.locator('dialog[data-sheet="settings"][open]').waitFor({ state: 'attached', timeout: 5000 });
+    const button = await page.evaluate(() => {
+      const b = document.querySelector('dialog[data-sheet="settings"] #settings-credits-link');
+      const group = document.querySelector('dialog[data-sheet="settings"] [data-translation-group]');
+      return b ? { text: b.textContent, popup: b.getAttribute('aria-haspopup'), afterGroup: group ? Boolean(group.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) : false } : null;
+    });
+    ctx.check(`${tag}: Settings holds the Bible credits button after the picker`, button !== null && button.text === BIBLE.credits.button && button.popup === 'dialog' && button.afterGroup, JSON.stringify(button));
+
+    for (const way of ['Escape', 'scrim', 'Close']) {
+      await page.locator('#settings-credits-link').click();
+      await page.locator('dialog[data-sheet="credits"][open]').waitFor({ state: 'attached', timeout: 5000 });
+      await settle(page);
+      const stack = await readStack(page);
+      ctx.check(`${tag} (${way}): two dialogs are open, settings and credits, and the credits one is on top`, JSON.stringify(stack.open) === '["settings","credits"]' && stack.topAtCenter === 'credits', JSON.stringify(stack));
+      if (way === 'Escape') {
+        const read = await readCredits(page);
+        ctx.check(`${tag}: the sheet holds the three sections in order and one ESV link-out`, read !== null && JSON.stringify(read.sections.map((x) => x.id)) === '["bsb","kjv","net"]' && read.esv.length === 1 && read.esv[0].href === ESV_LINK, JSON.stringify(read && [read.sections.map((x) => x.id), read.esv]));
+        await page.keyboard.press('Escape');
+      } else if (way === 'scrim') {
+        await page.locator('dialog[data-sheet="credits"] [data-scrim]').click({ position: { x: 4, y: 4 } });
+      } else {
+        await page.locator('dialog[data-sheet="credits"]').getByRole('button', { name: BIBLE.credits.close }).click();
+      }
+      await page.locator('dialog[data-sheet="credits"][open]').waitFor({ state: 'detached', timeout: 5000 });
+      await page.waitForFunction(() => document.activeElement && document.activeElement.id === 'settings-credits-link', null, { timeout: 5000 });
+      const after = await readStack(page);
+      ctx.check(`${tag} (${way}): only the credits sheet closed, Settings is still open and focus is on the credits button`, JSON.stringify(after.open) === '["settings"]' && after.focus === 'settings-credits-link', JSON.stringify(after));
+    }
+    ctx.check(`${tag}: no page error`, errors.length === 0, errors.join(' | '));
+  } finally {
+    await context.close();
+  }
+}
+
+async function creditsFitPart(ctx) {
+  const { page, context, errors } = await ctx.openPage(ctx, 'phoneSmall', { translation: 'default' });
+  try {
+    await page.getByRole('switch', { name: /large text/i }).click();
+    await page.locator('#setup-credits-link').click();
+    await page.locator('dialog[data-sheet="credits"][open]').waitFor({ state: 'attached', timeout: 5000 });
+    await settle(page);
+    const m = await page.evaluate(() => {
+      const d = document.querySelector('dialog[data-sheet="credits"][open]');
+      const body = d.querySelector('[data-sheet-body]');
+      const frame = d.querySelector('[data-frame]');
+      const close = [...d.querySelectorAll('button')].pop().getBoundingClientRect();
+      const notices = [...d.querySelectorAll('[data-credits-section] p')].map((p) => ({ sw: p.scrollWidth, cw: p.clientWidth, h: p.getBoundingClientRect().height, lh: parseFloat(getComputedStyle(p).lineHeight) }));
+      const fr = frame.getBoundingClientRect();
+      const before = body.scrollTop;
+      body.scrollTop = body.scrollHeight;
+      const scrolled = body.scrollTop > before;
+      const last = d.querySelector('[data-esv-link]').getBoundingClientRect();
+      const br = body.getBoundingClientRect();
+      return {
+        innerWidth: window.innerWidth,
+        innerHeight: window.innerHeight,
+        bodyScrolls: body.scrollHeight > body.clientHeight,
+        scrolled,
+        lastInBody: last.bottom <= br.bottom + 1 && last.top >= br.top - 1,
+        closeInside: close.top >= 0 && close.bottom <= window.innerHeight + 0.5,
+        frameInside: fr.left >= 0 && fr.right <= window.innerWidth + 0.5 && fr.bottom <= window.innerHeight + 0.5,
+        sideways: document.documentElement.scrollWidth > window.innerWidth || frame.scrollWidth > frame.clientWidth,
+        notices,
+      };
+    });
+    ctx.check('credits-fit: at 320 by 568 with Large text the body scrolls inside the frame and reaches the ESV line', m.bodyScrolls && m.scrolled && m.lastInBody, JSON.stringify(m));
+    ctx.check('credits-fit: the Close credits button stays inside the window', m.closeInside && m.frameInside, JSON.stringify(m));
+    ctx.check('credits-fit: nothing scrolls sideways', !m.sideways, JSON.stringify(m));
+    ctx.check('credits-fit: every notice shows whole: no line is wider than its box and each is at least one line tall', m.notices.length === 3 && m.notices.every((n) => n.sw <= n.cw && n.h >= n.lh - 0.5), JSON.stringify(m.notices));
+    ctx.check('credits-fit: no page error', errors.length === 0, errors.join(' | '));
+  } finally {
+    await context.close();
+  }
+}
+
 async function fitPart(ctx) {
   // The UI-SPEC writes the check at 1280 by 650; the laptop preset is 1366 by 650, so this page sets its own viewport.
   const wide = await ctx.openPage(ctx, 'laptop', { translation: 'default' });
@@ -429,5 +532,8 @@ export default async function translation(ctx) {
   await pickPart(ctx);
   await midGamePart(ctx);
   await creditsSetupPart(ctx);
+  await creditsSettingsPart(ctx, 'phone');
+  await creditsSettingsPart(ctx, 'laptop');
+  await creditsFitPart(ctx);
   await fitPart(ctx);
 }

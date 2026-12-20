@@ -3,7 +3,7 @@ import { renderToString } from 'react-dom/server';
 import { translationControl } from './controls.jsx';
 import { BIBLE } from '../content/copy.js';
 import { TRANSLATION_IDS, TRANSLATIONS } from '../content/translations.js';
-import { u } from '../ui/tokens.js';
+import { u, ACCENT } from '../ui/tokens.js';
 
 // Render pins on the translation picker (BIB-01, D-05 as amended by D-21): three buttons in a fixed order, one pressed,
 // named in full, with a helper that names the picked translation.
@@ -108,5 +108,50 @@ describe('the translation control', () => {
     const parts = translationControl({ value: 'net', idPrefix: 'setup', onPick: NOOP });
     expect(parts).toHaveLength(4);
     expect(parts.map((p) => p.key)).toEqual(['label', 'group', 'help', 'credits']);
+  });
+
+  // BIB-03, D-07: the fourth element is the credits button, one per place the control is built.
+  describe('the credits button (plan 07-12)', () => {
+    const creditsTag = (html) => allButtonTags(html).find((t) => attr(t, 'data-credits-link') !== null);
+
+    it.each(['setup', 'settings'])('is a button with id %s-credits-link, data-credits-link and aria-haspopup dialog', (idPrefix) => {
+      const html = render({ value: 'net', idPrefix });
+      const tag = creditsTag(html);
+      expect(tag).toBeTruthy();
+      expect(attr(tag, 'id')).toBe(`${idPrefix}-credits-link`);
+      expect(attr(tag, 'type')).toBe('button');
+      expect(attr(tag, 'aria-haspopup')).toBe('dialog');
+      expect(tag.replace(/<[^>]*>/g, '')).toBe(BIBLE.credits.button);
+      expect(allButtonTags(html)).toHaveLength(4);
+    });
+
+    it('comes after the helper, so the picker keeps its three buttons and its helper before it', () => {
+      const html = render({ value: 'net' });
+      expect(html.indexOf('id="setup-translation-help"')).toBeLessThan(html.indexOf('id="setup-credits-link"'));
+    });
+
+    it('is outlined and muted, never gold-filled, a 44u target that wraps its text', () => {
+      const style = attr(creditsTag(render({ value: 'net' })), 'style');
+      expect(style).toContain('background:transparent');
+      expect(style).toContain('border:1px solid');
+      expect(style).not.toContain(ACCENT);
+      expect(style).not.toMatch(/gradient/);
+      expect(style).toContain(`min-height:${u(44)}`);
+      expect(style).toContain('white-space:normal');
+      expect(style).toContain('overflow-wrap:break-word');
+    });
+
+    it('calls onCredits with no argument when pressed, and does nothing without one', () => {
+      const seen = [];
+      const parts = translationControl({ value: 'net', idPrefix: 'setup', onPick: NOOP, onCredits: (...args) => seen.push(args) });
+      parts[3].props.onClick({ type: 'click' });
+      expect(seen).toEqual([[]]);
+      const bare = translationControl({ value: 'net', idPrefix: 'setup', onPick: NOOP });
+      expect(() => bare[3].props.onClick()).not.toThrow();
+    });
+
+    it('stays enabled while an update applies, because reading the notices changes nothing', () => {
+      expect(creditsTag(render({ value: 'net', disabled: true }))).not.toContain(' disabled');
+    });
   });
 });

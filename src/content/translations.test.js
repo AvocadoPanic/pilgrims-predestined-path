@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { TRANSLATION_IDS, DEFAULT_TRANSLATION, TRANSLATIONS, NET_LINK, READERS, READER_HOSTS, isTranslation, verseText, readLink } from './translations.js';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { TRANSLATION_IDS, DEFAULT_TRANSLATION, TRANSLATIONS, NET_LINK, READERS, READER_HOSTS, NOTICES, CREDIT_LINKS, ESV_LINK, isTranslation, verseText, readLink } from './translations.js';
 import { BOOKS } from './verses/books.js';
 import { CITES } from './questions.js';
 import { verses as bsb } from './verses/bsb.js';
@@ -123,5 +125,77 @@ describe('readLink: the Read in context chapter links (BIB-02, D-08, D-22, T-07-
     expect(url).not.toMatch(/22/);
     expect(readLink('bsb', 'Romans 9:22" onmouseover="x')).toBeNull();
     expect(readLink('net', 'Romans 9:22/../../evil')).toBeNull();
+  });
+});
+
+// The credits panel's text (BIB-03, D-07 as amended by D-21, D-22, D-23). The expected strings are written out here on
+// purpose: they are the publishers' wording (07-RESEARCH Item 2) and a change to them is a decision, not a refactor.
+const here = (rel) => fileURLToPath(new URL(rel, import.meta.url));
+
+describe('NOTICES, CREDIT_LINKS and ESV_LINK (BIB-03, D-07, D-21, D-22, D-23)', () => {
+  it('holds one notice per translation, in picker order, verbatim', () => {
+    expect(Object.keys(NOTICES)).toEqual(TRANSLATION_IDS);
+    expect(NOTICES.bsb).toBe("The Holy Bible, Berean Standard Bible, BSB is produced in cooperation with Bible Hub, Discovery Bible, OpenBible.com, and the Berean Bible Translation Committee. This text of God's Word has been dedicated to the public domain.");
+    expect(NOTICES.kjv).toBe('King James Version (1769 text). Public domain in the United States and most of the world. In the United Kingdom the Authorized Version is under Crown letters patent administered by Cambridge University Press. Text courtesy of the Crosswire Bible Society and eBible.org.');
+    expect(NOTICES.net).toBe('Scripture quoted by permission. Quotations designated (NET) are from the NET Bible\u00AE copyright \u00A91996, 2019 by Biblical Studies Press, L.L.C. http://netbible.com All rights reserved');
+  });
+
+  it('keeps the UK Crown patent sentence in the KJV notice and the registered and copyright signs in the NET notice', () => {
+    expect(NOTICES.kjv).toContain('In the United Kingdom the Authorized Version is under Crown letters patent administered by Cambridge University Press.');
+    expect(NOTICES.net).toContain('NET Bible\u00AE');
+    expect(NOTICES.net).toContain('\u00A91996, 2019');
+  });
+
+  it('has no notice that is empty, and no notice outside the three translations', () => {
+    for (const id of TRANSLATION_IDS) expect(NOTICES[id].trim().length, id).toBeGreaterThan(0);
+    expect(Object.keys(CREDIT_LINKS)).toEqual(TRANSLATION_IDS);
+  });
+
+  it('gives each translation its link rows, berean.bible staying with the BSB (D-22)', () => {
+    expect(CREDIT_LINKS).toEqual({
+      bsb: [{ text: 'berean.bible', href: 'https://berean.bible' }],
+      kjv: [{ text: 'ebible.org', href: 'https://ebible.org/kjv/' }],
+      net: [
+        { text: 'netbible.org', href: 'https://netbible.org' },
+        { text: 'netbible.com', href: 'https://netbible.com' },
+      ],
+    });
+    for (const id of TRANSLATION_IDS) expect(CREDIT_LINKS[id].length, id).toBeGreaterThanOrEqual(1);
+  });
+
+  it('links the NET row to the same address as the NET label (BIB-04)', () => {
+    expect(CREDIT_LINKS.net[0].href).toBe(NET_LINK);
+  });
+
+  it('is the esv.org home page, the one ESV address in the module (D-23)', () => {
+    expect(ESV_LINK).toBe('https://www.esv.org/');
+    const text = readFileSync(here('./translations.js'), 'utf8');
+    expect(text.match(/esv\.org/gi)).toHaveLength(1);
+  });
+});
+
+describe('no ESV text, notice, option or fetch step anywhere (D-21, T-07-23)', () => {
+  it('has no esv id, no ESV notice and no ESV credit row', () => {
+    expect(TRANSLATION_IDS).not.toContain('esv');
+    expect('esv' in NOTICES).toBe(false);
+    expect('esv' in CREDIT_LINKS).toBe(false);
+    expect(JSON.stringify(NOTICES)).not.toMatch(/esv|crossway/i);
+    expect(JSON.stringify(CREDIT_LINKS)).not.toMatch(/esv|crossway/i);
+  });
+
+  it('has no ESV verse store: no src/content/verses file is named for it', () => {
+    expect(existsSync(here('./verses/esv.js'))).toBe(false);
+    expect(readdirSync(here('./verses/')).filter((f) => /esv/i.test(f))).toEqual([]);
+  });
+
+  it('keeps the verse fetch script off the Crossway host and free of an Authorization header', () => {
+    const text = readFileSync(here('../../scripts/fetch-verses.mjs'), 'utf8');
+    expect(text).not.toMatch(/esv\.org/i);
+    expect(text).not.toMatch(/crossway/i);
+    // A header is a key in a headers object; the script's own comment names the word, so the check looks for the key.
+    expect(text).not.toMatch(/['"]?authorization['"]?\s*:/i);
+    const headerObjects = [...text.matchAll(/headers:\s*\{([^}]*)\}/g)].map((m) => m[1]);
+    expect(headerObjects.length).toBeGreaterThan(0);
+    for (const h of headerObjects) expect(h.replace(/\s/g, ''), h).toBe("'User-Agent':USER_AGENT");
   });
 });

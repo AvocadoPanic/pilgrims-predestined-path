@@ -311,6 +311,23 @@ describe('copy guard in the build output', () => {
     expect(sections).toBeGreaterThan(0);
   });
 
+  // D-21, T-07-23: no ESV text, notice or fetch step ships. The one ESV address is the credits panel's link-out (D-23).
+  it('no built file holds the Crossway API host, and every esv.org string is the credits link-out', () => {
+    const hits = [];
+    for (const f of walk(out)) {
+      const text = readFileSync(f).toString('latin1');
+      if (/api\.esv\.org/i.test(text)) hits.push(`api.esv.org in ${f.slice(out.length)}`);
+      if (/crossway/i.test(text)) hits.push(`crossway in ${f.slice(out.length)}`);
+      for (const m of text.matchAll(/[A-Za-z0-9._~:/?#@!$&*+,;=%-]*esv\.org[A-Za-z0-9._~:/?#@!$&*+,;=%-]*/gi)) {
+        // The link-out's own text, "Read the ESV on esv.org", is the one other mention: it has no scheme and sits in the copy.
+        if (m[0] !== 'https://www.esv.org/' && m[0] !== 'esv.org') hits.push(`${m[0]} in ${f.slice(out.length)}`);
+      }
+    }
+    expect(hits).toEqual([]);
+    const all = walk(out).filter((f) => /\.js$/.test(f)).map((f) => readFileSync(f, 'utf8')).join('\n');
+    expect(all.split('https://www.esv.org/').length - 1, 'the link-out is built in').toBeGreaterThanOrEqual(1);
+  });
+
   it('no built .js, .html or .webmanifest file holds a retired phrase', () => {
     const hits = [];
     for (const f of scanned()) {
