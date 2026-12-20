@@ -3837,11 +3837,11 @@ export const POOL = [
     question: "Doesn't God want everyone to be saved?",
     quip: 'The invitation is meant. The Canons say God calls everyone who hears the gospel earnestly and truly.',
     answer:
-      'The Bible says God wants everyone to be saved, and the Canons say his call to all is sincere, with life promised to all who come to Christ. The Confession adds that God gives his Spirit to those he has ordained to life. If you worry about someone you love, talk with someone you trust, such as a parent or a pastor.',
+      'The Bible says it is God\'s desire that all people be rescued, and the Canons say his call to all is sincere, with life promised to all who come to Christ. The Confession adds that God gives his Spirit to those he has ordained to life. If you worry about someone you love, talk with someone you trust, such as a parent or a pastor.',
     deeper: {
       body: [
         [
-          'The First Letter to Timothy says that God wants everyone to be saved and to come to the knowledge of the truth ',
+          "The First Letter to Timothy says that it is God's desire for all people to be rescued and to learn the truth ",
           { cite: 'bsb-1-timothy-2-4' },
           '. The verse is shown below.',
         ],

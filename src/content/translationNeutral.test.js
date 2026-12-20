@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { QUESTIONS, CITES } from './questions.js';
+import { QUESTIONS, POOL, CITES } from './questions.js';
 import { TRANSLATION_IDS, verseText } from './translations.js';
 
 /* Translation-neutral card prose (Phase 7, BIB-06, D-12).
@@ -133,7 +133,7 @@ describe('fixed cards read the same in every translation (BIB-06, D-12)', () => 
   });
 
   it('every exception names a card, a run and a reason, and none is stale', () => {
-    const all = fixed.flatMap((c) => echoOffenders(c, CITES));
+    const all = [...fixed, ...POOL].flatMap((c) => echoOffenders(c, CITES));
     EXCEPTIONS.forEach((e) => {
       expect(typeof e.card).toBe('string');
       expect(typeof e.run).toBe('string');
@@ -144,8 +144,13 @@ describe('fixed cards read the same in every translation (BIB-06, D-12)', () => 
   });
 });
 
-describe('pool cards read the same in every translation (plan 07-07 enables this block)', () => {
-  it.todo('every POOL card shares no five-word run with exactly one translation');
+describe('pool cards read the same in every translation (BIB-06, D-12)', () => {
+  POOL.forEach((card) => {
+    it(`${card.id} shares no five-word run with exactly one translation`, () => {
+      const offenders = unexcused(echoOffenders(card, CITES));
+      expect(offenders.map((o) => `${o.card} ${o.path}: "${o.run}" (${o.translation}, ${o.loc})`)).toEqual([]);
+    });
+  });
 });
 
 describe('the echo check itself', () => {
