@@ -42,7 +42,7 @@ const PASS_BUTTON = { ...SECONDARY_BUTTON, width: '100%', minHeight: u(48) };
 // The NET label is a link (BIB-04): TEXT, underlined (offset 2px, thickness 1px, as plain numbers so React adds the unit),
 // and the size and weight of the line it sits in (an anchor sets neither, so it keeps them).
 const LABEL_LINK = { color: TEXT, textDecoration: 'underline', textUnderlineOffset: 2, textDecorationThickness: 1 };
-// The "Read in context" link on its own row under the verse label: Label size, the 44u row (WCAG 2.5.8), centered text.
+// The read link on its own row under the verse label: Label size, the 44u row (WCAG 2.5.8), centered text.
 const READ_ROW = { ...LABEL_LINK, display: 'inline-flex', alignItems: 'center', minHeight: u(44), fontSize: SIZE_LABEL, lineHeight: 1.4, overflowWrap: 'break-word' };
 // The inline form after a quoted verse is a text link: Label size and no row height (the WCAG 2.5.8 inline exception).
 const READ_INLINE = { ...LABEL_LINK, fontSize: SIZE_LABEL };
@@ -113,7 +113,7 @@ function abbrLabel(translation) {
   );
 }
 
-// The "Read in context" anchor for a scripture reference in the current translation, or null when the table has no link
+// The read-in-context anchor for a scripture reference in the current translation, or null when the table has no link
 // for it. The href comes only from readLink (a closed table, never stored or typed text); target _blank carries
 // noopener noreferrer; the accessible name holds the visible words and names the reference and the reader's host.
 function readAnchor(translation, loc, style) {
@@ -137,8 +137,8 @@ export function cardCiteLabel(citeId) {
 // A Segment is a string, { cite } or { quote }. Called as a function so the runs stay plain children.
 // Citation text is built from the record, never typed on the card; nothing is inserted between segments.
 // A scripture quote shows the stored words of the current translation inside straight double quotes, then the label
-// "(Reference (ABBR))", all in a span that carries data-verse-translation; with no stored words it is the bare
-// citation. A scripture cite is the bare citation in every translation.
+// "(Reference (ABBR))" and a space and the inline read link, all in a span that carries data-verse-translation; with no
+// stored words it is the bare citation and carries no link. A scripture cite is the bare citation in every translation.
 function segments(list, translation) {
   return list.map((seg, i) => {
     if (typeof seg === 'string') return <Fragment key={i}>{seg}</Fragment>;
@@ -154,6 +154,7 @@ function segments(list, translation) {
           </span>
         );
       }
+      const inlineLink = readAnchor(translation, rec.loc, READ_INLINE);
       return (
         <span key={i} data-verse-translation={translation}>
           {'"' + words + '" '}
@@ -162,6 +163,8 @@ function segments(list, translation) {
             {abbrLabel(translation)}
             {')'}
           </span>
+          {inlineLink ? ' ' : null}
+          {inlineLink}
         </span>
       );
     }

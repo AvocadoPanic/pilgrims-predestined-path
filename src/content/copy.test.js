@@ -80,6 +80,8 @@ describe('copy module owns the words', () => {
     // Phase 7 (D-05): the translation choice on setup.
     'Bible translation',
     'Change it any time',
+    // Phase 7 (D-08): the read-in-context link.
+    'Read in context',
   ];
 
   it('reads App.jsx and every non-test file under src/layout and src/ui', () => {
@@ -653,6 +655,12 @@ describe('the play screen and the card type none of the card labels', () => {
     expect(card).toContain('QUESTION_UI.');
   });
 
+  it('QuestionCard.jsx draws the read-in-context words from BIBLE and holds no copy of them (D-08)', () => {
+    expect(card).toContain('BIBLE.readInContext');
+    expect(card).toContain('BIBLE.readInContextName(');
+    expect(card.includes('Read in context')).toBe(false);
+  });
+
   it('QuestionCard.jsx holds no question, quip or answer text from any card', () => {
     const cards = Object.values(QUESTIONS);
     expect(cards.length).toBeGreaterThan(0);
@@ -903,6 +911,29 @@ describe('the Bible translation wording (Phase 7, D-05)', () => {
 
   it('holds the helper to the reading level', () => {
     NAMES.forEach((n) => expect(gradeRounded(BIBLE.helper(n))).toBeLessThanOrEqual(READABILITY_MAX));
+  });
+
+  describe('the read-in-context link wording (D-08, UI-SPEC)', () => {
+    const SAMPLES = [BIBLE.readInContextName('Romans 9:22', 'biblehub.com'), BIBLE.readInContextName('Psalm 23:4', 'ebible.org'), BIBLE.readInContextName('1 Timothy 2:4', 'netbible.org')];
+
+    it('holds the UI-SPEC strings, and the name holds the visible words', () => {
+      expect(BIBLE.readInContext).toBe('Read in context');
+      expect(BIBLE.readInContextName('Romans 9:22', 'biblehub.com')).toBe('Read in context: Romans 9:22, on biblehub.com');
+      expect(BIBLE.readInContextName('1 Timothy 2:4', 'netbible.org')).toBe('Read in context: 1 Timothy 2:4, on netbible.org');
+      SAMPLES.forEach((n) => expect(n.startsWith(BIBLE.readInContext)).toBe(true));
+    });
+
+    it('has no em-dash, en-dash, curly quote, ellipsis or exclamation mark, no retired phrase and no status word', () => {
+      const all = [BIBLE.readInContext, ...SAMPLES];
+      expect(all.filter((s) => /[\u2014\u2013\u2018\u2019\u201c\u201d\u2026!]/.test(s))).toEqual([]);
+      expect(offenders(all)).toEqual([]);
+      expect(all.filter((s) => STATUS_WORDS.test(s))).toEqual([]);
+    });
+
+    it('is part of what the copy-wide scan reads', () => {
+      expect(flattenCopy()).toContain(BIBLE.readInContext);
+      expect(flattenCopy()).toContain(SAMPLES[0]);
+    });
   });
 
   it('is part of what the copy-wide scan reads', () => {
