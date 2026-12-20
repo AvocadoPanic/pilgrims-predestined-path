@@ -164,9 +164,11 @@ export const INSTALL = {
 };
 
 // The one-time note that the game now works offline (Phase 7, D-14, D-16): plain fact first, then the joke. Plain periods
-// and no exclamation mark. Plan 07-11 adds the "(needs internet)" label to this group.
+// and no exclamation mark. needsInternet is the label shown beside an external link while the browser is offline (D-15):
+// lower case in parentheses, with the leading space added where it is shown.
 export const OFFLINE = {
   note: 'Ready to play offline. The road no longer depends on the Wi-Fi.',
+  needsInternet: '(needs internet)',
 };
 
 // Play screen.

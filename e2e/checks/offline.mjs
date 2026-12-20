@@ -15,10 +15,18 @@
 // Phone, play: the worker script is held 3 seconds so a game is started before the install ends; the note then shows
 // in the bar at rest, over no dialog, for about 8 seconds, and the board's data-camera-target is the same before, during
 // and after.
+// Phone, labels (plan 07-11, D-15, PWA-05): a Go deeper verse card on the BSB and on the NET. Online there is no
+// [data-needs-internet] and the root says data-online "true". With context.setOffline(true) the root says "false", every
+// external anchor on the card stays a live anchor with its href and is followed by a [data-needs-internet] with exactly
+// OFFLINE.needsInternet (the BSB block shows one, the NET block two), and the verse text and its label are still shown.
+// Back online the labels are gone and the root says "true" again.
 import { waitForWorker } from './two-deploy.mjs';
-import { startGame } from '../lib/harness.mjs';
+import { startGame, draw } from '../lib/harness.mjs';
+import { findScenario, mirror } from '../seeds.mjs';
 import { encodeSeed } from '../../src/game/seedCode.js';
-import { OFFLINE } from '../../src/content/copy.js';
+import { OFFLINE, QUESTION_UI } from '../../src/content/copy.js';
+import { CITES, POOL, QUESTIONS } from '../../src/content/questions.js';
+import { verseText, readLink } from '../../src/content/translations.js';
 
 const PILL = '[data-offline-note]';
 const STATUS = '[data-offline-status]';
@@ -176,5 +184,74 @@ export default async function offline(ctx) {
     } finally {
       await context.close();
     }
+  }
+
+  // ─── phone: the offline label beside every external link (plan 07-11, D-15) ───
+  await labelsPart(ctx, 'bsb', 1);
+}
+
+const settle = (page) => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+const rootOnline = (page) => page.evaluate(() => document.querySelector('[data-screen]')?.getAttribute('data-online') ?? null);
+
+// What the open card's verse block shows: its words, its label line, every anchor with its href and whether the very next
+// element sibling is a [data-needs-internet] label, and the labels in the whole open dialog.
+const readBlock = (page) =>
+  page.evaluate(() => {
+    const block = document.querySelector('dialog[open] [data-verse-translation]');
+    if (!block) return null;
+    const anchors = [...block.querySelectorAll('a')].map((a) => {
+      const next = a.nextElementSibling;
+      return { text: a.textContent, href: a.getAttribute('href'), after: next && next.hasAttribute('data-needs-internet') ? next.textContent : null };
+    });
+    const labels = [...block.querySelectorAll('[data-needs-internet]')].map((l) => ({ text: l.textContent, style: getComputedStyle(l).fontStyle, weight: getComputedStyle(l).fontWeight }));
+    return { paras: [...block.querySelectorAll('p')].map((p) => p.textContent), anchors, labels, dialogLabels: document.querySelectorAll('dialog[open] [data-needs-internet]').length };
+  });
+
+async function labelsPart(ctx, translation, expected) {
+  const game = findScenario('firstQuestion');
+  if (!game) throw new Error('no firstQuestion scenario');
+  const name = `labels ${translation}`;
+  const { page, context, errors } = await ctx.openPage(ctx, 'phone', { seed: game.code, translation });
+  try {
+    const mm = mirror({ code: game.code, numP: game.numP, quiz: game.quiz });
+    await startGame(page, { pilgrims: game.numP, quiz: game.quiz });
+    for (const s of game.steps) {
+      await draw(page);
+      mm.draw();
+    }
+    await page.locator('dialog[data-shell][open]').waitFor({ state: 'attached', timeout: 5000 });
+    const q = mm.state.question;
+    const card = q.kind === 'pool' ? POOL[q.pid] : QUESTIONS[q.at];
+    const loc = CITES[card.deeper.verse].loc;
+    await page.locator('dialog[open]').getByRole('button', { name: QUESTION_UI.showAnswer }).click();
+    await page.locator('dialog[open]').getByRole('button', { name: QUESTION_UI.goDeeper }).click();
+    await page.locator('dialog[data-shell][data-card-state="deeper"]').waitFor({ state: 'attached', timeout: 5000 });
+    await settle(page);
+    const words = verseText(translation, loc);
+
+    const online = await readBlock(page);
+    ctx.check(`${name}: online the root says data-online true`, (await rootOnline(page)) === 'true', String(await rootOnline(page)));
+    ctx.check(`${name}: online there is no label on the card`, online !== null && online.dialogLabels === 0, JSON.stringify(online));
+
+    await context.setOffline(true);
+    await page.waitForFunction(() => document.querySelector('[data-screen]')?.getAttribute('data-online') === 'false', null, { timeout: 5000 });
+    await settle(page);
+    const off = await readBlock(page);
+    ctx.check(`${name}: offline the root says data-online false`, (await rootOnline(page)) === 'false', String(await rootOnline(page)));
+    ctx.check(`${name}: offline the verse text and its label line are still shown`, off !== null && off.paras[0] === words && off.paras[1].startsWith(loc + ' ('), JSON.stringify(off && off.paras));
+    ctx.check(`${name}: offline every anchor on the card keeps its href`, off !== null && off.anchors.length === expected && off.anchors.every((a) => typeof a.href === 'string' && a.href.startsWith('https://')), JSON.stringify(off && off.anchors));
+    ctx.check(`${name}: offline the read link is still the table link`, off !== null && off.anchors.some((a) => a.href === readLink(translation, loc)), JSON.stringify(off && off.anchors));
+    ctx.check(`${name}: offline every anchor is followed by a label with exactly the copy`, off !== null && off.anchors.every((a) => a.after === ' ' + OFFLINE.needsInternet), JSON.stringify(off && off.anchors));
+    ctx.check(`${name}: offline the block shows ${expected} label${expected === 1 ? '' : 's'} and the dialog shows no others`, off !== null && off.labels.length === expected && off.dialogLabels === expected, JSON.stringify(off && off.labels));
+    ctx.check(`${name}: offline the label is italic at weight 400`, off !== null && off.labels.every((l) => l.style === 'italic' && l.weight === '400'), JSON.stringify(off && off.labels));
+
+    await context.setOffline(false);
+    await page.waitForFunction(() => document.querySelector('[data-screen]')?.getAttribute('data-online') === 'true', null, { timeout: 5000 });
+    await settle(page);
+    const back = await readBlock(page);
+    ctx.check(`${name}: back online the labels are gone and the root says data-online true`, back !== null && back.dialogLabels === 0 && (await rootOnline(page)) === 'true', JSON.stringify(back));
+    ctx.check(`${name}: no page error`, errors.length === 0, errors.join(' | '));
+  } finally {
+    await context.close();
   }
 }

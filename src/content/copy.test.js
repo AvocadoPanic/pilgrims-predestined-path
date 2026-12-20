@@ -82,6 +82,8 @@ describe('copy module owns the words', () => {
     'Change it any time',
     // Phase 7 (D-08): the read-in-context link.
     'Read in context',
+    // Phase 7 (D-15): the offline label beside an external link.
+    'needs internet',
   ];
 
   it('reads App.jsx and every non-test file under src/layout and src/ui', () => {
@@ -998,5 +1000,22 @@ describe('the one-time offline note wording (Phase 7, D-14, D-16)', () => {
 
   it('is part of what the copy-wide scan reads', () => {
     expect(flattenCopy()).toContain(OFFLINE.note);
+  });
+});
+
+describe('the offline link label wording (Phase 7, D-15, PWA-05)', () => {
+  it('holds the exact label: lower case, in parentheses, no trailing period', () => {
+    expect(OFFLINE.needsInternet).toBe('(needs internet)');
+  });
+
+  it('has no em-dash, en-dash, curly quote, ellipsis or exclamation mark, no retired phrase and no status word', () => {
+    const all = [OFFLINE.needsInternet];
+    expect(all.filter((s) => /[—–‘’“”…!]/.test(s))).toEqual([]);
+    expect(offenders(all)).toEqual([]);
+    expect(all.filter((s) => STATUS_WORDS.test(s))).toEqual([]);
+  });
+
+  it('is part of what the copy-wide scan reads', () => {
+    expect(flattenCopy()).toContain(OFFLINE.needsInternet);
   });
 });

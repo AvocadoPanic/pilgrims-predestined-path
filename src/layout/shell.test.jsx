@@ -67,6 +67,14 @@ describe('rootProps (UI-SPEC "Verification Hooks", D-06, D-08)', () => {
     expect(html).toContain('data-translation="net"');
   });
 
+  it('data-online is present when ui carries it and absent otherwise (D-15)', () => {
+    expect(rootProps('play', { layout: 'phone', large: false, online: true })['data-online']).toBe('true');
+    expect(rootProps('play', { layout: 'phone', large: false, online: false })['data-online']).toBe('false');
+    expect('data-online' in rootProps('play', { layout: 'phone', large: false })).toBe(false);
+    const html = renderToString(<div {...rootProps('play', { layout: 'phone', large: false, online: false })} />);
+    expect(html).toContain('data-online="false"');
+  });
+
   it('the root style is fixed, full height and never scrolls on its own', () => {
     expect(rootProps('play', { layout: 'phone', large: false }).style).toEqual({
       '--u': SCALE.phone,

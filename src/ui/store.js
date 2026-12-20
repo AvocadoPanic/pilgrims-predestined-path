@@ -12,6 +12,7 @@ import { createTranslationStore } from './translationStore.js';
 import { createLargeTextStore } from './largeTextStore.js';
 import { createNamesStore } from './namesStore.js';
 import { createOfflineNoteStore } from './offlineNoteStore.js';
+import { createOnlineStore } from './onlineStore.js';
 
 /* The app's one layout store. Every browser global is guarded, so this module loads in Node, in the hook harness
    and under renderToString, where the store answers wide-full. */
@@ -59,6 +60,12 @@ export const namesStore = typeof window !== 'undefined' ? createNamesStore() : c
 /* Whether the one-time offline note has been shown on this device (ppp:offline-note, D-14). With no window (Node, the hook
    harness, renderToString) it has no storage and keeps the flag in memory only. */
 export const offlineNoteStore = typeof window !== 'undefined' ? createOfflineNoteStore() : createOfflineNoteStore({ storage: null });
+
+/* Whether the browser reports a connection (D-15). With no window (Node, the hook harness, renderToString) it always reads online. */
+export const onlineStore =
+  typeof window !== 'undefined'
+    ? createOnlineStore({ win: window, nav: typeof navigator !== 'undefined' ? navigator : undefined })
+    : createOnlineStore();
 
 /* The app's one motion store (D-19, UI-SPEC "Motion" rule 5): 'full' or 'reduce' from prefers-reduced-motion. With no
    window or no matchMedia (Node, the hook harness, renderToString) it answers 'reduce'. */

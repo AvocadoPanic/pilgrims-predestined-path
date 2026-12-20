@@ -4,6 +4,7 @@ import { SPACE_TEXT, QUESTION_UI, QUIZ_UI, WAYSIDE, BIBLE } from './content/copy
 import { DEFAULT_TRANSLATION, TRANSLATIONS, NET_LINK, READER_HOSTS, isTranslation, verseText, readLink } from './content/translations.js';
 import { tagOf } from './content/tags.js';
 import TagChip from './layout/TagChip.jsx';
+import NeedsInternet from './layout/NeedsInternet.jsx';
 import { FONT, FONT_DISPLAY, SIZE, u, RADIUS, CARD, SURFACE_LOW, TEXT, TEXT_MUTED, ACCENT, CTA_INK, SCRIM_BG, GOLD_FILL, ELEV_2, EDGE_GOLD, EDGE_LIGHT, CHX, DIVIDER as DIVIDER_COLOR, ROW_TINT, RIGHT_ROW_TINT, RIGHT_ROW_BORDER, PICKED_ROW_TINT, PICKED_BORDER } from './ui/tokens.js';
 
 /* The question card (Phase 4, D-01 to D-04). Self-contained: it takes its render model by props, reads its colors
@@ -188,7 +189,7 @@ function segments(list, translation) {
 // translation and the label "{Reference} ({ABBR})". When that store has no text for the reference, the block holds
 // the bare citation alone and never another translation's words under this label. Any other record keeps its own
 // quote and label.
-function verseBlock(rec, citeId, translation) {
+function verseBlock(rec, citeId, translation, online) {
   const frame = { marginTop: u(16), borderLeft: u(4) + ' solid ' + ACCENT, paddingLeft: u(16) };
   if (rec.src !== 'bsb') {
     return (
@@ -214,7 +215,12 @@ function verseBlock(rec, citeId, translation) {
         {rec.loc + ' '}
         {abbrLabel(translation)}
       </p>
-      {readRow ? <div>{readRow}</div> : null}
+      {readRow ? (
+        <div>
+          {readRow}
+          <NeedsInternet online={online} />
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -233,7 +239,7 @@ function paragraphs(list, translation) {
 // kind is 'fixed' (default) or 'pool'; a pool card swaps the space icon and name for the shared name (D-06). The quiz
 // props (quiz, order, pick, result, trapped, bonus, onAnswer, resultRef) matter only when quizActive() holds for the
 // record. bonus is the reducer's preview of the right-answer move; the view only chooses a note for it and computes nothing.
-export function QuestionView({ at, card, again, shortcut, revealed, deeperOpen, onReveal, onToggleDeeper, onContinue, answerRef, kind = 'fixed', quiz = false, order = null, pick = null, result = null, trapped = false, bonus = null, onAnswer = () => {}, resultRef, firstRef, layout = 'overlay', spaceColor = null, translation: translationProp = DEFAULT_TRANSLATION }) {
+export function QuestionView({ at, card, again, shortcut, revealed, deeperOpen, onReveal, onToggleDeeper, onContinue, answerRef, kind = 'fixed', quiz = false, order = null, pick = null, result = null, trapped = false, bonus = null, onAnswer = () => {}, resultRef, firstRef, layout = 'overlay', spaceColor = null, translation: translationProp = DEFAULT_TRANSLATION, online = true }) {
   const sheet = layout === 'sheet';
   // The words on the card come from the store of this translation; an id that is not one of the three reads as the default.
   const translation = isTranslation(translationProp) ? translationProp : DEFAULT_TRANSLATION;
@@ -381,7 +387,7 @@ export function QuestionView({ at, card, again, shortcut, revealed, deeperOpen, 
                     {paragraphs(card.compare.body, translation)}
                   </div>
                 ) : null}
-                {verse ? verseBlock(verse, card.deeper.verse, translation) : null}
+                {verse ? verseBlock(verse, card.deeper.verse, translation, online) : null}
                 <p style={{ ...LABEL_TEXT, marginTop: u(24) }}>{QUESTION_UI.talkItOver}</p>
                 <p style={{ ...BODY_TEXT, marginTop: u(4) }}>{card.deeper.discuss}</p>
               </div>
@@ -418,7 +424,7 @@ export function QuestionView({ at, card, again, shortcut, revealed, deeperOpen, 
 // record (ANSWER), never here: the view reads them from props, so a re-render shows the same card.
 // layout is 'sheet' on a phone and 'overlay' everywhere else. extra is rendered last inside the dialog, after the
 // scrim, so a control the caller owns stays reachable while the card is open.
-export default function QuestionCard({ question, onContinue, onNext, onAnswer = () => {}, layout = 'overlay', extra = null, spaceColor = null, translation = DEFAULT_TRANSLATION }) {
+export default function QuestionCard({ question, onContinue, onNext, onAnswer = () => {}, layout = 'overlay', extra = null, spaceColor = null, translation = DEFAULT_TRANSLATION, online = true }) {
   const shell = layout === 'sheet' ? 'sheet' : 'overlay';
   const [revealed, setRevealed] = useState(false);
   const [deeperOpen, setDeeperOpen] = useState(false);
@@ -493,6 +499,7 @@ export default function QuestionCard({ question, onContinue, onNext, onAnswer = 
           layout={shell}
           spaceColor={spaceColor}
           translation={translation}
+          online={online}
         />
       </div>
       {extra}

@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useCallback, useMemo, useReducer, useSyncExternalStore } from "react";
 import { updates, installs } from "./pwa/store.js";
-import { layoutStore, wake, soundStore, motionStore, presenter, graphicsStore, translationStore, largeTextStore, namesStore, offlineNoteStore } from "./ui/store.js";
+import { layoutStore, wake, soundStore, motionStore, presenter, graphicsStore, translationStore, largeTextStore, namesStore, offlineNoteStore, onlineStore } from "./ui/store.js";
 import { uiCues } from "./ui/presenter.js";
 import { finishAnimations } from "./ui/motion.js";
 import { setupScreen } from "./layout/setupScreen.jsx";
@@ -90,6 +90,8 @@ export default function App(){
   /* True once the game is known to be cached for offline play: the service worker finished its first install, or this page
      loads under a controlling worker (D-14). Always false in Node and the hook harness. */
   const offlineReady=useSyncExternalStore(updates.subscribe,updates.getOfflineReady,updates.getServerOfflineReady);
+  /* Whether the browser reports a connection (D-15): an external link on a card is labeled while it does not. */
+  const online=useSyncExternalStore(onlineStore.subscribe,onlineStore.getSnapshot,onlineStore.getServerSnapshot);
   const installMode=useSyncExternalStore(installs.subscribe,installs.getSnapshot,installs.getServerSnapshot);
   const layout=useSyncExternalStore(layoutStore.subscribe,layoutStore.getSnapshot,layoutStore.getServerSnapshot);
   /* Sound (D-20, D-21): "on", "off", or "none" when the browser has no Web Audio (and always in Node). */
@@ -129,7 +131,7 @@ export default function App(){
     for(let i=Math.min(pres.done,g.events.length)-1;i>=0&&mover===null;i--)if(g.events[i].type==="turn")mover=g.events[i].player;
     if(mover===null)mover=0;
   }
-  const ui={layout,large,translation,sound,graphics,tier:phase==='setup'?setupTier:tier,reduced:motion!=="full",finale,finaleFade:finaleDone==="timeline",motion:{holding,shown,focus:holding?pres.focus:null,tokenMs:pres.tokenMs,lift:pres.lift,ride:pres.ride,flip:pres.flip,effects:pres.effects,endHold:pres.endHold,active:mover}};
+  const ui={layout,large,translation,online,sound,graphics,tier:phase==='setup'?setupTier:tier,reduced:motion!=="full",finale,finaleFade:finaleDone==="timeline",motion:{holding,shown,focus:holding?pres.focus:null,tokenMs:pres.tokenMs,lift:pres.lift,ride:pres.ride,flip:pres.flip,effects:pres.effects,endHold:pres.endHold,active:mover}};
   /* The open sheet on the play and end screens: null or "journal". The Journal sheet belongs to the phone and the
      short wide layouts, so a window that becomes wide at full density closes it. */
   const[sheet,setSheet]=useState(null);
