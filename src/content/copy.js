@@ -268,7 +268,7 @@ export const DIFFERENCES = {
         { phrase: 'all men', abbrs: ['KJV'] },
         { phrase: 'all people', abbrs: ['NET'] },
       ],
-      why: 'Each word can be heard as every single person or as people of every kind, which is the very thing this card is about.',
+      why: 'Each word can mean every person or people of every kind, and that is what this card asks.',
     },
   ],
   // The phrase line as a list of strings and { net: true } markers: the reference, a colon, then each group as the phrase

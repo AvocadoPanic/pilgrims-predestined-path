@@ -88,6 +88,8 @@ describe('copy module owns the words', () => {
     'Bible credits',
     'Close credits',
     'does not include the ESV',
+    // Phase 7 (BIB-06, D-10): the difference note heading.
+    'Where translations differ',
   ];
 
   it('reads App.jsx and every non-test file under src/layout and src/ui', () => {
@@ -1069,5 +1071,41 @@ describe('the offline link label wording (Phase 7, D-15, PWA-05)', () => {
 
   it('is part of what the copy-wide scan reads', () => {
     expect(flattenCopy()).toContain(OFFLINE.needsInternet);
+  });
+});
+
+describe('the "Where translations differ" wording (Phase 7, BIB-06, D-10, D-11, BIB-04)', () => {
+  const strings = () => [DIFFERENCES.heading, ...DIFFERENCES.notes.flatMap((n) => [DIFFERENCES.line(n), n.why])];
+
+  it('holds the UI-SPEC wording, with the designation after each NET group', () => {
+    expect(DIFFERENCES.heading).toBe('Where translations differ');
+    expect(Object.keys(DIFFERENCES)).toEqual(['heading', 'notes', 'parts', 'line']);
+    expect(DIFFERENCES.notes.map((n) => [DIFFERENCES.line(n), n.why])).toEqual([
+      ['Acts 13:48: "appointed" in BSB and NET (NET); "ordained" in KJV.', 'The old word sounds like a decree and the newer word like a schedule, so it pays to hear both.'],
+      ['Romans 9:22: "prepared for destruction" in BSB and NET (NET); "fitted to destruction" in KJV.', 'None of these wordings says who does the preparing, so read the verses around it before you decide.'],
+      ['1 Timothy 2:4: "everyone" in BSB; "all men" in KJV; "all people" in NET (NET).', 'Each word can mean every person or people of every kind, and that is what this card asks.'],
+    ]);
+  });
+
+  it('parts() writes the line as strings and { net: true } markers, and line() writes each marker "(NET)"', () => {
+    expect(DIFFERENCES.parts(DIFFERENCES.notes[0])).toEqual(['Acts 13:48: "appointed" in BSB and NET ', { net: true }, '; "ordained" in KJV.']);
+    expect(DIFFERENCES.parts(DIFFERENCES.notes[2])).toEqual(['1 Timothy 2:4: "everyone" in BSB; "all men" in KJV; "all people" in NET ', { net: true }, '.']);
+  });
+
+  it('has no em-dash, en-dash, curly quote, ellipsis or exclamation mark, no retired phrase and no status word on a why line', () => {
+    const all = strings();
+    expect(all.filter((s) => /[\u2014\u2013\u2018\u2019\u201c\u201d\u2026!]/.test(s))).toEqual([]);
+    expect(offenders(all)).toEqual([]);
+    expect(DIFFERENCES.notes.map((n) => n.why).filter((s) => STATUS_WORDS.test(s))).toEqual([]);
+  });
+
+  it('holds each why sentence to the reading level', () => {
+    DIFFERENCES.notes.forEach((n) => expect(gradeRounded(n.why), n.ref).toBeLessThanOrEqual(READABILITY_MAX));
+  });
+
+  it('is part of what the copy-wide scan reads', () => {
+    expect(flattenCopy()).toContain(DIFFERENCES.heading);
+    expect(flattenCopy()).toContain(DIFFERENCES.notes[1].why);
+    expect(flattenCopy()).toContain(DIFFERENCES.line(DIFFERENCES.notes[0]));
   });
 });
