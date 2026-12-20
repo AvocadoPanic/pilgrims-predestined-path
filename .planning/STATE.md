@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 07
 current_phase_name: Your Translation, Even Offline
 status: executing
-stopped_at: Completed 07-13-PLAN.md
-last_updated: "2026-12-20T02:40:32.164Z"
+stopped_at: Completed 07-15-PLAN.md
+last_updated: "2026-12-20T03:41:45.291Z"
 last_activity: 2026-12-19
 last_activity_desc: Phase 07 execution started
-state_head: 54fc123a6531e7265fc1f14c481224dc349ccd08
+state_head: 9ac9a96de32648373972dd3cee43a9ee3a7ebb65
 progress:
   total_phases: 10
   completed_phases: 6
   total_plans: 146
-  completed_plans: 142
+  completed_plans: 143
   percent: 60
 ---
 
@@ -207,6 +207,7 @@ Progress: [████████████████████] 129/129
 | Phase 07 P11 | 12 min | 2 tasks | 13 files |
 | Phase 07 P12 | 75min | 2 tasks | 14 files |
 | Phase 07 P13 | 25 min | 3 tasks | 7 files |
+| Phase 07 P15 | 51 min | 2 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -461,6 +462,7 @@ Recent decisions affecting current work:
 - [Phase 07]: 07-11: the inline NET quote's offline label goes after the closing parenthesis; only the NET label is an external anchor among the abbreviation labels
 - [Phase 07]: 07-12: data-esv-link sits on the ESV anchor; the credits button stays enabled while an update applies; setup credits sheet reuses the setup Sound button style as its dialog Sound control
 - [Phase 07]: 07-13: 1 Timothy 2:4 why sentence reworded to meet the grade 8 reading limit; goes to the D-13 sheet
+- [Phase 07]: 07-15: the offline whole-game e2e reads built byte lengths from the e2e server and re-toggles Playwright's offline emulation after a reload so navigator.onLine is false, as in a real offline browser
 
 ### Pending Todos
 
@@ -509,6 +511,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-20T02:40:22.075Z
-Stopped at: Completed 07-13-PLAN.md
+Last session: 2026-12-20T03:41:42.647Z
+Stopped at: Completed 07-15-PLAN.md
 Resume file: None
