@@ -865,7 +865,8 @@ describe('the one-time offline note in play', () => {
         }
       }
     }
-  });
+    // 24 full play-screen renders take about 3 s alone, so the 5 s default timed out under parallel load.
+  }, 30000);
 
   it('keeps the turn message the first paragraph with aria-live polite in every layout (the browser checks read it so)', () => {
     for (const layout of LAYOUTS) {
