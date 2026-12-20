@@ -24,7 +24,7 @@ Requirements for the initial release. Each maps to a roadmap phase.
 - [x] **PWA-02**: Player on an iPhone sees short "Share, then Add to Home Screen" instructions on the setup screen
 - [ ] **PWA-03**: After the first visit, the whole game works with no network: all questions, all four translations' verses, fonts, icons and the credits panel
 - [x] **PWA-04**: When a new version is deployed, player is offered the update on the setup or end screen, and the game never reloads during play
-- [ ] **PWA-05**: Player sees a one-time "Ready to play offline" confirmation, and external links are labeled as needing internet while offline
+- [x] **PWA-05**: Player sees a one-time "Ready to play offline" confirmation, and external links are labeled as needing internet while offline
 
 ### Layout
 
@@ -77,7 +77,7 @@ No plan in this phase pins an executor model (D-20).
 - [x] **BIB-03**: A credits panel, reachable offline, shows each translation's required notice (the full ESV notice; the NET acknowledgment linking netbible.org; a BSB courtesy credit; KJV public-domain note)
 - [ ] **BIB-04**: Bundled ESV text stays within Crossway's limits (at most 500 verses, no more than half of any book, under 25% of the work) and NET quotations are followed by "(NET)" linked to netbible.org, both enforced by automated tests
 - [ ] **BIB-05**: The chosen translation and Large text setting are remembered between visits on the same device, under a storage key unique to this game
-- [ ] **BIB-06**: Plain answers do not depend on one translation's wording; where translations differ on a key verse (Acts 13:48, Rom 9:22, 1 Tim 2:4) "Go deeper" says so
+- [x] **BIB-06**: Plain answers do not depend on one translation's wording; where translations differ on a key verse (Acts 13:48, Rom 9:22, 1 Tim 2:4) "Go deeper" says so
 
 ### Accuracy and tone
 
@@ -128,7 +128,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | PWA-02 | Phase 2 | Complete |
 | PWA-03 | Phase 7 | Pending |
 | PWA-04 | Phase 2 | Complete |
-| PWA-05 | Phase 7 | Pending |
+| PWA-05 | Phase 7 | Complete |
 | LAY-01 | Phase 6 | Complete |
 | LAY-02 | Phase 6 | Complete |
 | LAY-03 | Phase 6 | Complete |
@@ -164,7 +164,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | BIB-03 | Phase 7 | Complete |
 | BIB-04 | Phase 7 | Pending |
 | BIB-05 | Phase 7 | Pending |
-| BIB-06 | Phase 7 | Pending |
+| BIB-06 | Phase 7 | Complete |
 | ACC-01 | Phase 4 | Complete |
 | ACC-02 | Phase 4 | Complete |
 | ACC-03 | Phase 4 | Complete |
