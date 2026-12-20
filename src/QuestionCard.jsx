@@ -127,6 +127,11 @@ function readAnchor(translation, loc, style) {
   );
 }
 
+// The offline label after the NET label link: only the NET label is an external anchor, so only it gets one (D-15).
+function netLabelNote(translation, online) {
+  return translation === 'net' ? <NeedsInternet online={online} /> : null;
+}
+
 // The reference a card prints for a citation record: for a scripture record (src 'bsb') just its reference, such as
 // "Acts 27:22", because a bare reference quotes no translation's words and so names none; for any other record its
 // full label, as before. A label that follows quoted words adds the abbreviation itself (see segments).
@@ -140,7 +145,7 @@ export function cardCiteLabel(citeId) {
 // A scripture quote shows the stored words of the current translation inside straight double quotes, then the label
 // "(Reference (ABBR))" and a space and the inline read link, all in a span that carries data-verse-translation; with no
 // stored words it is the bare citation and carries no link. A scripture cite is the bare citation in every translation.
-function segments(list, translation) {
+function segments(list, translation, online = true) {
   return list.map((seg, i) => {
     if (typeof seg === 'string') return <Fragment key={i}>{seg}</Fragment>;
     const id = seg.quote !== undefined ? seg.quote : seg.cite;
@@ -164,8 +169,10 @@ function segments(list, translation) {
             {abbrLabel(translation)}
             {')'}
           </span>
+          {netLabelNote(translation, online)}
           {inlineLink ? ' ' : null}
           {inlineLink}
+          {inlineLink ? <NeedsInternet online={online} /> : null}
         </span>
       );
     }
@@ -214,6 +221,7 @@ function verseBlock(rec, citeId, translation, online) {
       <p style={{ ...LABEL_TEXT, marginTop: u(4) }}>
         {rec.loc + ' '}
         {abbrLabel(translation)}
+        {netLabelNote(translation, online)}
       </p>
       {readRow ? (
         <div>
@@ -225,10 +233,10 @@ function verseBlock(rec, citeId, translation, online) {
   );
 }
 
-function paragraphs(list, translation) {
+function paragraphs(list, translation, online = true) {
   return list.map((para, i) => (
     <p key={i} style={{ ...BODY_TEXT, marginTop: i === 0 ? 0 : u(16) }}>
-      {segments(para, translation)}
+      {segments(para, translation, online)}
     </p>
   ));
 }
@@ -320,7 +328,7 @@ export function QuestionView({ at, card, again, shortcut, revealed, deeperOpen, 
                 {cite ? <span style={{ ...WRAP, fontSize: SIZE_LABEL, lineHeight: 1.4, color: MUTED }}>{'(' + cite + ')'}</span> : null}
               </div>
               {right ? <p style={{ ...BODY_TEXT, marginLeft: u(48), marginTop: u(8), fontStyle: 'italic', color: MUTED }}>{card.quip}</p> : null}
-              {hasNote ? <p style={{ ...BODY_TEXT, marginLeft: u(48), marginTop: u(8) }}>{segments(opt.note, translation)}</p> : null}
+              {hasNote ? <p style={{ ...BODY_TEXT, marginLeft: u(48), marginTop: u(8) }}>{segments(opt.note, translation, online)}</p> : null}
             </li>
           );
         })}
@@ -380,11 +388,11 @@ export function QuestionView({ at, card, again, shortcut, revealed, deeperOpen, 
             ) : null}
             {open && deeperOpen ? (
               <div id={deeperId} style={{ marginTop: u(16), paddingTop: u(16), borderTop: DIVIDER }}>
-                {paragraphs(card.deeper.body, translation)}
+                {paragraphs(card.deeper.body, translation, online)}
                 {card.compare ? (
                   <div style={{ marginTop: u(16), paddingTop: u(16), borderTop: DIVIDER }}>
                     <p style={{ ...LABEL_TEXT, marginBottom: u(8), textTransform: 'uppercase', letterSpacing: u(1) }}>{QUESTION_UI.tradition[card.compare.tradition]}</p>
-                    {paragraphs(card.compare.body, translation)}
+                    {paragraphs(card.compare.body, translation, online)}
                   </div>
                 ) : null}
                 {verse ? verseBlock(verse, card.deeper.verse, translation, online) : null}

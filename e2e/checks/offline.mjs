@@ -188,6 +188,7 @@ export default async function offline(ctx) {
 
   // ─── phone: the offline label beside every external link (plan 07-11, D-15) ───
   await labelsPart(ctx, 'bsb', 1);
+  await labelsPart(ctx, 'net', 2);
 }
 
 const settle = (page) => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
