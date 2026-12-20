@@ -9,6 +9,7 @@ import BoardViewport from "./BoardViewport.jsx";
 import SVGBoard, { BOARD_POINTS } from "./SVGBoard.jsx";
 import CardView from "./CardView.jsx";
 import Sheet from "./Sheet.jsx";
+import CreditsSheet from "./CreditsSheet.jsx";
 import SetupBackdrop from "./SetupBackdrop.jsx";
 import Handoff from "./Handoff.jsx";
 import OfflineNote from "./OfflineNote.jsx";
@@ -226,11 +227,20 @@ function settingsSheet(ui,actions,variant){
           {graphicsControl({value:ui.graphics,tier:ui.tier,idPrefix:"settings",onPick:actions.onSetGraphics})}
         </div>
         <div style={{display:"flex",flexDirection:"column",gap:u(4),marginTop:u(16)}}>
-          {translationControl({value:ui.translation,idPrefix:"settings",onPick:actions.onSetTranslation})}
+          {translationControl({value:ui.translation,idPrefix:"settings",onPick:actions.onSetTranslation,onCredits:()=>{if(typeof actions.onOpenCredits==="function")actions.onOpenCredits("settings");}})}
         </div>
       </div>
     </Sheet>
   );
+}
+
+/* The credits sheet opened from Settings (BIB-03, D-07): built after the Settings sheet in each tree, so it is the later modal
+   dialog and stacks above it. Settings stays open beneath it (ui.sheet is untouched; ui.credits is its own state), so Escape, a
+   scrim tap or Close shuts the credits sheet alone and focus goes back to settings-credits-link. It carries the same dialog Sound
+   button as every dialog. Setup builds its own copy for ui.credits "setup"; here only "settings" counts. */
+function creditsSheet(ui,actions,variant){
+  if(ui.credits!=="settings")return null;
+  return <CreditsSheet from="settings" variant={variant} online={ui.online!==false} onClose={actions.onCloseCredits} extra={dialogSound(ui,actions)}/>;
 }
 
 /* The question card, a bottom sheet on a phone and a centered overlay on a wide screen. After a draw it waits for
@@ -362,6 +372,7 @@ function phoneScreen({game,ui,actions}){
       {question(game,ui,actions,true)}
       {journalSheet(game,ui,actions,"bottom")}
       {settingsSheet(ui,actions,"bottom")}
+      {creditsSheet(ui,actions,"bottom")}
       {handoff(game,ui,actions)}
     </div>
   );
@@ -400,6 +411,7 @@ function compactScreen({game,ui,actions}){
       {question(game,ui,actions,false)}
       {journalSheet(game,ui,actions,"center")}
       {settingsSheet(ui,actions,"center")}
+      {creditsSheet(ui,actions,"center")}
       {handoff(game,ui,actions)}
     </div>
   );
@@ -413,10 +425,10 @@ function compactScreen({game,ui,actions}){
    stored choice and tier is "high", "low" or "classic" (a caller that passes none gets the Classic board); sheet is null, "journal" or
    "settings"; sound is the sound store's snapshot, "on", "off" or "none"; motion (optional) is
    { holding, shown, focus, tokenMs, lift, ride, flip, effects, endHold, active } from App's presenter.
-   ui also carries offlineNote (true while the one-time note of D-14 shows), offlineNotePaused (true while the screen is not at
+   ui also carries credits (null, "setup" or "settings"; only "settings" builds the credits sheet here, above the Settings sheet), offlineNote (true while the one-time note of D-14 shows), offlineNotePaused (true while the screen is not at
    rest, which stops the note's clock) and reduced (reduced motion).
    actions is { onDraw, onNext, onContinue, onAnswer, onPlayAgain, onOpenSheet, onCloseSheet, onDismissHandoff,
-   onToggleQuiz, onToggleLarge, onToggleSound, onSetGraphics, onSetTranslation, onOfflineNoteDone }; onDraw is a function only while a draw is due. refs is { journal }.
+   onToggleQuiz, onToggleLarge, onToggleSound, onSetGraphics, onSetTranslation, onOpenCredits, onCloseCredits, onOfflineNoteDone }; onDraw is a function only while a draw is due. refs is { journal }.
    The harness has no matchMedia, so it always sees the wide layout at full density; the phone and compact trees
    are built by phoneScreen and compactScreen above and are checked by their render tests and the phone e2e group.
    Wide (UI-SPEC "Layout: Wide"): the board viewport on the left, the side panel on the right, and nothing but the
@@ -470,6 +482,7 @@ export function playScreen({game,ui,actions,refs}){
 
       {question(game,ui,actions,false)}
       {settingsSheet(ui,actions,"center")}
+      {creditsSheet(ui,actions,"center")}
     </div>
   );
 }
