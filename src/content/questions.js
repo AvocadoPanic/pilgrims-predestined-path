@@ -2211,7 +2211,7 @@ export const POOL = [
         [
           'Scripture holds both together. Paul tells the Philippians to continue working out their salvation with fear and trembling ',
           { cite: 'bsb-philippians-2-12' },
-          '. In the very next verse, shown below, he gives the reason: God is the one at work in them, to will and to act.',
+          '. In the very next verse, shown below, he gives the reason: God is the one at work in them, shaping both what they want and what they do.',
         ],
       ],
       verse: 'bsb-philippians-2-13',
@@ -2501,9 +2501,9 @@ export const POOL = [
           '.',
         ],
         [
-          'Paul uses two different pictures in Romans. In the verse before the one shown below, God bears with great patience the vessels of his wrath ',
+          'Paul uses two different pictures in Romans. In the verse before the one shown below, God is very patient with those he calls vessels of wrath ',
           { cite: 'bsb-romans-9-22' },
-          '. In the verse shown below, God makes known the riches of his glory to the vessels of his mercy, whom he prepared in advance for glory.',
+          '. In the verse shown below, God shows how great his glory is to those he calls vessels of mercy, the people he got ready ahead of time for that glory.',
         ],
       ],
       verse: 'bsb-romans-9-23',
@@ -2574,7 +2574,7 @@ export const POOL = [
           '.',
         ],
         [
-          'Paul writes that God chose us in Christ before the foundation of the world, to be holy and blameless. The verse is shown below. The Canons read it to mean that we were chosen to be holy, and not because we already were ',
+          'Paul writes that, in Christ, God chose us before the world was made, so that we would be holy and without fault. The verse is shown below. The Canons read it to mean that we were chosen to be holy, and not because we already were ',
           { cite: 'dort-I.9' },
           '.',
         ],
@@ -2645,7 +2645,7 @@ export const POOL = [
           '.',
         ],
         [
-          "The verse shown below is among the best known in the Bible. It says that everyone who believes in him will have eternal life. The Canons agree with that promise, and they add that Christ's death also purchased faith for the people God gave him ",
+          "The verse shown below is among the best known in the Bible. It says that whoever puts their trust in him will have eternal life. The Canons agree with that promise, and they add that Christ's death also purchased faith for the people God gave him ",
           { cite: 'dort-II.8' },
           '.',
         ],
@@ -2784,7 +2784,7 @@ export const POOL = [
           '.',
         ],
         [
-          "Paul speaks of a conscience at work in people who do not have the law. In the verse shown below, they show that the work of the law is written on their hearts. Yet the same letter says that no one will be justified in God's sight by works of the law ",
+          "Paul speaks of a conscience at work in people who do not have the law. In the verse shown below, they show that what the law asks is written within them. Yet the same letter says that nobody is justified by keeping the law ",
           { cite: 'bsb-romans-3-20' },
           '.',
         ],
@@ -2821,7 +2821,7 @@ export const POOL = [
           note: [
             'Total does not mean as bad as possible, but it does mean no part of us is left untouched. The Confession says a natural person is ',
             { quote: 'wcf-9.3-convert' },
-            ', and Paul says no one will be justified by works of the law ',
+            ', and Paul says nobody is justified by keeping the law ',
             { cite: 'bsb-romans-3-20' },
             '.',
           ],
@@ -2859,7 +2859,7 @@ export const POOL = [
           '. The persons chosen are not left apart from one another.',
         ],
         [
-          "Some readers prefer to speak of election mainly as God's choice of a people in Christ, with each person sharing in it by being joined to him. Paul writes in the plural when he says that God chose us in Christ before the foundation of the world ",
+          "Some readers prefer to speak of election mainly as God's choice of a people in Christ, with each person sharing in it by being joined to him. Paul writes in the plural when he says that, in Christ, God chose us before the world was made ",
           { cite: 'bsb-ephesians-1-4' },
           '. The Confession and the Canons keep both sides: they speak of particular persons, and they say those persons are gathered into one body.',
         ],
@@ -2882,7 +2882,7 @@ export const POOL = [
           kind: 'tradition',
           tradition: 'arminian',
           note: [
-            'This is the Arminian view. The Remonstrance of 1610 says that God decided, before the foundation of the world, to save in Christ ',
+            'This is the Arminian view. The Remonstrance of 1610 says that God decided, before the world was made, to save in Christ ',
             { quote: 'remon-1-persevere' },
             '. Reformed churches say that God chose particular persons, and that the church is the whole number of them.',
           ],
@@ -3010,7 +3010,7 @@ export const POOL = [
           '. The number is God\'s, and the welcome is real.',
         ],
         [
-          'The verse shown below comes from the parable of the great banquet. A servant tells his master that what he ordered has been done, and that there is still room. In the next verse the master sends the servant out again, to bring more guests in so that his house will be full ',
+          'The verse shown below comes from the parable of the great banquet. A servant tells his master that the order has been carried out, and that there is still room. In the next verse the master sends the servant out again, to bring more guests in so that his house will be full ',
           { cite: 'bsb-luke-14-23' },
           '. The picture is of a host who wants a full house.',
         ],
@@ -3214,12 +3214,12 @@ export const POOL = [
           ". An effectual vocation is God's calling a person to faith. The road to certainty runs through a person's own calling, and the Confession says nothing about reading anyone else's standing.",
         ],
         [
-          'In the verse shown below, Jesus says that not everyone who calls him Lord will enter the kingdom of heaven, but only the one who does the will of his Father ',
+          'In the verse shown below, Jesus says that not everyone who calls him Lord will get into the kingdom of heaven, yet only people who do what his Father wills ',
           { cite: 'bsb-matthew-7-21' },
           '. People cannot read that from the outside. It is a good reason to leave the verdict to God.',
         ],
         [
-          "Paul says something close to this about fellow Christians. He asks who we are to judge someone else's servant, and says that the servant stands or falls before his own master. He adds that the Lord is able to make him stand ",
+          "Paul says something close to this about fellow Christians. He asks who we are to pass judgment on a servant who belongs to someone else, and says that the servant stands or falls in the eyes of his own master. He adds that the Lord is able to make him stand ",
           { cite: 'bsb-romans-14-4' },
           '.',
         ],
@@ -3240,7 +3240,7 @@ export const POOL = [
           kind: 'error',
           label: 'Judging by looks',
           note: [
-            'Outward signs do not settle it. Jesus says that not everyone who calls him Lord will enter the kingdom of heaven ',
+            'Outward signs do not settle it. Jesus says that not everyone who calls him Lord will get into the kingdom of heaven ',
             { cite: 'bsb-matthew-7-21' },
             ", and the Canons ask us not to pry into God's judgments on others ",
             { cite: 'dort-III/IV.7' },
@@ -3353,7 +3353,7 @@ export const POOL = [
           '.',
         ],
         [
-          'Paul ends that chapter of Romans with a promise. Nothing in all creation, including death, life, angels, powers, height and depth, will be able to separate believers from the love of God in Christ Jesus our Lord ',
+          'Paul ends that chapter of Romans with a promise. Nothing in all creation, including death, life, angels, powers, height and depth, will be able to separate believers from the love God has shown in Christ Jesus our Lord ',
           { cite: 'bsb-romans-8-39' },
           '. The first part of that sentence is the verse shown below.',
         ],
@@ -3415,7 +3415,7 @@ export const POOL = [
           '. A card from a deck is one of those things.',
         ],
         [
-          'Proverbs says it about the lot, an old way of settling a matter, like drawing straws. The lot is cast into the lap, but its every decision is from the Lord ',
+          'Proverbs says it about the lot, an old way of settling a matter, like drawing straws. The lot is tossed into the lap, but whatever it decides comes from the Lord ',
           { cite: 'bsb-proverbs-16-33' },
           '. The verse is shown below.',
         ],
@@ -3465,7 +3465,7 @@ export const POOL = [
     question: 'If God has planned my life, why make plans?',
     quip: 'God has planned your week, and the plan includes you checking the bus schedule.',
     answer:
-      "Because God's plan includes the means he uses to carry it out, and making plans is one of them. Proverbs says a person plans his course, but the Lord determines his steps. So we plan with care and hold the plans loosely, trusting him with the result.",
+      "Because God's plan includes the means he uses to carry it out, and making plans is one of them. Proverbs says we may plan our way, but the Lord sets our steps. So we plan with care and hold the plans loosely, trusting him with the result.",
     deeper: {
       body: [
         [
@@ -3479,12 +3479,12 @@ export const POOL = [
           ". So a human plan is not a rival to God's plan. It is one of the means by which his plan is carried out.",
         ],
         [
-          'Proverbs puts both halves in one verse. A person plans his course, but the Lord determines his steps ',
+          'Proverbs puts both halves in one verse. We may plan our way, but the Lord sets our steps ',
           { cite: 'bsb-proverbs-16-9' },
           '. The verse is shown below. It does not tell anyone to stop planning.',
         ],
         [
-          'James writes to people who say they will go to a city, spend a year there and make a profit ',
+          'James writes to people who say they will travel to a city, stay for a year and make a profit ',
           { cite: 'bsb-james-4-13' },
           '. He does not tell them to stop planning. He tells them to add that they will do it if the Lord is willing ',
           { cite: 'bsb-james-4-15' },
@@ -3511,7 +3511,7 @@ export const POOL = [
           note: [
             'A plan is not pointless because God has one. The Confession says God ordained all things without offering violence to the will of the creatures ',
             { cite: 'wcf-3.1' },
-            '. Proverbs says a person plans his course, and the Lord determines his steps ',
+            '. Proverbs says we may plan our way, and the Lord sets our steps ',
             { cite: 'bsb-proverbs-16-9' },
             '.',
           ],
@@ -3521,7 +3521,7 @@ export const POOL = [
           kind: 'error',
           label: 'Plans in charge',
           note: [
-            'A good plan does not bind God. Proverbs says a person plans his course, but the Lord determines his steps ',
+            'A good plan does not bind God. Proverbs says we may plan our way, but the Lord sets our steps ',
             { cite: 'bsb-proverbs-16-9' },
             '. James tells planners to add that they will do it if the Lord is willing ',
             { cite: 'bsb-james-4-15' },
@@ -3554,18 +3554,18 @@ export const POOL = [
         [
           'Scripture says both things. Numbers records Balaam saying, in a message God put in his mouth ',
           { cite: 'bsb-numbers-23-16' },
-          ', that God is not a man, that he should change his mind ',
+          ', that God is not a man who reverses himself ',
           { cite: 'bsb-numbers-23-19' },
           '. The verse is shown below. Yet after Moses sought the favor of the Lord for the people ',
           { cite: 'bsb-exodus-32-11' },
-          ', the Lord relented from the calamity he had threatened ',
+          ', the Lord relented and did not bring the disaster he had threatened ',
           { cite: 'bsb-exodus-32-14' },
           '.',
         ],
         [
           'One chapter of 1 Samuel holds both statements. The Lord says he regrets that he made Saul king ',
           { cite: 'bsb-1-samuel-15-11' },
-          ', and later Samuel says that the Glory of Israel does not lie or change his mind, for he is not a man ',
+          ', and later Samuel says that the God of Israel never lies or reverses himself, for he is not a man ',
           { cite: 'bsb-1-samuel-15-29' },
           '.',
         ],
@@ -3635,7 +3635,7 @@ export const POOL = [
           '. Remaining sin is meant to send believers back to Christ, not away from him.',
         ],
         [
-          'John says that if we say we have no sin, we deceive ourselves ',
+          'John says that if we claim to be free of sin, we are fooling ourselves ',
           { cite: 'bsb-1-john-1-8' },
           '. The verse is shown below. The next verse gives the way forward: if we confess our sins, he is faithful and just to forgive us our sins ',
           { cite: 'bsb-1-john-1-9' },
@@ -3789,7 +3789,7 @@ export const POOL = [
           '.',
         ],
         [
-          'Paul writes about this in Romans. In the verse shown below he asks what if God bore with great patience those he calls the vessels of his wrath. The next verse speaks of the vessels of his mercy, and of the riches of his glory made known to them ',
+          'Paul writes about this in Romans. In the verse shown below he asks what if God was very patient with those he calls vessels of wrath. The next verse speaks of vessels of mercy, and of his rich glory being shown to them ',
           { cite: 'bsb-romans-9-23' },
           '.',
         ],
@@ -4122,11 +4122,11 @@ export const POOL = [
     question: 'Was Judas predestined to betray Jesus?',
     quip: "Jesus spoke of God's plan and of woe to the betrayer in one sentence. The Confession holds the same two things together.",
     answer:
-      'Jesus says the Son of Man will go as it has been determined, and he adds woe to the man who betrays him. The Confession says God ordains all that comes to pass, yet the sin is the creature\'s and never God\'s. If this troubles you, look to Christ, and talk with someone you trust, such as a parent or a pastor.',
+      'Jesus says the Son of Man goes the way that was decided for him, and he adds woe to the man who betrays him. The Confession says God ordains all that comes to pass, yet the sin is the creature\'s and never God\'s. If this troubles you, look to Christ, and talk with someone you trust, such as a parent or a pastor.',
     deeper: {
       body: [
         [
-          'In the verse shown below, Jesus says that the Son of Man will go as it has been determined, and in the same sentence he says woe to the man who betrays him. The plan and the woe are in one sentence, and the verse does not explain how they fit.',
+          'In the verse shown below, Jesus says that the Son of Man goes the way that was decided for him, and in the same sentence he says woe to the man who betrays him. The plan and the woe are in one sentence, and the verse does not explain how they fit.',
         ],
         [
           "The Westminster Confession does not name Judas, but it speaks of God's plan in general. It says God freely and unchangeably ordains whatever comes to pass, in such a way that ",
@@ -4192,7 +4192,7 @@ export const POOL = [
     question: 'Does God love people who are not chosen?',
     quip: 'The Canons answer with what God does: he calls, he promises, and he gives. This card says no more than that.',
     answer:
-      'The Canons say God truly calls everyone who hears the gospel, promises life to all who come to Christ, and gives gifts to those he calls. In Ezekiel, God says he wants the wicked to turn from their ways and live. If this question weighs on you, talk with someone you trust, such as a parent or a pastor.',
+      'The Canons say God truly calls everyone who hears the gospel, promises life to all who come to Christ, and gives gifts to those he calls. In Ezekiel, God says he wants the wicked to leave their evil paths and live. If this question weighs on you, talk with someone you trust, such as a parent or a pastor.',
     deeper: {
       body: [
         [
@@ -4215,7 +4215,7 @@ export const POOL = [
           '.',
         ],
         [
-          'In the verse shown below, God says through Ezekiel that he takes no pleasure in the death of the wicked, but wants them to turn from their ways and live. The verse then calls the house of Israel to turn.',
+          'In the verse shown below, God says through Ezekiel that he takes no pleasure in the death of the wicked, but wants them to leave their evil paths and live. The verse then calls the house of Israel to turn.',
         ],
         [
           "None of these sections says how this sincere call fits with God's choosing, and this card does not try to say. If you are asking about someone you love, or about yourself, you do not have to carry the question alone. Talk with someone you trust, such as a parent or a pastor.",
@@ -4269,9 +4269,9 @@ export const POOL = [
         [
           'Jesus says the words in the verse shown below at the end of a parable about a wedding banquet. In the parable, a king prepares a banquet for his son ',
           { cite: 'bsb-matthew-22-2' },
-          '. His servants go to call those he had invited, but they refuse to come ',
+          '. His servants go to bring in the people he had already invited, but they refuse to come ',
           { cite: 'bsb-matthew-22-3' },
-          '. Later the servants gather everyone they can find, both evil and good, and the wedding hall is filled with guests ',
+          '. Later the servants bring in everyone they can find, bad and good alike, and the wedding hall fills up with guests ',
           { cite: 'bsb-matthew-22-10' },
           '.',
         ],
@@ -4615,12 +4615,12 @@ export const POOL = [
     deeper: {
       body: [
         [
-          'Paul says that those God foreknew he also predestined to be conformed to the image of his Son ',
+          'Paul says that God also predestined those he foreknew to be conformed to the image of his Son ',
           { cite: 'bsb-romans-8-29' },
           '. People have read the word in two ways. One reading is that God knew ahead who would believe. The other is that God set his love on his people beforehand.',
         ],
         [
-          'Other verses use the word for people God had already chosen. Paul writes that God did not reject his people, whom he foreknew ',
+          'Other verses use the word for people God had already chosen. Paul writes that God has not pushed away his own people, the ones he foreknew ',
           { cite: 'bsb-romans-11-2' },
           '. Peter writes to the elect who were chosen ',
           { cite: 'bsb-1-peter-1-1' },
@@ -4707,7 +4707,7 @@ export const POOL = [
           'The five articles of the Remonstrance, an Arminian statement, take up the same matters, so the two documents can be read side by side. This card reads them that way and goes no further.',
         ],
         [
-          'Paul asks believers to keep the unity of the Spirit through the bond of peace. The verse is shown below. Holding a teaching firmly and holding it in peace can go together, and that reading is this card\'s own.',
+          'Paul asks believers to keep the unity of the Spirit, with peace as the bond that holds them together. The verse is shown below. Holding a teaching firmly and holding it in peace can go together, and that reading is this card\'s own.',
         ],
       ],
       verse: 'bsb-ephesians-4-3',
@@ -4773,7 +4773,7 @@ export const POOL = [
           '. A confession that admits it can be questioned gives Calvinists plenty to talk about.',
         ],
         [
-          'Paul says that a servant of the Lord must not be quarrelsome. The verse is shown below. A Calvinist who wins the argument and loses the kindness has missed the point.',
+          'Paul says that those who serve the Lord must never be quarrelsome. The verse is shown below. A Calvinist who wins the argument and loses the kindness has missed the point.',
         ],
       ],
       verse: 'bsb-2-timothy-2-24',
@@ -4822,12 +4822,12 @@ export const POOL = [
     deeper: {
       body: [
         [
-          'In the verse shown below, Jesus says that the Father causes his sun to rise on the evil and the good, and sends rain on the righteous and the unrighteous. The kindness reaches people whether or not they love him.',
+          'In the verse shown below, Jesus says that the Father lets his sun rise on the evil and the good, and sends rain on the righteous and the unrighteous. The kindness reaches people whether or not they love him.',
         ],
         [
-          'Paul tells a crowd that God has not left himself without testimony, because he gives rain from heaven and fruitful seasons ',
+          'Paul tells a crowd that God has never left people without signs of his goodness, because he gives rain from heaven and fruitful seasons ',
           { cite: 'bsb-acts-14-17' },
-          '. A psalm says that the LORD is good to all, and his compassion rests on all he has made ',
+          '. A psalm says that the LORD is good to everyone, and his kindness reaches everything he has made ',
           { cite: 'bsb-psalm-145-9' },
           '.',
         ],
