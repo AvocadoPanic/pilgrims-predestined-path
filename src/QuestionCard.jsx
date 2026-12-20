@@ -1,7 +1,7 @@
 import { Fragment, useState, useEffect, useRef } from 'react';
 import { QUESTIONS, POOL, CITES, citeLabel } from './content/questions.js';
-import { SPACE_TEXT, QUESTION_UI, QUIZ_UI, WAYSIDE } from './content/copy.js';
-import { DEFAULT_TRANSLATION, TRANSLATIONS, NET_LINK, isTranslation, verseText } from './content/translations.js';
+import { SPACE_TEXT, QUESTION_UI, QUIZ_UI, WAYSIDE, BIBLE } from './content/copy.js';
+import { DEFAULT_TRANSLATION, TRANSLATIONS, NET_LINK, READER_HOSTS, isTranslation, verseText, readLink } from './content/translations.js';
 import { tagOf } from './content/tags.js';
 import TagChip from './layout/TagChip.jsx';
 import { FONT, FONT_DISPLAY, SIZE, u, RADIUS, CARD, SURFACE_LOW, TEXT, TEXT_MUTED, ACCENT, CTA_INK, SCRIM_BG, GOLD_FILL, ELEV_2, EDGE_GOLD, EDGE_LIGHT, CHX, DIVIDER as DIVIDER_COLOR, ROW_TINT, RIGHT_ROW_TINT, RIGHT_ROW_BORDER, PICKED_ROW_TINT, PICKED_BORDER } from './ui/tokens.js';
@@ -42,6 +42,10 @@ const PASS_BUTTON = { ...SECONDARY_BUTTON, width: '100%', minHeight: u(48) };
 // The NET label is a link (BIB-04): TEXT, underlined (offset 2px, thickness 1px, as plain numbers so React adds the unit),
 // and the size and weight of the line it sits in (an anchor sets neither, so it keeps them).
 const LABEL_LINK = { color: TEXT, textDecoration: 'underline', textUnderlineOffset: 2, textDecorationThickness: 1 };
+// The "Read in context" link on its own row under the verse label: Label size, the 44u row (WCAG 2.5.8), centered text.
+const READ_ROW = { ...LABEL_LINK, display: 'inline-flex', alignItems: 'center', minHeight: u(44), fontSize: SIZE_LABEL, lineHeight: 1.4, overflowWrap: 'break-word' };
+// The inline form after a quoted verse is a text link: Label size and no row height (the WCAG 2.5.8 inline exception).
+const READ_INLINE = { ...LABEL_LINK, fontSize: SIZE_LABEL };
 const SCRIM = { width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: u(60) + ' ' + u(16) + ' ' + u(16), boxSizing: 'border-box', background: SCRIM_BG };
 
 /* Two shells for the same card (D-05, D-09). On a phone the card is a bottom sheet: the scrim puts it on the bottom
@@ -105,6 +109,19 @@ function abbrLabel(translation) {
   return (
     <a href={NET_LINK} target="_blank" rel="noopener noreferrer" style={LABEL_LINK}>
       {text}
+    </a>
+  );
+}
+
+// The "Read in context" anchor for a scripture reference in the current translation, or null when the table has no link
+// for it. The href comes only from readLink (a closed table, never stored or typed text); target _blank carries
+// noopener noreferrer; the accessible name holds the visible words and names the reference and the reader's host.
+function readAnchor(translation, loc, style) {
+  const href = readLink(translation, loc);
+  if (href === null) return null;
+  return (
+    <a href={href} target="_blank" rel="noopener noreferrer" data-read-link={translation} aria-label={BIBLE.readInContextName(loc, READER_HOSTS[translation])} style={style}>
+      {BIBLE.readInContext}
     </a>
   );
 }
@@ -186,6 +203,7 @@ function verseBlock(rec, citeId, translation) {
       </div>
     );
   }
+  const readRow = readAnchor(translation, rec.loc, READ_ROW);
   return (
     <div data-verse-translation={translation} style={frame}>
       <p style={BODY_TEXT}>{text}</p>
@@ -193,6 +211,7 @@ function verseBlock(rec, citeId, translation) {
         {rec.loc + ' '}
         {abbrLabel(translation)}
       </p>
+      {readRow ? <div>{readRow}</div> : null}
     </div>
   );
 }

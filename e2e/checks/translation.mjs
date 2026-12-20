@@ -6,9 +6,11 @@
 // Phone, a seeded game with Quiz mode off, the first card opened, its answer shown and Go deeper open:
 //   - the app root says data-translation="net";
 //   - the verse block carries data-verse-translation="net" and holds exactly the NET words stored for its reference;
-//   - the label line reads "{Reference} (NET)" and "(NET)" is the one anchor in the block, to https://netbible.org,
+//   - the label line reads "{Reference} (NET)" and "(NET)" is the one label anchor in the block, to https://netbible.org,
 //     opening a new tab with noopener noreferrer, underlined, in the size and weight of the line;
-//   - the card holds no other anchor, and the page logs no error.
+//   - the block's other anchor is the "Read in context" link (07-10): href from the table, target and rel, an accessible
+//     name with the reference and host, a row at least 44 layout units tall, and no other anchor on the card;
+//     the page logs no error.
 //
 // Part "pick" (07-08): on a phone with nothing stored the setup picker presses the NET; pressing KJV stores "kjv" at once,
 // the first card speaks the KJV words, and after a reload the KJV is pressed on the first frame, before any tap.
@@ -21,12 +23,12 @@
 // Part "fit" (07-08, UI-SPEC backstop): at 1280 by 650 with two pilgrims and normal text the setup root does not scroll,
 // Start is fully in the window and the translation block's bottom edge is inside it; at 320 by 568 with Large text on, no
 // picker button clips its label.
-import { startGame, draw, passTurn } from '../lib/harness.mjs';
+import { startGame, draw, passTurn, unitPx } from '../lib/harness.mjs';
 import { findScenario, mirror } from '../seeds.mjs';
 import { QUESTION_UI, BIBLE, PLAY } from '../../src/content/copy.js';
 import { encodeSeed } from '../../src/game/seedCode.js';
 import { CITES, POOL, QUESTIONS } from '../../src/content/questions.js';
-import { verseText, NET_LINK, DEFAULT_TRANSLATION, TRANSLATION_IDS, TRANSLATIONS } from '../../src/content/translations.js';
+import { verseText, readLink, READER_HOSTS, NET_LINK, DEFAULT_TRANSLATION, TRANSLATION_IDS, TRANSLATIONS } from '../../src/content/translations.js';
 
 const settle = (page) => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
 
@@ -68,7 +70,7 @@ async function defaultPart(ctx) {
     const read = await page.evaluate(() => {
       const block = document.querySelector('dialog[open] [data-verse-translation]');
       if (!block) return null;
-      const anchors = [...block.querySelectorAll('a')].map((a) => {
+      const anchors = [...block.querySelectorAll('a:not([data-read-link])')].map((a) => {
         const cs = getComputedStyle(a);
         const line = a.parentElement ? getComputedStyle(a.parentElement) : null;
         return {
@@ -84,19 +86,35 @@ async function defaultPart(ctx) {
         };
       });
       const paras = [...block.querySelectorAll('p')].map((p) => p.textContent);
-      return { translation: block.getAttribute('data-verse-translation'), paras, anchors, allAnchors: document.querySelectorAll('dialog[open] a').length };
+      const rl = [...block.querySelectorAll('a[data-read-link]')].map((a) => ({
+        text: a.textContent,
+        href: a.getAttribute('href'),
+        target: a.getAttribute('target'),
+        rel: a.getAttribute('rel'),
+        hook: a.getAttribute('data-read-link'),
+        name: a.getAttribute('aria-label'),
+        height: a.getBoundingClientRect().height,
+        underline: getComputedStyle(a).textDecorationLine,
+      }));
+      return { translation: block.getAttribute('data-verse-translation'), paras, anchors, readLinks: rl, allAnchors: document.querySelectorAll('dialog[open] a').length };
     });
     ctx.check('default: the verse block is there and says data-verse-translation net', read !== null && read.translation === 'net', JSON.stringify(read && read.translation));
     if (read === null) return;
     const want = verseText('net', loc);
     ctx.check('default: the verse text is the NET words stored for the reference, exactly', read.paras[0] === want, `${read.paras[0]} | want ${want}`);
     ctx.check('default: the label line reads "{Reference} (NET)"', read.paras[1] === `${loc} (NET)`, String(read.paras[1]));
-    ctx.check('default: "(NET)" is the one anchor in the block', read.anchors.length === 1 && read.anchors[0].text === '(NET)', JSON.stringify(read.anchors));
+    ctx.check('default: "(NET)" is the one label anchor in the block', read.anchors.length === 1 && read.anchors[0].text === '(NET)', JSON.stringify(read.anchors));
     const a = read.anchors[0] || {};
     ctx.check('default: the anchor goes to netbible.org', a.href === NET_LINK && a.href === 'https://netbible.org', String(a.href));
     ctx.check('default: the anchor opens a new tab with noopener noreferrer', a.target === '_blank' && a.rel === 'noopener noreferrer', `${a.target} ${a.rel}`);
     ctx.check('default: the anchor is underlined and keeps the size and weight of its line', a.underline === 'underline' && a.size === a.lineSize && a.weight === a.lineWeight, JSON.stringify(a));
-    ctx.check('default: the open card holds no other anchor', read.allAnchors === 1, String(read.allAnchors));
+    const rl = read.readLinks[0] || {};
+    ctx.check('default: the block holds one Read in context link to the table URL for the NET', read.readLinks.length === 1 && rl.text === BIBLE.readInContext && rl.href === readLink('net', loc) && rl.hook === 'net', JSON.stringify(read.readLinks));
+    ctx.check('default: the read link opens a new tab with noopener noreferrer and is underlined', rl.target === '_blank' && rl.rel === 'noopener noreferrer' && rl.underline === 'underline', JSON.stringify(rl));
+    ctx.check('default: the read link name holds the reference and the host', rl.name === BIBLE.readInContextName(loc, READER_HOSTS.net), String(rl.name));
+    const unit = await unitPx(page, 'u');
+    ctx.check('default: the read link row is at least 44 layout units tall', rl.height >= 44 * unit - 0.5, `${rl.height}px at ${unit}px per unit`);
+    ctx.check('default: the open card holds no other anchor', read.allAnchors === 2, String(read.allAnchors));
     ctx.check('default: no page error', errors.length === 0, errors.join(' | '));
   } finally {
     await context.close();
@@ -158,10 +176,11 @@ async function pickPart(ctx) {
     await settle(page);
     const read = await page.evaluate(() => {
       const block = document.querySelector('dialog[open] [data-verse-translation]');
-      return block ? { translation: block.getAttribute('data-verse-translation'), words: block.querySelector('p')?.textContent ?? null, anchors: block.querySelectorAll('a').length } : null;
+      return block ? { translation: block.getAttribute('data-verse-translation'), words: block.querySelector('p')?.textContent ?? null, anchors: block.querySelectorAll('a:not([data-read-link])').length, readHref: block.querySelector('a[data-read-link]')?.getAttribute('href') ?? null } : null;
     });
     ctx.check('pick: the first card speaks the KJV words stored for its reference', read !== null && read.translation === 'kjv' && read.words === verseText('kjv', loc), JSON.stringify(read));
     ctx.check('pick: the KJV label is not a link', read !== null && read.anchors === 0, JSON.stringify(read));
+    ctx.check('pick: the KJV read link goes to the ebible.org chapter', read !== null && read.readHref === readLink('kjv', loc), JSON.stringify(read));
 
     // A reload: the pick is read before the first render, so the KJV is pressed on the first frame after load.
     await page.reload({ waitUntil: 'load' });

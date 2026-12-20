@@ -4,8 +4,8 @@ import { fileURLToPath } from 'node:url';
 import { renderToString } from 'react-dom/server';
 import QuestionCard, { QuestionView, cardState, continueTurn, openCard, quizReady, cardCiteLabel } from './QuestionCard.jsx';
 import { QUESTIONS, CITES, citeLabel } from './content/questions.js';
-import { QUESTION_UI, QUIZ_UI, WAYSIDE, SPACE_TEXT } from './content/copy.js';
-import { TRANSLATION_IDS, TRANSLATIONS, NET_LINK, verseText } from './content/translations.js';
+import { QUESTION_UI, QUIZ_UI, WAYSIDE, SPACE_TEXT, BIBLE } from './content/copy.js';
+import { TRANSLATION_IDS, TRANSLATIONS, NET_LINK, READER_HOSTS, verseText, readLink } from './content/translations.js';
 import { verses as kjvStore } from './content/verses/kjv.js';
 import { ACCENT, SIZE, ELEV_2, EDGE_LIGHT, CARD as CARD_GLASS, CHX, EDGE_GOLD, FONT_DISPLAY, ROW_TINT, FONT_SIZES, TEXT_COLORS, TEXT_MUTED, RETIRED_TEXT_COLORS, RIGHT_ROW_BORDER, RIGHT_ROW_TINT, PICKED_BORDER, PICKED_ROW_TINT, TAG } from './ui/tokens.js';
 
@@ -291,7 +291,7 @@ describe('the verse block follows the translation (BIB-02, BIB-04, D-06, D-09)',
 
   it('net: the label is an anchor to netbible.org that opens a new tab with noopener noreferrer, and its text is "(NET)"', () => {
     const block = blockOf(decoded(open({ translation: 'net' })));
-    const anchors = [...block.matchAll(/<a\b([^>]*)>(.*?)<\/a>/g)];
+    const anchors = [...block.matchAll(/<a\b([^>]*)>(.*?)<\/a>/g)].filter((a) => !a[1].includes('data-read-link'));
     expect(anchors).toHaveLength(1);
     const [, attrs, text] = anchors[0];
     expect(attrs).toContain('href="' + NET_LINK + '"');
@@ -301,11 +301,14 @@ describe('the verse block follows the translation (BIB-02, BIB-04, D-06, D-09)',
     expect(text).toBe('(NET)');
   });
 
-  it('bsb and kjv: the abbreviation is plain text with no anchor anywhere on the card', () => {
+  it('bsb and kjv: the abbreviation is plain text, and the only anchor on the card is the read link', () => {
     for (const id of ['bsb', 'kjv']) {
       const html = decoded(open({ translation: id }));
-      expect(html, id).not.toContain('<a ');
+      const anchors = [...html.matchAll(/<a\b([^>]*)>/g)];
+      expect(anchors, id).toHaveLength(1);
+      expect(anchors[0][1], id).toContain('data-read-link="' + id + '"');
       expect(html, id).not.toContain('netbible.org');
+      expect(plain(html), id).toContain('(' + TRANSLATIONS[id].abbr + ')');
     }
   });
 
@@ -368,6 +371,64 @@ describe('the verse block follows the translation (BIB-02, BIB-04, D-06, D-09)',
     } finally {
       kjvStore[verseRec.loc] = saved;
     }
+  });
+});
+
+describe('the Read in context row under the verse label (BIB-02, D-08, D-22, T-07-17, T-07-18)', () => {
+  const verseRec = CITES[CARD.deeper.verse];
+  const open = (over = {}) => decoded(view({ revealed: true, deeperOpen: true, ...over }));
+  const readAnchors = (html) => [...html.matchAll(/<a\b([^>]*data-read-link[^>]*)>(.*?)<\/a>/g)];
+  const attr = (attrs, name) => new RegExp('\\b' + name + '="([^"]*)"').exec(attrs)?.[1];
+
+  it.each(TRANSLATION_IDS)('%s: one read link whose href is the table link for the reference, with target, rel, hook and name', (id) => {
+    const anchors = readAnchors(open({ translation: id }));
+    expect(anchors).toHaveLength(1);
+    const [, attrs, text] = anchors[0];
+    expect(attr(attrs, 'href')).toBe(readLink(id, verseRec.loc));
+    expect(attr(attrs, 'href')).not.toBeNull();
+    expect(attr(attrs, 'target')).toBe('_blank');
+    expect(attr(attrs, 'rel')).toBe('noopener noreferrer');
+    expect(attr(attrs, 'data-read-link')).toBe(id);
+    expect(attr(attrs, 'aria-label')).toBe('Read in context: ' + verseRec.loc + ', on ' + READER_HOSTS[id]);
+    expect(text).toBe('Read in context');
+    expect(attr(attrs, 'aria-label')).toContain(text);
+  });
+
+  it('the link sits on its own 44u row after the label line, inside the verse block', () => {
+    for (const id of TRANSLATION_IDS) {
+      const html = open({ translation: id });
+      const block = html.slice(html.indexOf('data-verse-translation='));
+      const label = block.indexOf(verseRec.loc + ' ');
+      const link = block.indexOf('data-read-link');
+      expect(label, id).toBeGreaterThan(-1);
+      expect(link, id).toBeGreaterThan(label);
+      const style = /<a [^>]*data-read-link[^>]*style="([^"]*)"/.exec(html)[1];
+      expect(style, id).toContain('display:inline-flex');
+      expect(style, id).toContain('align-items:center');
+      expect(style, id).toContain('min-height:calc(44 * var(--u');
+      expect(style, id).toContain('text-decoration:underline');
+    }
+  });
+
+  it('has no read link when the verse text is not shown or the card has no verse block', () => {
+    const saved = kjvStore[verseRec.loc];
+    delete kjvStore[verseRec.loc];
+    try {
+      expect(open({ translation: 'kjv' })).not.toContain('data-read-link');
+    } finally {
+      kjvStore[verseRec.loc] = saved;
+    }
+    const card = structuredClone(CARD);
+    delete card.deeper.verse;
+    card.deeper.body = [['Only the plain words of the explanation.']];
+    for (const id of TRANSLATION_IDS) expect(decoded(view({ card, translation: id, revealed: true, deeperOpen: true })), id).not.toContain('data-read-link');
+    for (const id of TRANSLATION_IDS) expect(view({ translation: id }), id).not.toContain('data-read-link');
+  });
+
+  it('the NET card holds two anchors in the block: the netbible.org label and the read link', () => {
+    const html = open({ translation: 'net' });
+    const hrefs = [...html.matchAll(/<a\b[^>]*href="([^"]*)"/g)].map((m) => m[1]);
+    expect(hrefs).toEqual([NET_LINK, readLink('net', verseRec.loc)]);
   });
 });
 
@@ -605,23 +666,28 @@ describe('the card source (T-04-02, UI-SPEC)', () => {
     expect(app).not.toContain('dangerouslySetInnerHTML');
   });
 
-  it('the card holds one anchor, the NET label, and its href is the registry constant (T-07-09)', () => {
-    expect(card.match(/<a[\s>]/g)).toHaveLength(1);
-    expect(card.match(/href=/g)).toHaveLength(1);
+  it('the card holds two anchors in its source: the NET label with the registry constant, and the read link built by readLink (T-07-09, T-07-17)', () => {
+    expect(card.match(/<a[\s>]/g)).toHaveLength(2);
+    expect(card.match(/href=/g)).toHaveLength(2);
     expect(card).toContain('href={NET_LINK}');
-    expect(card).toContain('target="_blank" rel="noopener noreferrer"');
-    // No state of the BSB or KJV card holds a link; the NET card holds one only where its label follows quoted words.
+    expect(card).toContain('href={href}');
+    expect(card).toContain('const href = readLink(translation, loc);');
+    expect(card.match(/target="_blank" rel="noopener noreferrer"/g)).toHaveLength(2);
+    expect(card).not.toMatch(/href=\{[^}]*(?:quote|text|words|answer)/);
+    // No state of the BSB or KJV card holds the NET link; the read links appear only where verse words are on screen.
     ['bsb', 'kjv'].forEach((translation) => {
-      [{}, { revealed: true, deeperOpen: true }, { again: true }].forEach((over) => {
+      [{}, { again: true }].forEach((over) => {
         const html = view({ translation, ...over });
         expect(/<a[\s>]/.test(html)).toBe(false);
         expect(html).not.toContain('href');
       });
+      const hrefs = [...view({ translation, revealed: true, deeperOpen: true }).matchAll(/href="([^"]*)"/g)].map((m) => m[1]);
+      expect(hrefs).toEqual([readLink(translation, CITES[CARD.deeper.verse].loc)]);
     });
     [{}, { revealed: true }, { again: true }].forEach((over) => expect(/<a[\s>]/.test(view({ translation: 'net', ...over }))).toBe(false));
     const hrefs = [...view({ translation: 'net', revealed: true, deeperOpen: true }).matchAll(/href="([^"]*)"/g)].map((m) => m[1]);
     expect(hrefs.length).toBeGreaterThan(0);
-    hrefs.forEach((h) => expect(h).toBe(NET_LINK));
+    hrefs.forEach((h) => expect(h === NET_LINK || /^https:\/\/netbible\.org\/bible\/[A-Za-z0-9+]+$/.test(h), h).toBe(true));
   });
 
   it('the card imports nothing from the game engine', () => {
@@ -1545,8 +1611,8 @@ describe('the card is on the scale units', () => {
     ['first', 'revealed with Go deeper open', 'quiz pick', 'quiz reveal with Go deeper open'].forEach((name) => {
       const html = view(STATES[name]);
       const px = [...decoded(html).matchAll(/([a-z-]+):([^;"]*\dpx[^;"]*)/g)].map((m) => m[1] + ':' + m[2]);
-      // 'border-radius:9999px' is RADIUS.full, the pill of an answer tag chip, a shape and not a layout size.
-      expect(px.filter((d) => !/^border(-top|-left|-right|-bottom)?:[12]px solid /.test(d) && !/^border-top:3px solid #[0-9A-Fa-f]{6}$/.test(d) && d !== 'border-radius:9999px' && d !== 'box-shadow:' + ELEV_2 + ', ' + EDGE_LIGHT)).toEqual([]);
+      // 'border-radius:9999px' is RADIUS.full, the pill of an answer tag chip, a shape and not a layout size. The link underline's 2px offset and 1px thickness (UI-SPEC) are hairline decoration, like the 1px and 2px borders.
+      expect(px.filter((d) => !/^border(-top|-left|-right|-bottom)?:[12]px solid /.test(d) && !/^border-top:3px solid #[0-9A-Fa-f]{6}$/.test(d) && d !== 'border-radius:9999px' && d !== 'text-underline-offset:2px' && d !== 'text-decoration-thickness:1px' && d !== 'box-shadow:' + ELEV_2 + ', ' + EDGE_LIGHT)).toEqual([]);
     });
   });
 

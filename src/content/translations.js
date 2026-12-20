@@ -1,6 +1,7 @@
 import { verses as bsb } from './verses/bsb.js';
 import { verses as kjv } from './verses/kjv.js';
 import { verses as net } from './verses/net.js';
+import { BOOKS } from './verses/books.js';
 
 /* The Bible translations a card can quote (Phase 7, BIB-02).
    The translation is presentation state (D-09): the App holds it beside Large text and Graphics, and it never reaches
@@ -39,4 +40,60 @@ export function verseText(id, loc) {
   if (!isTranslation(id) || typeof loc !== 'string') return null;
   const store = STORES[id];
   return Object.hasOwn(store, loc) ? store[loc] : null;
+}
+
+/* Read in context (Phase 7, D-08, D-22, BIB-02). Every href comes from this closed table, keyed by translation id and by
+   the book name of a card reference; no stored or typed text ever becomes a link. The reader for each translation:
+   BSB on Bible Hub (D-22, because the Berean sites have no chapter pages), KJV on eBible, NET on netbible.org. There is
+   no ESV entry (D-21). READERS gives each book its BSB slug and its NET name; the KJV code is the book's USFM code. */
+export const READER_HOSTS = { bsb: 'biblehub.com', kjv: 'ebible.org', net: 'netbible.org' };
+
+export const READERS = {
+  '1 Corinthians': { bsb: '1_corinthians', net: '1+Corinthians' },
+  '1 John': { bsb: '1_john', net: '1+John' },
+  '1 Peter': { bsb: '1_peter', net: '1+Peter' },
+  '1 Samuel': { bsb: '1_samuel', net: '1+Samuel' },
+  '1 Timothy': { bsb: '1_timothy', net: '1+Timothy' },
+  '2 Peter': { bsb: '2_peter', net: '2+Peter' },
+  '2 Samuel': { bsb: '2_samuel', net: '2+Samuel' },
+  '2 Timothy': { bsb: '2_timothy', net: '2+Timothy' },
+  Acts: { bsb: 'acts', net: 'Acts' },
+  Deuteronomy: { bsb: 'deuteronomy', net: 'Deuteronomy' },
+  Ephesians: { bsb: 'ephesians', net: 'Ephesians' },
+  Exodus: { bsb: 'exodus', net: 'Exodus' },
+  Ezekiel: { bsb: 'ezekiel', net: 'Ezekiel' },
+  Galatians: { bsb: 'galatians', net: 'Galatians' },
+  Genesis: { bsb: 'genesis', net: 'Genesis' },
+  Hebrews: { bsb: 'hebrews', net: 'Hebrews' },
+  Isaiah: { bsb: 'isaiah', net: 'Isaiah' },
+  James: { bsb: 'james', net: 'James' },
+  John: { bsb: 'john', net: 'John' },
+  Luke: { bsb: 'luke', net: 'Luke' },
+  Matthew: { bsb: 'matthew', net: 'Matthew' },
+  Numbers: { bsb: 'numbers', net: 'Numbers' },
+  Philippians: { bsb: 'philippians', net: 'Philippians' },
+  Proverbs: { bsb: 'proverbs', net: 'Proverbs' },
+  Psalm: { bsb: 'psalms', net: 'Psalms' },
+  Revelation: { bsb: 'revelation', net: 'Revelation' },
+  Romans: { bsb: 'romans', net: 'Romans' },
+  Titus: { bsb: 'titus', net: 'Titus' },
+};
+
+// A reference such as "Romans 9:22" or "1 Timothy 2:4": the book name, then the chapter, then an optional verse part.
+const REF_PARTS = /^(.+) ([1-9]\d*)(?::\d+(?:-\d+)?)?$/;
+
+// The chapter page of a reference on the reader for a translation, or null for an unknown id, book or chapter.
+export function readLink(id, loc) {
+  if (!isTranslation(id) || typeof loc !== 'string') return null;
+  const m = REF_PARTS.exec(loc);
+  if (m === null) return null;
+  const book = m[1];
+  const chapter = m[2];
+  if (!Object.hasOwn(READERS, book) || !Object.hasOwn(BOOKS, book)) return null;
+  if (id === 'bsb') return 'https://biblehub.com/bsb/' + READERS[book].bsb + '/' + chapter + '.htm';
+  if (id === 'kjv') {
+    const code = BOOKS[book].usfm;
+    return 'https://ebible.org/kjv/' + code + chapter.padStart(code === 'PSA' ? 3 : 2, '0') + '.htm';
+  }
+  return 'https://netbible.org/bible/' + READERS[book].net + '+' + chapter;
 }

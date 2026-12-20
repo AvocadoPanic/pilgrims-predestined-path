@@ -174,6 +174,9 @@ const ALLOWED_URL_TEXT = [
   'https://react.dev/errors/',
   'https://bit.ly/wb-precache',
   'https://netbible.org',
+  // The read-in-context readers for the BSB and the KJV (Phase 7, D-08 and D-22).
+  'https://biblehub.com/bsb/',
+  'https://ebible.org/kjv/',
 ];
 const FORBIDDEN_HOSTS = ['fonts.googleapis.com', 'fonts.gstatic.com', 'cdn.jsdelivr.net', 'cdnjs.cloudflare.com', 'unpkg.com'];
 const precacheUrls = () => [...readFileSync(join(out, 'sw.js'), 'utf8').matchAll(/url:"([^"]+)"/g)].map((m) => m[1]);

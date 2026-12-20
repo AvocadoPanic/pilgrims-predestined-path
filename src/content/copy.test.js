@@ -276,6 +276,8 @@ const FUNCTION_SAMPLES = {
   nowShowing: (f) => ['High', 'Low', 'Classic'].map((n) => f(n)),
   // Phase 7: the translation helper, for each full name it can show.
   helper: (f) => ['Berean Standard Bible', 'King James Version', 'NET Bible'].map((n) => f(n)),
+  // Phase 7: the accessible name of a read-in-context link, for each reader host.
+  readInContextName: (f) => [f('Romans 9:22', 'biblehub.com'), f('Psalm 23:4', 'ebible.org'), f('1 Timothy 2:4', 'netbible.org')],
 };
 
 // Every string reachable from a copy export. Functions are called with sample arguments; a function with
@@ -889,7 +891,7 @@ describe('the Bible translation wording (Phase 7, D-05)', () => {
     expect(BIBLE.helper('Berean Standard Bible')).toBe('Verses show in the Berean Standard Bible. Change it any time.');
     expect(BIBLE.helper('King James Version')).toBe('Verses show in the King James Version. Change it any time.');
     expect(BIBLE.helper('NET Bible')).toBe('Verses show in the NET Bible. Change it any time.');
-    expect(Object.keys(BIBLE)).toEqual(['label', 'helper']);
+    expect(Object.keys(BIBLE)).toEqual(['label', 'helper', 'readInContext', 'readInContextName']);
   });
 
   it('has no em-dash, en-dash, curly quote, ellipsis or exclamation mark, no retired phrase and no status word', () => {
