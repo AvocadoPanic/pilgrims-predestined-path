@@ -455,7 +455,63 @@ describe('inline quotes and cite-only references follow the translation (BIB-02,
     const abbr = TRANSLATIONS[id].abbr;
     expect(plain(html)).toContain('"' + verseText(id, 'Romans 9:16') + '" (Romans 9:16 (' + abbr + '))');
     expect(html).toContain('<span data-verse-translation="' + id + '"');
-    expect(html).not.toContain('<a ');
+    expect([...html.matchAll(/<a\b([^>]*)>/g)].filter((a) => !a[1].includes('data-read-link'))).toEqual([]);
+  });
+
+  describe('the inline Read in context link after the Romans 9:16 quote (BIB-02, D-08, UI-SPEC "Inline quote")', () => {
+    const readAnchors = (html) => [...html.matchAll(/<a\b([^>]*data-read-link[^>]*)>(.*?)<\/a>/g)];
+    const attr = (attrs, name) => new RegExp('\\b' + name + '="([^"]*)"').exec(attrs)?.[1];
+
+    it.each(TRANSLATION_IDS)('%s: a space and one read link follow the closing parenthesis, built from the table', (id) => {
+      const html = open({ translation: id });
+      const anchors = readAnchors(html);
+      expect(anchors).toHaveLength(1);
+      const [, attrs, text] = anchors[0];
+      expect(attr(attrs, 'href')).toBe(readLink(id, 'Romans 9:16'));
+      expect(attr(attrs, 'target')).toBe('_blank');
+      expect(attr(attrs, 'rel')).toBe('noopener noreferrer');
+      expect(attr(attrs, 'data-read-link')).toBe(id);
+      expect(attr(attrs, 'aria-label')).toBe('Read in context: Romans 9:16, on ' + READER_HOSTS[id]);
+      expect(text).toBe(BIBLE.readInContext);
+      expect(plain(html)).toContain('(Romans 9:16 (' + TRANSLATIONS[id].abbr + ')) ' + BIBLE.readInContext);
+    });
+
+    it('the link is a text link (Label size, underlined) with no row height, since it is inline', () => {
+      for (const id of TRANSLATION_IDS) {
+        const style = /<a [^>]*data-read-link[^>]*style="([^"]*)"/.exec(open({ translation: id }))[1];
+        expect(style, id).toContain('text-decoration:underline');
+        expect(style, id).toContain('font-size');
+        expect(style, id).not.toContain('min-height');
+        expect(style, id).not.toContain('display:inline-flex');
+      }
+    });
+
+    it('a cite-only scripture segment carries no read link, in every translation', () => {
+      for (const id of TRANSLATION_IDS) {
+        const html = withBody([['Before ', { cite: 'bsb-romans-9-16' }, ' after.']], { translation: id });
+        expect(html, id).not.toContain('data-read-link');
+        expect(html, id).not.toContain('<a ');
+      }
+    });
+
+    it('a quote whose verse is missing from the store renders no read link', () => {
+      const saved = kjvStore['Romans 9:16'];
+      delete kjvStore['Romans 9:16'];
+      try {
+        const html = withBody([['Before ', { quote: 'bsb-romans-9-16' }, ' after.']], { translation: 'kjv' });
+        expect(html).not.toContain('data-read-link');
+        expect(html).not.toContain('<a ');
+      } finally {
+        kjvStore['Romans 9:16'] = saved;
+      }
+    });
+
+    it('a quote of another source (not scripture) carries no read link', () => {
+      for (const id of TRANSLATION_IDS) {
+        const html = withBody([['Calvin: ', { quote: 'inst-III.20.3' }, '.']], { translation: id });
+        expect(html, id).not.toContain('data-read-link');
+      }
+    });
   });
 
   it('net: the inline label is "(Romans 9:16 " then an anchor "(NET)" to netbible.org, then ")"', () => {
