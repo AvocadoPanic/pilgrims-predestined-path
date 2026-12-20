@@ -136,4 +136,10 @@ Q13. NET second-source exception list (edition-drift). Every stored NET verse wa
 
 ## Reply
 
-Status: awaiting sign-off
+2026-12-20:
+
+> approve
+
+Every default stands, Q13 included (the 8 NET edition-drift references are accepted). The pictures stay committed.
+
+Status: approved
