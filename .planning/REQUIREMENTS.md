@@ -22,7 +22,7 @@ Requirements for the initial release. Each maps to a roadmap phase.
 
 - [x] **PWA-01**: Player on Android or desktop Chromium can install the game from an Install button on the setup screen
 - [x] **PWA-02**: Player on an iPhone sees short "Share, then Add to Home Screen" instructions on the setup screen
-- [ ] **PWA-03**: After the first visit, the whole game works with no network: all questions, all four translations' verses, fonts, icons and the credits panel
+- [ ] **PWA-03**: After the first visit, the whole game works with no network: all questions, all three translations' verses (BSB, KJV, NET), fonts, icons and the credits panel (amended 2026-12-18, Phase 7 D-21)
 - [x] **PWA-04**: When a new version is deployed, player is offered the update on the setup or end screen, and the game never reloads during play
 - [x] **PWA-05**: Player sees a one-time "Ready to play offline" confirmation, and external links are labeled as needing internet while offline
 
@@ -72,10 +72,10 @@ No plan in this phase pins an executor model (D-20).
 
 ### Bible
 
-- [ ] **BIB-01**: Player chooses BSB, ESV, KJV or NET on the setup screen and can change it mid-game from a menu
+- [ ] **BIB-01**: Player chooses BSB, KJV or NET on the setup screen and can change it mid-game from a menu; the ESV is a "read on esv.org" link-out only, with no stored verses (amended 2026-12-18, Phase 7 D-21)
 - [ ] **BIB-02**: Quoted verses appear in the chosen translation followed by its abbreviation, with a "read in context" link when online
-- [x] **BIB-03**: A credits panel, reachable offline, shows each translation's required notice (the full ESV notice; the NET acknowledgment linking netbible.org; a BSB courtesy credit; KJV public-domain note)
-- [ ] **BIB-04**: Bundled ESV text stays within Crossway's limits (at most 500 verses, no more than half of any book, under 25% of the work) and NET quotations are followed by "(NET)" linked to netbible.org, both enforced by automated tests
+- [x] **BIB-03**: A credits panel, reachable offline, shows the required notice of each of the three translations (the NET acknowledgment linking netbible.org; a BSB courtesy credit; the KJV public-domain note) and one "Read the ESV on esv.org" link, with no ESV notice or verse text (amended 2026-12-18, Phase 7 D-21)
+- [ ] **BIB-04**: Bundled NET and KJV text stays within the ESV-style caps kept as policy (at most 500 verses, no more than half of any book, under 25% of the work), and NET quotations are followed by a "(NET)" label linked to netbible.org, both enforced by automated tests; no ESV text is bundled (amended 2026-12-18, Phase 7 D-21)
 - [ ] **BIB-05**: The chosen translation and Large text setting are remembered between visits on the same device, under a storage key unique to this game
 - [x] **BIB-06**: Plain answers do not depend on one translation's wording; where translations differ on a key verse (Acts 13:48, Rom 9:22, 1 Tim 2:4) "Go deeper" says so
 
