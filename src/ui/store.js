@@ -9,6 +9,7 @@ import { makeRng, SEEDS } from '../board3d/prng.js';
 import { createSettingsStore } from './settingsStore.js';
 import { createGraphicsStore } from './graphicsStore.js';
 import { createTranslationStore } from './translationStore.js';
+import { createLargeTextStore } from './largeTextStore.js';
 import { createNamesStore } from './namesStore.js';
 import { createOfflineNoteStore } from './offlineNoteStore.js';
 
@@ -46,6 +47,10 @@ export const graphicsStore = typeof window !== 'undefined' ? createGraphicsStore
 /* The app's one translation pick (D-09): 'bsb', 'kjv' or 'net', kept on the device (localStorage, ppp:translation).
    With no window (Node, the hook harness, renderToString) it has no storage and always reads the default. */
 export const translationStore = typeof window !== 'undefined' ? createTranslationStore() : createTranslationStore({ storage: null });
+
+/* The app's one Large text setting: on or off, kept on the device (localStorage, ppp:large). With no window (Node, the hook
+   harness, renderToString) it has no storage and keeps the setting in memory only. */
+export const largeTextStore = typeof window !== 'undefined' ? createLargeTextStore() : createLargeTextStore({ storage: null });
 
 /* The pilgrim names typed on setup, kept on the device (localStorage, ppp:names). With no window (Node, the hook harness,
    renderToString) it has no storage and keeps the names in memory only. */
