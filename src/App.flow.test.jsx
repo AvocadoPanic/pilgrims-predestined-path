@@ -60,6 +60,8 @@ afterEach(() => {
   vi.useRealTimers();
   storeState.waiting = false;
   storeState.installMode = null;
+  // The singleton remembers a toggle for the visit; every test starts as a first visit.
+  largeTextStore.writeLarge(false);
   resetHooks();
 });
 

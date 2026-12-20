@@ -48,7 +48,7 @@ export const graphicsStore = typeof window !== 'undefined' ? createGraphicsStore
    With no window (Node, the hook harness, renderToString) it has no storage and always reads the default. */
 export const translationStore = typeof window !== 'undefined' ? createTranslationStore() : createTranslationStore({ storage: null });
 
-/* The app's one Large text setting: on or off, kept on the device (localStorage, ppp:large). With no window (Node, the hook
+/* The app's one big-type setting: on or off, kept on the device (localStorage, ppp:large). With no window (Node, the hook
    harness, renderToString) it has no storage and keeps the setting in memory only. */
 export const largeTextStore = typeof window !== 'undefined' ? createLargeTextStore() : createLargeTextStore({ storage: null });
 

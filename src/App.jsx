@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useCallback, useMemo, useReducer, useSyncExternalStore } from "react";
 import { updates, installs } from "./pwa/store.js";
-import { layoutStore, wake, soundStore, motionStore, presenter, graphicsStore, translationStore, namesStore, offlineNoteStore } from "./ui/store.js";
+import { layoutStore, wake, soundStore, motionStore, presenter, graphicsStore, translationStore, largeTextStore, namesStore, offlineNoteStore } from "./ui/store.js";
 import { uiCues } from "./ui/presenter.js";
 import { finishAnimations } from "./ui/motion.js";
 import { setupScreen } from "./layout/setupScreen.jsx";
@@ -42,8 +42,11 @@ export default function App(){
   const[numP,setNumP]=useState(2);
   /* Every question card is multiple choice unless the table turns the quiz off (D-14). */
   const[quiz,setQuiz]=useState(true);
-  /* Big type (LAY-03, D-15, D-16): view state outside the reducer, so switching it never touches the game. */
-  const[large,setLarge]=useState(false);
+  /* Big type (LAY-03, D-15, D-16): view state outside the reducer, so switching it never touches the game. It is read once from the device
+     before the first render (BIB-05, D-09), so a return visit paints the larger text on the first frame, and written by setLarge alone, the one
+     setter the setup switch, the Settings switch and the start handoff all go through, so the store and the view never disagree. */
+  const[large,setLargeState]=useState(()=>largeTextStore.readLarge());
+  const setLarge=(on)=>{largeTextStore.writeLarge(on);setLargeState(on);};
   /* The translation the cards quote (D-09): view state like the big-type and Graphics settings, never seen by the reducer, the deck, the seed or the start handoff.
      It is read once from the device before the first render, so a reload, Start and Play Again all keep the pick, and written only when the player picks one (setTranslation). */
   const[translation,setTranslationChoice]=useState(()=>translationStore.readTranslation());
@@ -167,7 +170,7 @@ export default function App(){
   /* One state for the setup switch and the Settings switch. During a game the new value also reaches the reducer, which
      applies it to the next card that opens and touches nothing else (D-14). */
   const toggleQuiz=()=>{settleMotion();const on=!quiz;setQuiz(on);if(phase==="play"||phase==="end")dispatch({type:"SET_QUIZ",on});};
-  const toggleLarge=()=>{settleMotion();setLarge(v=>!v);};
+  const toggleLarge=()=>{settleMotion();setLarge(!large);};
   const toggleSound=()=>{settleMotion();soundStore.toggle();};
   /* A Graphics pick (D-02) is stored and applies at once: on the setup screen it changes what the next Start draws; on a game
      on screen it sets the session tier now, from the same props, so nothing in the game changes. Only the four exact
