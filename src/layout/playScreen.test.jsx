@@ -2,7 +2,8 @@ import { describe, it, expect } from 'vitest';
 import { renderToString } from 'react-dom/server';
 import { reducer, initialState } from '../game/engine.js';
 import { POOL, POOL_CORE } from '../content/questions.js';
-import { PLAY, END, PLAYER_NAMES, SETTINGS, QUIZ_UI, GRAPHICS, BOARD_LOADING, OFFLINE } from '../content/copy.js';
+import { PLAY, END, PLAYER_NAMES, SETTINGS, QUIZ_UI, GRAPHICS, BIBLE, BOARD_LOADING, OFFLINE } from '../content/copy.js';
+import { TRANSLATIONS, TRANSLATION_IDS } from '../content/translations.js';
 import { encodeSeed } from '../game/seedCode.js';
 import { ACCENT, CARD, CHX, EDGE_GOLD, FONT_DISPLAY, FONT_SIZES, GOLD_BRIGHT, MESSAGE, PROGRESS_FILL, PROGRESS_TRACK, SURFACE, SURFACE_HIGH, SURFACE_LOW, TEXT, TEXT_COLORS, journalStyle } from '../ui/tokens.js';
 import { viewModel } from './viewModel.js';
@@ -38,7 +39,7 @@ function render(g, layout = 'wide-full', more = {}) {
   const element = playScreen({
     game,
     ui: { layout, large: false, snapKey: `0:${g.cur}`, ...more },
-    actions: { onDraw: g.ts === 'draw' ? NOOP : undefined, onNext: NOOP, onContinue: NOOP, onAnswer: NOOP, onPlayAgain: NOOP, onOpenSheet: NOOP, onCloseSheet: NOOP, onToggleQuiz: NOOP, onToggleLarge: NOOP },
+    actions: { onDraw: g.ts === 'draw' ? NOOP : undefined, onNext: NOOP, onContinue: NOOP, onAnswer: NOOP, onPlayAgain: NOOP, onOpenSheet: NOOP, onCloseSheet: NOOP, onToggleQuiz: NOOP, onToggleLarge: NOOP, onSetTranslation: NOOP },
     refs: { journal: { current: null } },
   });
   return { game, html: renderToString(element) };
@@ -440,6 +441,52 @@ describe('the Settings sheet', () => {
         expect(sheet).toContain(`>${GRAPHICS.nowShowing(GRAPHICS.options[tier])}</p>`);
       }
     }
+  });
+
+  // Plan 07-09 (BIB-01, D-05, UI-SPEC default 2): the translation choice follows Graphics; no existing row moves.
+  it('puts the translation group after Graphics: Quiz mode, Large text, Sound, Graphics, then Bible translation, with settings-prefixed ids', () => {
+    for (const layout of LAYOUTS) {
+      for (const translation of TRANSLATION_IDS) {
+        const text = decoded(render(afterDraw, layout, { sheet: 'settings', large: false, quiz: true, sound: 'on', graphics: 'auto', tier: 'high', translation }).html);
+        const sheet = text.slice(text.indexOf('data-sheet="settings"'));
+        const at = (needle) => sheet.indexOf(needle);
+        expect(at(`>${QUIZ_UI.switchLabel}<`)).toBeLessThan(at(`>${SETTINGS.large}<`));
+        expect(at(`>${SETTINGS.large}<`)).toBeLessThan(at(`>${SETTINGS.sound}<`));
+        expect(at(`>${SETTINGS.sound}<`)).toBeLessThan(at(`>${GRAPHICS.label}<`));
+        expect(at(`>${GRAPHICS.label}<`)).toBeLessThan(at(`>${BIBLE.label}<`));
+        expect(at('id="settings-graphics-help"')).toBeLessThan(at('id="settings-translation-label"'));
+        expect(count(sheet, 'data-translation-group=""')).toBe(1);
+        expect(count(sheet, 'id="settings-translation-label"')).toBe(1);
+        expect(count(sheet, 'id="settings-translation-help"')).toBe(1);
+        const group = sheet.match(/<div role="group"[^>]*data-translation-group=""[^>]*>[\s\S]*?<\/div>/)[0];
+        expect(group).toContain('aria-labelledby="settings-translation-label"');
+        expect(group).toContain('aria-describedby="settings-translation-help"');
+        const buttons = [...group.matchAll(/<button[^>]*data-translation-option="([a-z]+)"[^>]*>/g)];
+        expect(buttons.map((m) => m[1])).toEqual(TRANSLATION_IDS);
+        expect(buttons.map((m) => m[0].includes('aria-pressed="true"'))).toEqual(TRANSLATION_IDS.map((id) => id === translation));
+        expect(sheet).toContain(`>${BIBLE.helper(TRANSLATIONS[translation].name)}</p>`);
+      }
+    }
+  });
+
+  it('gives the translation group its own wrapper with a 16u top margin, and leaves the Graphics 12u margin alone', () => {
+    for (const layout of LAYOUTS) {
+      const text = decoded(render(afterDraw, layout, { sheet: 'settings', sound: 'on', graphics: 'auto', tier: 'high' }).html);
+      const sheet = text.slice(text.indexOf('data-sheet="settings"'));
+      const wrapperOf = (labelId) => {
+        const label = sheet.indexOf(`id="${labelId}"`);
+        const open = sheet.lastIndexOf('<div style="', label);
+        return sheet.slice(open, sheet.indexOf('>', open));
+      };
+      const translation = wrapperOf('settings-translation-label');
+      expect(translation).toContain('display:flex;flex-direction:column;gap:calc(4 * var(--u));margin-top:calc(16 * var(--u))');
+      expect(wrapperOf('settings-graphics-label')).toContain('margin-top:calc(12 * var(--u))');
+    }
+  });
+
+  it('shows the Settings translation control only inside the open sheet', () => {
+    const closed = decoded(render(afterDraw, 'phone', { translation: 'bsb' }).html);
+    expect(closed).not.toContain('data-translation-group');
   });
 
   // UI Considerations, long text and overflow (E4): the helper and status wrap and never cut; the grid wraps to 2 by 2.

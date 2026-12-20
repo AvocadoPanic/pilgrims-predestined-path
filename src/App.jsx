@@ -226,5 +226,5 @@ export default function App(){
   if(phase==="setup")return setupScreen({ui:{...ui,...offlineUi},setup:{numP,names,quiz,large,applying,updateWaiting,installMode,replaySeed},actions:{setNumP,setName,toggleQuiz,toggleLarge,toggleSound,setGraphics,setTranslation,onStart,onSetupTap:()=>soundStore.unlock(),promptInstall:installs.promptInstall,onOfflineNoteDone}});
 
   /* ─── PLAY/END ─── */
-  return playScreen({game,ui:{...ui,...offlineUi,quiz,snapKey:snap+":"+cur,sheet,handoff},actions:{onDraw,onToggleQuiz:toggleQuiz,onNext:next,onContinue:settle,onAnswer:answer,onPlayAgain:playAgain,onOpenSheet:openSheet,onCloseSheet:closeSheet,onDismissHandoff:dismissHandoff,onToggleLarge:toggleLarge,onToggleSound:toggleSound,onSetGraphics:setGraphics,onSlowBoard,onLostBoard,onFinaleDone,onOfflineNoteDone},refs:{journal:lr}});
+  return playScreen({game,ui:{...ui,...offlineUi,quiz,snapKey:snap+":"+cur,sheet,handoff},actions:{onDraw,onToggleQuiz:toggleQuiz,onNext:next,onContinue:settle,onAnswer:answer,onPlayAgain:playAgain,onOpenSheet:openSheet,onCloseSheet:closeSheet,onDismissHandoff:dismissHandoff,onToggleLarge:toggleLarge,onToggleSound:toggleSound,onSetGraphics:setGraphics,onSetTranslation:setTranslation,onSlowBoard,onLostBoard,onFinaleDone,onOfflineNoteDone},refs:{journal:lr}});
 }

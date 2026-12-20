@@ -13,12 +13,18 @@
 // Part "pick" (07-08): on a phone with nothing stored the setup picker presses the NET; pressing KJV stores "kjv" at once,
 // the first card speaks the KJV words, and after a reload the KJV is pressed on the first frame, before any tap.
 //
+// Part "mid-game" (07-09): phone, translation 'bsb', a seeded two-pilgrim game played with the player's taps until the next
+// draw would open a question card with a verse. Settings is opened, the NET pressed and the sheet closed; the journal row
+// and every token position read the same right after as right before, ppp:translation is cleared (the NET is the default
+// and is never stored), and the card that opens next carries data-verse-translation net with the NET words.
+//
 // Part "fit" (07-08, UI-SPEC backstop): at 1280 by 650 with two pilgrims and normal text the setup root does not scroll,
 // Start is fully in the window and the translation block's bottom edge is inside it; at 320 by 568 with Large text on, no
 // picker button clips its label.
-import { startGame, draw } from '../lib/harness.mjs';
+import { startGame, draw, passTurn } from '../lib/harness.mjs';
 import { findScenario, mirror } from '../seeds.mjs';
-import { QUESTION_UI, BIBLE } from '../../src/content/copy.js';
+import { QUESTION_UI, BIBLE, PLAY } from '../../src/content/copy.js';
+import { encodeSeed } from '../../src/game/seedCode.js';
 import { CITES, POOL, QUESTIONS } from '../../src/content/questions.js';
 import { verseText, NET_LINK, DEFAULT_TRANSLATION, TRANSLATION_IDS, TRANSLATIONS } from '../../src/content/translations.js';
 
@@ -175,6 +181,103 @@ async function pickPart(ctx) {
   }
 }
 
+// A seeded two-pilgrim game, quiz off, whose first question card (one with a verse) opens on a draw after at least three
+// plain draws: { code, before } where before is the list of taps to play ('draw' or 'pass') before that last draw.
+function midGameScenario() {
+  for (let seed = 1; seed <= 600; seed++) {
+    const code = encodeSeed(seed);
+    const mm = mirror({ code, numP: 2, quiz: false });
+    const taps = [];
+    let draws = 0;
+    for (let n = 0; n < 200 && mm.state.phase === 'play'; n++) {
+      const s = mm.state;
+      if (s.ts === 'draw') {
+        const preview = mirror({ code, numP: 2, quiz: false });
+        for (const t of taps) preview[t === 'draw' ? 'draw' : 'pass']();
+        preview.draw();
+        if (preview.state.question) {
+          if (draws >= 3 && verseOf(preview) !== null) return { code, before: taps, mm, loc: verseOf(preview) };
+          break;
+        }
+        taps.push('draw');
+        mm.draw();
+        draws += 1;
+      } else if (s.ts === 'next') {
+        taps.push('pass');
+        mm.pass();
+      } else break;
+    }
+  }
+  return null;
+}
+
+async function midGamePart(ctx) {
+  const game = midGameScenario();
+  ctx.check('mid-game: a seeded game with a verse card after three plain draws exists', game !== null, 'no seed');
+  if (game === null) return;
+  const { page, context, errors } = await ctx.openPage(ctx, 'phone', { seed: game.code, translation: 'bsb' });
+  try {
+    await startGame(page, { pilgrims: 2, quiz: false });
+    for (const t of game.before) {
+      if (t === 'draw') await draw(page);
+      else await passTurn(page);
+    }
+    const read = () =>
+      page.evaluate(() => ({
+        row: document.querySelector('#journal-row')?.textContent ?? null,
+        tokens: [...document.querySelectorAll('[data-token]')].map((g) => [g.getAttribute('data-token'), g.style.transform]),
+        root: document.querySelector('[data-screen]')?.getAttribute('data-translation') ?? null,
+        stored: localStorage.getItem('ppp:translation'),
+      }));
+    await settle(page);
+    const before = await read();
+    ctx.check('mid-game: the game is under way, BSB is stored and the root says bsb', before.stored === 'bsb' && before.root === 'bsb' && before.tokens.length === 2 && before.row !== null, JSON.stringify(before));
+
+    await page.locator('#settings-button').click();
+    const sheet = page.locator('dialog[data-sheet="settings"][open]');
+    await sheet.waitFor({ state: 'attached', timeout: 5000 });
+    const group = await sheet.evaluate((el) => {
+      const g = el.querySelector('[data-translation-group]');
+      if (!g) return null;
+      const buttons = [...g.querySelectorAll('button')];
+      return { ids: buttons.map((b) => b.getAttribute('data-translation-option')), pressed: buttons.filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => b.getAttribute('data-translation-option')), labelId: g.getAttribute('aria-labelledby'), helpId: g.getAttribute('aria-describedby') };
+    });
+    ctx.check('mid-game: Settings holds the three-button group with BSB pressed', group !== null && JSON.stringify(group.ids) === '["bsb","kjv","net"]' && JSON.stringify(group.pressed) === '["bsb"]', JSON.stringify(group));
+    ctx.check('mid-game: the Settings group uses the settings-prefixed ids', group !== null && group.labelId === 'settings-translation-label' && group.helpId === 'settings-translation-help', JSON.stringify(group));
+    const order = await sheet.evaluate((el) => {
+      const first = el.querySelector('button[role="switch"]');
+      return { firstSwitch: first ? first.getAttribute('aria-describedby') : null };
+    });
+    ctx.check('mid-game: the first switch in Settings is still Quiz mode', order.firstSwitch === 'settings-quiz-help', JSON.stringify(order));
+
+    await sheet.locator('[data-translation-option="net"]').click();
+    const during = await read();
+    ctx.check('mid-game: pressing NET applies at once and clears the stored pick', during.root === 'net' && during.stored === null, JSON.stringify(during));
+    await sheet.getByRole('button', { name: PLAY.closeSheet }).click();
+    await page.locator('dialog[data-sheet="settings"][open]').waitFor({ state: 'detached', timeout: 5000 });
+    await settle(page);
+    const after = await read();
+    ctx.check('mid-game: the journal row reads the same after the switch as before', after.row === before.row, JSON.stringify([before.row, after.row]));
+    ctx.check('mid-game: every token position is the same after the switch as before', JSON.stringify(after.tokens) === JSON.stringify(before.tokens), JSON.stringify([before.tokens, after.tokens]));
+
+    await draw(page);
+    game.mm.draw();
+    await page.locator('dialog[data-shell][open]').waitFor({ state: 'attached', timeout: 5000 });
+    await page.locator('dialog[open]').getByRole('button', { name: QUESTION_UI.showAnswer }).click();
+    await page.locator('dialog[open]').getByRole('button', { name: QUESTION_UI.goDeeper }).click();
+    await page.locator('dialog[data-shell][data-card-state="deeper"]').waitFor({ state: 'attached', timeout: 5000 });
+    await settle(page);
+    const card = await page.evaluate(() => {
+      const block = document.querySelector('dialog[open] [data-verse-translation]');
+      return block ? { translation: block.getAttribute('data-verse-translation'), words: block.querySelector('p')?.textContent ?? null } : null;
+    });
+    ctx.check('mid-game: the next card speaks the NET words stored for its reference', card !== null && card.translation === 'net' && card.words === verseText('net', game.loc), JSON.stringify(card));
+    ctx.check('mid-game: no page error', errors.length === 0, errors.join(' | '));
+  } finally {
+    await context.close();
+  }
+}
+
 async function fitPart(ctx) {
   // The UI-SPEC writes the check at 1280 by 650; the laptop preset is 1366 by 650, so this page sets its own viewport.
   const wide = await ctx.openPage(ctx, 'laptop', { translation: 'default' });
@@ -240,5 +343,6 @@ async function fitPart(ctx) {
 export default async function translation(ctx) {
   await defaultPart(ctx);
   await pickPart(ctx);
+  await midGamePart(ctx);
   await fitPart(ctx);
 }

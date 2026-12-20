@@ -14,7 +14,7 @@ import Handoff from "./Handoff.jsx";
 import OfflineNote from "./OfflineNote.jsx";
 import { GearIcon } from "./icons.jsx";
 import SoundButton, { ICON_BUTTON, ICON_BUTTON_HOOK } from "./SoundButton.jsx";
-import { switchRow, graphicsControl } from "./controls.jsx";
+import { switchRow, graphicsControl, translationControl } from "./controls.jsx";
 import QuestionCard from "../QuestionCard.jsx";
 
 /* The 3D road (GFX-01, D-04): its own lazily loaded chunk, so three.js is fetched only when the tier is High or Low.
@@ -209,7 +209,10 @@ function dialogSound(ui,actions){
    browser has no Web Audio), then the pinned footer. The quiz switch shares one state with the setup switch and takes
    effect from the next card that opens; the big-type switch takes effect at once and never touches the game; the Sound
    row and the Sound button flip the one sound store. The Graphics choice follows Sound (D-02): a pick is stored and takes
-   effect at once, and its status line names ui.tier, the tier this session draws. variant is 'bottom' on a phone and
+   effect at once, and its status line names ui.tier, the tier this session draws. The translation choice follows Graphics
+   in its own wrapper with a 16u top margin (D-05, UI-SPEC default 2): it is the same control as on setup and shares its
+   one state through actions.onSetTranslation, so a pick changes only the verses of the next card that opens (the sheet
+   cannot open while a card or the handoff is open, so a card on screen never changes). variant is 'bottom' on a phone and
    'center' in a wide window. */
 function settingsSheet(ui,actions,variant){
   if(ui.sheet!=="settings")return null;
@@ -221,6 +224,9 @@ function settingsSheet(ui,actions,variant){
         {(ui.sound==="on"||ui.sound==="off")&&switchRow({label:SETTINGS.sound,on:ui.sound==="on",onWord:SETTINGS.on,offWord:SETTINGS.off,onToggle:actions.onToggleSound})}
         <div style={{display:"flex",flexDirection:"column",gap:u(4),marginTop:u(12)}}>
           {graphicsControl({value:ui.graphics,tier:ui.tier,idPrefix:"settings",onPick:actions.onSetGraphics})}
+        </div>
+        <div style={{display:"flex",flexDirection:"column",gap:u(4),marginTop:u(16)}}>
+          {translationControl({value:ui.translation,idPrefix:"settings",onPick:actions.onSetTranslation})}
         </div>
       </div>
     </Sheet>
@@ -403,14 +409,14 @@ function compactScreen({game,ui,actions}){
 /* A plain function that App calls and returns, like setupScreen: the hook harness and the recorded games read
    every element it builds straight from App's element tree, so the turn message, the standings rows, the journal
    and the turn button must be built here and never inside a child component's own render.
-   game is viewModel(g). ui is { layout, quiz, large, sound, graphics, tier, snapKey, sheet, handoff, motion }; graphics is the
+   game is viewModel(g). ui is { layout, quiz, large, sound, graphics, translation, tier, snapKey, sheet, handoff, motion }; graphics is the
    stored choice and tier is "high", "low" or "classic" (a caller that passes none gets the Classic board); sheet is null, "journal" or
    "settings"; sound is the sound store's snapshot, "on", "off" or "none"; motion (optional) is
    { holding, shown, focus, tokenMs, lift, ride, flip, effects, endHold, active } from App's presenter.
    ui also carries offlineNote (true while the one-time note of D-14 shows), offlineNotePaused (true while the screen is not at
    rest, which stops the note's clock) and reduced (reduced motion).
    actions is { onDraw, onNext, onContinue, onAnswer, onPlayAgain, onOpenSheet, onCloseSheet, onDismissHandoff,
-   onToggleQuiz, onToggleLarge, onToggleSound, onSetGraphics, onOfflineNoteDone }; onDraw is a function only while a draw is due. refs is { journal }.
+   onToggleQuiz, onToggleLarge, onToggleSound, onSetGraphics, onSetTranslation, onOfflineNoteDone }; onDraw is a function only while a draw is due. refs is { journal }.
    The harness has no matchMedia, so it always sees the wide layout at full density; the phone and compact trees
    are built by phoneScreen and compactScreen above and are checked by their render tests and the phone e2e group.
    Wide (UI-SPEC "Layout: Wide"): the board viewport on the left, the side panel on the right, and nothing but the

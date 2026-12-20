@@ -9,6 +9,7 @@ vi.mock('./pwa/store.js', async () => (await import('./test-utils/hookHarness.js
 
 import App from './App.jsx';
 import QuestionMarker from './QuestionMarker.jsx';
+import { translationStore } from './ui/store.js';
 import { WAYSIDE, QUIZ_UI, PLAYER_NAMES, PLAY, END, narrate } from './content/copy.js';
 import { MESSAGE } from './ui/tokens.js';
 import { QUESTION_IDX, SPACES } from './game/board.js';
@@ -719,6 +720,67 @@ describe('the Quiz switch in the Settings sheet (QUIZ-06, D-14)', () => {
     const toggled = playToEnd(tree);
     expect(toggled.cards).toEqual(plain.cards);
     expect(has(toggled.tree, 'Deck 222227')).toBe(true);
+  });
+});
+
+describe('the translation choice in the Settings sheet (BIB-01, D-05, D-09)', () => {
+  const settingsButton = (tree) => find(tree, (e) => e.type === 'button' && e.props.id === 'settings-button');
+  const settingsSheet = (tree) => find(tree, (e) => typeof e.type === 'function' && e.props.name === 'settings');
+  const option = (tree, id) => find(settingsSheet(tree), (e) => e.type === 'button' && e.props['data-translation-option'] === id);
+  const pressed = (tree) => findAll(settingsSheet(tree), (e) => e.type === 'button' && e.props['data-translation-option'] && e.props['aria-pressed'] === 'true').map((e) => e.props['data-translation-option']);
+  const openSettings = (tree) => {
+    settingsButton(tree).props.onClick();
+    return render(App);
+  };
+  const closeSettings = (tree) => {
+    settingsSheet(tree).props.onClose();
+    return render(App);
+  };
+  afterEach(() => translationStore.writeTranslation('net'));
+
+  it('holds three pressed-state buttons after the Graphics group, and the first switch in the sheet is still Quiz mode', () => {
+    freshDeckIs222227();
+    const tree = openSettings(startGame(open(), 2));
+    const sheet = settingsSheet(tree);
+    expect(findAll(sheet, (e) => e.type === 'button' && e.props['data-translation-option']).map((e) => e.props['data-translation-option'])).toEqual(['bsb', 'kjv', 'net']);
+    expect(pressed(tree)).toEqual(['net']);
+    expect(findAll(sheet, (e) => e.type === 'button' && e.props.role === 'switch')[0].props['aria-describedby']).toBe('settings-quiz-help');
+  });
+
+  it('a pick in Settings is stored, shows pressed, and the setup control after Play Again shares it', () => {
+    freshDeckIs222227();
+    let tree = openSettings(startGame(open(), 2));
+    option(tree, 'kjv').props.onClick();
+    tree = render(App);
+    expect(pressed(tree)).toEqual(['kjv']);
+    expect(translationStore.readTranslation()).toBe('kjv');
+    tree = closeSettings(tree);
+    const played = playToEnd(tree);
+    tree = click(played.tree, (t) => t.startsWith('Play Again'));
+    const setupPressed = findAll(tree, (e) => e.type === 'button' && e.props['data-translation-option'] && e.props['aria-pressed'] === 'true');
+    expect(setupPressed.map((e) => e.props['data-translation-option'])).toEqual(['kjv']);
+  });
+
+  it('switched before the first question space, the next question card speaks the new translation', () => {
+    freshDeckIs222227();
+    let tree = openSettings(startGame(open(), 2));
+    option(tree, 'bsb').props.onClick();
+    tree = closeSettings(render(App));
+    const { qc } = untilQuestion(tree);
+    expect(qc, 'a card opened').toBeTruthy();
+    expect(qc.props.translation).toBe('bsb');
+  });
+
+  it('never changes the game: the same cards are drawn with the translation switched mid-game (seeded replay)', () => {
+    freshDeckIs222227();
+    const plain = playToEnd(startGame(open(), 2));
+    freshDeckIs222227();
+    let tree = openSettings(startGame(open(), 2));
+    option(tree, 'kjv').props.onClick();
+    tree = closeSettings(render(App));
+    const switched = playToEnd(tree);
+    expect(switched.cards).toEqual(plain.cards);
+    expect(has(switched.tree, 'Deck 222227')).toBe(true);
   });
 });
 
