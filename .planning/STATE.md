@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 07
 current_phase_name: Your Translation, Even Offline
 status: executing
-stopped_at: Completed 07-11-PLAN.md
-last_updated: "2026-12-20T01:42:40.091Z"
+stopped_at: Completed 07-12-PLAN.md
+last_updated: "2026-12-20T02:17:09.087Z"
 last_activity: 2026-12-19
 last_activity_desc: Phase 07 execution started
-state_head: 95644f55f95a1b3ad694d36fe4a84e2bdedf5097
+state_head: 9f2397a20ae56e60fa584c7bcc4bfb2692d57420
 progress:
   total_phases: 10
   completed_phases: 6
   total_plans: 146
-  completed_plans: 140
+  completed_plans: 141
   percent: 60
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-12-15)
 ## Current Position
 
 Phase: 07 (Your Translation, Even Offline) — EXECUTING
-Plan: 12 of 17
+Plan: 13 of 17
 Status: Ready to execute
 Last activity: 2026-12-19 — Phase 07 execution started
 
@@ -205,6 +205,7 @@ Progress: [████████████████████] 129/129
 | Phase 07 P09 | 55 min | 2 tasks | 9 files |
 | Phase 07 P10 | 23 min | 2 tasks | 8 files |
 | Phase 07 P11 | 12 min | 2 tasks | 13 files |
+| Phase 07 P12 | 75min | 2 tasks | 14 files |
 
 ## Accumulated Context
 
@@ -457,6 +458,7 @@ Recent decisions affecting current work:
 - [Phase 07]: 07-09: Large text setter setLarge wraps the ppp:large store write and the state set; setup switch, Settings switch and start handoff all go through it, and the Settings translation control shares setTranslation with setup
 - [Phase 07]: 07-10: BSB read-in-context links go to Bible Hub chapter pages (D-22); every read href comes from the closed READERS table, no esv key
 - [Phase 07]: 07-11: the inline NET quote's offline label goes after the closing parenthesis; only the NET label is an external anchor among the abbreviation labels
+- [Phase 07]: 07-12: data-esv-link sits on the ESV anchor; the credits button stays enabled while an update applies; setup credits sheet reuses the setup Sound button style as its dialog Sound control
 
 ### Pending Todos
 
@@ -505,6 +507,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-20T01:42:24.274Z
-Stopped at: Completed 07-11-PLAN.md
+Last session: 2026-12-20T02:16:51.641Z
+Stopped at: Completed 07-12-PLAN.md
 Resume file: None

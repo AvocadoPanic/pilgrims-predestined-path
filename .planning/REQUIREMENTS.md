@@ -74,7 +74,7 @@ No plan in this phase pins an executor model (D-20).
 
 - [ ] **BIB-01**: Player chooses BSB, ESV, KJV or NET on the setup screen and can change it mid-game from a menu
 - [ ] **BIB-02**: Quoted verses appear in the chosen translation followed by its abbreviation, with a "read in context" link when online
-- [ ] **BIB-03**: A credits panel, reachable offline, shows each translation's required notice (the full ESV notice; the NET acknowledgment linking netbible.org; a BSB courtesy credit; KJV public-domain note)
+- [x] **BIB-03**: A credits panel, reachable offline, shows each translation's required notice (the full ESV notice; the NET acknowledgment linking netbible.org; a BSB courtesy credit; KJV public-domain note)
 - [ ] **BIB-04**: Bundled ESV text stays within Crossway's limits (at most 500 verses, no more than half of any book, under 25% of the work) and NET quotations are followed by "(NET)" linked to netbible.org, both enforced by automated tests
 - [ ] **BIB-05**: The chosen translation and Large text setting are remembered between visits on the same device, under a storage key unique to this game
 - [ ] **BIB-06**: Plain answers do not depend on one translation's wording; where translations differ on a key verse (Acts 13:48, Rom 9:22, 1 Tim 2:4) "Go deeper" says so
@@ -161,7 +161,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | GFX-07 | Phase 06.1 | Complete |
 | BIB-01 | Phase 7 | Pending |
 | BIB-02 | Phase 7 | Pending |
-| BIB-03 | Phase 7 | Pending |
+| BIB-03 | Phase 7 | Complete |
 | BIB-04 | Phase 7 | Pending |
 | BIB-05 | Phase 7 | Pending |
 | BIB-06 | Phase 7 | Pending |
