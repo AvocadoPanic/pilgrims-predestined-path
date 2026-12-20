@@ -27,6 +27,8 @@ export default defineConfig(({ command }) => ({
     VitePWA({
       registerType: 'prompt',
       selfDestroying: KILL_SWITCH,
+      // PWA-03: the two icons index.html links join the precache, so the tab icon and the home-screen icon load with the network off. Only files are added; the globs and every standing rule in docs/PWA.md are unchanged.
+      includeAssets: ['favicon.svg', 'apple-touch-icon-180x180.png'],
       manifest: {
         id: '/pilgrims-predestined-path/',
         name: "The Pilgrim's Predestined Path",
