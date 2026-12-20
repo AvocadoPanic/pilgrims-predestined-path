@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 07
 current_phase_name: Your Translation, Even Offline
 status: executing
-stopped_at: Completed 07-09-PLAN.md
-last_updated: "2026-12-20T00:51:35.293Z"
+stopped_at: Completed 07-10-PLAN.md
+last_updated: "2026-12-20T01:26:00.424Z"
 last_activity: 2026-12-19
 last_activity_desc: Phase 07 execution started
-state_head: 62cf038ce0367faf1f9f3494eaaba21fa10f5594
+state_head: 4e82f812a348e50eba8bac7c058375144e89635b
 progress:
   total_phases: 10
   completed_phases: 6
   total_plans: 146
-  completed_plans: 138
+  completed_plans: 139
   percent: 60
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-12-15)
 ## Current Position
 
 Phase: 07 (Your Translation, Even Offline) — EXECUTING
-Plan: 10 of 17
+Plan: 11 of 17
 Status: Ready to execute
 Last activity: 2026-12-19 — Phase 07 execution started
 
@@ -203,6 +203,7 @@ Progress: [████████████████████] 129/129
 | Phase 07 P08 | 85 min | 2 tasks | 16 files |
 | Phase 07 P07 | 14 min | 2 tasks | 7 files |
 | Phase 07 P09 | 55 min | 2 tasks | 9 files |
+| Phase 07 P10 | 23 min | 2 tasks | 8 files |
 
 ## Accumulated Context
 
@@ -453,6 +454,7 @@ Recent decisions affecting current work:
 - [Phase 07]: 07-08: the translation picker is its own setup block (after controls on a phone, after names in the wide reading column), leaving the wide controls column height unchanged.
 - [Phase 07]: 07-07: EXCEPTIONS stays empty; all 40 flagged pool-card prose strings were paraphrased, including translation-specific titles such as Glory of Israel
 - [Phase 07]: 07-09: Large text setter setLarge wraps the ppp:large store write and the state set; setup switch, Settings switch and start handoff all go through it, and the Settings translation control shares setTranslation with setup
+- [Phase 07]: 07-10: BSB read-in-context links go to Bible Hub chapter pages (D-22); every read href comes from the closed READERS table, no esv key
 
 ### Pending Todos
 
@@ -501,6 +503,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-20T00:51:27.410Z
-Stopped at: Completed 07-09-PLAN.md
+Last session: 2026-12-20T01:25:19.272Z
+Stopped at: Completed 07-10-PLAN.md
 Resume file: None
