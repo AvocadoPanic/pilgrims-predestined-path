@@ -207,7 +207,7 @@ const rootOnline = (page) => page.evaluate(() => document.querySelector('[data-s
 
 // What the open card's verse block shows: its words, its label line, every anchor with its href and whether the very next
 // element sibling is a [data-needs-internet] label, and the labels in the whole open dialog.
-const readBlock = (page) =>
+export const readBlock = (page) =>
   page.evaluate(() => {
     const block = document.querySelector('dialog[open] [data-verse-translation]');
     if (!block) return null;
@@ -340,7 +340,7 @@ const readCreditsOffline = (page) =>
 // open. A real offline browser reports false at load. So after a reload the emulation is switched off and on again, which
 // sends the open page its offline event, and the check waits for the app to say data-online "false". The requests under
 // test (the reload, and the fetches that follow) were all made with the network off; only this toggle touches the switch.
-async function offlineAgain(page, context) {
+export async function offlineAgain(page, context) {
   await context.setOffline(false);
   await context.setOffline(true);
   await page.waitForFunction(() => document.querySelector('[data-screen]')?.getAttribute('data-online') === 'false', null, { timeout: 5000 });

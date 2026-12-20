@@ -312,7 +312,7 @@ async function midGamePart(ctx) {
 
 // What the open credits sheet holds, read from the page: the sections in document order, the ESV link-outs and where the first
 // ESV link sits against the last section.
-const readCredits = (page) =>
+export const readCredits = (page) =>
   page.evaluate(() => {
     const sheet = document.querySelector('dialog[data-sheet="credits"][open]');
     if (!sheet) return null;
