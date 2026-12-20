@@ -545,7 +545,7 @@ Plans:
   3. After one visit, with the network off, the whole game works in a browser tab and in the installed app: all questions, all four translations' verses, fonts, icons and the credits panel.
   4. The player sees a one-time "Ready to play offline" message, and external links are labeled as needing internet.
 
-**Plans:** 15/17 plans executed
+**Plans:** 16/17 plans executed
 
 Plans:
 - [x] 07-01-PLAN.md — Verse stores for BSB, KJV and NET from a dev-time script (labs.bible.org, or the bible.org/downloads fallback per D-01), with the coverage gates (D-21: no ESV text)
@@ -563,7 +563,7 @@ Plans:
 - [x] 07-13-PLAN.md — "Where translations differ" notes with linked "(NET)"; every-card NET label gate (BIB-04) and ACC-01 records for the new quotations
 - [x] 07-14-PLAN.md — D-13 wording sign-off (blocking)
 - [x] 07-15-PLAN.md — Whole game offline: icons in the precache, every card and verse in the precache, offline e2e, PWA docs
-- [ ] 07-16-PLAN.md — D-18 look sign-off screenshots and questions, including the BSB reader, ESV link-out address and NET exception list (blocking)
+- [x] 07-16-PLAN.md — D-18 look sign-off screenshots and questions, including the BSB reader, ESV link-out address and NET exception list (blocking)
 - [ ] 07-17-PLAN.md — Release: two-deploy check, D-21 requirement record, one push after go-ahead (after the held 6.1 release is live)
 **UI hint**: yes
 
@@ -627,6 +627,6 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 →
 | 4. Hard Questions on the Special Spaces | 15/15 | Complete    | 2026-10-19 |
 | 5. A Question Every Third Draw | 28/28 | Complete    | 2026-12-05 |
 | 6. Phone and Projector Play | 29/29 | Complete    | 2026-12-07 |
-| 7. Your Translation, Even Offline | 15/17 | In Progress | - |
+| 7. Your Translation, Even Offline | 16/17 | In Progress | - |
 | 8. Move to pilgrims.519green.net | 0/TBD | Not started | - |
 | 9. Same Game on Separate Devices | 0/TBD | Not started | - |
