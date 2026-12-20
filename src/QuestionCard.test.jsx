@@ -580,6 +580,77 @@ describe('inline quotes and cite-only references follow the translation (BIB-02,
   });
 });
 
+describe('the offline label beside every external link (PWA-05, D-15)', () => {
+  const LABEL = 'data-needs-internet';
+  const count = (html) => (html.match(/data-needs-internet/g) || []).length;
+  const block = (over = {}) => decoded(view({ revealed: true, deeperOpen: true, ...over }));
+  const FAIRNESS = QUESTIONS[85];
+  const inline = (over = {}) => decoded(view({ at: 85, card: FAIRNESS, quiz: true, order: [0, 1, 2], pick: 0, result: 'correct', ...over }));
+
+  it('offline, the NET verse block shows exactly two labels: after (NET) and after the read link', () => {
+    const html = block({ translation: 'net', online: false });
+    expect(count(html)).toBe(2);
+    expect(html).toMatch(/\(NET\)<\/a><span [^>]*data-needs-internet[^>]*> \(needs internet\)<\/span>/);
+    expect(html).toMatch(/data-read-link="net"[^>]*>Read in context<\/a><span [^>]*data-needs-internet[^>]*> \(needs internet\)<\/span>/);
+  });
+
+  it.each(['bsb', 'kjv'])('offline, the %s verse block shows exactly one label, after the read link', (id) => {
+    const html = block({ translation: id, online: false });
+    expect(count(html)).toBe(1);
+    expect(html).toMatch(/data-read-link="[a-z]+"[^>]*>Read in context<\/a><span [^>]*data-needs-internet/);
+  });
+
+  it('offline, the inline NET quote has a label after its (NET) link and one after its read link', () => {
+    const html = inline({ translation: 'net', online: false });
+    expect(count(html)).toBe(2);
+    expect(plain(html)).toContain('(Romans 9:16 (NET)) (needs internet) Read in context (needs internet)');
+  });
+
+  it.each(['bsb', 'kjv'])('offline, the inline %s quote has one label, after its read link', (id) => {
+    const html = inline({ translation: id, online: false });
+    expect(count(html)).toBe(1);
+    expect(plain(html)).toContain('(Romans 9:16 (' + TRANSLATIONS[id].abbr + ')) Read in context (needs internet)');
+  });
+
+  it.each(TRANSLATION_IDS)('online (and by default), %s shows no label anywhere', (id) => {
+    expect(block({ translation: id, online: true })).not.toContain(LABEL);
+    expect(block({ translation: id })).not.toContain(LABEL);
+    expect(inline({ translation: id, online: true })).not.toContain(LABEL);
+    expect(inline({ translation: id })).not.toContain(LABEL);
+  });
+
+  it('offline, the verse text, its reference and its abbreviation are still shown, and the links keep their hrefs', () => {
+    for (const id of TRANSLATION_IDS) {
+      const html = block({ translation: id, online: false });
+      const loc = CITES[CARD.deeper.verse].loc;
+      expect(plain(html), id).toContain(verseText(id, loc));
+      expect(plain(html), id).toContain(loc + ' (' + TRANSLATIONS[id].abbr + ')');
+      expect(html, id).toContain('href="' + readLink(id, loc) + '"');
+    }
+    expect(block({ translation: 'net', online: false })).toContain('href="' + NET_LINK + '"');
+  });
+
+  it('the label is Label size, italic at weight 400, muted, and wraps with its text', () => {
+    const style = /<span [^>]*data-needs-internet[^>]*style="([^"]*)"/.exec(block({ translation: 'bsb', online: false }))[1];
+    expect(style).toContain('font-style:italic');
+    expect(style).toContain('font-weight:400');
+    expect(style).toContain('color:' + TEXT_MUTED);
+    expect(style).toContain('overflow-wrap:break-word');
+    expect(style).toContain('font-size:' + SIZE.label);
+  });
+
+  it('a card with no external link shows no label offline', () => {
+    const card = structuredClone(CARD);
+    delete card.deeper.verse;
+    card.deeper.body = [['Only the plain words of the explanation.']];
+    for (const id of TRANSLATION_IDS) expect(decoded(view({ card, translation: id, online: false, revealed: true, deeperOpen: true })), id).not.toContain(LABEL);
+  });
+
+  it('the default card passes online down to the view', () => {
+    expect(read('./QuestionCard.jsx')).toContain('online={online}');
+  });
+});
+
 describe('a missing record (QST-05 fallback)', () => {
   it('shows the space name and Continue and nothing else of the card', () => {
     const html = decoded(view({ at: 35, card: undefined }));
