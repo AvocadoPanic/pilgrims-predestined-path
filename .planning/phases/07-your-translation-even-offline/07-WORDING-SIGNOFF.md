@@ -600,6 +600,8 @@ If a reply is unclear I will ask one question and wait. I will not guess.
 
 ## Reply
 
-(awaiting your reply)
+Received 2026-12-20, verbatim:
 
-Status: awaiting sign-off
+> approve
+
+Status: approved
