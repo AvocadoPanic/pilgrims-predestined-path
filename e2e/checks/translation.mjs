@@ -20,6 +20,11 @@
 // and every token position read the same right after as right before, ppp:translation is cleared (the NET is the default
 // and is never stored), and the card that opens next carries data-verse-translation net with the NET words.
 //
+// Part "credits-setup" (07-12, BIB-03, D-07, D-21, D-23): phone, nothing stored. The Bible credits button under the picker opens
+// dialog[data-sheet="credits"] holding three [data-credits-section] in the order bsb, kjv, net, each with the heading from the
+// copy module, the notice equal to NOTICES and the link rows of CREDIT_LINKS (new tab, noopener noreferrer), then exactly one
+// [data-esv-link] to https://www.esv.org/ after the last section. Escape closes it and focus is back on #setup-credits-link.
+//
 // Part "fit" (07-08, UI-SPEC backstop): at 1280 by 650 with two pilgrims and normal text the setup root does not scroll,
 // Start is fully in the window and the translation block's bottom edge is inside it; at 320 by 568 with Large text on, no
 // picker button clips its label.
@@ -28,7 +33,7 @@ import { findScenario, mirror } from '../seeds.mjs';
 import { QUESTION_UI, BIBLE, PLAY } from '../../src/content/copy.js';
 import { encodeSeed } from '../../src/game/seedCode.js';
 import { CITES, POOL, QUESTIONS } from '../../src/content/questions.js';
-import { verseText, readLink, READER_HOSTS, NET_LINK, DEFAULT_TRANSLATION, TRANSLATION_IDS, TRANSLATIONS } from '../../src/content/translations.js';
+import { verseText, readLink, READER_HOSTS, NET_LINK, DEFAULT_TRANSLATION, TRANSLATION_IDS, TRANSLATIONS, NOTICES, CREDIT_LINKS, ESV_LINK } from '../../src/content/translations.js';
 
 const settle = (page) => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
 
@@ -297,6 +302,66 @@ async function midGamePart(ctx) {
   }
 }
 
+// What the open credits sheet holds, read from the page: the sections in document order, the ESV link-outs and where the first
+// ESV link sits against the last section.
+const readCredits = (page) =>
+  page.evaluate(() => {
+    const sheet = document.querySelector('dialog[data-sheet="credits"][open]');
+    if (!sheet) return null;
+    const sections = [...sheet.querySelectorAll('[data-credits-section]')].map((el) => ({
+      id: el.getAttribute('data-credits-section'),
+      heading: el.querySelector('h3')?.textContent ?? null,
+      notice: el.querySelector('p')?.textContent ?? null,
+      links: [...el.querySelectorAll('a')].map((a) => ({ text: a.textContent, href: a.getAttribute('href'), target: a.getAttribute('target'), rel: a.getAttribute('rel') })),
+    }));
+    const esv = [...sheet.querySelectorAll('[data-esv-link]')].map((a) => ({ text: a.textContent, href: a.getAttribute('href'), target: a.getAttribute('target'), rel: a.getAttribute('rel'), name: a.getAttribute('aria-label'), inSection: a.closest('[data-credits-section]') !== null }));
+    const lastSection = sheet.querySelectorAll('[data-credits-section]')[sheet.querySelectorAll('[data-credits-section]').length - 1];
+    const first = sheet.querySelector('[data-esv-link]');
+    const after = lastSection && first ? Boolean(lastSection.compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING) : false;
+    const all = [...sheet.querySelectorAll('a')].map((a) => ({ target: a.getAttribute('target'), rel: a.getAttribute('rel') }));
+    return { title: sheet.querySelector('h2')?.textContent ?? null, sections, esv, esvAfterLast: after, allAnchors: all, opener: { id: document.activeElement?.id ?? null }, anchorsInDocument: document.querySelectorAll('a[href*="esv.org"]').length };
+  });
+
+async function creditsSetupPart(ctx) {
+  const { page, context, errors } = await ctx.openPage(ctx, 'phone', { translation: 'default' });
+  try {
+    await page.waitForSelector('#setup-credits-link', { state: 'attached' });
+    const button = await page.evaluate(() => {
+      const b = document.querySelector('#setup-credits-link');
+      return b ? { text: b.textContent, popup: b.getAttribute('aria-haspopup'), hook: b.hasAttribute('data-credits-link'), inBlock: b.closest('[data-setup-block="translation"]') !== null, tag: b.tagName } : null;
+    });
+    ctx.check('credits-setup: the translation block holds a Bible credits button that opens a dialog', button !== null && button.tag === 'BUTTON' && button.text === BIBLE.credits.button && button.popup === 'dialog' && button.hook && button.inBlock, JSON.stringify(button));
+    const none = await page.evaluate(() => document.querySelectorAll('a[href*="esv.org"]').length);
+    ctx.check('credits-setup: before the panel opens no ESV link is on the page', none === 0, String(none));
+
+    await page.locator('#setup-credits-link').click();
+    await page.locator('dialog[data-sheet="credits"][open]').waitFor({ state: 'attached', timeout: 5000 });
+    await settle(page);
+    const read = await readCredits(page);
+    ctx.check('credits-setup: the credits dialog is open with the title from the copy module', read !== null && read.title === BIBLE.credits.title, JSON.stringify(read && read.title));
+    if (read === null) return;
+    ctx.check('credits-setup: three sections in the order bsb, kjv, net', JSON.stringify(read.sections.map((x) => x.id)) === '["bsb","kjv","net"]', JSON.stringify(read.sections.map((x) => x.id)));
+    for (const sec of read.sections) {
+      ctx.check(`credits-setup: ${sec.id} heading comes from the copy module`, sec.heading === BIBLE.credits.headings[sec.id], String(sec.heading));
+      ctx.check(`credits-setup: ${sec.id} notice equals the registry text, exactly`, sec.notice === NOTICES[sec.id], String(sec.notice));
+      ctx.check(`credits-setup: ${sec.id} links are the registry rows, each in a new tab with noopener noreferrer`, JSON.stringify(sec.links.map((l) => [l.text, l.href])) === JSON.stringify(CREDIT_LINKS[sec.id].map((l) => [l.text, l.href])) && sec.links.every((l) => l.target === '_blank' && l.rel === 'noopener noreferrer'), JSON.stringify(sec.links));
+    }
+    ctx.check('credits-setup: exactly one ESV link-out, to the esv.org home page, outside every section', read.esv.length === 1 && read.esv[0].href === ESV_LINK && ESV_LINK === 'https://www.esv.org/' && !read.esv[0].inSection, JSON.stringify(read.esv));
+    ctx.check('credits-setup: the ESV link reads "Read the ESV on esv.org" and opens a new tab with noopener noreferrer', read.esv.length === 1 && read.esv[0].text === BIBLE.credits.esvLink && read.esv[0].name === null && read.esv[0].target === '_blank' && read.esv[0].rel === 'noopener noreferrer', JSON.stringify(read.esv));
+    ctx.check('credits-setup: the ESV line comes after the last section', read.esvAfterLast, String(read.esvAfterLast));
+    ctx.check('credits-setup: every anchor in the sheet opens a new tab with noopener noreferrer', read.allAnchors.length === 5 && read.allAnchors.every((l) => l.target === '_blank' && l.rel === 'noopener noreferrer'), JSON.stringify(read.allAnchors));
+    ctx.check('credits-setup: the only esv.org anchor on the page is the link-out', read.anchorsInDocument === 1, String(read.anchorsInDocument));
+
+    await page.keyboard.press('Escape');
+    await page.locator('dialog[data-sheet="credits"][open]').waitFor({ state: 'detached', timeout: 5000 });
+    await page.waitForFunction(() => document.activeElement && document.activeElement.id === 'setup-credits-link', null, { timeout: 5000 });
+    ctx.check('credits-setup: Escape closes the sheet and focus is back on the Bible credits button', true, '');
+    ctx.check('credits-setup: no page error', errors.length === 0, errors.join(' | '));
+  } finally {
+    await context.close();
+  }
+}
+
 async function fitPart(ctx) {
   // The UI-SPEC writes the check at 1280 by 650; the laptop preset is 1366 by 650, so this page sets its own viewport.
   const wide = await ctx.openPage(ctx, 'laptop', { translation: 'default' });
@@ -363,5 +428,6 @@ export default async function translation(ctx) {
   await defaultPart(ctx);
   await pickPart(ctx);
   await midGamePart(ctx);
+  await creditsSetupPart(ctx);
   await fitPart(ctx);
 }

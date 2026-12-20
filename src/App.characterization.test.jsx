@@ -118,12 +118,12 @@ export const INTENTIONAL_COPY_CHANGES = [
     current: new RegExp('^(' + [GRAPHICS.label, ...Object.values(GRAPHICS.options), GRAPHICS.helper, ...['High', 'Low', 'Classic'].map((n) => GRAPHICS.nowShowing(n))].map(escapeRe).join('|') + ')$'),
   },
   // D-05, plan 07-08: the translation choice on setup adds its label, the three abbreviations and its helper, which names the
-  // picked translation in full.
+  // picked translation in full; plan 07-12 adds the Bible credits button (BIB-03).
   {
     id: 'setup-translation-control',
     where: 'screen',
     legacy: null,
-    current: new RegExp('^(' + [BIBLE.label, ...TRANSLATION_IDS.map((id) => TRANSLATIONS[id].abbr), ...TRANSLATION_IDS.map((id) => BIBLE.helper(TRANSLATIONS[id].name))].map(escapeRe).join('|') + ')$'),
+    current: new RegExp('^(' + [BIBLE.label, ...TRANSLATION_IDS.map((id) => TRANSLATIONS[id].abbr), ...TRANSLATION_IDS.map((id) => BIBLE.helper(TRANSLATIONS[id].name)), BIBLE.credits.button].map(escapeRe).join('|') + ')$'),
   },
   // Quick 261213-ht7: the pilgrim name fields on setup add their label, the four field labels and their helper.
   {

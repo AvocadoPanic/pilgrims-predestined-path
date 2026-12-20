@@ -4,6 +4,7 @@ import { rootProps } from "./shell.js";
 import { switchRow, countButtons, graphicsControl, translationControl } from "./controls.jsx";
 import SoundButton from "./SoundButton.jsx";
 import OfflineNote from "./OfflineNote.jsx";
+import CreditsSheet from "./CreditsSheet.jsx";
 import SetupBackdrop from "./SetupBackdrop.jsx";
 import { MAX_NAME_LENGTH } from "../ui/namesStore.js";
 
@@ -28,7 +29,9 @@ const BAR={position:"relative",flex:"0 0 auto",boxSizing:"border-box",background
    offlineNote is true while the one-time note of D-14 shows. setup is { numP, names, quiz, large,
    applying, updateWaiting, installMode, replaySeed }; names is the raw list of four typed names (blank means the default
    name, shown as the placeholder) and may be missing.
-   actions is { setNumP, setName, toggleQuiz, toggleLarge, toggleSound, setGraphics, setTranslation, onStart, promptInstall, onOfflineNoteDone }.
+   actions is { setNumP, setName, toggleQuiz, toggleLarge, toggleSound, setGraphics, setTranslation, onOpenCredits, onCloseCredits, onStart, promptInstall, onOfflineNoteDone }.
+   ui.credits is "setup" while the credits sheet (BIB-03) is open over this screen; it is the last child of the root, a
+   dialog the translation block's credits button opens, with the root's own Sound button as its extra.
    The one-time note is the first row of the phone bottom bar and of the wide footer, in normal flow. Both roots hold
    one persistent, visually hidden status region (polite) that is empty until the note shows, so the note is announced
    once; the visible pill is hidden from assistive technology.
@@ -57,7 +60,7 @@ const BAR={position:"relative",flex:"0 0 auto",boxSizing:"border-box",background
 const NO_NAMES=["","","",""];
 export function setupScreen({ui,setup,actions}){
   const{numP,names=NO_NAMES,quiz,large=false,applying,updateWaiting,installMode,replaySeed}=setup;
-  const{setNumP,setName,toggleQuiz,toggleLarge,toggleSound,setGraphics,setTranslation,onStart,promptInstall,onSetupTap,onOfflineNoteDone}=actions;
+  const{setNumP,setName,toggleQuiz,toggleLarge,toggleSound,setGraphics,setTranslation,onOpenCredits,onCloseCredits,onStart,promptInstall,onSetupTap,onOfflineNoteDone}=actions;
   const root=rootProps("setup",ui);
   const wide=ui.layout!=="phone";
   /* The Sound controls exist only while the sound store reports on or off; with no Web Audio ('none', and always in
@@ -130,8 +133,15 @@ export function setupScreen({ui,setup,actions}){
      follows the names block in the reading column, so the controls column is as tall as it was. */
   const translationBlock=(
     <div key="translation" data-setup-block="translation" style={{...BLOCK,display:"flex",flexDirection:"column",gap:u(4)}}>
-      {translationControl({value:ui.translation,idPrefix:"setup",disabled:applying,onPick:setTranslation})}
+      {translationControl({value:ui.translation,idPrefix:"setup",disabled:applying,onPick:setTranslation,onCredits:()=>{if(typeof onOpenCredits==="function")onOpenCredits("setup");}})}
     </div>
+  );
+
+  /* The credits sheet (BIB-03, D-07): a dialog above the screen, with the screen's Sound button as its extra, fixed at the
+     same corner and with no id, so the setup button keeps its id alone. */
+  const creditsSheet=ui.credits==="setup"&&(
+    <CreditsSheet key="credits" from="setup" variant={wide?"center":"bottom"} online={ui.online!==false} onClose={onCloseCredits}
+      extra={hasSound?<SoundButton state={ui.sound} onToggle={toggleSound} style={{position:"fixed",top:`calc(${u(8)} + env(safe-area-inset-top))`,right:`calc(${u(8)} + env(safe-area-inset-right))`}}/>:null}/>
   );
 
   const epigraph=(
@@ -197,6 +207,7 @@ export function setupScreen({ui,setup,actions}){
           {start}
         </div>
         <SoundButton id="setup-sound-button" state={ui.sound} onToggle={toggleSound} style={{position:"fixed",top:`calc(${u(8)} + env(safe-area-inset-top))`,right:`calc(${u(8)} + env(safe-area-inset-right))`}}/>
+        {creditsSheet}
       </div>
     );
   }
@@ -213,6 +224,7 @@ export function setupScreen({ui,setup,actions}){
           {controls}{footer}
         </div>
       </div>
+      {creditsSheet}
     </div>
   );
 }

@@ -219,6 +219,16 @@ export const BIBLE = {
   // The link to the whole chapter on the translation's reader (D-08). The accessible name holds the visible words (WCAG 2.5.3).
   readInContext: 'Read in context',
   readInContextName: (ref, host) => 'Read in context: ' + ref + ', on ' + host,
+  // The credits panel (BIB-03, D-07). The notices themselves are legal text and live in translations.js (NOTICES).
+  credits: {
+    button: 'Bible credits',
+    title: 'Bible credits',
+    intro: 'Notices for the three translations. This page works with no internet.',
+    headings: { bsb: 'Berean Standard Bible (BSB)', kjv: 'King James Version (KJV)', net: 'NET Bible (NET)' },
+    esvSentence: 'This game does not include the ESV.',
+    esvLink: 'Read the ESV on esv.org',
+    close: 'Close credits',
+  },
 };
 
 // The plate that shows when the 3D road takes more than a moment to load (Phase 6.1). Three plain periods, no ellipsis glyph.

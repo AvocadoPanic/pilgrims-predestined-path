@@ -177,6 +177,12 @@ const ALLOWED_URL_TEXT = [
   // The read-in-context readers for the BSB and the KJV (Phase 7, D-08 and D-22).
   'https://biblehub.com/bsb/',
   'https://ebible.org/kjv/',
+  // The Bible credits panel (Phase 7, D-07, D-21, D-22, D-23): the BSB credit link, the netbible.com link and the NET notice's own
+  // "http://netbible.com" text, and the one ESV link-out. 'https://netbible.org' and 'https://ebible.org/kjv/' are listed above.
+  'https://berean.bible',
+  'https://netbible.com',
+  'http://netbible.com',
+  'https://www.esv.org/',
 ];
 const FORBIDDEN_HOSTS = ['fonts.googleapis.com', 'fonts.gstatic.com', 'cdn.jsdelivr.net', 'cdnjs.cloudflare.com', 'unpkg.com'];
 const precacheUrls = () => [...readFileSync(join(out, 'sw.js'), 'utf8').matchAll(/url:"([^"]+)"/g)].map((m) => m[1]);

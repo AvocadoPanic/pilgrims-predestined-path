@@ -17,7 +17,9 @@ const render = (props) => {
     .replace(/&quot;/g, '"')
     .replace(/&amp;/g, '&');
 };
-const buttonTags = (html) => [...html.matchAll(/<button[^>]*>[^<]*<\/button>/g)].map((m) => m[0]);
+const allButtonTags = (html) => [...html.matchAll(/<button[^>]*>[^<]*<\/button>/g)].map((m) => m[0]);
+// The three picker buttons only: the credits button after the helper (plan 07-12) is a fourth button of its own.
+const buttonTags = (html) => allButtonTags(html).filter((t) => t.includes('data-translation-option='));
 const attr = (tag, name) => {
   const m = tag.match(new RegExp(`(?:^|\\s)${name}="([^"]*)"`));
   return m ? m[1] : null;
@@ -102,9 +104,9 @@ describe('the translation control', () => {
     expect(help).not.toMatch(/(^|;)height:/);
   });
 
-  it('returns the label, the group and the helper, in that order', () => {
+  it('returns the label, the group, the helper and the credits button, in that order', () => {
     const parts = translationControl({ value: 'net', idPrefix: 'setup', onPick: NOOP });
-    expect(parts).toHaveLength(3);
-    expect(parts.map((p) => p.key)).toEqual(['label', 'group', 'help']);
+    expect(parts).toHaveLength(4);
+    expect(parts.map((p) => p.key)).toEqual(['label', 'group', 'help', 'credits']);
   });
 });

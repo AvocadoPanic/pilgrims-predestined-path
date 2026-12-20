@@ -79,6 +79,31 @@ export const READERS = {
   Titus: { bsb: 'titus', net: 'Titus' },
 };
 
+/* The notices the Bible credits panel prints (Phase 7, D-07 as amended by D-21, BIB-03). This is legal text kept verbatim
+   from the publishers' own pages (07-RESEARCH Item 2), not authored copy, so it is exempt from the copy rules: the NET
+   mark keeps its registered and copyright signs, and the strings are never reworded. The BSB asks only for attribution,
+   the KJV is in the public domain outside the United Kingdom, and the NET asks for its acknowledgment and the netbible.org
+   link. Three notices and no more: no ESV text is quoted, so no ESV notice is owed (D-21). */
+export const NOTICES = {
+  bsb: "The Holy Bible, Berean Standard Bible, BSB is produced in cooperation with Bible Hub, Discovery Bible, OpenBible.com, and the Berean Bible Translation Committee. This text of God's Word has been dedicated to the public domain.",
+  kjv: 'King James Version (1769 text). Public domain in the United States and most of the world. In the United Kingdom the Authorized Version is under Crown letters patent administered by Cambridge University Press. Text courtesy of the Crosswire Bible Society and eBible.org.',
+  net: 'Scripture quoted by permission. Quotations designated (NET) are from the NET Bible® copyright ©1996, 2019 by Biblical Studies Press, L.L.C. http://netbible.com All rights reserved',
+};
+
+/* The links under each notice, in the order the panel lists them. A closed table of constants, so no stored or typed text
+   ever becomes an href. The BSB credit keeps berean.bible (D-22) even though its chapter links go to Bible Hub. */
+export const CREDIT_LINKS = {
+  bsb: [{ text: 'berean.bible', href: 'https://berean.bible' }],
+  kjv: [{ text: 'ebible.org', href: 'https://ebible.org/kjv/' }],
+  net: [
+    { text: 'netbible.org', href: 'https://netbible.org' },
+    { text: 'netbible.com', href: 'https://netbible.com' },
+  ],
+};
+
+// The one ESV mention in the app (D-23): the credits panel's link-out to the publisher's home page. Never a per-verse link.
+export const ESV_LINK = 'https://www.esv.org/';
+
 // A reference such as "Romans 9:22" or "1 Timothy 2:4": the book name, then the chapter, then an optional verse part.
 const REF_PARTS = /^(.+) ([1-9]\d*)(?::\d+(?:-\d+)?)?$/;
 

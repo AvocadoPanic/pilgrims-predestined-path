@@ -106,8 +106,11 @@ export function graphicsControl({ value, tier, idPrefix, onPick, disabled = fals
    a column) with an 8u gap, at 320px and with big type too; the helper wraps and has no fixed height. Each button shows its
    abbreviation and is named "ABBR, Full name", so the accessible name contains the visible text. The helper is not a live
    region: the pressed state is what a screen reader announces. value is the picked id (anything else reads as the default).
-   idPrefix keeps the ids of the setup and Settings copies apart. Returns an array: [label, group, helper]. */
-export function translationControl({ value, idPrefix, onPick, disabled = false }) {
+   idPrefix keeps the ids of the setup and Settings copies apart. The fourth element is the credits button (BIB-03, D-07):
+   outlined and muted like the Install button, never gold-filled, so the picked translation stays the one accent in the block;
+   it opens the credits sheet through onCredits, which the caller binds to its own source, and it stays enabled while an update
+   applies because reading the notices changes nothing. Returns an array: [label, group, helper, credits button]. */
+export function translationControl({ value, idPrefix, onPick, onCredits, disabled = false }) {
   const picked = isTranslation(value) ? value : DEFAULT_TRANSLATION;
   const labelId = `${idPrefix}-translation-label`;
   const helpId = `${idPrefix}-translation-help`;
@@ -124,5 +127,7 @@ export function translationControl({ value, idPrefix, onPick, disabled = false }
       })}
     </div>,
     <p key="help" id={helpId} style={{margin:0,fontSize:SIZE.label,fontWeight:400,lineHeight:1.4,color:TEXT_MUTED,overflowWrap:"break-word"}}>{BIBLE.helper(TRANSLATIONS[picked].name)}</p>,
+    <button key="credits" type="button" id={`${idPrefix}-credits-link`} data-credits-link="" aria-haspopup="dialog" onClick={() => { if (typeof onCredits === "function") onCredits(); }}
+      style={{alignSelf:"flex-start",marginTop:u(4),minHeight:u(44),boxSizing:"border-box",padding:`${u(8)} ${u(16)}`,borderRadius:RADIUS.button,background:"transparent",border:`1px solid ${TEXT_MUTED}`,color:TEXT,fontFamily:FONT,fontSize:SIZE.label,fontWeight:400,lineHeight:1.4,textAlign:"left",whiteSpace:"normal",overflowWrap:"break-word",cursor:"pointer"}}>{BIBLE.credits.button}</button>,
   ];
 }

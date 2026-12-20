@@ -901,7 +901,7 @@ describe('the Bible translation wording (Phase 7, D-05)', () => {
     expect(BIBLE.helper('Berean Standard Bible')).toBe('Verses show in the Berean Standard Bible. Change it any time.');
     expect(BIBLE.helper('King James Version')).toBe('Verses show in the King James Version. Change it any time.');
     expect(BIBLE.helper('NET Bible')).toBe('Verses show in the NET Bible. Change it any time.');
-    expect(Object.keys(BIBLE)).toEqual(['label', 'helper', 'readInContext', 'readInContextName']);
+    expect(Object.keys(BIBLE)).toEqual(['label', 'helper', 'readInContext', 'readInContextName', 'credits']);
   });
 
   it('has no em-dash, en-dash, curly quote, ellipsis or exclamation mark, no retired phrase and no status word', () => {

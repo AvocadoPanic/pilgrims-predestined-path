@@ -131,7 +131,10 @@ export default function App(){
     for(let i=Math.min(pres.done,g.events.length)-1;i>=0&&mover===null;i--)if(g.events[i].type==="turn")mover=g.events[i].player;
     if(mover===null)mover=0;
   }
-  const ui={layout,large,translation,online,sound,graphics,tier:phase==='setup'?setupTier:tier,reduced:motion!=="full",finale,finaleFade:finaleDone==="timeline",motion:{holding,shown,focus:holding?pres.focus:null,tokenMs:pres.tokenMs,lift:pres.lift,ride:pres.ride,flip:pres.flip,effects:pres.effects,endHold:pres.endHold,active:mover}};
+  /* The credits sheet for the translations (BIB-03, D-07): null, "setup" or "settings", naming the screen that opened it. It is its own piece of view state
+     beside the sheet below, never a third value of it, because opened from Settings it stacks above that sheet and leaves it open. */
+  const[credits,setCredits]=useState(null);
+  const ui={layout,large,translation,online,credits,sound,graphics,tier:phase==='setup'?setupTier:tier,reduced:motion!=="full",finale,finaleFade:finaleDone==="timeline",motion:{holding,shown,focus:holding?pres.focus:null,tokenMs:pres.tokenMs,lift:pres.lift,ride:pres.ride,flip:pres.flip,effects:pres.effects,endHold:pres.endHold,active:mover}};
   /* The open sheet on the play and end screens: null or "journal". The Journal sheet belongs to the phone and the
      short wide layouts, so a window that becomes wide at full density closes it. */
   const[sheet,setSheet]=useState(null);
@@ -182,7 +185,9 @@ export default function App(){
      exact ids are ever written; an unknown one leaves the stored pick as it was. */
   const setTranslation=(id)=>{settleMotion();translationStore.writeTranslation(id);setTranslationChoice(translationStore.readTranslation());};
   const openSheet=(name)=>{settleMotion();setSheet(name);};
-  const closeSheet=()=>{settleMotion();setSheet(null);};
+  const closeSheet=()=>{settleMotion();setSheet(null);setCredits(null);};
+  const openCredits=(from)=>{settleMotion();setCredits(from==="settings"?"settings":"setup");};
+  const closeCredits=()=>setCredits(null);
 
   /* The handoff (D-11 to D-13) is view state: the turn key counts the reducer's deal and turn events, and the key of
      the last dismissed handoff is kept here, so the reducer and the deck stream never hear of it. Dismissing it also
@@ -200,7 +205,7 @@ export default function App(){
      flag is not set on this device. On setup nothing is ever open; on play and end a question card, a sheet, a handoff, a
      move still playing or the road's finale is not at rest, and the note waits (and its clock pauses). The flag is written the moment the note
      first shows, so a second visit, a reload or a second trigger never shows it again. */
-  const atRest=phase==="setup"||(game.question===null&&sheet===null&&!handoff&&!holding&&finale!=="playing");
+  const atRest=credits===null&&(phase==="setup"||(game.question===null&&sheet===null&&!handoff&&!holding&&finale!=="playing"));
   useEffect(()=>{
     if(!offlineReady||!atRest||offlineNote||offlineNoteStore.readShown())return;
     offlineNoteStore.writeShown();
@@ -228,8 +233,8 @@ export default function App(){
      The setup root and the play and end root have different keys so a new screen mounts a fresh element and
      opens at its own start (one shared element would keep the scroll position of the screen before it). */
   /* ─── SETUP ─── */
-  if(phase==="setup")return setupScreen({ui:{...ui,...offlineUi},setup:{numP,names,quiz,large,applying,updateWaiting,installMode,replaySeed},actions:{setNumP,setName,toggleQuiz,toggleLarge,toggleSound,setGraphics,setTranslation,onStart,onSetupTap:()=>soundStore.unlock(),promptInstall:installs.promptInstall,onOfflineNoteDone}});
+  if(phase==="setup")return setupScreen({ui:{...ui,...offlineUi},setup:{numP,names,quiz,large,applying,updateWaiting,installMode,replaySeed},actions:{setNumP,setName,toggleQuiz,toggleLarge,toggleSound,setGraphics,setTranslation,onOpenCredits:openCredits,onCloseCredits:closeCredits,onStart,onSetupTap:()=>soundStore.unlock(),promptInstall:installs.promptInstall,onOfflineNoteDone}});
 
   /* ─── PLAY/END ─── */
-  return playScreen({game,ui:{...ui,...offlineUi,quiz,snapKey:snap+":"+cur,sheet,handoff},actions:{onDraw,onToggleQuiz:toggleQuiz,onNext:next,onContinue:settle,onAnswer:answer,onPlayAgain:playAgain,onOpenSheet:openSheet,onCloseSheet:closeSheet,onDismissHandoff:dismissHandoff,onToggleLarge:toggleLarge,onToggleSound:toggleSound,onSetGraphics:setGraphics,onSetTranslation:setTranslation,onSlowBoard,onLostBoard,onFinaleDone,onOfflineNoteDone},refs:{journal:lr}});
+  return playScreen({game,ui:{...ui,...offlineUi,quiz,snapKey:snap+":"+cur,sheet,handoff},actions:{onDraw,onToggleQuiz:toggleQuiz,onNext:next,onContinue:settle,onAnswer:answer,onPlayAgain:playAgain,onOpenSheet:openSheet,onCloseSheet:closeSheet,onDismissHandoff:dismissHandoff,onToggleLarge:toggleLarge,onToggleSound:toggleSound,onSetGraphics:setGraphics,onSetTranslation:setTranslation,onOpenCredits:openCredits,onCloseCredits:closeCredits,onSlowBoard,onLostBoard,onFinaleDone,onOfflineNoteDone},refs:{journal:lr}});
 }
