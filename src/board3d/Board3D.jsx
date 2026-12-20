@@ -186,7 +186,8 @@ export default function Board3D({ tier, layout, large, reduced, players, cur, sh
      play screen paints first; everything that needs the world waits for it here, and the effects below run again when it
      arrives (worldBuilt). Leaving, a tier step-down and StrictMode's second mount abort a build still going, which frees what
      it has made at once. Creating it can fail where WebGL is missing or the scene throws; the world then calls onLost, and
-     the wrapper says so in a data attribute until the session has switched to the Classic board. */
+     the wrapper says so in a data attribute until the session has switched to the Classic board. A throw while the world is
+     being taken is treated the same (WR-01). */
   useEffect(() => {
     const wrap = wrapRef.current;
     const canvas = canvasRef.current;
@@ -286,6 +287,14 @@ export default function Board3D({ tier, layout, large, reduced, players, cur, sh
       window.addEventListener('resize', fit);
       /* the effects that read the world run again now that it exists (Task 2 of plan 06.1-30) */
       setWorldBuilt((n) => n + 1);
+    }).catch(() => {
+      /* WR-01: a throw while the wrapper takes the world (setLight can build an environment map on the GL context; fit calls
+         resize and setView) or a rejection from createWorld is a lost world. The wrapper says failed and the session falls
+         back to Classic; the cleanup still disposes a world that was already taken. */
+      if (controller.signal.aborted) return;
+      wrap.setAttribute('data-world', 'failed');
+      wrap.setAttribute('data-shot', 'none');
+      tellLost();
     });
     return () => {
       controller.abort();
