@@ -4,10 +4,10 @@ current_phase: 07
 current_phase_name: Your Translation, Even Offline
 status: executing
 stopped_at: Completed 07-16-PLAN.md
-last_updated: "2026-12-20T11:35:03.301Z"
+last_updated: "2026-12-21T01:12:46.940Z"
 last_activity: 2026-12-19
 last_activity_desc: Phase 07 execution started
-state_head: d3b3858b5d56e354baa5736d8ae8f403d404beb3
+state_head: e048defc1da4d71b6d52def2130b78031de3824a
 progress:
   total_phases: 10
   completed_phases: 6
@@ -498,6 +498,7 @@ None. (The Game-feel UI pass todo was folded into Phases 6 and 6.1 and is in `.p
 | # | Description | Date | Commit | Directory |
 |---|-------------|------|--------|-----------|
 | 261213-ht7 | add custom pilgrim names on the setup screen | 2026-12-13 | 8b206bd | [261213-ht7-add-custom-pilgrim-names-on-the-setup-sc](./quick/261213-ht7-add-custom-pilgrim-names-on-the-setup-sc/) |
+| 261220-m0r | Fix 06.1 WR-01: a throw in the Board3D createWorld continuation falls back to Classic (83f83ca, released in 662c1d7) | 2026-12-20 | 83f83ca | [261220-m0r-fix-06-1-wr-01-board3d-createworld-conti](./quick/261220-m0r-fix-06-1-wr-01-board3d-createworld-conti/) |
 
 ### Roadmap Evolution
 
