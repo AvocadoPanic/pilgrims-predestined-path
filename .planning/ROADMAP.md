@@ -20,7 +20,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [x] **Phase 5: A Question Every Third Draw** - New question spaces deal from a verified pool, with an optional quiz and a small bonus (completed 2026-12-05)
 - [x] **Phase 6: Phone and Projector Play** - Readable on one phone passed around a table and on a screen across a room (completed 2026-12-07)
 - [x] **Phase 06.1: The Cinematic Road** - A GPU-rendered storm-to-glory road, a matching restyle of every screen, and multiple-choice cards whose wrong answers name the error (completed 2026-12-15)
-- [ ] **Phase 7: Your Translation, Even Offline** - Choose BSB, ESV, KJV or NET with proper credit; play the whole game with no network
+- [x] **Phase 7: Your Translation, Even Offline** - Choose BSB, ESV, KJV or NET with proper credit; play the whole game with no network (completed 2026-12-20)
 - [ ] **Phase 8: Move to pilgrims.519green.net** - The game moves off GitHub Pages to its own address on our server
 - [ ] **Phase 9: Same Game on Separate Devices** - Each pilgrim joins one shared game from their own device
 
@@ -545,7 +545,7 @@ Plans:
   3. After one visit, with the network off, the whole game works in a browser tab and in the installed app: all questions, all four translations' verses, fonts, icons and the credits panel.
   4. The player sees a one-time "Ready to play offline" message, and external links are labeled as needing internet.
 
-**Plans:** 17/17 plans executed
+**Plans:** 17/17 plans complete
 
 Plans:
 - [x] 07-01-PLAN.md — Verse stores for BSB, KJV and NET from a dev-time script (labs.bible.org, or the bible.org/downloads fallback per D-01), with the coverage gates (D-21: no ESV text)
@@ -627,6 +627,6 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 →
 | 4. Hard Questions on the Special Spaces | 15/15 | Complete    | 2026-10-19 |
 | 5. A Question Every Third Draw | 28/28 | Complete    | 2026-12-05 |
 | 6. Phone and Projector Play | 29/29 | Complete    | 2026-12-07 |
-| 7. Your Translation, Even Offline | 17/17 | In Progress | - |
+| 7. Your Translation, Even Offline | 17/17 | Complete    | 2026-12-20 |
 | 8. Move to pilgrims.519green.net | 0/TBD | Not started | - |
 | 9. Same Game on Separate Devices | 0/TBD | Not started | - |
