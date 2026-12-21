@@ -2,7 +2,8 @@ import { describe, it, expect, afterAll } from 'vitest';
 import { renderToString } from 'react-dom/server';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { SETUP, UPDATE, INSTALL, QUIZ_UI, WAYSIDE, PLAYER_NAMES } from '../content/copy.js';
+import { SETUP, UPDATE, INSTALL, OFFLINE, QUIZ_UI, WAYSIDE, PLAYER_NAMES, BIBLE } from '../content/copy.js';
+import { TRANSLATIONS } from '../content/translations.js';
 import { MAX_NAME_LENGTH } from '../ui/namesStore.js';
 import { SIZE, TEXT, TEXT_MUTED, FONT_SIZES, FONT_WEIGHTS, TEXT_COLORS, RETIRED_TEXT_COLORS, FONT_DISPLAY, RADIUS, SURFACE, SURFACE_LOW, EDGE_GOLD, ELEV_2, GOLD_FILL, CTA_INK, HATCH, u } from '../ui/tokens.js';
 import { setupScreen } from './setupScreen.jsx';
@@ -100,8 +101,8 @@ describe('the setup screen', () => {
       counts.forEach((tag) => expect(tag).toMatch(/aria-pressed="(true|false)"/));
       const want = name === 'three' ? 1 : 0;
       expect(counts.map((tag) => tag.includes('aria-pressed="true"'))).toEqual([0, 1, 2].map((i) => i === want));
-      // The Graphics group (plan 06.1-09) has one pressed button of its own, so the page holds two.
-      expect(html.match(/aria-pressed="true"/g)).toHaveLength(2);
+      // The Graphics group (plan 06.1-09) and the translation group (plan 07-08) have one pressed button each, so the page holds three.
+      expect(html.match(/aria-pressed="true"/g)).toHaveLength(3);
     }
   });
 
@@ -272,6 +273,109 @@ describe('the setup screen', () => {
   });
 });
 
+// Plan 07-08 (BIB-01, D-05, UI-SPEC defaults 1 and 4): the translation choice is its own setup block.
+describe('the translation block on setup', () => {
+  const at = (html, needle) => html.indexOf(needle);
+  const blockText = (html, name) => {
+    const start = html.indexOf(`data-setup-block="${name}"`);
+    return html.slice(start, html.indexOf('data-setup-block=', start + 10) === -1 ? undefined : html.indexOf('data-setup-block=', start + 10));
+  };
+
+  it('is one block with the group, the label and the helper in it, in every arrangement and state', () => {
+    for (const { html } of ALL) {
+      expect(html.match(/data-setup-block="translation"/g)).toHaveLength(1);
+      expect(html.match(/data-translation-group=""/g)).toHaveLength(1);
+      const block = blockText(html, 'translation');
+      expect(block).toContain(`>${BIBLE.label}<`);
+      expect(block).toContain(`>${BIBLE.helper(TRANSLATIONS.net.name)}<`);
+      expect(block.match(/data-translation-option="/g)).toHaveLength(3);
+    }
+  });
+
+  it('follows the controls block and comes before the epigraph on a phone', () => {
+    for (const { layout, html } of ALL.filter((v) => v.layout === 'phone')) {
+      const controls = at(html, 'data-setup-block="controls"');
+      const translation = at(html, 'data-setup-block="translation"');
+      const epigraph = at(html, 'data-setup-block="epigraph"');
+      expect(controls).toBeGreaterThan(-1);
+      expect(controls).toBeLessThan(translation);
+      expect(translation).toBeLessThan(epigraph);
+      expect(layout).toBe('phone');
+    }
+  });
+
+  it('sits in the wide reading column after the names block and before the epigraph, and the controls column holds none of it', () => {
+    for (const { html } of ALL.filter((v) => v.layout !== 'phone')) {
+      const reading = at(html, 'data-setup-reading=""');
+      const side = at(html, 'data-setup-side=""');
+      const names = at(html, 'data-setup-block="names"');
+      const translation = at(html, 'data-setup-block="translation"');
+      const epigraph = at(html, 'data-setup-block="epigraph"');
+      expect(reading).toBeLessThan(names);
+      expect(names).toBeLessThan(translation);
+      expect(translation).toBeLessThan(epigraph);
+      expect(translation).toBeLessThan(side);
+      const sideHtml = html.slice(side);
+      expect(sideHtml).not.toContain('data-translation-group');
+      expect(sideHtml).not.toContain(`>${BIBLE.label}<`);
+    }
+  });
+
+  it('keeps Quiz mode the first switch, so the translation buttons never come before it', () => {
+    for (const { html } of ALL) {
+      const first = html.match(/<button[^>]*role="switch"[^>]*>/)[0];
+      expect(first).toContain('aria-describedby="quiz-help"');
+    }
+  });
+
+  it('puts the block on the same glass as the others', () => {
+    for (const { html } of ALL) {
+      const tag = html.match(/<div data-setup-block="translation" style="([^"]*)"/);
+      expect(tag).not.toBeNull();
+      expect(prop(tag[1], 'background')).toBe(SURFACE);
+      expect(prop(tag[1], 'border-radius')).toBe(RADIUS.panel);
+      expect(prop(tag[1], 'border')).toBe(`1px solid ${EDGE_GOLD}`);
+      expect(prop(tag[1], 'padding')).toBe(u(24));
+    }
+  });
+
+  it('presses the NET with no stored pick, and the picked id when ui carries one', () => {
+    const pressed = (ui) => {
+      const html = decoded(renderToString(setupScreen({ ui: { layout: 'phone', large: false, ...ui }, setup: BASE, actions: ACTIONS })));
+      return [...html.matchAll(/<button[^>]*data-translation-option="([a-z]+)"[^>]*>/g)].filter((m) => m[0].includes('aria-pressed="true"')).map((m) => m[1]);
+    };
+    expect(pressed({})).toEqual(['net']);
+    expect(pressed({ translation: 'kjv' })).toEqual(['kjv']);
+    expect(pressed({ translation: 'bsb' })).toEqual(['bsb']);
+    expect(pressed({ translation: 'esv' })).toEqual(['net']);
+  });
+
+  it('disables the three buttons while an update applies, with the other setup controls, and not otherwise', () => {
+    for (const { name, html } of ALL) {
+      const tags = [...html.matchAll(/<button[^>]*data-translation-option="[a-z]+"[^>]*>/g)].map((m) => m[0]);
+      expect(tags).toHaveLength(3);
+      tags.forEach((t) => expect(/ disabled=""/.test(t)).toBe(name === 'applying'));
+    }
+  });
+
+  it('hands a pick to the setTranslation action', () => {
+    const picked = [];
+    const tree = setupScreen({ ui: { layout: 'phone', large: false }, setup: BASE, actions: { ...ACTIONS, setTranslation: (id) => picked.push(id) } });
+    const found = [];
+    const walk = (node) => {
+      if (Array.isArray(node)) return node.forEach(walk);
+      if (!node || typeof node !== 'object') return;
+      const props = node.props || {};
+      if (props['data-translation-option'] && typeof props.onClick === 'function') found.push(props);
+      walk(props.children);
+    };
+    walk(tree);
+    expect(found.map((p) => p['data-translation-option'])).toEqual(['bsb', 'kjv', 'net']);
+    found.forEach((p) => p.onClick());
+    expect(picked).toEqual(['bsb', 'kjv', 'net']);
+  });
+});
+
 // Quick 261213-ht7: one labeled text field per chosen pilgrim, in the controls block on a phone and in its own glass block
 // at the top of the reading column on a wide screen.
 describe('the pilgrim name fields (quick 261213-ht7)', () => {
@@ -394,5 +498,79 @@ describe('the setup unlock (plan 06.1-28)', () => {
     expect(el.props.onClickCapture).toBeUndefined();
     const withTap = renderToString(root(layout, { ...ACTIONS, onSetupTap: NOOP }));
     expect(withTap).toBe(renderToString(el));
+  });
+});
+
+// The one-time offline note (plan 07-03, D-14, D-16): its slot in each arrangement and its announcement region.
+describe('the one-time offline note on setup', () => {
+  const noteHtml = (layout, offlineNote, patch = {}) =>
+    decoded(renderToString(setupScreen({ ui: { layout, large: false, offlineNote }, setup: { ...BASE, ...patch }, actions: ACTIONS })));
+  const status = (html) => html.match(/<p\b[^>]*data-offline-status[^>]*>([^<]*)<\/p>/);
+
+  it('is the first row of the phone bottom bar, above the update line and Start', () => {
+    const html = noteHtml('phone', true, { updateWaiting: true });
+    expect(/data-setup-bar="" style="[^"]*"><div data-offline-note=""/.test(html)).toBe(true);
+    const bar = html.indexOf('data-setup-bar');
+    const pill = html.indexOf('data-offline-note');
+    const update = html.indexOf('data-setup-update');
+    const start = html.indexOf('data-setup-start');
+    expect(bar).toBeLessThan(pill);
+    expect(pill).toBeLessThan(update);
+    expect(update).toBeLessThan(start);
+    expect(html.split('data-offline-note').length - 1).toBe(1);
+  });
+
+  it.each(['wide-full', 'wide-compact'])('is the first row of the %s footer, above the update line', (layout) => {
+    const html = noteHtml(layout, true, { updateWaiting: true });
+    expect(/data-setup-block="footer" style="[^"]*"><div data-offline-note=""/.test(html)).toBe(true);
+    expect(html.indexOf('data-setup-block="footer"')).toBeLessThan(html.indexOf('data-offline-note'));
+    expect(html.indexOf('data-offline-note')).toBeLessThan(html.indexOf('data-setup-update'));
+    expect(html.split('data-offline-note').length - 1).toBe(1);
+  });
+
+  it.each(LAYOUTS)('shows the exact copy in a pill hidden from assistive technology on the %s screen', (layout) => {
+    const html = noteHtml(layout, true);
+    const pill = html.match(/<div data-offline-note=""[^>]*>([^<]*)<\/div>/);
+    expect(pill).not.toBeNull();
+    expect(pill[1]).toBe(OFFLINE.note);
+    expect(pill[0]).toContain('aria-hidden="true"');
+    expect(pill[0]).not.toContain('tabindex');
+  });
+
+  it.each(LAYOUTS)('holds the same words in a polite status region on the %s screen', (layout) => {
+    const html = noteHtml(layout, true);
+    const region = status(html);
+    expect(region).not.toBeNull();
+    expect(region[0]).toContain('role="status"');
+    expect(region[0]).toContain('aria-live="polite"');
+    expect(region[1]).toBe(OFFLINE.note);
+  });
+
+  it.each(LAYOUTS)('renders no pill and no status text on the %s screen when the note is not showing, with the region present and empty', (layout) => {
+    for (const offlineNote of [false, undefined]) {
+      const html = noteHtml(layout, offlineNote);
+      expect(html).not.toContain('data-offline-note');
+      expect(html).not.toContain(OFFLINE.note);
+      const region = status(html);
+      expect(region).not.toBeNull();
+      expect(region[0]).toContain('role="status"');
+      expect(region[0]).toContain('aria-live="polite"');
+      expect(region[1]).toBe('');
+      expect(html.split('data-offline-status').length - 1).toBe(1);
+    }
+  });
+
+  it.each(LAYOUTS)('keeps the status region visually hidden and out of the flow on the %s screen', (layout) => {
+    const tag = status(noteHtml(layout, false))[0];
+    expect(tag).toContain('position:absolute');
+    expect(tag).toContain('width:1px');
+    expect(tag).toContain('height:1px');
+  });
+
+  it('puts the status region after the storm backdrop, so the backdrop stays the first child of the root', () => {
+    for (const layout of LAYOUTS) {
+      const html = noteHtml(layout, true);
+      expect(html.indexOf('data-offline-status')).toBeGreaterThan(html.indexOf('data-setup-backdrop'));
+    }
   });
 });

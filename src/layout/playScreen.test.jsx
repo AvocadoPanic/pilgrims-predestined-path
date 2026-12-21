@@ -2,7 +2,8 @@ import { describe, it, expect } from 'vitest';
 import { renderToString } from 'react-dom/server';
 import { reducer, initialState } from '../game/engine.js';
 import { POOL, POOL_CORE } from '../content/questions.js';
-import { PLAY, END, PLAYER_NAMES, SETTINGS, QUIZ_UI, GRAPHICS, BOARD_LOADING } from '../content/copy.js';
+import { PLAY, END, PLAYER_NAMES, SETTINGS, QUIZ_UI, GRAPHICS, BIBLE, BOARD_LOADING, OFFLINE } from '../content/copy.js';
+import { TRANSLATIONS, TRANSLATION_IDS } from '../content/translations.js';
 import { encodeSeed } from '../game/seedCode.js';
 import { ACCENT, CARD, CHX, EDGE_GOLD, FONT_DISPLAY, FONT_SIZES, GOLD_BRIGHT, MESSAGE, PROGRESS_FILL, PROGRESS_TRACK, SURFACE, SURFACE_HIGH, SURFACE_LOW, TEXT, TEXT_COLORS, journalStyle } from '../ui/tokens.js';
 import { viewModel } from './viewModel.js';
@@ -38,7 +39,7 @@ function render(g, layout = 'wide-full', more = {}) {
   const element = playScreen({
     game,
     ui: { layout, large: false, snapKey: `0:${g.cur}`, ...more },
-    actions: { onDraw: g.ts === 'draw' ? NOOP : undefined, onNext: NOOP, onContinue: NOOP, onAnswer: NOOP, onPlayAgain: NOOP, onOpenSheet: NOOP, onCloseSheet: NOOP, onToggleQuiz: NOOP, onToggleLarge: NOOP },
+    actions: { onDraw: g.ts === 'draw' ? NOOP : undefined, onNext: NOOP, onContinue: NOOP, onAnswer: NOOP, onPlayAgain: NOOP, onOpenSheet: NOOP, onCloseSheet: NOOP, onToggleQuiz: NOOP, onToggleLarge: NOOP, onSetTranslation: NOOP },
     refs: { journal: { current: null } },
   });
   return { game, html: renderToString(element) };
@@ -442,6 +443,52 @@ describe('the Settings sheet', () => {
     }
   });
 
+  // Plan 07-09 (BIB-01, D-05, UI-SPEC default 2): the translation choice follows Graphics; no existing row moves.
+  it('puts the translation group after Graphics: Quiz mode, Large text, Sound, Graphics, then Bible translation, with settings-prefixed ids', () => {
+    for (const layout of LAYOUTS) {
+      for (const translation of TRANSLATION_IDS) {
+        const text = decoded(render(afterDraw, layout, { sheet: 'settings', large: false, quiz: true, sound: 'on', graphics: 'auto', tier: 'high', translation }).html);
+        const sheet = text.slice(text.indexOf('data-sheet="settings"'));
+        const at = (needle) => sheet.indexOf(needle);
+        expect(at(`>${QUIZ_UI.switchLabel}<`)).toBeLessThan(at(`>${SETTINGS.large}<`));
+        expect(at(`>${SETTINGS.large}<`)).toBeLessThan(at(`>${SETTINGS.sound}<`));
+        expect(at(`>${SETTINGS.sound}<`)).toBeLessThan(at(`>${GRAPHICS.label}<`));
+        expect(at(`>${GRAPHICS.label}<`)).toBeLessThan(at(`>${BIBLE.label}<`));
+        expect(at('id="settings-graphics-help"')).toBeLessThan(at('id="settings-translation-label"'));
+        expect(count(sheet, 'data-translation-group=""')).toBe(1);
+        expect(count(sheet, 'id="settings-translation-label"')).toBe(1);
+        expect(count(sheet, 'id="settings-translation-help"')).toBe(1);
+        const group = sheet.match(/<div role="group"[^>]*data-translation-group=""[^>]*>[\s\S]*?<\/div>/)[0];
+        expect(group).toContain('aria-labelledby="settings-translation-label"');
+        expect(group).toContain('aria-describedby="settings-translation-help"');
+        const buttons = [...group.matchAll(/<button[^>]*data-translation-option="([a-z]+)"[^>]*>/g)];
+        expect(buttons.map((m) => m[1])).toEqual(TRANSLATION_IDS);
+        expect(buttons.map((m) => m[0].includes('aria-pressed="true"'))).toEqual(TRANSLATION_IDS.map((id) => id === translation));
+        expect(sheet).toContain(`>${BIBLE.helper(TRANSLATIONS[translation].name)}</p>`);
+      }
+    }
+  });
+
+  it('gives the translation group its own wrapper with a 16u top margin, and leaves the Graphics 12u margin alone', () => {
+    for (const layout of LAYOUTS) {
+      const text = decoded(render(afterDraw, layout, { sheet: 'settings', sound: 'on', graphics: 'auto', tier: 'high' }).html);
+      const sheet = text.slice(text.indexOf('data-sheet="settings"'));
+      const wrapperOf = (labelId) => {
+        const label = sheet.indexOf(`id="${labelId}"`);
+        const open = sheet.lastIndexOf('<div style="', label);
+        return sheet.slice(open, sheet.indexOf('>', open));
+      };
+      const translation = wrapperOf('settings-translation-label');
+      expect(translation).toContain('display:flex;flex-direction:column;gap:calc(4 * var(--u));margin-top:calc(16 * var(--u))');
+      expect(wrapperOf('settings-graphics-label')).toContain('margin-top:calc(12 * var(--u))');
+    }
+  });
+
+  it('shows the Settings translation control only inside the open sheet', () => {
+    const closed = decoded(render(afterDraw, 'phone', { translation: 'bsb' }).html);
+    expect(closed).not.toContain('data-translation-group');
+  });
+
   // UI Considerations, long text and overflow (E4): the helper and status wrap and never cut; the grid wraps to 2 by 2.
   it('lets the Graphics helper wrap and its row grow, and wraps the four buttons with an auto-fit grid', () => {
     for (const layout of LAYOUTS) {
@@ -503,7 +550,8 @@ describe('the board area while the 3D chunk loads', () => {
         expect(count(html, 'data-backdrop-layer')).toBe(5);
         expect(html).not.toContain('data-camera-target');
         expect(html).not.toContain(BOARD_LOADING);
-        expect(html).not.toContain('role="status"');
+        // The loading plate is the only status here; the offline note's own empty region is on every play root (plan 07-04).
+        expect(html.replace(/<div\b[^>]*data-offline-status[^>]*><\/div>/, '')).not.toContain('role="status"');
       }
     }
   });
@@ -738,6 +786,120 @@ describe('the end block waits for the finale of the 3D road (plan 06.1-20, D-08)
       expect(decoded(render(ended, layout, { finale: 'done', finaleFade: true }).html), layout).toMatch(/data-end-block="" data-end-fade=""/);
       expect(decoded(render(ended, layout, { finale: 'done', finaleFade: false }).html), layout).not.toContain('data-end-fade');
       expect(decoded(render(ended, layout, {}).html), layout).not.toContain('data-end-fade');
+    }
+  });
+});
+
+// ─── Plan 07-04, D-14, D-16: the one-time offline note in the chrome slots of the play screen ───
+describe('the one-time offline note in play', () => {
+  const region = (html) => html.match(/<div\b[^>]*data-offline-status[^>]*>([^<]*)<\/div>/);
+  const noteHtml = (g, layout, offlineNote, more = {}) => decoded(render(g, layout, { offlineNote, ...more }).html);
+
+  it('puts the pill first in the phone bar, before the Journal row', () => {
+    const html = noteHtml(fresh2, 'phone', true);
+    expect(/data-bar="" data-glass="" style="[^"]*"><div data-offline-note=""/.test(html)).toBe(true);
+    expect(html.indexOf('data-offline-note')).toBeLessThan(html.indexOf('id="journal-row"'));
+    expect(count(html, 'data-offline-note')).toBe(1);
+  });
+
+  it('gives the pill the exact copy, hidden from assistive technology', () => {
+    const html = noteHtml(fresh2, 'phone', true);
+    const pill = html.match(/<div data-offline-note=""[^>]*>([^<]*)<\/div>/);
+    expect(pill[0]).toContain('aria-hidden="true"');
+    expect(pill[1]).toBe(OFFLINE.note);
+  });
+
+  it('mounts the status region on the phone root, holding the note while it shows and empty otherwise', () => {
+    const on = region(noteHtml(fresh2, 'phone', true));
+    expect(on[0]).toContain('role="status"');
+    expect(on[0]).toContain('aria-live="polite"');
+    expect(on[1]).toBe(OFFLINE.note);
+    for (const off of [false, undefined]) {
+      const html = noteHtml(fresh2, 'phone', off);
+      expect(html).not.toContain('data-offline-note');
+      expect(html).not.toContain(OFFLINE.note);
+      expect(region(html)[1]).toBe('');
+    }
+  });
+
+  it('shows the pill on the end screen too, since the phone bar is the same slot', () => {
+    const html = noteHtml(ended, 'phone', true);
+    expect(/data-bar="" data-glass="" style="[^"]*"><div data-offline-note=""/.test(html)).toBe(true);
+  });
+
+  it('puts the pill first in the wide side panel, before the standings', () => {
+    for (const g of [fresh2, four, ended]) {
+      const html = noteHtml(g, 'wide-full', true);
+      const panel = html.indexOf('<aside');
+      const pill = html.indexOf('data-offline-note');
+      const standings = html.indexOf(`aria-label="${PLAY.pilgrims}"`);
+      expect(panel).toBeGreaterThan(-1);
+      expect(pill).toBeGreaterThan(panel);
+      expect(standings).toBeGreaterThan(pill);
+      // Nothing but the pill's own wrapper sits between the panel's open tag and the pill.
+      expect(/<aside[^>]*>(<div[^>]*>)?<div data-offline-note=""/.test(html)).toBe(true);
+      expect(count(html, 'data-offline-note')).toBe(1);
+    }
+  });
+
+  it('puts the pill first in the compact panel, before the chip strip', () => {
+    for (const g of [fresh2, four, ended]) {
+      const html = noteHtml(g, 'wide-compact', true);
+      const pill = html.indexOf('data-offline-note');
+      expect(/<aside[^>]*><div data-offline-note=""/.test(html)).toBe(true);
+      expect(html.indexOf('data-strip')).toBeGreaterThan(pill);
+      expect(count(html, 'data-offline-note')).toBe(1);
+    }
+  });
+
+  it('mounts the empty status region exactly once on every play root, in every layout, while the note is off', () => {
+    for (const layout of LAYOUTS) {
+      for (const g of [fresh2, afterDraw, withQuestion, ended]) {
+        for (const off of [false, undefined]) {
+          const html = noteHtml(g, layout, off);
+          expect(count(html, 'data-offline-status'), layout).toBe(1);
+          expect(region(html)[0], layout).toContain('role="status"');
+          expect(region(html)[0], layout).toContain('aria-live="polite"');
+          expect(region(html)[1], layout).toBe('');
+          expect(html, layout).not.toContain('data-offline-note');
+        }
+      }
+    }
+    // 24 full play-screen renders take about 3 s alone, so the 5 s default timed out under parallel load.
+  }, 30000);
+
+  it('keeps the turn message the first paragraph with aria-live polite in every layout (the browser checks read it so)', () => {
+    for (const layout of LAYOUTS) {
+      for (const off of [false, true]) {
+        const html = noteHtml(fresh2, layout, off);
+        expect(html, layout).not.toMatch(/<p\b[^>]*data-offline-status/);
+        const first = html.match(/<p\b[^>]*aria-live="polite"[^>]*>/);
+        expect(first[0], layout).toContain(`color:${MESSAGE}`);
+      }
+    }
+  });
+
+  it('puts the note text in the same region while it shows, in every layout, and nowhere else but the pill', () => {
+    for (const layout of LAYOUTS) {
+      const html = noteHtml(fresh2, layout, true);
+      expect(region(html)[1], layout).toBe(OFFLINE.note);
+      expect(count(html, OFFLINE.note), layout).toBe(2);
+    }
+  });
+
+  it('keeps the pill inside its chrome slot, never in the board holder, the dialogs or the sheets', () => {
+    for (const layout of LAYOUTS) {
+      const html = noteHtml(withQuestion, layout, true, { sheet: null });
+      const pill = html.indexOf('data-offline-note');
+      const boardAt = html.indexOf('data-camera-target');
+      const dialogAt = html.indexOf('<dialog');
+      expect(pill, layout).toBeGreaterThan(-1);
+      // The board and the open question card are not the pill's parent: it comes after the board's open tag only because
+      // the bar or panel follows the board, and it never sits between a dialog's open and close tags.
+      if (dialogAt > -1) expect(html.slice(dialogAt, html.indexOf('</dialog>', dialogAt)), layout).not.toContain('data-offline-note');
+      expect(boardAt, layout).toBeGreaterThan(-1);
+      const boardEnd = html.indexOf('</svg>', boardAt);
+      expect(html.slice(boardAt, boardEnd), layout).not.toContain('data-offline-note');
     }
   });
 });

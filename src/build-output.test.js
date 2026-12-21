@@ -5,7 +5,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { BANNED_PHRASES, normalize } from './test-utils/bannedPhrases.js';
 import { fold, loadSources } from './test-utils/sources.js';
-import { CITES } from './content/questions.js';
+import { CITES, POOL, QUESTIONS } from './content/questions.js';
+import { verseText } from './content/translations.js';
+import { verses as bsbVerses } from './content/verses/bsb.js';
+import { verses as kjvVerses } from './content/verses/kjv.js';
+import { verses as netVerses } from './content/verses/net.js';
 
 const BASE = '/pilgrims-predestined-path/';
 const VITE_BIN = join(process.cwd(), 'node_modules', 'vite', 'bin', 'vite.js');
@@ -161,7 +165,8 @@ describe('PWA build output', () => {
 // names a host the page could ask for anything. The URLs below are the only ones the bundle carries today: four XML
 // namespace identifiers React compares strings against (never fetched), the XHTML namespace identifier three.js hands to
 // createElementNS (a name, never fetched), the prefix of React's error message link, and the documentation link inside
-// one of Workbox's error messages (text in a thrown error, never requested).
+// one of Workbox's error messages (text in a thrown error, never requested), and the NET label's link target: the NET
+// terms require the "(NET)" label that follows quoted words, and it is a link to netbible.org (Phase 7, BIB-04).
 const ALLOWED_URL_TEXT = [
   'http://www.w3.org/1998/Math/MathML',
   'http://www.w3.org/1999/xhtml',
@@ -170,6 +175,16 @@ const ALLOWED_URL_TEXT = [
   'http://www.w3.org/XML/1998/namespace',
   'https://react.dev/errors/',
   'https://bit.ly/wb-precache',
+  'https://netbible.org',
+  // The read-in-context readers for the BSB and the KJV (Phase 7, D-08 and D-22).
+  'https://biblehub.com/bsb/',
+  'https://ebible.org/kjv/',
+  // The Bible credits panel (Phase 7, D-07, D-21, D-22, D-23): the BSB credit link, the netbible.com link and the NET notice's own
+  // "http://netbible.com" text, and the one ESV link-out. 'https://netbible.org' and 'https://ebible.org/kjv/' are listed above.
+  'https://berean.bible',
+  'https://netbible.com',
+  'http://netbible.com',
+  'https://www.esv.org/',
 ];
 const FORBIDDEN_HOSTS = ['fonts.googleapis.com', 'fonts.gstatic.com', 'cdn.jsdelivr.net', 'cdnjs.cloudflare.com', 'unpkg.com'];
 const precacheUrls = () => [...readFileSync(join(out, 'sw.js'), 'utf8').matchAll(/url:"([^"]+)"/g)].map((m) => m[1]);
@@ -189,6 +204,50 @@ describe('self-hosted type and the precache', () => {
     for (const f of [...woff2(), ...jsFiles]) expect(listed, f).toContain(f);
     expect(listed.some((f) => /cinzel.*\.woff2$/.test(f)), 'cinzel in the precache').toBe(true);
     expect(listed.some((f) => /alegreya-sans.*\.woff2$/.test(f)), 'alegreya-sans in the precache').toBe(true);
+  });
+
+  // PWA-03: the two icons index.html links are precached beside the scripts and fonts (includeAssets in vite.config.js).
+  // The list is read as a set, so the order workbox writes it in does not matter.
+  it('favicon.svg and apple-touch-icon-180x180.png are in the precache, and every listed file is in the build', () => {
+    const listed = new Set(precacheUrls());
+    expect(listed.has('favicon.svg'), 'favicon.svg in the precache').toBe(true);
+    expect(listed.has('apple-touch-icon-180x180.png'), 'apple-touch-icon-180x180.png in the precache').toBe(true);
+    expect(listed.has('index.html'), 'index.html in the precache').toBe(true);
+    for (const f of listed) expect(existsSync(join(out, f)), `${f} exists in the build`).toBe(true);
+  });
+
+  // PWA-03 and D-18: every question and every verse works offline because it ships inside a precached script. The app has
+  // no hook to open an arbitrary card, so this is link 1 of the chain in plan 07-15 (every card id and every stored verse is
+  // inside a precached assets/*.js file); the browser fetch of every precached URL is link 2 (e2e offline) and the render of
+  // every card in each translation is link 3 (QuestionCard.allCards.test.jsx). Messages name the card id, or the translation
+  // and the reference, never the verse text.
+  it('every question card id and every stored verse of bsb, kjv and net is inside a script named in the precache', () => {
+    const listed = new Set(precacheUrls());
+    const scripts = walk(join(out, 'assets')).filter((f) => f.endsWith('.js')).map((f) => `assets/${f.slice(join(out, 'assets').length + 1).replaceAll('\\', '/')}`);
+    expect(scripts.length).toBeGreaterThan(0);
+    for (const s of scripts) expect(listed.has(s), `${s} in the precache`).toBe(true);
+    const held = scripts.map((s) => readFileSync(join(out, s), 'utf8')).join('\n');
+    // A string literal in the bundle is the text with its quote and backslash escapes, and with every non-ASCII character
+    // either raw or as a \uXXXX escape, so each of those forms counts as a hit.
+    const ascii = (s) => s.replace(/[\u0080-\uffff]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`);
+    const forms = (s) => {
+      const esc = JSON.stringify(s).slice(1, -1);
+      return [s, esc, ascii(s), ascii(esc)];
+    };
+    const found = (s) => forms(s).some((f) => held.includes(f));
+
+    const cards = [...Object.values(QUESTIONS), ...POOL];
+    expect(cards.length).toBeGreaterThan(0);
+    const missingCards = cards.filter((c) => typeof c.id !== 'string' || c.id.length === 0 || !found(c.id)).map((c) => String(c.id));
+    expect(missingCards, 'card ids missing from the precached scripts').toEqual([]);
+
+    const stores = { bsb: bsbVerses, kjv: kjvVerses, net: netVerses };
+    for (const [id, store] of Object.entries(stores)) {
+      const refs = Object.keys(store);
+      expect(refs.length, `${id} verse count`).toBe(99);
+      const missing = refs.filter((ref) => typeof store[ref] !== 'string' || store[ref].length === 0 || !found(store[ref]));
+      expect(missing, `${id} verses missing from the precached scripts`).toEqual([]);
+    }
   });
 
   it('keeps cleanupOutdatedCaches in the worker and the manifest id, scope and colors as decided (docs/PWA.md rules 1 and 3)', () => {
@@ -270,6 +329,8 @@ describe('copy guard in the build output', () => {
     const built = scanned().map((f) => readFileSync(f, 'utf8'));
     expect(built.length).toBeGreaterThan(0);
     const quotes = new Set(Object.values(CITES).filter((c) => typeof c.quote === 'string').map((c) => fold(c.quote)));
+    // Every BSB store verse ships on purpose, whole (Phase 7, D-08 of Phase 4): the card shows the stored words of the chosen translation.
+    for (const loc of Object.keys(bsbVerses)) quotes.add(fold(verseText('bsb', loc)));
     let sections = 0;
     for (const [id, e] of entries) {
       expect(typeof e.url === 'string' && e.url.length > 0, `${id} url`).toBe(true);
@@ -294,6 +355,23 @@ describe('copy guard in the build output', () => {
       }
     }
     expect(sections).toBeGreaterThan(0);
+  });
+
+  // D-21, T-07-23: no ESV text, notice or fetch step ships. The one ESV address is the credits panel's link-out (D-23).
+  it('no built file holds the Crossway API host, and every esv.org string is the credits link-out', () => {
+    const hits = [];
+    for (const f of walk(out)) {
+      const text = readFileSync(f).toString('latin1');
+      if (/api\.esv\.org/i.test(text)) hits.push(`api.esv.org in ${f.slice(out.length)}`);
+      if (/crossway/i.test(text)) hits.push(`crossway in ${f.slice(out.length)}`);
+      for (const m of text.matchAll(/[A-Za-z0-9._~:/?#@!$&*+,;=%-]*esv\.org[A-Za-z0-9._~:/?#@!$&*+,;=%-]*/gi)) {
+        // The link-out's own text, "Read the ESV on esv.org", is the one other mention: it has no scheme and sits in the copy.
+        if (m[0] !== 'https://www.esv.org/' && m[0] !== 'esv.org') hits.push(`${m[0]} in ${f.slice(out.length)}`);
+      }
+    }
+    expect(hits).toEqual([]);
+    const all = walk(out).filter((f) => /\.js$/.test(f)).map((f) => readFileSync(f, 'utf8')).join('\n');
+    expect(all.split('https://www.esv.org/').length - 1, 'the link-out is built in').toBeGreaterThanOrEqual(1);
   });
 
   it('no built .js, .html or .webmanifest file holds a retired phrase', () => {

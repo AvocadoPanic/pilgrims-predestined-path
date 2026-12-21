@@ -8,7 +8,7 @@ This file is the standing reference for the installable game. Every phase that s
 - `manifest.webmanifest` with id `/pilgrims-predestined-path/`, name "The Pilgrim's Predestined Path" and short_name "Pilgrim's Path".
 - Four icon PNGs in `public/` (`pwa-192x192.png`, `pwa-512x512.png`, `maskable-icon-512x512.png`, `apple-touch-icon-180x180.png`), all generated once from `public/favicon.svg`.
 - The code lives in `src/pwa/updates.js` (waiting-update controller), `src/pwa/startWithUpdate.js` (the Start flow that applies a waiting update and waits for the reload), `src/pwa/install.js` (install row logic), `src/pwa/startHandoff.js` (carries the pilgrim count, an optional deck seed and the Quiz mode and Large text switches across an update reload) and `src/pwa/store.js` (the two singletons). `src/main.jsx` is the only file that imports the plugin's registration module, so no test loads it.
-- The game's sound is `src/ui/sound.js` (every cue synthesized with Web Audio oscillators, no audio files) and the mute is stored by `src/ui/settingsStore.js` (see "Sound preference"). The Graphics choice is the second stored preference, `src/ui/graphicsStore.js` (see "Graphics preference"). The pilgrim names are the third stored preference, `src/ui/namesStore.js` (see "Pilgrim names").
+- The game's sound is `src/ui/sound.js` (every cue synthesized with Web Audio oscillators, no audio files) and the mute is stored by `src/ui/settingsStore.js` (see "Sound preference"). The Graphics choice is the second stored preference, `src/ui/graphicsStore.js` (see "Graphics preference"). The pilgrim names are the third stored preference, `src/ui/namesStore.js` (see "Pilgrim names"). Phase 7 adds three more keys: the Bible translation (`src/ui/translationStore.js`, see "Bible translation preference"), Large text (`src/ui/largeTextStore.js`, see "Large text preference") and the one-time offline note (`src/ui/offlineNoteStore.js`, see "Offline note").
 
 ## Standing rules
 
@@ -19,7 +19,7 @@ These keep installed copies working for years. Break one and players are stuck o
 3. Keep `cleanupOutdatedCaches: true` in the workbox options so old precaches are removed when a new worker takes over.
 4. Keep `registerType: 'prompt'`. Never add worker takeover (`skipWaiting`, `clientsClaim`) or any automatic update mode. An update applies only when the player presses Start on the setup screen, so a game in progress is never reloaded.
 5. Test the worker with `npm run build` followed by `npm run preview`. Never test it under `vite dev`; the dev server does not serve the real worker.
-6. Offline completeness and the offline notice belong to Phase 7. Phase 2 only guarantees install and safe updates.
+6. The precache holds the whole game, and it must keep doing so (Phase 7, PWA-03): every built script (so every question card and the three verse stores of the BSB, the KJV and the NET), every woff2 file, the stylesheet, `index.html`, the manifest, the three manifest icons, `favicon.svg` and `apple-touch-icon-180x180.png`. `includeAssets` in `vite.config.js` adds the last two; the globs add the rest. `src/build-output.test.js` finds every card id and every stored verse of all three translations inside a script named in the `sw.js` list, and `node e2e/run.mjs offline` plays a seeded game with the network off, in each translation, serving every URL in that list from the worker. Never add a runtime cache for another host.
 
 ## Build id
 
@@ -45,7 +45,7 @@ The game keeps one preference between visits: whether sound is muted (`src/ui/se
 - If storage is missing, blocked or full, the choice is kept in memory and lasts for the visit. No storage call can throw into the game.
 - Sound is synthesized with Web Audio oscillators (`src/ui/sound.js`), so there is no audio file to download or precache.
 - The service worker and the kill switch clear Cache Storage only and do not touch this key (a service worker cannot reach localStorage at all). A player who muted the game stays muted after an update or after the kill switch.
-- Large text is not stored between visits until Phase 7. It is carried only across an update reload, by the start handoff above.
+- Large text is stored between visits since Phase 7 (see "Large text preference"). The start handoff above still carries it across an update reload, because the reload reads the key again only when the page loads.
 
 ### Frozen contract
 
@@ -87,6 +87,37 @@ The game keeps a third preference between visits: the names players typed for th
 - If storage is missing, blocked or full, the names are kept in memory and last for the visit. No storage call can throw into the game.
 - The service worker and the kill switch clear Cache Storage only and do not touch this key.
 - Other projects on the shared origin can read this key, so it holds nothing but the names players type (standing rule 2).
+
+## Bible translation preference
+
+The game keeps a preference between visits for the Bible translation its cards quote: the BSB, the KJV or the NET (`src/ui/translationStore.js`, Phase 7).
+
+- It lives in localStorage under the key `ppp:translation`. It is written when the player presses a translation button, on the setup screen or in the Settings sheet, and the pick applies at once.
+- It is read strictly: only the exact strings `bsb`, `kjv` and `net` mean anything, and every other value (`NET`, `esv`, `0`, `{"id":"kjv"}`, an empty string or one another project wrote) reads as the NET. Every project on avocadopanic.github.io shares the origin (standing rule 2), so the stored value is untrusted; it is never parsed or shown.
+- The default is never written. Picking the NET removes the key, so a player who never leaves the default stores nothing and a later change of default reaches every device that has not chosen.
+- It is never game state: the engine, the deck, the seed links and the start handoff never see it. A mid-game change from Settings leaves every token, the journal and the deck as they were; only the words of the next card change.
+- If storage is missing, blocked or full, the pick is kept in memory and lasts for the visit. No storage call can throw into the game.
+- The service worker and the kill switch clear Cache Storage only and do not touch this key. All three verse stores are in the precache, so every translation works offline.
+
+## Large text preference
+
+Large text is stored between visits (`src/ui/largeTextStore.js`, Phase 7).
+
+- It lives in localStorage under the key `ppp:large`. It is written on every change to the Large text switch, with `on` or `off`. Nothing is stored before the first change; Large text is off by default.
+- It is read strictly: only the exact string `on` means on, and every other value (`ON`, `1`, `true`, an empty string or one another project wrote) means off. The stored value is untrusted (standing rule 2) and is never parsed or shown.
+- The start handoff under `ppp:start-after-update` still carries `large: true` across an update reload (see "Seed links"). The two do not conflict: the handoff is read once, removed, and ignored after 2 minutes, and the key is read whenever the page loads.
+- If storage is missing, blocked or full, the setting is kept in memory and lasts for the visit. No storage call can throw into the game.
+- The service worker and the kill switch clear Cache Storage only and do not touch this key.
+
+## Offline note
+
+The game tells a player once that it can now be played without a connection (`src/ui/offlineNoteStore.js`, `src/pwa/updates.js`, Phase 7, PWA-05).
+
+- It lives in localStorage under the key `ppp:offline-note`, with the single value `shown`. It is written the first time the note appears and never again. Only the exact string `shown` counts, and any other value reads as not shown. The stored value is untrusted (standing rule 2) and is never parsed or displayed.
+- Two triggers mark the game ready for offline play, because neither covers every player. `onOfflineReady`, which the plugin calls only on the first-ever install of a worker, covers the new player. A page that loads already controlled by a worker (`navigator.serviceWorker.controller` is set at start) covers a returning player who just updated: an update does not fire `onOfflineReady`, yet that page came from a worker whose precache was complete before it activated. Whichever fires first shows the note, and the flag keeps the other from showing it again.
+- The note shows only at rest (no dialog open, no credits sheet) and goes after about 8 seconds, or on a tap. It is a polite status and never takes focus.
+- If storage is missing, blocked or full, the flag is kept in memory, so the note shows once per visit at most. No storage call can throw into the game.
+- The service worker and the kill switch clear Cache Storage only and do not touch this key. The e2e harness writes `shown` before every group except `offline`, so no other group ever sees the note.
 
 ## Deploy policy
 
@@ -194,6 +225,8 @@ Result lines:
 ```
 
 Reading them: the seeded address loads the app shell online and from the worker offline, and the offline deal matches. The seed survives the update-on-Start reload and the game starts on build B. `fontMissesOffline` counts the four EB Garamond files that are not precached, so the browser logged four failed font requests while offline and used its fallback face; the probe does not count them as errors. Offline completeness belongs to Phase 7 (rule 6).
+
+As of Phase 7 (2026-12-18 build), all woff2 files are precached (research Item 6), so `fontMissesOffline` now reads 0. The 2026-10-04 record above is left as it was; the four EB Garamond files it counts as misses are now in the precache, and `node e2e/run.mjs offline` requires every `@font-face` of the page to load with the network off.
 
 ## Slow-worker rehearsal record
 

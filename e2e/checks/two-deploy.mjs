@@ -8,8 +8,8 @@
 //   page 1: a 2-pilgrim game in progress on A (deck 2223FC, so it can be played to the end quickly)
 //   page 2: the setup screen of A with ?seed=226K78
 // After the switch to B, page 2 asks its registration for an update and must show UPDATE.waiting; page 1 must not
-// reload. Page 2 then picks 3 pilgrims, Quiz mode and Large text and presses Start: it reloads once onto B's main script
-// and, with no further tap, is in play with three pilgrims and Large text on; its first three cards are the mirror
+// reload. Page 2 then picks the KJV (the default is the NET), 3 pilgrims, Quiz mode and Large text and presses Start: it reloads once onto B's main script
+// and, with no further tap, is in play with three pilgrims, Large text on and data-translation kjv (its first question card with a verse shows the stored KJV words); its first three cards are the mirror
 // driver's for 226K78 (3 pilgrims, Quiz mode), and its first question card opens in the quiz pick state. Page 1 is
 // then played to the end with no reload, Play Again shows the update line, and Start loads B with two pilgrims.
 // A second Start-with-update run (page 2 on A again, Quiz mode turned off, 2 pilgrims) must begin on B with Quiz mode
@@ -24,6 +24,8 @@ import { join } from 'node:path';
 import { buildSite, serveSwitchable, openPage, dismissHandoff, setQuizMode, startGame } from '../lib/harness.mjs';
 import { mirror, findScenario } from '../seeds.mjs';
 import { SETUP, PLAY, END, UPDATE, QUESTION_UI, QUIZ_UI, cardLabel } from '../../src/content/copy.js';
+import { CITES, POOL, QUESTIONS } from '../../src/content/questions.js';
+import { verseText } from '../../src/content/translations.js';
 import { walk } from './contrast.mjs';
 
 export const SEED = '226K78';
@@ -227,6 +229,15 @@ export async function firstCards(page, mm, n) {
   return { seen, want, match };
 }
 
+// The scripture reference of the verse block the mirror's open question card carries, or null when it has none.
+function verseOf(mm) {
+  const q = mm.state.question;
+  if (!q) return null;
+  const card = q.kind === 'pool' ? POOL[q.pid] : QUESTIONS[q.at];
+  const rec = card && card.deeper && CITES[card.deeper.verse];
+  return rec && rec.src === 'bsb' ? rec.loc : null;
+}
+
 const pilgrimCount = (page) => page.locator(`ul[aria-label="${PLAY.pilgrims}"] > li`).count();
 const rootAttr = (page, name) => page.evaluate((n) => {
   const r = document.querySelector('[data-screen]');
@@ -332,6 +343,11 @@ export async function boardOnSite(ctx, site, check, { query = '', serviceWorkers
     }
     if (swMode) {
       check(`${label}: every woff2 file on the second load came from the service worker`, rec.woff2 >= 1 && rec.woff2FromWorker === rec.woff2, `${rec.woff2FromWorker} of ${rec.woff2} fromServiceWorker`);
+      // The favicon is asked for through the page, so the answer is seen and its source is known.
+      const fav = await page.evaluate(() => fetch(new URL('favicon.svg', document.baseURI).href).then((r) => r.ok, () => false));
+      const favResp = resps.filter((r) => /\/favicon\.svg(\?|$)/.test(r.url));
+      rec.faviconFromWorker = favResp.length > 0 && favResp.every((r) => r.sw);
+      check(`${label}: favicon.svg on the second load came from the service worker`, fav === true && rec.faviconFromWorker, `fetch ok ${fav}, ${favResp.filter((r) => r.sw).length} of ${favResp.length} fromServiceWorker`);
       if (rec.tier === 'high' || rec.tier === 'low') {
         check(`${label}: the board chunk on the second load came from the service worker`, rec.chunksFromWorker === rec.chunks, `${rec.chunksFromWorker} of ${rec.chunks} fromServiceWorker`);
       }
@@ -468,7 +484,7 @@ export default async function twoDeploy(ctx) {
   let context = null;
   try {
     // Page 1: a game in progress on A.
-    const p1 = await openPage(site, 'laptop', { serviceWorkers: 'allow', seed: short.code });
+    const p1 = await openPage(site, 'laptop', { serviceWorkers: 'allow', seed: short.code, translation: 'default' });
     context = p1.context;
     const page1 = p1.page;
     collectErrors(page1, 'page1', report.errors);
@@ -510,6 +526,11 @@ export default async function twoDeploy(ctx) {
     await page2.getByRole('button', { name: '3', exact: true }).click();
     const quizDefault = (await page2.getByRole('switch', { name: /quiz mode/i }).getAttribute('aria-checked')) === 'true';
     check('page 2 shows Quiz mode on by default (D-14), left untouched', quizDefault);
+    const kjvBefore = await page2.evaluate(() => document.querySelector('[data-translation-option="net"]')?.getAttribute('aria-pressed') === 'true');
+    check('page 2 shows the NET pressed on A (no stored choice)', kjvBefore);
+    await page2.locator('[data-translation-option="kjv"]').click();
+    const kjvPicked = await page2.evaluate(() => document.querySelector('[data-translation-option="kjv"]')?.getAttribute('aria-pressed') === 'true' && localStorage.getItem('ppp:translation') === 'kjv');
+    check('page 2 has the KJV picked and stored on A before Start', kjvPicked);
     await page2.getByRole('switch', { name: /large text/i }).click();
     const set = await page2.waitForSelector('[data-screen="setup"][data-large-text="on"]', { timeout: 5000 }).then(() => true, () => false);
     check('page 2 has Large text on before Start', set);
@@ -529,6 +550,9 @@ export default async function twoDeploy(ctx) {
     check("page 2 now runs B's main script", script2 === scriptB, script2);
     check('page 2 began with three pilgrims', count2 === 3, `${count2} pilgrim(s)`);
     check('page 2 has data-large-text="on" after the reload', large2 === 'on', `data-large-text ${large2}`);
+    const bible2 = await rootAttr(page2, 'data-translation');
+    report.page2.translation = bible2;
+    check('page 2 has data-translation="kjv" after the reload (the pick on A is the start on B)', bible2 === 'kjv', `data-translation ${bible2}`);
     await dismissHandoff(page2);
     await page2.waitForSelector('#draw-card', { state: 'attached', timeout: 10000 });
     const mm2 = mirror({ code: SEED, numP: 3, quiz: true });
@@ -540,6 +564,25 @@ export default async function twoDeploy(ctx) {
     const cardState = await page2.locator('dialog[data-shell][open]').getAttribute('data-card-state', { timeout: 5000 }).catch(() => null);
     report.page2.firstQuestion = { at: q ? q.at : null, quiz: q ? q.quiz : null, state: cardState };
     check('page 2: the first question card opens in the quiz pick state', mm2.state.ts === 'question' && q.quiz === true && cardState === 'pick', JSON.stringify(report.page2.firstQuestion));
+
+    // The first question card with a verse speaks the KJV words (D-09, D-21): play on to it, answer Pass, open Go deeper.
+    for (let i = 0; i < 400 && mm2.state.phase === 'play' && !(mm2.state.ts === 'question' && verseOf(mm2) !== null); i++) await tapMirror(page2, mm2);
+    const loc2 = mm2.state.ts === 'question' ? verseOf(mm2) : null;
+    check('page 2 reaches a question card with a scripture verse block', loc2 !== null, String(loc2));
+    if (loc2 !== null) {
+      const card2 = page2.locator('dialog[data-shell][open]');
+      const pass2 = card2.getByRole('button', { name: QUIZ_UI.pass });
+      if ((await pass2.count()) > 0) await pass2.first().click();
+      await card2.getByRole('button', { name: QUESTION_UI.goDeeper }).click();
+      await page2.locator('dialog[data-shell][data-card-state="deeper"]').waitFor({ state: 'attached', timeout: 5000 });
+      await settle(page2);
+      const read = await page2.evaluate(() => {
+        const block = document.querySelector('dialog[open] [data-verse-translation]');
+        return block ? { translation: block.getAttribute('data-verse-translation'), words: block.querySelector('p')?.textContent ?? null } : null;
+      });
+      report.page2.verse = { loc: loc2, translation: read ? read.translation : null };
+      check(`page 2: the verse card for ${loc2} shows the KJV words stored for it`, read !== null && read.translation === 'kjv' && read.words === verseText('kjv', loc2) && read.words.length > 0, JSON.stringify(read));
+    }
 
     // Page 1: never reloaded; finish its game, Play Again shows the update line, Start loads B.
     check('page 1 has still not reloaded', loads1.n === 0, `${loads1.n} load(s)`);

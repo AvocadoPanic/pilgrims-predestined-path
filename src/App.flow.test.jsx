@@ -9,6 +9,7 @@ vi.mock('./pwa/store.js', async () => (await import('./test-utils/hookHarness.js
 
 import App from './App.jsx';
 import QuestionMarker from './QuestionMarker.jsx';
+import { translationStore, largeTextStore } from './ui/store.js';
 import { WAYSIDE, QUIZ_UI, PLAYER_NAMES, PLAY, END, narrate } from './content/copy.js';
 import { MESSAGE } from './ui/tokens.js';
 import { QUESTION_IDX, SPACES } from './game/board.js';
@@ -59,6 +60,8 @@ afterEach(() => {
   vi.useRealTimers();
   storeState.waiting = false;
   storeState.installMode = null;
+  // The singleton remembers a toggle for the visit; every test starts as a first visit.
+  largeTextStore.writeLarge(false);
   resetHooks();
 });
 
@@ -448,6 +451,70 @@ describe('Start with an update waiting carries the seed into the handoff', () =>
   });
 });
 
+describe('Large text is remembered on the device (BIB-05, D-09, Phase 6 D-18)', () => {
+  const rootFlag = (tree) => {
+    const roots = findAll(tree, (e) => e.props && e.props.style && '--t' in e.props.style);
+    expect(roots, 'one screen root carries --t').toHaveLength(1);
+    return roots[0].props['data-large-text'];
+  };
+  afterEach(() => largeTextStore.writeLarge(false));
+
+  it('with the store answering on, the first render of setup already has data-large-text on and the larger text unit', () => {
+    largeTextStore.writeLarge(true);
+    const tree = open();
+    expect(rootFlag(tree)).toBe('on');
+    expect(textUnit(tree)).toBe(LARGE_T);
+    expect(largeSwitch(tree).props['aria-checked']).toBe('true');
+  });
+
+  it("toggling on setup writes the exact strings 'on' and 'off' to the store", () => {
+    let tree = open();
+    expect(largeTextStore.readLarge()).toBe(false);
+    tree = clickLarge(tree);
+    expect(largeTextStore.readLarge()).toBe(true);
+    expect(rootFlag(tree)).toBe('on');
+    tree = clickLarge(tree);
+    expect(largeTextStore.readLarge()).toBe(false);
+    expect(rootFlag(tree)).toBe('off');
+    expect(largeSwitch(tree).props['aria-checked']).toBe('false');
+  });
+
+  it("the Settings switch writes to the same store and shares one state with setup", () => {
+    freshDeckIs222227();
+    let tree = startGame(clickLarge(open()), 2);
+    expect(largeTextStore.readLarge()).toBe(true);
+    const settingsLarge = (t) => find(t, (e) => e.type === 'button' && e.props.role === 'switch' && e.props['aria-describedby'] === 'settings-large-help');
+    find(tree, (e) => e.type === 'button' && e.props.id === 'settings-button').props.onClick();
+    tree = render(App);
+    expect(settingsLarge(tree).props['aria-checked']).toBe('true');
+    settingsLarge(tree).props.onClick();
+    tree = render(App);
+    expect(largeTextStore.readLarge()).toBe(false);
+    expect(rootFlag(tree)).toBe('off');
+  });
+
+  it('a second visit that finds the store on starts a game with the larger text unit', () => {
+    freshDeckIs222227();
+    largeTextStore.writeLarge(true);
+    const tree = startGame(open(), 2);
+    expect(rootFlag(tree)).toBe('on');
+    expect(textUnit(tree)).toBe(LARGE_T);
+  });
+
+  // The hook harness runs no effects, so the mount effect is read as source (as the handoff tests above do): it sets Large
+  // text on through the one setter, which writes the device store, so the handoff and the store never disagree.
+  it('the handoff mount effect and the toggle both go through the one setter that writes the store', () => {
+    const source = readFileSync(fileURLToPath(new URL('./App.jsx', import.meta.url)), 'utf8').replace(/\r/g, '');
+    const setter = source.split('\n').find((l) => l.includes('const setLarge='));
+    expect(setter, 'App.jsx holds one setLarge').toBeTruthy();
+    expect(setter).toContain('largeTextStore.writeLarge(');
+    expect(source).toContain('useState(()=>largeTextStore.readLarge())');
+    const toggle = source.split('\n').find((l) => l.includes('const toggleLarge='));
+    expect(toggle).toContain('setLarge(');
+    expect(toggle).not.toContain('setLarge(v=>');
+  });
+});
+
 describe('Large text is off when nothing carried it (LAY-03 empty edge)', () => {
   it('a fresh setup screen has the switch off and --t equal to var(--u)', () => {
     const tree = open();
@@ -719,6 +786,67 @@ describe('the Quiz switch in the Settings sheet (QUIZ-06, D-14)', () => {
     const toggled = playToEnd(tree);
     expect(toggled.cards).toEqual(plain.cards);
     expect(has(toggled.tree, 'Deck 222227')).toBe(true);
+  });
+});
+
+describe('the translation choice in the Settings sheet (BIB-01, D-05, D-09)', () => {
+  const settingsButton = (tree) => find(tree, (e) => e.type === 'button' && e.props.id === 'settings-button');
+  const settingsSheet = (tree) => find(tree, (e) => typeof e.type === 'function' && e.props.name === 'settings');
+  const option = (tree, id) => find(settingsSheet(tree), (e) => e.type === 'button' && e.props['data-translation-option'] === id);
+  const pressed = (tree) => findAll(settingsSheet(tree), (e) => e.type === 'button' && e.props['data-translation-option'] && e.props['aria-pressed'] === 'true').map((e) => e.props['data-translation-option']);
+  const openSettings = (tree) => {
+    settingsButton(tree).props.onClick();
+    return render(App);
+  };
+  const closeSettings = (tree) => {
+    settingsSheet(tree).props.onClose();
+    return render(App);
+  };
+  afterEach(() => translationStore.writeTranslation('net'));
+
+  it('holds three pressed-state buttons after the Graphics group, and the first switch in the sheet is still Quiz mode', () => {
+    freshDeckIs222227();
+    const tree = openSettings(startGame(open(), 2));
+    const sheet = settingsSheet(tree);
+    expect(findAll(sheet, (e) => e.type === 'button' && e.props['data-translation-option']).map((e) => e.props['data-translation-option'])).toEqual(['bsb', 'kjv', 'net']);
+    expect(pressed(tree)).toEqual(['net']);
+    expect(findAll(sheet, (e) => e.type === 'button' && e.props.role === 'switch')[0].props['aria-describedby']).toBe('settings-quiz-help');
+  });
+
+  it('a pick in Settings is stored, shows pressed, and the setup control after Play Again shares it', () => {
+    freshDeckIs222227();
+    let tree = openSettings(startGame(open(), 2));
+    option(tree, 'kjv').props.onClick();
+    tree = render(App);
+    expect(pressed(tree)).toEqual(['kjv']);
+    expect(translationStore.readTranslation()).toBe('kjv');
+    tree = closeSettings(tree);
+    const played = playToEnd(tree);
+    tree = click(played.tree, (t) => t.startsWith('Play Again'));
+    const setupPressed = findAll(tree, (e) => e.type === 'button' && e.props['data-translation-option'] && e.props['aria-pressed'] === 'true');
+    expect(setupPressed.map((e) => e.props['data-translation-option'])).toEqual(['kjv']);
+  });
+
+  it('switched before the first question space, the next question card speaks the new translation', () => {
+    freshDeckIs222227();
+    let tree = openSettings(startGame(open(), 2));
+    option(tree, 'bsb').props.onClick();
+    tree = closeSettings(render(App));
+    const { qc } = untilQuestion(tree);
+    expect(qc, 'a card opened').toBeTruthy();
+    expect(qc.props.translation).toBe('bsb');
+  });
+
+  it('never changes the game: the same cards are drawn with the translation switched mid-game (seeded replay)', () => {
+    freshDeckIs222227();
+    const plain = playToEnd(startGame(open(), 2));
+    freshDeckIs222227();
+    let tree = openSettings(startGame(open(), 2));
+    option(tree, 'kjv').props.onClick();
+    tree = closeSettings(render(App));
+    const switched = playToEnd(tree);
+    expect(switched.cards).toEqual(plain.cards);
+    expect(has(switched.tree, 'Deck 222227')).toBe(true);
   });
 });
 

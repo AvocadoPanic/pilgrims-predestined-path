@@ -71,6 +71,9 @@ export function mockStore() {
     subscribe: () => () => {},
     getSnapshot: () => storeState.waiting,
     getServerSnapshot: () => false,
+    // The one-time offline note (plan 07-03): the harness has no service worker, so the game is never ready.
+    getOfflineReady: () => false,
+    getServerOfflineReady: () => false,
     setSafeToReload: () => {},
     apply: () => Promise.resolve(),
     isReloading: () => false,

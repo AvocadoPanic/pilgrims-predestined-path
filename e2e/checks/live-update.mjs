@@ -24,12 +24,12 @@
 // d. Polls the live index.html with a cache-buster every 15 s for up to 9 minutes until it names a different main
 //    script than A's; prints B-LIVE with the seconds waited.
 // e. Page 2 asks its registration for an update (up to 2 minutes for the offer), picks 3 pilgrims and presses Start:
-//    one reload, onto a root with data-layout (the Phase 6 marker) and B's main script.
+//    one reload, onto a root with data-translation (the Phase 7 marker) and B's main script.
 // f. Page 1 has not loaded again since step b and its game still answers a draw.
 // g. Page 3 asks for the update, presses Start on the offer and begins on B with two pilgrims; its first three cards
-//    are the mirror driver's for 226K78. Build A (Phase 6) saves no quiz key when its switch is off, and a handoff with
-//    no quiz key starts Quiz mode on (D-14), so B begins in Quiz mode: the mirror runs with Quiz mode on and a quiz card
-//    in those cards is answered Pass first (the deck order does not depend on Quiz mode).
+//    are the mirror driver's for 226K78. Build A (6.1) has Quiz mode on by default already, and its handoff carries the
+//    quiz key, so B begins in Quiz mode: the mirror runs with Quiz mode on and a quiz card in those cards is answered Pass
+//    first (the deck order does not depend on Quiz mode).
 // h. Fresh phone and 1080p contexts on the live URL pass layoutChecks (two-deploy.mjs): no page scroll, the handoff on
 //    the phone and none at 1080p, the side panel order, the Large text switch, a wake-lock request, sound controls and
 //    the contrast walker on the play screen. A fresh 1080p context with Graphics auto then records data-tier on the live
@@ -232,6 +232,10 @@ export default async function liveUpdate(ctx) {
     const loads2 = countLoads(page2);
     const foot2 = await footerSha(page2);
     check('page 2 holds the setup screen of A', foot2 === report.a7 && (await mainScript(page2)) === scriptA, `footer ${foot2}`);
+    // A is the 6.1 build: its root carries data-graphics and has no data-translation yet (the Phase 7 marker).
+    report.page2.graphicsOnA = await rootAttr(page2, 'data-graphics');
+    report.page2.translationOnA = await rootAttr(page2, 'data-translation');
+    check('page 2: build A is the 6.1 build (data-graphics on the root, no data-translation)', report.page2.graphicsOnA !== null && report.page2.translationOnA === null, JSON.stringify({ graphics: report.page2.graphicsOnA, translation: report.page2.translationOnA }));
 
     const p3 = await openPage(site, 'laptop', { serviceWorkers: 'allow', seed: SEED });
     contexts.push(p3.context);
@@ -300,9 +304,10 @@ export default async function liveUpdate(ctx) {
     report.page2.startToPlaySec = secs(Date.now() - tStart2);
     report.page2.loads = loads2.n;
     report.page2.layout = await rootAttr(page2, 'data-layout');
+    report.page2.translation = await rootAttr(page2, 'data-translation');
     report.page2.onB = (await mainScript(page2)) === scriptB;
     report.page2.pilgrims = await pilgrimCount(page2);
-    check('page 2: Start reloads once onto B (data-layout on the root) and begins the game', loads2.n === 1 && inPlay2 && report.page2.layout !== null && report.page2.onB && report.page2.pilgrims === 3, JSON.stringify(report.page2));
+    check('page 2: Start reloads once onto B (data-translation on the root) and begins the game', loads2.n === 1 && inPlay2 && report.page2.translation !== null && report.page2.onB && report.page2.pilgrims === 3, JSON.stringify(report.page2));
 
     // f. Page 1: never reloaded, and its game still answers a draw.
     report.page1.loads = loads1.n;
@@ -319,9 +324,10 @@ export default async function liveUpdate(ctx) {
     const inPlay3 = await reloadedIntoPlay(page3, loads3);
     report.page3.loads = loads3.n;
     report.page3.layout = await rootAttr(page3, 'data-layout');
+    report.page3.translation = await rootAttr(page3, 'data-translation');
     report.page3.onB = (await mainScript(page3)) === scriptB;
     report.page3.pilgrims = await pilgrimCount(page3);
-    check('page 3: Start on the offer reloads once onto B with two pilgrims', loads3.n === 1 && inPlay3 && report.page3.layout !== null && report.page3.onB && report.page3.pilgrims === 2, JSON.stringify(report.page3));
+    check('page 3: Start on the offer reloads once onto B with two pilgrims', loads3.n === 1 && inPlay3 && report.page3.translation !== null && report.page3.onB && report.page3.pilgrims === 2, JSON.stringify(report.page3));
     await dismissHandoff(page3);
     await page3.waitForSelector('#draw-card', { state: 'attached', timeout: 10000 });
     const cards = await firstCards(page3, mirror({ code: SEED, numP: 2, quiz: true }), 3);

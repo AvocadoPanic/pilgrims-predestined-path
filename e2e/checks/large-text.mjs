@@ -10,6 +10,10 @@
 // camera pushing in to CAMERA.largeFactor of its distance (data-camera-distance, D-12), and its smallest words, the space
 // plates and the pilgrim markers, follow the text unit at Label size (UI-SPEC "Large text"); the active marker is framed by
 // the UI-SPEC Camera rule (central 40 percent across, 35 to 75 percent down). Classic keeps the SVG checks above.
+// Part "remembered" (07-09, BIB-05, D-09): on the phone, turning Large text on stores the exact string "on" under ppp:large; after
+// a reload the first screen root the page paints already says data-large-text on with the larger text unit, and the setup
+// switch reads on, with no flash of the normal size; turning it off stores "off" and the next reload reads off. A foreign
+// stored value reads off.
 // LARGE_NOTES=1 prints the measured sizes as one JSON line before the group line.
 import { startGame, draw, passTurn, continueCard, dismissHandoff, unitPx } from '../lib/harness.mjs';
 import { mirror } from '../seeds.mjs';
@@ -629,9 +633,78 @@ async function compactHandoff(ctx) {
   }
 }
 
+// The first screen root a page paints after its next load: its Large text flag and its text unit, noted by a mutation
+// observer the moment the root exists, before any later render can change them.
+const watchFirstRoot = (page) =>
+  page.addInitScript(() => {
+    const note = () => {
+      const r = document.querySelector('[data-screen]');
+      if (!r) return false;
+      window.__firstRoot = { flag: r.getAttribute('data-large-text'), unit: r.style.getPropertyValue('--t') };
+      return true;
+    };
+    const mo = new MutationObserver(() => {
+      if (note()) mo.disconnect();
+    });
+    mo.observe(document, { childList: true, subtree: true });
+  });
+
+const readRemembered = (page) =>
+  page.evaluate(() => {
+    const root = document.querySelector('[data-screen="setup"]');
+    const sw = root ? [...root.querySelectorAll('button[role="switch"]')][1] : null;
+    return { first: window.__firstRoot ?? null, flag: root ? root.getAttribute('data-large-text') : null, checked: sw ? sw.getAttribute('aria-checked') : null, stored: localStorage.getItem('ppp:large') };
+  });
+
+// The remembered setting: on and off survive a reload from the first frame, and a foreign stored value reads off.
+async function remembered(ctx) {
+  const { page, context, errors } = await ctx.openPage(ctx, 'phone');
+  try {
+    await page.waitForSelector('[data-screen="setup"]', { state: 'attached' });
+    const fresh = await readRemembered(page);
+    ctx.check('remembered: a first visit reads off and stores nothing', fresh.flag === 'off' && fresh.checked === 'false' && fresh.stored === null, JSON.stringify(fresh));
+
+    await page.getByRole('switch', { name: /large text/i }).click();
+    await settle(page);
+    const turnedOn = await readRemembered(page);
+    ctx.check('remembered: turning it on stores the exact string "on" under ppp:large', turnedOn.stored === 'on' && turnedOn.flag === 'on', JSON.stringify(turnedOn));
+
+    await watchFirstRoot(page);
+    await page.reload({ waitUntil: 'load' });
+    await page.waitForSelector('[data-screen="setup"]', { state: 'attached' });
+    const afterOn = await readRemembered(page);
+    ctx.check('remembered: after a reload the first root painted already says data-large-text on', afterOn.first !== null && afterOn.first.flag === 'on', JSON.stringify(afterOn.first));
+    ctx.check('remembered: after a reload the first root painted already has the text unit at 4/3', afterOn.first !== null && /1\.3333/.test(afterOn.first.unit), JSON.stringify(afterOn.first));
+    ctx.check('remembered: after a reload the switch reads on and nothing was rewritten', afterOn.checked === 'true' && afterOn.flag === 'on' && afterOn.stored === 'on', JSON.stringify(afterOn));
+
+    await page.getByRole('switch', { name: /large text/i }).click();
+    await settle(page);
+    const turnedOff = await readRemembered(page);
+    ctx.check('remembered: turning it off stores the exact string "off"', turnedOff.stored === 'off' && turnedOff.flag === 'off', JSON.stringify(turnedOff));
+    await page.reload({ waitUntil: 'load' });
+    await page.waitForSelector('[data-screen="setup"]', { state: 'attached' });
+    const afterOff = await readRemembered(page);
+    ctx.check('remembered: after a reload the first root painted says data-large-text off and the switch reads off', afterOff.first !== null && afterOff.first.flag === 'off' && afterOff.checked === 'false' && afterOff.stored === 'off', JSON.stringify(afterOff));
+
+    await page.evaluate(() => localStorage.setItem('ppp:large', 'true'));
+    await page.reload({ waitUntil: 'load' });
+    await page.waitForSelector('[data-screen="setup"]', { state: 'attached' });
+    const foreign = await readRemembered(page);
+    ctx.check('remembered: a foreign stored value ("true") reads off and the toggle still works', foreign.first !== null && foreign.first.flag === 'off' && foreign.checked === 'false', JSON.stringify(foreign));
+    await page.getByRole('switch', { name: /large text/i }).click();
+    await settle(page);
+    const repaired = await readRemembered(page);
+    ctx.check('remembered: toggling over a foreign value turns it on and stores "on"', repaired.flag === 'on' && repaired.stored === 'on', JSON.stringify(repaired));
+    ctx.check('remembered: no page error', errors.length === 0, errors.join(' | '));
+  } finally {
+    await context.close();
+  }
+}
+
 export default async function largeText(ctx) {
   await fromSetup(ctx, 'phone');
   await fromSetup(ctx, 'projector');
+  await remembered(ctx);
   await compactSetup(ctx);
   await midGame(ctx, 'phone');
   await midGame(ctx, 'projector');

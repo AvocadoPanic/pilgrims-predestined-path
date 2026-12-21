@@ -129,8 +129,8 @@ async function phone(ctx) {
     const three = page.getByRole('button', { name: '3', exact: true });
     await three.click();
     ctx.check(`${label}: a tap on 3 presses it`, (await three.getAttribute('aria-pressed')) === 'true');
-    // The Graphics group has a pressed button of its own, so only the round count buttons are counted here.
-    const pressed = await page.locator(`${ROOT} button[aria-pressed="true"]:not([data-graphics-option])`).count();
+    // The Graphics and translation groups have a pressed button of their own, so only the round count buttons are counted here.
+    const pressed = await page.locator(`${ROOT} button[aria-pressed="true"]:not([data-graphics-option]):not([data-translation-option])`).count();
     ctx.check(`${label}: exactly one count button is pressed`, pressed === 1, `${pressed} pressed`);
 
     const sw = page.locator(`${ROOT} button[role="switch"]`).first();

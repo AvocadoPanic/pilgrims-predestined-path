@@ -1,5 +1,5 @@
 import { Fragment, Suspense, lazy, useEffect, useRef, useState } from "react";
-import { PLAY, END, SETTINGS, QUIZ_UI, BOARD_LOADING } from "../content/copy.js";
+import { PLAY, END, SETTINGS, QUIZ_UI, BOARD_LOADING, OFFLINE } from "../content/copy.js";
 import { encodeSeed } from "../game/seedCode.js";
 import { BG, CHX, SIZE, t, u, RADIUS, FONT_DISPLAY, SURFACE, SURFACE_LOW, SURFACE_HIGH, CARD, DIVIDER, EDGE_GOLD, EDGE_LIGHT, ELEV_1, ELEV_2, GLOW_GOLD, GOLD_FILL, GOLD_BRIGHT, CTA_INK, PROGRESS_TRACK, PROGRESS_FILL, MESSAGE, TEXT, TEXT_MUTED, ACCENT, VISUALLY_HIDDEN, journalStyle } from "../ui/tokens.js";
 import { FINAL_IDX } from "../game/board.js";
@@ -9,11 +9,13 @@ import BoardViewport from "./BoardViewport.jsx";
 import SVGBoard, { BOARD_POINTS } from "./SVGBoard.jsx";
 import CardView from "./CardView.jsx";
 import Sheet from "./Sheet.jsx";
+import CreditsSheet from "./CreditsSheet.jsx";
 import SetupBackdrop from "./SetupBackdrop.jsx";
 import Handoff from "./Handoff.jsx";
+import OfflineNote from "./OfflineNote.jsx";
 import { GearIcon } from "./icons.jsx";
 import SoundButton, { ICON_BUTTON, ICON_BUTTON_HOOK } from "./SoundButton.jsx";
-import { switchRow, graphicsControl } from "./controls.jsx";
+import { switchRow, graphicsControl, translationControl } from "./controls.jsx";
 import QuestionCard from "../QuestionCard.jsx";
 
 /* The 3D road (GFX-01, D-04): its own lazily loaded chunk, so three.js is fetched only when the tier is High or Low.
@@ -42,6 +44,18 @@ function BoardLoading({style}){
       {plate&&<div role="status" style={{position:"relative",boxSizing:"border-box",maxWidth:"100%",padding:`${u(8)} ${u(16)}`,borderRadius:RADIUS.card,background:SURFACE_LOW,border:`1px solid ${EDGE_GOLD}`,boxShadow:`${EDGE_LIGHT}, ${ELEV_1}`,fontSize:SIZE.label,fontWeight:400,lineHeight:1.4,color:TEXT,textAlign:"center",overflowWrap:"break-word"}}>{BOARD_LOADING}</div>}
     </div>
   );
+}
+
+/* The one-time offline note on a play root (D-14, D-16): the pill, which each layout puts first in its chrome slot (in
+   normal flow, so it covers neither the board nor a card), and the persistent visually hidden status region, mounted
+   on every play root so the text arriving in it is announced once. The region is empty while the note is off. It is a div,
+   not a paragraph: the browser checks find the turn message as the first p with aria-live polite in the root. */
+function noteParts(ui,actions){
+  const showing=ui.offlineNote===true;
+  return{
+    pill:showing&&<OfflineNote key="offline-note" paused={ui.offlineNotePaused===true} reduced={ui.reduced===true} onDone={actions.onOfflineNoteDone}/>,
+    status:<div key="offline-status" role="status" aria-live="polite" data-offline-status="" style={VISUALLY_HIDDEN}>{showing?OFFLINE.note:null}</div>,
+  };
 }
 
 /* ═══════════════════ SMALL PARTS ═══════════════════ */
@@ -196,7 +210,10 @@ function dialogSound(ui,actions){
    browser has no Web Audio), then the pinned footer. The quiz switch shares one state with the setup switch and takes
    effect from the next card that opens; the big-type switch takes effect at once and never touches the game; the Sound
    row and the Sound button flip the one sound store. The Graphics choice follows Sound (D-02): a pick is stored and takes
-   effect at once, and its status line names ui.tier, the tier this session draws. variant is 'bottom' on a phone and
+   effect at once, and its status line names ui.tier, the tier this session draws. The translation choice follows Graphics
+   in its own wrapper with a 16u top margin (D-05, UI-SPEC default 2): it is the same control as on setup and shares its
+   one state through actions.onSetTranslation, so a pick changes only the verses of the next card that opens (the sheet
+   cannot open while a card or the handoff is open, so a card on screen never changes). variant is 'bottom' on a phone and
    'center' in a wide window. */
 function settingsSheet(ui,actions,variant){
   if(ui.sheet!=="settings")return null;
@@ -209,16 +226,28 @@ function settingsSheet(ui,actions,variant){
         <div style={{display:"flex",flexDirection:"column",gap:u(4),marginTop:u(12)}}>
           {graphicsControl({value:ui.graphics,tier:ui.tier,idPrefix:"settings",onPick:actions.onSetGraphics})}
         </div>
+        <div style={{display:"flex",flexDirection:"column",gap:u(4),marginTop:u(16)}}>
+          {translationControl({value:ui.translation,idPrefix:"settings",onPick:actions.onSetTranslation,onCredits:()=>{if(typeof actions.onOpenCredits==="function")actions.onOpenCredits("settings");}})}
+        </div>
       </div>
     </Sheet>
   );
+}
+
+/* The credits sheet opened from Settings (BIB-03, D-07): built after the Settings sheet in each tree, so it is the later modal
+   dialog and stacks above it. Settings stays open beneath it (ui.sheet is untouched; ui.credits is its own state), so Escape, a
+   scrim tap or Close shuts the credits sheet alone and focus goes back to settings-credits-link. It carries the same dialog Sound
+   button as every dialog. Setup builds its own copy for ui.credits "setup"; here only "settings" counts. */
+function creditsSheet(ui,actions,variant){
+  if(ui.credits!=="settings")return null;
+  return <CreditsSheet from="settings" variant={variant} online={ui.online!==false} onClose={actions.onCloseCredits} extra={dialogSound(ui,actions)}/>;
 }
 
 /* The question card, a bottom sheet on a phone and a centered overlay on a wide screen. After a draw it waits for
    the token to arrive (UI-SPEC "Motion" rule 1, at most 1250ms after the tap); until then the bar or panel shows the
    drawn card. Nothing else waits: the deck, the turn button and the chips show the new state at once. */
 function question(game,ui,actions,phone){
-  return game.question&&!motionOf(ui).holding&&<QuestionCard key={"q"+game.question.qn} question={game.question} onContinue={actions.onContinue} onNext={actions.onNext} onAnswer={actions.onAnswer} layout={phone?"sheet":"overlay"} spaceColor={VIEW_SPACES[game.question.at]?.color} extra={dialogSound(ui,actions)}/>;
+  return game.question&&!motionOf(ui).holding&&<QuestionCard key={"q"+game.question.qn} question={game.question} onContinue={actions.onContinue} onNext={actions.onNext} onAnswer={actions.onAnswer} layout={phone?"sheet":"overlay"} translation={ui.translation} online={ui.online!==false} spaceColor={VIEW_SPACES[game.question.at]?.color} extra={dialogSound(ui,actions)}/>;
 }
 
 /* The handoff (D-11 to D-13): on a phone and in compact density, at the start of every turn. ui.handoff is null or
@@ -322,14 +351,17 @@ function actionRow(game,ui,actions){
 function phoneScreen({game,ui,actions}){
   const root=rootProps(game.phase,ui);
   const ended=game.phase==="end";
+  const note=noteParts(ui,actions);
   return(
     <div key="game" {...root} style={{...root.style,display:"flex",flexDirection:"column"}}>
       <h1 style={VISUALLY_HIDDEN}>{PLAY.header}</h1>
+      {note.status}
       <div data-strip="" data-glass="" style={{flex:"0 0 auto",boxSizing:"content-box",minHeight:u(48),paddingTop:"env(safe-area-inset-top)",paddingLeft:u(8),paddingRight:u(8),background:SURFACE_LOW,boxShadow:EDGE_LIGHT,borderBottom:`1px solid ${EDGE_GOLD}`,display:"flex",alignItems:"center",justifyContent:"center"}}>
         {chips(game)}
       </div>
       {board(game,ui,actions,{flex:"1 1 auto",minHeight:0})}
       <div data-bar="" data-glass="" style={{flex:"0 0 auto",position:"relative",boxSizing:"border-box",background:SURFACE_LOW,borderTop:`1px solid ${EDGE_GOLD}`,boxShadow:`0 ${u(-4)} ${u(16)} rgba(0,0,0,0.5), ${EDGE_LIGHT}`,padding:u(8),paddingBottom:`max(${u(8)}, env(safe-area-inset-bottom))`,display:"flex",flexDirection:"column",gap:u(8),overflowWrap:"break-word",...(ended?{maxHeight:"60dvh",overflowY:"auto",overscrollBehavior:"contain"}:{})}}>
+        {note.pill}
         {journalRow(game,actions)}
         <p aria-live="polite" style={messageStyle(game,0)}>{game.msg}</p>
         {game.phase==="play"&&actionRow(game,ui,actions)}
@@ -340,6 +372,7 @@ function phoneScreen({game,ui,actions}){
       {question(game,ui,actions,true)}
       {journalSheet(game,ui,actions,"bottom")}
       {settingsSheet(ui,actions,"bottom")}
+      {creditsSheet(ui,actions,"bottom")}
       {handoff(game,ui,actions)}
     </div>
   );
@@ -354,6 +387,7 @@ function phoneScreen({game,ui,actions}){
    window (room for a second row of chips), and the panel scrolls, as a last resort, only to reach the Journal row. */
 function compactScreen({game,ui,actions}){
   const root=rootProps(game.phase,ui);
+  const note=noteParts(ui,actions);
   const panel={
     position:"relative",boxSizing:"border-box",background:SURFACE,boxShadow:EDGE_LIGHT,padding:u(8),
     display:"flex",flexDirection:"column",gap:u(8),overflowY:"auto",overflowWrap:"break-word",
@@ -362,8 +396,10 @@ function compactScreen({game,ui,actions}){
   return(
     <div key="game" {...root} style={{...root.style,display:"flex",flexDirection:"row",paddingLeft:"env(safe-area-inset-left)",paddingRight:"env(safe-area-inset-right)"}}>
       <h1 style={VISUALLY_HIDDEN}>{PLAY.header}</h1>
+      {note.status}
       {board(game,ui,actions,{flex:"1 1 auto",minWidth:0,height:"100%"})}
       <aside data-glass="" style={panel}>
+        {note.pill}
         <div data-strip="" style={{flex:"0 0 auto",minHeight:u(44),display:"flex",alignItems:"center",justifyContent:"center"}}>
           {chips(game,0)}
         </div>
@@ -375,6 +411,7 @@ function compactScreen({game,ui,actions}){
       {question(game,ui,actions,false)}
       {journalSheet(game,ui,actions,"center")}
       {settingsSheet(ui,actions,"center")}
+      {creditsSheet(ui,actions,"center")}
       {handoff(game,ui,actions)}
     </div>
   );
@@ -384,12 +421,14 @@ function compactScreen({game,ui,actions}){
 /* A plain function that App calls and returns, like setupScreen: the hook harness and the recorded games read
    every element it builds straight from App's element tree, so the turn message, the standings rows, the journal
    and the turn button must be built here and never inside a child component's own render.
-   game is viewModel(g). ui is { layout, quiz, large, sound, graphics, tier, snapKey, sheet, handoff, motion }; graphics is the
+   game is viewModel(g). ui is { layout, quiz, large, sound, graphics, translation, tier, snapKey, sheet, handoff, motion }; graphics is the
    stored choice and tier is "high", "low" or "classic" (a caller that passes none gets the Classic board); sheet is null, "journal" or
    "settings"; sound is the sound store's snapshot, "on", "off" or "none"; motion (optional) is
    { holding, shown, focus, tokenMs, lift, ride, flip, effects, endHold, active } from App's presenter.
+   ui also carries credits (null, "setup" or "settings"; only "settings" builds the credits sheet here, above the Settings sheet), offlineNote (true while the one-time note of D-14 shows), offlineNotePaused (true while the screen is not at
+   rest, which stops the note's clock) and reduced (reduced motion).
    actions is { onDraw, onNext, onContinue, onAnswer, onPlayAgain, onOpenSheet, onCloseSheet, onDismissHandoff,
-   onToggleQuiz, onToggleLarge, onToggleSound, onSetGraphics }; onDraw is a function only while a draw is due. refs is { journal }.
+   onToggleQuiz, onToggleLarge, onToggleSound, onSetGraphics, onSetTranslation, onOpenCredits, onCloseCredits, onOfflineNoteDone }; onDraw is a function only while a draw is due. refs is { journal }.
    The harness has no matchMedia, so it always sees the wide layout at full density; the phone and compact trees
    are built by phoneScreen and compactScreen above and are checked by their render tests and the phone e2e group.
    Wide (UI-SPEC "Layout: Wide"): the board viewport on the left, the side panel on the right, and nothing but the
@@ -404,12 +443,16 @@ export function playScreen({game,ui,actions,refs}){
     flex:"0 0 auto",width:`min(${u(340)}, 40vw)`,height:"100%",borderLeft:`1px solid ${EDGE_GOLD}`,borderRadius:PANEL_RADIUS,
   };
   const active=game.players[game.cur];
+  const note=noteParts(ui,actions);
   return(
     <div key="game" {...root} style={{...root.style,display:"flex",flexDirection:"row",paddingLeft:"env(safe-area-inset-left)",paddingRight:"env(safe-area-inset-right)"}}>
       <h1 style={VISUALLY_HIDDEN}>{PLAY.header}</h1>
+      {note.status}
       {board(game,ui,actions,{flex:"1 1 auto",minWidth:0,height:"100%"})}
 
       <aside data-glass="" style={panel}>
+        {/* The one-time offline note: the first row of the panel, in normal flow, with the panel's own 16u rhythm below it. */}
+        {note.pill&&<div style={{flex:"0 0 auto",display:"flex",flexDirection:"column",marginBottom:u(16)}}>{note.pill}</div>}
         {/* Standings, in pilgrim id order (turn order), never sorted by position. */}
         {standings(game)}
 
@@ -439,6 +482,7 @@ export function playScreen({game,ui,actions,refs}){
 
       {question(game,ui,actions,false)}
       {settingsSheet(ui,actions,"center")}
+      {creditsSheet(ui,actions,"center")}
     </div>
   );
 }

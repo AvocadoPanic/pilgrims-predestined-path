@@ -1,8 +1,10 @@
-import { SETUP, PLAYER_NAMES, UPDATE, INSTALL, WAYSIDE, QUIZ_UI, SETTINGS } from "../content/copy.js";
-import { SIZE, FONT, FONT_DISPLAY, u, RADIUS, SURFACE, SURFACE_LOW, EDGE_GOLD, EDGE_LIGHT, ELEV_2, GLOW_GOLD, GOLD_FILL, CTA_INK, TEXT, TEXT_MUTED, ACCENT, MESSAGE } from "../ui/tokens.js";
+import { SETUP, PLAYER_NAMES, UPDATE, INSTALL, OFFLINE, WAYSIDE, QUIZ_UI, SETTINGS } from "../content/copy.js";
+import { SIZE, FONT, FONT_DISPLAY, u, RADIUS, SURFACE, SURFACE_LOW, EDGE_GOLD, EDGE_LIGHT, ELEV_2, GLOW_GOLD, GOLD_FILL, CTA_INK, TEXT, TEXT_MUTED, ACCENT, MESSAGE, VISUALLY_HIDDEN } from "../ui/tokens.js";
 import { rootProps } from "./shell.js";
-import { switchRow, countButtons, graphicsControl } from "./controls.jsx";
+import { switchRow, countButtons, graphicsControl, translationControl } from "./controls.jsx";
 import SoundButton from "./SoundButton.jsx";
+import OfflineNote from "./OfflineNote.jsx";
+import CreditsSheet from "./CreditsSheet.jsx";
 import SetupBackdrop from "./SetupBackdrop.jsx";
 import { MAX_NAME_LENGTH } from "../ui/namesStore.js";
 
@@ -23,22 +25,30 @@ const BAR={position:"relative",flex:"0 0 auto",boxSizing:"border-box",background
 /* ═══════════════════ SETUP SCREEN ═══════════════════ */
 /* A plain function that App calls and returns; it is never rendered as a component, so the hook harness
    and the recorded screen baselines read every text run of it straight from App's element tree.
-   ui is { layout, large, sound, graphics, tier }; tier here is the tier a Start would draw on. setup is { numP, names, quiz, large,
+   ui is { layout, large, sound, graphics, translation, tier, reduced, offlineNote, offlineNotePaused }; tier here is the tier a Start would draw on.
+   offlineNote is true while the one-time note of D-14 shows. setup is { numP, names, quiz, large,
    applying, updateWaiting, installMode, replaySeed }; names is the raw list of four typed names (blank means the default
    name, shown as the placeholder) and may be missing.
-   actions is { setNumP, setName, toggleQuiz, toggleLarge, toggleSound, setGraphics, onStart, promptInstall }.
+   actions is { setNumP, setName, toggleQuiz, toggleLarge, toggleSound, setGraphics, setTranslation, onOpenCredits, onCloseCredits, onStart, promptInstall, onOfflineNoteDone }.
+   ui.credits is "setup" while the credits sheet (BIB-03) is open over this screen; it is the last child of the root, a
+   dialog the translation block's credits button opens, with the root's own Sound button as its extra.
+   The one-time note is the first row of the phone bottom bar and of the wide footer, in normal flow. Both roots hold
+   one persistent, visually hidden status region (polite) that is empty until the note shows, so the note is announced
+   once; the visible pill is hidden from assistive technology.
    The controls block holds three switch rows, the quiz switch first, then the Graphics choice; the third (Sound) and, on a phone, the round Sound
    button floating at the top right of the screen show only while ui.sound is on or off. Both flip the one sound
    store, so they always agree. The floating button comes last in the document, after the bar, so it never becomes
    the first switch of the screen.
    SetupBackdrop (the CSS storm, no text) is the root's first child and the content sits above it; each arrangement's
    content wrapper is positioned so it paints over the backdrop.
-   Six blocks: title, controls, epigraph, rules, TULIP, footer lines. In both arrangements the document order is
-   the visual order.
-   Phone: one scrolling column with the controls before the reading text, and a bottom bar that keeps Start (and the
-   update line, when an update waits) on screen. Wide: two columns; the reading column on the left scrolls on its own,
-   the controls column on the right holds Start at the bottom of the controls block and does not scroll. The wide
-   order (title, epigraph, rules, TULIP, controls, Start, footer) is the order the recorded baselines read.
+   Seven blocks: title, controls, translation, epigraph, rules, TULIP, footer lines. In both arrangements the document
+   order is the visual order.
+   Phone: one scrolling column with the controls and then the translation block before the reading text, and a bottom bar
+   that keeps Start (and the update line, when an update waits) on screen. Wide: two columns; the reading column on the
+   left scrolls on its own and holds the translation block after the names block, the controls column on the right holds
+   Start at the bottom of the controls block and does not scroll, and is as tall as before the translation choice. The
+   wide order (title, names, translation, epigraph, rules, TULIP, controls, Start, footer) is the order the recorded
+   baselines read.
    The Graphics choice made the controls column about 130u taller, and it must still fit a 650px high laptop window and a
    1080p projector without scrolling, so the wide arrangement spends less on air: 8u gaps in the controls block and the
    controls column, 8u above and below the columns, and a reading column only 1.1 times the controls column.
@@ -50,12 +60,16 @@ const BAR={position:"relative",flex:"0 0 auto",boxSizing:"border-box",background
 const NO_NAMES=["","","",""];
 export function setupScreen({ui,setup,actions}){
   const{numP,names=NO_NAMES,quiz,large=false,applying,updateWaiting,installMode,replaySeed}=setup;
-  const{setNumP,setName,toggleQuiz,toggleLarge,toggleSound,setGraphics,onStart,promptInstall,onSetupTap}=actions;
+  const{setNumP,setName,toggleQuiz,toggleLarge,toggleSound,setGraphics,setTranslation,onOpenCredits,onCloseCredits,onStart,promptInstall,onSetupTap,onOfflineNoteDone}=actions;
   const root=rootProps("setup",ui);
   const wide=ui.layout!=="phone";
   /* The Sound controls exist only while the sound store reports on or off; with no Web Audio ('none', and always in
      Node) there is no trace of them. */
   const hasSound=ui.sound==="on"||ui.sound==="off";
+  /* The one-time offline note and its announcement (D-14). The status region is always mounted, so the text arriving in it is announced. */
+  const noteShowing=ui.offlineNote===true;
+  const notePill=noteShowing&&<OfflineNote key="offline-note" paused={ui.offlineNotePaused===true} reduced={ui.reduced===true} onDone={onOfflineNoteDone}/>;
+  const noteStatus=<p key="offline-status" role="status" aria-live="polite" data-offline-status="" style={VISUALLY_HIDDEN}>{noteShowing?OFFLINE.note:null}</p>;
 
   const title=(
     <div key="title" data-setup-block="title" style={{textAlign:"center"}}>
@@ -115,6 +129,21 @@ export function setupScreen({ui,setup,actions}){
     </div>
   );
 
+  /* The translation choice is its own block (UI-SPEC defaults 1 and 4): on a phone it follows the controls block, wide it
+     follows the names block in the reading column, so the controls column is as tall as it was. */
+  const translationBlock=(
+    <div key="translation" data-setup-block="translation" style={{...BLOCK,display:"flex",flexDirection:"column",gap:u(4)}}>
+      {translationControl({value:ui.translation,idPrefix:"setup",disabled:applying,onPick:setTranslation,onCredits:()=>{if(typeof onOpenCredits==="function")onOpenCredits("setup");}})}
+    </div>
+  );
+
+  /* The credits sheet (BIB-03, D-07): a dialog above the screen, with the screen's Sound button as its extra, fixed at the
+     same corner and with no id, so the setup button keeps its id alone. */
+  const creditsSheet=ui.credits==="setup"&&(
+    <CreditsSheet key="credits" from="setup" variant={wide?"center":"bottom"} online={ui.online!==false} onClose={onCloseCredits}
+      extra={hasSound?<SoundButton state={ui.sound} onToggle={toggleSound} style={{position:"fixed",top:`calc(${u(8)} + env(safe-area-inset-top))`,right:`calc(${u(8)} + env(safe-area-inset-right))`}}/>:null}/>
+  );
+
   const epigraph=(
     <div key="epigraph" data-setup-block="epigraph" style={BLOCK}>
       <p style={{...BODY,fontStyle:"italic",color:MESSAGE,margin:0}}>{SETUP.epigraph.quote}</p>
@@ -153,6 +182,7 @@ export function setupScreen({ui,setup,actions}){
   const updateLine=updateWaiting&&<p key="update" data-setup-update="" style={{...footLine,fontStyle:"italic"}}>{applying?UPDATE.loading:UPDATE.waiting}</p>;
   const footer=(
     <div key="footer" data-setup-block="footer" style={{display:"flex",flexDirection:"column",alignItems:"center",gap:u(8),textAlign:"center"}}>
+      {wide&&notePill}
       {wide&&updateLine}
       {installMode==="prompt"&&<button type="button" onClick={promptInstall} style={{...LABEL,minHeight:u(44),boxSizing:"border-box",padding:`${u(8)} ${u(16)}`,borderRadius:RADIUS.button,background:"transparent",border:`1px solid ${TEXT_MUTED}`,color:TEXT,fontFamily:FONT,cursor:"pointer"}}>{INSTALL.button}</button>}
       {installMode==="ios"&&<p style={footLine}>{INSTALL.ios}</p>}
@@ -165,16 +195,19 @@ export function setupScreen({ui,setup,actions}){
     return(
       <div key="setup" {...root} onClickCapture={onSetupTap} style={{...root.style,overflowY:"auto",display:"flex",flexDirection:"column",justifyContent:"safe center"}}>
         <SetupBackdrop/>
+        {noteStatus}
         <div data-setup-scroll="" style={{position:"relative",flex:"1 1 auto",minHeight:0,overflowY:"auto",overscrollBehavior:"contain",boxSizing:"border-box",padding:u(16),paddingTop:`calc(${u(16)} + env(safe-area-inset-top))`}}>
           <div style={{maxWidth:u(560),margin:"0 auto",display:"flex",flexDirection:"column",gap:u(16)}}>
-            {title}{controls}{epigraph}{howToPlay}{tulip}{footer}
+            {title}{controls}{translationBlock}{epigraph}{howToPlay}{tulip}{footer}
           </div>
         </div>
         <div data-setup-bar="" style={BAR}>
+          {notePill}
           {updateLine}
           {start}
         </div>
         <SoundButton id="setup-sound-button" state={ui.sound} onToggle={toggleSound} style={{position:"fixed",top:`calc(${u(8)} + env(safe-area-inset-top))`,right:`calc(${u(8)} + env(safe-area-inset-right))`}}/>
+        {creditsSheet}
       </div>
     );
   }
@@ -182,14 +215,16 @@ export function setupScreen({ui,setup,actions}){
   return(
     <div key="setup" {...root} onClickCapture={onSetupTap} style={{...root.style,overflowY:"auto",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"safe center",padding:`${u(8)} ${u(32)}`,paddingLeft:`calc(${u(32)} + env(safe-area-inset-left))`,paddingRight:`calc(${u(32)} + env(safe-area-inset-right))`}}>
       <SetupBackdrop/>
+      {noteStatus}
       <div data-setup-columns="" style={{position:"relative",flex:"0 1 auto",minHeight:0,width:"100%",maxWidth:u(1120),display:"flex",flexDirection:"row",gap:u(48)}}>
         <div data-setup-reading="" style={{flex:"1.1 1 0",minWidth:0,overflowY:"auto",overscrollBehavior:"contain",display:"flex",flexDirection:"column",gap:u(16)}}>
-          {title}{namesBlock}{epigraph}{howToPlay}{tulip}
+          {title}{namesBlock}{translationBlock}{epigraph}{howToPlay}{tulip}
         </div>
         <div data-setup-side="" style={{flex:"1 1 0",minWidth:0,display:"flex",flexDirection:"column",gap:u(8)}}>
           {controls}{footer}
         </div>
       </div>
+      {creditsSheet}
     </div>
   );
 }

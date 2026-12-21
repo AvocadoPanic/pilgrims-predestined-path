@@ -163,6 +163,14 @@ export const INSTALL = {
   ios: 'On iPhone or iPad: tap Share, then Add to Home Screen',
 };
 
+// The one-time note that the game now works offline (Phase 7, D-14, D-16): plain fact first, then the joke. Plain periods
+// and no exclamation mark. needsInternet is the label shown beside an external link while the browser is offline (D-15):
+// lower case in parentheses, with the leading space added where it is shown.
+export const OFFLINE = {
+  note: 'Ready to play offline. The road no longer depends on the Wi-Fi.',
+  needsInternet: '(needs internet)',
+};
+
 // Play screen.
 export const PLAY = {
   header: "✠ The Pilgrim's Predestined Path ✠",
@@ -200,6 +208,90 @@ export const GRAPHICS = {
   options: { auto: 'Auto', high: 'High', low: 'Low', classic: 'Classic' },
   helper: 'Auto picks what suits this device. Classic is the flat map.',
   nowShowing: (tierName) => 'Now showing: ' + tierName,
+};
+
+// The Bible translation choice on the setup screen (Phase 7, D-05), and the read-in-context link wording (D-08). helper takes the full name of the picked translation
+// (Berean Standard Bible, King James Version or NET Bible), so the line reads the same wherever it shows. The button names
+// come from the translation registry, not from here.
+export const BIBLE = {
+  label: 'Bible translation',
+  helper: (fullName) => 'Verses show in the ' + fullName + '. Change it any time.',
+  // The link to the whole chapter on the translation's reader (D-08). The accessible name holds the visible words (WCAG 2.5.3).
+  readInContext: 'Read in context',
+  readInContextName: (ref, host) => 'Read in context: ' + ref + ', on ' + host,
+  // The credits panel (BIB-03, D-07). The notices themselves are legal text and live in translations.js (NOTICES).
+  credits: {
+    button: 'Bible credits',
+    title: 'Bible credits',
+    intro: 'Notices for the three translations. This page works with no internet.',
+    headings: { bsb: 'Berean Standard Bible (BSB)', kjv: 'King James Version (KJV)', net: 'NET Bible (NET)' },
+    esvSentence: 'This game does not include the ESV.',
+    esvLink: 'Read the ESV on esv.org',
+    close: 'Close credits',
+  },
+};
+
+// The "Where translations differ" notes in Go deeper (Phase 7, BIB-06, D-10, D-11, D-21). One note per verse where the
+// wording of the key phrase matters. A group is the phrase in quotes and the abbreviations of the translations that use
+// it, in picker order (BSB, KJV, NET). The wording is fixed and the same whichever translation is picked; the lines are
+// approved on the D-13 sheet. This module has no import statement, so parts() takes the abbreviations as plain strings
+// and marks the NET designation with the object { net: true }; the card turns that marker into the linked "(NET)" that
+// the NET's terms ask for after every NET quotation (BIB-04). line() writes the same line as plain text.
+function joinAbbrs(abbrs) {
+  if (abbrs.length < 2) return abbrs.join('');
+  return abbrs.slice(0, -1).join(', ') + ' and ' + abbrs[abbrs.length - 1];
+}
+
+export const DIFFERENCES = {
+  heading: 'Where translations differ',
+  notes: [
+    {
+      ref: 'Acts 13:48',
+      groups: [
+        { phrase: 'appointed', abbrs: ['BSB', 'NET'] },
+        { phrase: 'ordained', abbrs: ['KJV'] },
+      ],
+      why: 'The old word sounds like a decree and the newer word like a schedule, so it pays to hear both.',
+    },
+    {
+      ref: 'Romans 9:22',
+      groups: [
+        { phrase: 'prepared for destruction', abbrs: ['BSB', 'NET'] },
+        { phrase: 'fitted to destruction', abbrs: ['KJV'] },
+      ],
+      why: 'None of these wordings says who does the preparing, so read the verses around it before you decide.',
+    },
+    {
+      ref: '1 Timothy 2:4',
+      groups: [
+        { phrase: 'everyone', abbrs: ['BSB'] },
+        { phrase: 'all men', abbrs: ['KJV'] },
+        { phrase: 'all people', abbrs: ['NET'] },
+      ],
+      why: 'Each word can mean every person or people of every kind, and that is what this card asks.',
+    },
+  ],
+  // The phrase line as a list of strings and { net: true } markers: the reference, a colon, then each group as the phrase
+  // in straight double quotes, " in " and the members; a space and the marker follow a group that has NET among its members.
+  parts: (note) => {
+    const out = [note.ref + ': '];
+    const add = (piece) => {
+      if (typeof piece === 'string' && typeof out[out.length - 1] === 'string') out[out.length - 1] += piece;
+      else out.push(piece);
+    };
+    note.groups.forEach((g, i) => {
+      if (i > 0) add('; ');
+      add('"' + g.phrase + '" in ' + joinAbbrs(g.abbrs));
+      if (g.abbrs.includes('NET')) {
+        add(' ');
+        add({ net: true });
+      }
+    });
+    add('.');
+    return out;
+  },
+  // The same line as plain text, with each marker written "(NET)".
+  line: (note) => DIFFERENCES.parts(note).map((p) => (typeof p === 'string' ? p : '(NET)')).join(''),
 };
 
 // The plate that shows when the 3D road takes more than a moment to load (Phase 6.1). Three plain periods, no ellipsis glyph.

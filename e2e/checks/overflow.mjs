@@ -13,6 +13,11 @@
 //   (d) The longest card (quiz reveal, Go deeper open) with Large text: on a 320 by 568 and a 390 by 844 phone only
 //       the card body scrolls, the footer is on screen and the sheet's top edge is at or below 15% of the height; on
 //       the laptop and the projector the card is inside the window (the card group's longest-card checks).
+//       Plan 07-15 (the Phase 6 E9 backstop re-run with whole verses): (d) also runs the longest card that carries a
+//       "Where translations differ" note, so the whole-verse block and the note are on screen together. That card is
+//       chosen by its own rendered length in the translation the run uses (its text, the stored verse of that
+//       translation and the note), so `--translation kjv` and `--translation net` re-run the backstop on each
+//       translation's own words and none of the choice depends on BSB lengths.
 //   (e) The same longest card, Large text, with sound on: on a 320 by 568 and a 390 by 844 phone the dialog's own Sound
 //       button is fully inside the viewport, on top at its center, and wholly above the sheet's top edge (the last
 //       part of the E9 backstop). On the laptop, the projector and an 844 by 390 phone on its side (compact density),
@@ -43,10 +48,12 @@
 // Prints one JSON line {"overflow": ...} with the parts and the measured board viewport heights before the group line;
 // OVERFLOW_NOTES=1 prints every measured state.
 import { startGame, draw, passTurn, continueCard, dismissHandoff } from '../lib/harness.mjs';
-import { findScenario, mirror } from '../seeds.mjs';
+import { findScenario, mirror, cardChars } from '../seeds.mjs';
 import { encodeSeed } from '../../src/game/seedCode.js';
 import { PLAY, QUESTION_UI, QUIZ_UI, FLAVORS, CARD, cardLabel, SETTINGS } from '../../src/content/copy.js';
-import { QUESTIONS, POOL, citeLabel } from '../../src/content/questions.js';
+import { QUESTIONS, POOL, CITES, citeLabel } from '../../src/content/questions.js';
+import { DIFFERENCES } from '../../src/content/copy.js';
+import { verseText } from '../../src/content/translations.js';
 import { tagOf } from '../../src/content/tags.js';
 import { viewModel } from '../../src/layout/viewModel.js';
 import { longest } from './card.mjs';
@@ -707,8 +714,7 @@ function taggedKeys() {
 // For each tagged card, the quiz game (two pilgrims, right answers on the way) that first lands on it in the fewest draws,
 // in the shape the card group's longest() takes: { code, numP, quiz, steps, card: { key, id } }, the last step the draw
 // that opens it. A card no seed reaches is left out (and reported).
-function taggedGames() {
-  const want = new Set(taggedKeys());
+function taggedGames(want = new Set(taggedKeys())) {
   const best = new Map();
   for (let seed = 1; seed <= SEARCH_TO && best.size < want.size; seed++) {
     const code = encodeSeed(seed);
@@ -742,6 +748,42 @@ function taggedGames() {
     }
   }
   return { found: [...best.values()], missing: [...want].filter((k) => !best.has(k)) };
+}
+
+// The scripture references of a card's deeper panel (every scripture segment of its bodies and its verse block), as the card
+// itself decides which "Where translations differ" notes it shows.
+function deeperRefs(card) {
+  const refs = new Set();
+  const add = (id) => {
+    const rec = CITES[id];
+    if (rec && rec.src === 'bsb') refs.add(rec.loc);
+  };
+  const walk = (list) => list.forEach((para) => para.forEach((seg) => seg !== null && typeof seg === 'object' && add(seg.quote !== undefined ? seg.quote : seg.cite)));
+  walk(card.deeper.body);
+  if (card.compare) walk(card.compare.body);
+  add(card.deeper.verse);
+  return refs;
+}
+
+// The key of the longest card that shows a difference note, by rendered length in one translation: the card's own text, its
+// stored verse in that translation and the note's lines. Only cards a quiz game can open qualify (the same games the tagged
+// cards use). The translation is the one the run opens its pages with (--translation; the app's default, the NET, for 'default').
+function diffNoteKey(translation) {
+  const id = translation === 'default' ? 'net' : translation;
+  const rows = [];
+  const consider = (key, card) => {
+    if (!card.quiz) return;
+    const refs = deeperRefs(card);
+    const notes = DIFFERENCES.notes.filter((n) => refs.has(n.ref));
+    if (notes.length === 0) return;
+    const loc = CITES[card.deeper.verse] && CITES[card.deeper.verse].loc;
+    const verse = loc ? (verseText(id, loc) || '').length : 0;
+    rows.push({ key, chars: cardChars(card) + verse + notes.reduce((n, x) => n + DIFFERENCES.line(x).length + x.why.length + DIFFERENCES.heading.length, 0) });
+  };
+  for (const [at, c] of Object.entries(QUESTIONS)) consider(`fixed:${at}`, c);
+  POOL.forEach((c, pid) => consider(`pool:${pid}`, c));
+  rows.sort((a, b) => b.chars - a.chars);
+  return rows.length > 0 ? rows[0].key : null;
 }
 
 // The first display position of a Named wrong option of the open card (the pick a reader who falls for the heresy makes).
@@ -885,8 +927,13 @@ export default async function overflow(ctx) {
   if (tall === null) throw new Error('no tagged card could be opened');
   // The two cards the backstop runs on: the longest by length, and the tagged one whose reveal renders tallest.
   const cards = [long, tall];
+  // Plan 07-15: the longest card that shows a difference note in this run's translation, run in (d) only.
+  const noteKey = diffNoteKey(ctx.args.translation);
+  const noteGame = noteKey !== null ? taggedGames(new Set([noteKey])).found[0] : undefined;
+  ctx.check('the longest card with a "Where translations differ" note is reached by a seed', noteGame !== undefined, String(noteKey));
+  const dCards = noteGame && !cards.some((g) => g.card.key === noteGame.card.key) ? [...cards, noteGame] : cards;
   const d = part('d');
-  for (const game of cards) for (const preset of ['phoneSmall', 'phone', 'laptop', 'projector']) await longest(d, game, preset, { large: true });
+  for (const game of dCards) for (const preset of ['phoneSmall', 'phone', 'laptop', 'projector']) await longest(d, game, preset, { large: true });
   const e = part('e');
   const soundButton = [];
   for (const game of cards) {

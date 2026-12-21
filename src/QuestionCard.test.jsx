@@ -2,9 +2,11 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { renderToString } from 'react-dom/server';
-import QuestionCard, { QuestionView, cardState, continueTurn, openCard, quizReady } from './QuestionCard.jsx';
+import QuestionCard, { QuestionView, cardState, continueTurn, openCard, quizReady, cardCiteLabel } from './QuestionCard.jsx';
 import { QUESTIONS, CITES, citeLabel } from './content/questions.js';
-import { QUESTION_UI, QUIZ_UI, WAYSIDE, SPACE_TEXT } from './content/copy.js';
+import { QUESTION_UI, QUIZ_UI, WAYSIDE, SPACE_TEXT, BIBLE, DIFFERENCES } from './content/copy.js';
+import { TRANSLATION_IDS, TRANSLATIONS, NET_LINK, READER_HOSTS, verseText, readLink } from './content/translations.js';
+import { verses as kjvStore } from './content/verses/kjv.js';
 import { ACCENT, SIZE, ELEV_2, EDGE_LIGHT, CARD as CARD_GLASS, CHX, EDGE_GOLD, FONT_DISPLAY, ROW_TINT, FONT_SIZES, TEXT_COLORS, TEXT_MUTED, RETIRED_TEXT_COLORS, RIGHT_ROW_BORDER, RIGHT_ROW_TINT, PICKED_BORDER, PICKED_ROW_TINT, TAG } from './ui/tokens.js';
 
 // The quiz options every test-local record in this file carries: authored index 0 is right, then an error named
@@ -49,7 +51,8 @@ const CARD = (() => {
   return phase4;
 })();
 const NOOP = () => {};
-const BASE = { at: 103, card: CARD, again: false, shortcut: false, revealed: false, deeperOpen: false, onReveal: NOOP, onToggleDeeper: NOOP, onContinue: NOOP };
+// The tests below read the card in the BSB, the translation its stored quotes were verified against; the translation cases pass their own.
+const BASE = { at: 103, card: CARD, translation: 'bsb', again: false, shortcut: false, revealed: false, deeperOpen: false, onReveal: NOOP, onToggleDeeper: NOOP, onContinue: NOOP };
 
 const view = (over = {}) => renderToString(<QuestionView {...BASE} {...over} />);
 
@@ -163,7 +166,7 @@ describe('the region order, top to bottom (UI-SPEC)', () => {
       CARD.answer,
       '>' + QUESTION_UI.showLess + '<',
       'God does not only decide where the road ends.',
-      verse.quote,
+      verseText('bsb', verse.loc),
       QUESTION_UI.talkItOver,
       CARD.deeper.discuss,
       '>' + QUESTION_UI.continue + '<',
@@ -192,9 +195,12 @@ describe('quotations and citations (QST-05, ACC-01)', () => {
   });
 
   it('shows the whole verse and its reference, and every cite as a parenthesized label', () => {
-    expect(text).toContain(CITES[CARD.deeper.verse].quote);
+    expect(text).toContain(verseText('bsb', CITES[CARD.deeper.verse].loc));
     expect(text).toContain('Acts 27:31 (BSB)');
-    ['wcf-3.6', 'wcf-5.2', 'bsb-acts-27-22'].forEach((id) => expect(text, id).toContain('(' + citeLabel(id) + ')'));
+    ['wcf-3.6', 'wcf-5.2'].forEach((id) => expect(text, id).toContain('(' + citeLabel(id) + ')'));
+    // A scripture reference that shows no words is a bare citation, with no translation abbreviation (UI-SPEC default 5).
+    expect(text).toContain('(Acts 27:22)');
+    expect(text).not.toContain('(Acts 27:22 (BSB))');
   });
 
   it('never renders empty parentheses, in any state', () => {
@@ -236,7 +242,7 @@ describe('the comparison block and the shortcut note appear only where they belo
     const last = html.indexOf('The promise and the means went together.');
     const label = html.indexOf(QUESTION_UI.tradition.lutheran);
     const body = html.indexOf('Lutherans put it this way.');
-    const verse = html.indexOf(CITES[card.deeper.verse].quote);
+    const verse = html.indexOf(verseText('bsb', CITES[card.deeper.verse].loc));
     expect(last).toBeGreaterThan(-1);
     expect(label).toBeGreaterThan(last);
     expect(body).toBeGreaterThan(label);
@@ -248,6 +254,400 @@ describe('the comparison block and the shortcut note appear only where they belo
     expect(on).toContain(QUESTION_UI.shortcutNote);
     expect(on.indexOf(QUESTION_UI.shortcutNote)).toBeLessThan(on.indexOf('>' + QUESTION_UI.continue + '<'));
     expect(decoded(view({ shortcut: false }))).not.toContain(QUESTION_UI.shortcutNote);
+  });
+});
+
+describe('the verse block follows the translation (BIB-02, BIB-04, D-06, D-09)', () => {
+  const verseRec = CITES[CARD.deeper.verse];
+  const open = (over = {}) => view({ revealed: true, deeperOpen: true, ...over });
+  // The verse block's own markup: the element that carries data-verse-translation, from its tag to the next block.
+  const blockOf = (html) => {
+    const at = html.indexOf('data-verse-translation=');
+    return at < 0 ? null : html.slice(at, html.indexOf('</div>', at));
+  };
+
+  it('card 103 quotes a scripture reference that every store holds', () => {
+    expect(verseRec.src).toBe('bsb');
+    for (const id of TRANSLATION_IDS) expect(typeof verseText(id, verseRec.loc), id).toBe('string');
+  });
+
+  it.each(TRANSLATION_IDS)('%s: the block holds the stored words, exactly, and the label "{Reference} ({ABBR})"', (id) => {
+    const html = decoded(open({ translation: id }));
+    const block = blockOf(html);
+    expect(block, id).not.toBeNull();
+    expect(block).toContain('data-verse-translation="' + id + '"');
+    expect(plain('<div ' + block)).toContain(verseText(id, verseRec.loc));
+    expect(plain('<div ' + block)).toContain(verseRec.loc + ' (' + TRANSLATIONS[id].abbr + ')');
+  });
+
+  it('shows no other translation\'s words under a translation\'s label', () => {
+    for (const id of TRANSLATION_IDS) {
+      const text = plain(open({ translation: id }));
+      for (const other of TRANSLATION_IDS.filter((o) => o !== id)) {
+        expect(text, id + ' shows ' + other).not.toContain(verseText(other, verseRec.loc));
+      }
+    }
+  });
+
+  it('net: the label is an anchor to netbible.org that opens a new tab with noopener noreferrer, and its text is "(NET)"', () => {
+    const block = blockOf(decoded(open({ translation: 'net' })));
+    const anchors = [...block.matchAll(/<a\b([^>]*)>(.*?)<\/a>/g)].filter((a) => !a[1].includes('data-read-link'));
+    expect(anchors).toHaveLength(1);
+    const [, attrs, text] = anchors[0];
+    expect(attrs).toContain('href="' + NET_LINK + '"');
+    expect(NET_LINK).toBe('https://netbible.org');
+    expect(attrs).toContain('target="_blank"');
+    expect(attrs).toContain('rel="noopener noreferrer"');
+    expect(text).toBe('(NET)');
+  });
+
+  it('bsb and kjv: the abbreviation is plain text, and the only anchor on the card is the read link', () => {
+    for (const id of ['bsb', 'kjv']) {
+      const html = decoded(open({ translation: id }));
+      const anchors = [...html.matchAll(/<a\b([^>]*)>/g)];
+      expect(anchors, id).toHaveLength(1);
+      expect(anchors[0][1], id).toContain('data-read-link="' + id + '"');
+      expect(html, id).not.toContain('netbible.org');
+      expect(plain(html), id).toContain('(' + TRANSLATIONS[id].abbr + ')');
+    }
+  });
+
+  it('the NET anchor sets no size or weight of its own, so it keeps the label line\'s, and is TEXT and underlined', () => {
+    const html = decoded(open({ translation: 'net' }));
+    const style = /<a [^>]*style="([^"]*)"/.exec(html)[1];
+    expect(style).toContain('text-decoration:underline');
+    expect(style).toContain('text-underline-offset:2px');
+    expect(style).toContain('text-decoration-thickness:1px');
+    expect(style).not.toContain('font-size');
+    expect(style).not.toContain('font-weight');
+  });
+
+  it('a reference missing from the chosen store renders the bare citation alone, never another translation\'s words', () => {
+    const saved = kjvStore[verseRec.loc];
+    delete kjvStore[verseRec.loc];
+    try {
+      const html = decoded(open({ translation: 'kjv' }));
+      const text = plain(html);
+      expect(text).toContain('(' + verseRec.loc + ')');
+      expect(text).not.toContain(verseText('bsb', verseRec.loc));
+      expect(text).not.toContain(verseText('net', verseRec.loc));
+      expect(text).not.toContain('(KJV)');
+      expect(html).not.toContain('data-verse-translation');
+    } finally {
+      kjvStore[verseRec.loc] = saved;
+    }
+  });
+
+  it('a card that quotes no verse renders no verse block, no translation label and no link', () => {
+    const card = structuredClone(CARD);
+    delete card.deeper.verse;
+    card.deeper.body = [['Only the plain words of the explanation.']];
+    for (const id of TRANSLATION_IDS) {
+      const html = decoded(view({ card, translation: id, revealed: true, deeperOpen: true }));
+      expect(html, id).not.toContain('data-verse-translation');
+      expect(html, id).not.toContain('<a ');
+      expect(plain(html), id).not.toContain('(' + TRANSLATIONS[id].abbr + ')');
+    }
+  });
+
+  it('with no translation prop the view reads the NET, the default (D-06)', () => {
+    const html = decoded(renderToString(<QuestionView {...BASE} translation={undefined} revealed deeperOpen />));
+    expect(html).toContain('data-verse-translation="net"');
+    expect(plain(html)).toContain(verseText('net', verseRec.loc));
+  });
+
+  it('an id that is not one of the three reads as the NET, never as a missing store', () => {
+    const html = decoded(view({ translation: 'esv', revealed: true, deeperOpen: true }));
+    expect(html).toContain('data-verse-translation="net"');
+  });
+
+  it('the stored words render as text children: markup in a verse is escaped, never parsed', () => {
+    const saved = kjvStore[verseRec.loc];
+    kjvStore[verseRec.loc] = '<b>bold</b> & "plain"';
+    try {
+      const html = open({ translation: 'kjv' });
+      expect(html).not.toContain('<b>bold</b>');
+      expect(html).toContain('&lt;b&gt;bold&lt;/b&gt;');
+    } finally {
+      kjvStore[verseRec.loc] = saved;
+    }
+  });
+});
+
+describe('the Read in context row under the verse label (BIB-02, D-08, D-22, T-07-17, T-07-18)', () => {
+  const verseRec = CITES[CARD.deeper.verse];
+  const open = (over = {}) => decoded(view({ revealed: true, deeperOpen: true, ...over }));
+  const readAnchors = (html) => [...html.matchAll(/<a\b([^>]*data-read-link[^>]*)>(.*?)<\/a>/g)];
+  const attr = (attrs, name) => new RegExp('\\b' + name + '="([^"]*)"').exec(attrs)?.[1];
+
+  it.each(TRANSLATION_IDS)('%s: one read link whose href is the table link for the reference, with target, rel, hook and name', (id) => {
+    const anchors = readAnchors(open({ translation: id }));
+    expect(anchors).toHaveLength(1);
+    const [, attrs, text] = anchors[0];
+    expect(attr(attrs, 'href')).toBe(readLink(id, verseRec.loc));
+    expect(attr(attrs, 'href')).not.toBeNull();
+    expect(attr(attrs, 'target')).toBe('_blank');
+    expect(attr(attrs, 'rel')).toBe('noopener noreferrer');
+    expect(attr(attrs, 'data-read-link')).toBe(id);
+    expect(attr(attrs, 'aria-label')).toBe('Read in context: ' + verseRec.loc + ', on ' + READER_HOSTS[id]);
+    expect(text).toBe('Read in context');
+    expect(attr(attrs, 'aria-label')).toContain(text);
+  });
+
+  it('the link sits on its own 44u row after the label line, inside the verse block', () => {
+    for (const id of TRANSLATION_IDS) {
+      const html = open({ translation: id });
+      const block = html.slice(html.indexOf('data-verse-translation='));
+      const label = block.indexOf(verseRec.loc + ' ');
+      const link = block.indexOf('data-read-link');
+      expect(label, id).toBeGreaterThan(-1);
+      expect(link, id).toBeGreaterThan(label);
+      const style = /<a [^>]*data-read-link[^>]*style="([^"]*)"/.exec(html)[1];
+      expect(style, id).toContain('display:inline-flex');
+      expect(style, id).toContain('align-items:center');
+      expect(style, id).toContain('min-height:calc(44 * var(--u');
+      expect(style, id).toContain('text-decoration:underline');
+    }
+  });
+
+  it('has no read link when the verse text is not shown or the card has no verse block', () => {
+    const saved = kjvStore[verseRec.loc];
+    delete kjvStore[verseRec.loc];
+    try {
+      expect(open({ translation: 'kjv' })).not.toContain('data-read-link');
+    } finally {
+      kjvStore[verseRec.loc] = saved;
+    }
+    const card = structuredClone(CARD);
+    delete card.deeper.verse;
+    card.deeper.body = [['Only the plain words of the explanation.']];
+    for (const id of TRANSLATION_IDS) expect(decoded(view({ card, translation: id, revealed: true, deeperOpen: true })), id).not.toContain('data-read-link');
+    for (const id of TRANSLATION_IDS) expect(view({ translation: id }), id).not.toContain('data-read-link');
+  });
+
+  it('the NET card holds two anchors in the block: the netbible.org label and the read link', () => {
+    const html = open({ translation: 'net' });
+    const hrefs = [...html.matchAll(/<a\b[^>]*href="([^"]*)"/g)].map((m) => m[1]);
+    expect(hrefs).toEqual([NET_LINK, readLink('net', verseRec.loc)]);
+  });
+});
+
+describe('inline quotes and cite-only references follow the translation (BIB-02, D-12, UI-SPEC default 5)', () => {
+  const FAIRNESS = QUESTIONS[85];
+  const ROMANS = CITES['bsb-romans-9-16'];
+  // The quote sits in a wrong option's note, so it is read in the quiz reveal, with Go deeper closed (no verse block).
+  const open = (over = {}) => decoded(view({ at: 85, card: FAIRNESS, quiz: true, order: [0, 1, 2], pick: 0, result: 'correct', ...over }));
+  const withBody = (body, over = {}) => {
+    const card = structuredClone(CARD);
+    card.deeper.body = body;
+    delete card.deeper.verse;
+    return decoded(view({ card, revealed: true, deeperOpen: true, ...over }));
+  };
+
+  it('the one inline quote is the Romans 9:16 segment in a Path of Election option note', () => {
+    expect(ROMANS.loc).toBe('Romans 9:16');
+    expect(JSON.stringify(FAIRNESS.quiz.options)).toContain('"quote":"bsb-romans-9-16"');
+    expect(JSON.stringify(FAIRNESS.deeper.body) + JSON.stringify(FAIRNESS.compare)).not.toContain('bsb-romans-9-16');
+  });
+
+  it.each(['bsb', 'kjv'])('%s: the inline quote shows that translation\'s words in straight double quotes, then "(Romans 9:16 (ABBR))"', (id) => {
+    const html = open({ translation: id });
+    const abbr = TRANSLATIONS[id].abbr;
+    expect(plain(html)).toContain('"' + verseText(id, 'Romans 9:16') + '" (Romans 9:16 (' + abbr + '))');
+    expect(html).toContain('<span data-verse-translation="' + id + '"');
+    expect([...html.matchAll(/<a\b([^>]*)>/g)].filter((a) => !a[1].includes('data-read-link'))).toEqual([]);
+  });
+
+  describe('the inline Read in context link after the Romans 9:16 quote (BIB-02, D-08, UI-SPEC "Inline quote")', () => {
+    const readAnchors = (html) => [...html.matchAll(/<a\b([^>]*data-read-link[^>]*)>(.*?)<\/a>/g)];
+    const attr = (attrs, name) => new RegExp('\\b' + name + '="([^"]*)"').exec(attrs)?.[1];
+
+    it.each(TRANSLATION_IDS)('%s: a space and one read link follow the closing parenthesis, built from the table', (id) => {
+      const html = open({ translation: id });
+      const anchors = readAnchors(html);
+      expect(anchors).toHaveLength(1);
+      const [, attrs, text] = anchors[0];
+      expect(attr(attrs, 'href')).toBe(readLink(id, 'Romans 9:16'));
+      expect(attr(attrs, 'target')).toBe('_blank');
+      expect(attr(attrs, 'rel')).toBe('noopener noreferrer');
+      expect(attr(attrs, 'data-read-link')).toBe(id);
+      expect(attr(attrs, 'aria-label')).toBe('Read in context: Romans 9:16, on ' + READER_HOSTS[id]);
+      expect(text).toBe(BIBLE.readInContext);
+      expect(plain(html)).toContain('(Romans 9:16 (' + TRANSLATIONS[id].abbr + ')) ' + BIBLE.readInContext);
+    });
+
+    it('the link is a text link (Label size, underlined) with no row height, since it is inline', () => {
+      for (const id of TRANSLATION_IDS) {
+        const style = /<a [^>]*data-read-link[^>]*style="([^"]*)"/.exec(open({ translation: id }))[1];
+        expect(style, id).toContain('text-decoration:underline');
+        expect(style, id).toContain('font-size');
+        expect(style, id).not.toContain('min-height');
+        expect(style, id).not.toContain('display:inline-flex');
+      }
+    });
+
+    it('a cite-only scripture segment carries no read link, in every translation', () => {
+      for (const id of TRANSLATION_IDS) {
+        const html = withBody([['Before ', { cite: 'bsb-romans-9-16' }, ' after.']], { translation: id });
+        expect(html, id).not.toContain('data-read-link');
+        expect(html, id).not.toContain('<a ');
+      }
+    });
+
+    it('a quote whose verse is missing from the store renders no read link', () => {
+      const saved = kjvStore['Romans 9:16'];
+      delete kjvStore['Romans 9:16'];
+      try {
+        const html = withBody([['Before ', { quote: 'bsb-romans-9-16' }, ' after.']], { translation: 'kjv' });
+        expect(html).not.toContain('data-read-link');
+        expect(html).not.toContain('<a ');
+      } finally {
+        kjvStore['Romans 9:16'] = saved;
+      }
+    });
+
+    it('a quote of another source (not scripture) carries no read link', () => {
+      for (const id of TRANSLATION_IDS) {
+        const html = withBody([['Calvin: ', { quote: 'inst-III.20.3' }, '.']], { translation: id });
+        expect(html, id).not.toContain('data-read-link');
+      }
+    });
+  });
+
+  it('net: the inline label is "(Romans 9:16 " then an anchor "(NET)" to netbible.org, then ")"', () => {
+    const html = open({ translation: 'net' });
+    expect(plain(html)).toContain('"' + verseText('net', 'Romans 9:16') + '" (Romans 9:16 (NET))');
+    expect(html).toContain('<span data-verse-translation="net"');
+    expect(html).toMatch(/\(Romans 9:16 <a href="https:\/\/netbible\.org" target="_blank" rel="noopener noreferrer"[^>]*>\(NET\)<\/a>\)/);
+  });
+
+  it('the inline quote carries only the current translation\'s words', () => {
+    for (const id of TRANSLATION_IDS) {
+      const text = plain(open({ translation: id }));
+      for (const other of TRANSLATION_IDS.filter((o) => o !== id)) {
+        expect(text, id + ' shows ' + other).not.toContain('"' + verseText(other, 'Romans 9:16') + '"');
+      }
+    }
+  });
+
+  it.each(TRANSLATION_IDS)('%s: a cite-only scripture reference is "(Acts 27:22)" with no abbreviation, no anchor and no translation hook', (id) => {
+    const html = withBody([['Before ', { cite: 'bsb-acts-27-22' }, ' after.']], { translation: id });
+    expect(plain(html)).toContain('Before (Acts 27:22) after.');
+    expect(html).not.toContain('<a ');
+    expect(html).not.toContain('data-verse-translation');
+    expect(plain(html)).not.toContain('(' + TRANSLATIONS[id].abbr + ')');
+  });
+
+  it('a quote of a scripture reference missing from the chosen store renders only the bare citation', () => {
+    const saved = kjvStore['Romans 9:16'];
+    delete kjvStore['Romans 9:16'];
+    try {
+      const html = withBody([['Before ', { quote: 'bsb-romans-9-16' }, ' after.']], { translation: 'kjv' });
+      expect(plain(html)).toContain('Before (Romans 9:16) after.');
+      expect(plain(html)).not.toContain(verseText('bsb', 'Romans 9:16'));
+      expect(plain(html)).not.toContain(verseText('net', 'Romans 9:16'));
+      expect(html).not.toContain('data-verse-translation');
+    } finally {
+      kjvStore['Romans 9:16'] = saved;
+    }
+  });
+
+  it('quotes and cites of other sources render exactly as before, in every translation', () => {
+    for (const id of TRANSLATION_IDS) {
+      const html = withBody([['Calvin: ', { quote: 'inst-III.20.3' }, ' and ', { cite: 'wcf-3.6' }, '.']], { translation: id });
+      expect(plain(html), id).toContain('Calvin: "' + CITES['inst-III.20.3'].quote + '" (' + citeLabel('inst-III.20.3') + ') and (' + citeLabel('wcf-3.6') + ').');
+      expect(html, id).not.toContain('<a ');
+      expect(html, id).not.toContain('data-verse-translation');
+    }
+  });
+
+  it('quiz option notes follow the same rules for a scripture quote and a scripture cite', () => {
+    const card = quizCard();
+    card.quiz.options[1] = { ...card.quiz.options[1], note: ['Note: ', { quote: 'bsb-romans-9-16' }, ' See ', { cite: 'bsb-acts-27-22' }, '.'] };
+    for (const id of TRANSLATION_IDS) {
+      const html = decoded(view({ card, quiz: true, order: ORDER, pick: 1, result: 'correct', translation: id }));
+      const text = plain(html);
+      expect(text, id).toContain('"' + verseText(id, 'Romans 9:16') + '" (Romans 9:16 (' + TRANSLATIONS[id].abbr + '))');
+      expect(text, id).toContain('See (Acts 27:22).');
+    }
+  });
+
+  it('cardCiteLabel is the reference for a scripture record and the full citation for any other', () => {
+    expect(cardCiteLabel('bsb-acts-27-22')).toBe('Acts 27:22');
+    expect(cardCiteLabel('bsb-romans-9-16')).toBe('Romans 9:16');
+    expect(cardCiteLabel('wcf-3.6')).toBe(citeLabel('wcf-3.6'));
+    expect(cardCiteLabel('inst-III.20.3')).toBe(citeLabel('inst-III.20.3'));
+  });
+});
+
+describe('the offline label beside every external link (PWA-05, D-15)', () => {
+  const LABEL = 'data-needs-internet';
+  const count = (html) => (html.match(/data-needs-internet/g) || []).length;
+  const block = (over = {}) => decoded(view({ revealed: true, deeperOpen: true, ...over }));
+  const FAIRNESS = QUESTIONS[85];
+  const inline = (over = {}) => decoded(view({ at: 85, card: FAIRNESS, quiz: true, order: [0, 1, 2], pick: 0, result: 'correct', ...over }));
+
+  it('offline, the NET verse block shows exactly two labels: after (NET) and after the read link', () => {
+    const html = block({ translation: 'net', online: false });
+    expect(count(html)).toBe(2);
+    expect(html).toMatch(/\(NET\)<\/a><span [^>]*data-needs-internet[^>]*> \(needs internet\)<\/span>/);
+    expect(html).toMatch(/data-read-link="net"[^>]*>Read in context<\/a><span [^>]*data-needs-internet[^>]*> \(needs internet\)<\/span>/);
+  });
+
+  it.each(['bsb', 'kjv'])('offline, the %s verse block shows exactly one label, after the read link', (id) => {
+    const html = block({ translation: id, online: false });
+    expect(count(html)).toBe(1);
+    expect(html).toMatch(/data-read-link="[a-z]+"[^>]*>Read in context<\/a><span [^>]*data-needs-internet/);
+  });
+
+  it('offline, the inline NET quote has a label after its (NET) link and one after its read link', () => {
+    const html = inline({ translation: 'net', online: false });
+    expect(count(html)).toBe(2);
+    expect(plain(html)).toContain('(Romans 9:16 (NET)) (needs internet) Read in context (needs internet)');
+  });
+
+  it.each(['bsb', 'kjv'])('offline, the inline %s quote has one label, after its read link', (id) => {
+    const html = inline({ translation: id, online: false });
+    expect(count(html)).toBe(1);
+    expect(plain(html)).toContain('(Romans 9:16 (' + TRANSLATIONS[id].abbr + ')) Read in context (needs internet)');
+  });
+
+  it.each(TRANSLATION_IDS)('online (and by default), %s shows no label anywhere', (id) => {
+    expect(block({ translation: id, online: true })).not.toContain(LABEL);
+    expect(block({ translation: id })).not.toContain(LABEL);
+    expect(inline({ translation: id, online: true })).not.toContain(LABEL);
+    expect(inline({ translation: id })).not.toContain(LABEL);
+  });
+
+  it('offline, the verse text, its reference and its abbreviation are still shown, and the links keep their hrefs', () => {
+    for (const id of TRANSLATION_IDS) {
+      const html = block({ translation: id, online: false });
+      const loc = CITES[CARD.deeper.verse].loc;
+      expect(plain(html), id).toContain(verseText(id, loc));
+      expect(plain(html), id).toContain(loc + ' (' + TRANSLATIONS[id].abbr + ')');
+      expect(html, id).toContain('href="' + readLink(id, loc) + '"');
+    }
+    expect(block({ translation: 'net', online: false })).toContain('href="' + NET_LINK + '"');
+  });
+
+  it('the label is Label size, italic at weight 400, muted, and wraps with its text', () => {
+    const style = /<span [^>]*data-needs-internet[^>]*style="([^"]*)"/.exec(block({ translation: 'bsb', online: false }))[1];
+    expect(style).toContain('font-style:italic');
+    expect(style).toContain('font-weight:400');
+    expect(style).toContain('color:' + TEXT_MUTED);
+    expect(style).toContain('overflow-wrap:break-word');
+    expect(style).toContain('font-size:' + SIZE.label);
+  });
+
+  it('a card with no external link shows no label offline', () => {
+    const card = structuredClone(CARD);
+    delete card.deeper.verse;
+    card.deeper.body = [['Only the plain words of the explanation.']];
+    for (const id of TRANSLATION_IDS) expect(decoded(view({ card, translation: id, online: false, revealed: true, deeperOpen: true })), id).not.toContain(LABEL);
+  });
+
+  it('the default card passes online down to the view', () => {
+    expect(read('./QuestionCard.jsx')).toContain('online={online}');
   });
 });
 
@@ -393,14 +793,28 @@ describe('the card source (T-04-02, UI-SPEC)', () => {
     expect(app).not.toContain('dangerouslySetInnerHTML');
   });
 
-  it('the card holds no anchor element and no href, in source or in any rendered state', () => {
-    expect(/<a[\s>]/.test(card)).toBe(false);
-    expect(card).not.toContain('href');
-    [{}, { revealed: true, deeperOpen: true }, { again: true }].forEach((over) => {
-      const html = view(over);
-      expect(/<a[\s>]/.test(html)).toBe(false);
-      expect(html).not.toContain('href');
+  it('the card holds two anchors in its source: the NET label with the registry constant, and the read link built by readLink (T-07-09, T-07-17)', () => {
+    expect(card.match(/<a[\s>]/g)).toHaveLength(2);
+    expect(card.match(/href=/g)).toHaveLength(2);
+    expect(card).toContain('href={NET_LINK}');
+    expect(card).toContain('href={href}');
+    expect(card).toContain('const href = readLink(translation, loc);');
+    expect(card.match(/target="_blank" rel="noopener noreferrer"/g)).toHaveLength(2);
+    expect(card).not.toMatch(/href=\{[^}]*(?:quote|text|words|answer)/);
+    // No state of the BSB or KJV card holds the NET link; the read links appear only where verse words are on screen.
+    ['bsb', 'kjv'].forEach((translation) => {
+      [{}, { again: true }].forEach((over) => {
+        const html = view({ translation, ...over });
+        expect(/<a[\s>]/.test(html)).toBe(false);
+        expect(html).not.toContain('href');
+      });
+      const hrefs = [...view({ translation, revealed: true, deeperOpen: true }).matchAll(/href="([^"]*)"/g)].map((m) => m[1]);
+      expect(hrefs).toEqual([readLink(translation, CITES[CARD.deeper.verse].loc)]);
     });
+    [{}, { revealed: true }, { again: true }].forEach((over) => expect(/<a[\s>]/.test(view({ translation: 'net', ...over }))).toBe(false));
+    const hrefs = [...view({ translation: 'net', revealed: true, deeperOpen: true }).matchAll(/href="([^"]*)"/g)].map((m) => m[1]);
+    expect(hrefs.length).toBeGreaterThan(0);
+    hrefs.forEach((h) => expect(h === NET_LINK || /^https:\/\/netbible\.org\/bible\/[A-Za-z0-9+]+$/.test(h), h).toBe(true));
   });
 
   it('the card imports nothing from the game engine', () => {
@@ -1324,8 +1738,8 @@ describe('the card is on the scale units', () => {
     ['first', 'revealed with Go deeper open', 'quiz pick', 'quiz reveal with Go deeper open'].forEach((name) => {
       const html = view(STATES[name]);
       const px = [...decoded(html).matchAll(/([a-z-]+):([^;"]*\dpx[^;"]*)/g)].map((m) => m[1] + ':' + m[2]);
-      // 'border-radius:9999px' is RADIUS.full, the pill of an answer tag chip, a shape and not a layout size.
-      expect(px.filter((d) => !/^border(-top|-left|-right|-bottom)?:[12]px solid /.test(d) && !/^border-top:3px solid #[0-9A-Fa-f]{6}$/.test(d) && d !== 'border-radius:9999px' && d !== 'box-shadow:' + ELEV_2 + ', ' + EDGE_LIGHT)).toEqual([]);
+      // 'border-radius:9999px' is RADIUS.full, the pill of an answer tag chip, a shape and not a layout size. The link underline's 2px offset and 1px thickness (UI-SPEC) are hairline decoration, like the 1px and 2px borders.
+      expect(px.filter((d) => !/^border(-top|-left|-right|-bottom)?:[12]px solid /.test(d) && !/^border-top:3px solid #[0-9A-Fa-f]{6}$/.test(d) && d !== 'border-radius:9999px' && d !== 'text-underline-offset:2px' && d !== 'text-decoration-thickness:1px' && d !== 'box-shadow:' + ELEV_2 + ', ' + EDGE_LIGHT)).toEqual([]);
     });
   });
 
@@ -1469,5 +1883,73 @@ describe('the card shell in cinematic glass (plan 06.1-07, D-07)', () => {
       expect([...h.matchAll(/<li [^>]*style="([^"]*)"/g)].every((m) => !/(^|;)height:/.test(m[1]))).toBe(true);
       expect([...h.matchAll(/data-tag-chip="[a-z]+"\s+style="([^"]*)"/g)].every((m) => /min-height:/.test(m[1]) && !/(^|;)height:/.test(m[1]))).toBe(true);
     });
+  });
+});
+
+describe('the "Where translations differ" note on the scripture card (BIB-06, BIB-04, D-10, D-11, D-15)', () => {
+  const ACTS = QUESTIONS[17];
+  const NOTE = DIFFERENCES.notes.find((n) => n.ref === 'Acts 13:48');
+  const open = (over = {}) => decoded(view({ at: 17, card: ACTS, revealed: true, deeperOpen: true, ...over }));
+  // The note's own markup: from its container tag to the Talk it over label that follows it.
+  const noteOf = (html) => {
+    const at = html.indexOf('data-diff-note="Acts 13:48"');
+    if (at < 0) return null;
+    return html.slice(html.lastIndexOf('<div', at), html.indexOf(QUESTION_UI.talkItOver, at));
+  };
+
+  it('card 17 cites Acts 13:48 in Go deeper', () => {
+    expect(JSON.stringify(ACTS.deeper)).toContain('bsb-acts-13-48');
+  });
+
+  it('renders the heading, the phrase line and the why sentence after the verse block and before Talk it over', () => {
+    const html = open();
+    const block = noteOf(html);
+    expect(block).not.toBeNull();
+    const text = plain(block);
+    expect(text).toContain(DIFFERENCES.heading);
+    expect(text).toContain(DIFFERENCES.line(NOTE));
+    expect(text).toContain(NOTE.why);
+    const at = html.indexOf('data-diff-note=');
+    expect(html.indexOf('data-verse-translation=')).toBeGreaterThan(-1);
+    expect(html.lastIndexOf('data-verse-translation=', at)).toBeGreaterThan(-1);
+    expect(at).toBeLessThan(html.indexOf(QUESTION_UI.talkItOver));
+  });
+
+  it('has the compare block treatment: 16u margin, 16u padding, a top border', () => {
+    const block = noteOf(open());
+    const style = /^<div [^>]*style="([^"]*)"/.exec(block)[1];
+    expect(style).toContain('border-top:1px solid');
+    expect(style).toMatch(/margin-top:/);
+    expect(style).toMatch(/padding-top:/);
+  });
+
+  it('holds exactly one anchor, "(NET)" to netbible.org in a new tab, placed after "appointed" and before "ordained"', () => {
+    const block = noteOf(open());
+    const anchors = [...block.matchAll(/<a\b([^>]*)>(.*?)<\/a>/g)];
+    expect(anchors).toHaveLength(1);
+    const [, attrs, label] = anchors[0];
+    expect(label).toBe('(NET)');
+    expect(attrs).toContain('href="' + NET_LINK + '"');
+    expect(NET_LINK).toBe('https://netbible.org');
+    expect(attrs).toContain('target="_blank"');
+    expect(attrs).toContain('rel="noopener noreferrer"');
+    const at = block.indexOf('<a ');
+    expect(block.indexOf('appointed')).toBeLessThan(at);
+    expect(block.indexOf('ordained')).toBeGreaterThan(at);
+  });
+
+  it('is the same markup in bsb, kjv and net', () => {
+    const [a, b, c] = TRANSLATION_IDS.map((id) => noteOf(open({ translation: id })));
+    expect(a).toBe(b);
+    expect(b).toBe(c);
+  });
+
+  it('while offline, the anchor is followed by one needs-internet label; online it is not', () => {
+    const offline = noteOf(open({ online: false }));
+    expect([...offline.matchAll(/data-needs-internet/g)]).toHaveLength(1);
+    expect(offline.indexOf('data-needs-internet')).toBeGreaterThan(offline.indexOf('</a>'));
+    expect(offline.indexOf('data-needs-internet')).toBeLessThan(offline.indexOf('ordained'));
+    expect(noteOf(open({ online: true }))).not.toContain('data-needs-internet');
+    expect(noteOf(open())).not.toContain('data-needs-internet');
   });
 });

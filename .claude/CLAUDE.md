@@ -10,7 +10,7 @@ A browser board game in the spirit of Candy Land, themed on Reformed (Calvinist)
 
 ### Constraints
 
-- **Hosting:** static site on GitHub Pages with no server, so no secret API keys. Any Bible API key shipped in client JavaScript is public; verse text likely has to be bundled.
+- **Hosting:** static site on GitHub Pages with no server, so no secret API keys, until Phase 8 moves the site to https://pilgrims.519green.net on our own (Home Hetzner) server. Any Bible API key shipped in client JavaScript is public; verse text likely has to be bundled.
 - **Licensing:** ESV and NET are copyrighted with quotation allowances and required notices; BSB and KJV are public domain (KJV has Crown patent status in the UK). Exact limits and notice wording must be verified during research, not assumed.
 - **Accuracy:** no quotation or citation ships unless checked against a primary source; where a translation of Calvin or Luther is quoted, use one that can be legally reproduced and name it.
 - **Audience:** content must work for children, outsiders and theologically literate adults at once, which is the reason for the layered format.

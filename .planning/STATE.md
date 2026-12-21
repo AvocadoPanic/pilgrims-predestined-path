@@ -1,19 +1,19 @@
 ---
 gsd_state_version: "1.0"
-current_phase: 7
+current_phase: 07
 current_phase_name: Your Translation, Even Offline
-status: planning
-stopped_at: Phase 06.1 complete, ready to plan Phase 7
-last_updated: "2026-12-15T10:55:31.726Z"
-last_activity: 2026-12-15
-last_activity_desc: Phase 06.1 complete, transitioned to Phase 7
-state_head: b220b64bb70bcfd46fd481d2fd385423a8e677eb
+status: executing
+stopped_at: Completed 07-16-PLAN.md
+last_updated: "2026-12-20T11:35:03.301Z"
+last_activity: 2026-12-19
+last_activity_desc: Phase 07 execution started
+state_head: d3b3858b5d56e354baa5736d8ae8f403d404beb3
 progress:
-  total_phases: 8
+  total_phases: 10
   completed_phases: 6
-  total_plans: 129
-  completed_plans: 129
-  percent: 75
+  total_plans: 146
+  completed_plans: 145
+  percent: 60
 ---
 
 # Project State
@@ -23,16 +23,16 @@ progress:
 See: .planning/PROJECT.md (updated 2026-12-15)
 
 **Core value:** Every hard question the game raises gets an answer that is both funny and correct, with Scripture and confession citations anyone can check.
-**Current focus:** Phase 7 — Your Translation, Even Offline
+**Current focus:** Phase 07 — Your Translation, Even Offline
 
 ## Current Position
 
-Phase: 7 — Your Translation, Even Offline
-Plan: Not started
-Status: Ready to plan
-Last activity: 2026-12-15 — Phase 06.1 complete, transitioned to Phase 7
+Phase: 07 (Your Translation, Even Offline) — EXECUTING
+Plan: 16 of 17
+Status: Ready to execute
+Last activity: 2026-12-19 — Phase 07 execution started
 
-Progress: [████████████████████] 129/129 plans ([████████░░] 75% of phases)
+Progress: [████████████████████] 129/129 plans ([██████░░░░] 60% of phases)
 
 ## Performance Metrics
 
@@ -194,6 +194,22 @@ Progress: [████████████████████] 129/129
 | Phase 06.1 P35 | 1h 10min | 2 tasks | 1 files |
 | Phase 06.1 P32 | two sessions | 2 tasks | 1 files |
 | Phase 06.1 P36 | 2h 15min | 2 tasks | 2 files |
+| Phase 07 P03 | 18 min | 2 tasks | 15 files |
+| Phase 07 P01 | 35min | 2 tasks | 8 files |
+| Phase 07 P02 | 25 min | 2 tasks | 7 files |
+| Phase 07 P04 | 38 min | 2 tasks | 5 files |
+| Phase 07 P05 | 48 min | 2 tasks | 12 files |
+| Phase 07 P06 | 12 min | 2 tasks | 5 files |
+| Phase 07 P08 | 85 min | 2 tasks | 16 files |
+| Phase 07 P07 | 14 min | 2 tasks | 7 files |
+| Phase 07 P09 | 55 min | 2 tasks | 9 files |
+| Phase 07 P10 | 23 min | 2 tasks | 8 files |
+| Phase 07 P11 | 12 min | 2 tasks | 13 files |
+| Phase 07 P12 | 75min | 2 tasks | 14 files |
+| Phase 07 P13 | 25 min | 3 tasks | 7 files |
+| Phase 07 P15 | 51 min | 2 tasks | 5 files |
+| Phase 07 P14 | 20min | 3 tasks | 2 files |
+| Phase 07 P16 | n/a | 3 tasks | 8 files |
 
 ## Accumulated Context
 
@@ -434,6 +450,23 @@ Recent decisions affecting current work:
 - [Phase 06.1]: 06.1-35: contrast worldUp waits for the canvas to turn opaque (data-daylight is set at mount, before the staged world exists); the floater case walks in the first frame that shows it. No wait lengthened, no threshold moved, no product file changed.
 - [Phase 06.1]: 06.1-32: software-GL cinematic run (W-1) accepted by the user as a known limit of software GL and deferred; root cause is the setup screen ppp-rain animation costing about 500 ms per frame under SwiftShader. Opening and shots skip failures on hardware GL were harness round-trip latency, fixed in cinematic.mjs only.
 - [Phase 06.1]: 06.1-36: the large-text group waits for the 3D board wrapper before reading the tier (harness race, no limit changed); gate passed on the Intel HD 4600 with CR-01, CR-02, WR-01 and WR-04 recorded fixed; WR-02 and WR-03 stay open with no owner
+- [Phase 07]: 07-03: offline-ready is one snapshot fed by onOfflineReady and a controlled-at-load page; the ppp:offline-note flag is written before the note shows
+- [Phase 07]: 07-01: NET terms rest on netbible.com/copyright (user choice A, 2026-12-19); labs.bible.org and bible.org terms pages unreadable by automation (Cloudflare 403); NET text fetched from the anonymous labs API
+- [Phase 07]: 07-02: NET second source is the eBible 2016 zip (shared upstream with labs); measured NET edition drift equals research's eight refs and is kept as measured
+- [Phase 07]: 07-04: the play status region is a div (browser checks find the turn message as the first p with aria-live polite); the note also waits out the road's finale
+- [Phase 07]: 07-05: the NET link style sets color and underline only; an anchor keeps its line's size and weight, and the style scan forbids literal sizes
+- [Phase 07]: 07-06: the neutral-prose rule is a five-word run held by exactly one of BSB, KJV and NET; EXCEPTIONS ships empty after 15 fixed-card rewrites
+- [Phase 07]: 07-08: picking the default NET removes ppp:translation instead of writing it, so the default is never stored.
+- [Phase 07]: 07-08: the translation picker is its own setup block (after controls on a phone, after names in the wide reading column), leaving the wide controls column height unchanged.
+- [Phase 07]: 07-07: EXCEPTIONS stays empty; all 40 flagged pool-card prose strings were paraphrased, including translation-specific titles such as Glory of Israel
+- [Phase 07]: 07-09: Large text setter setLarge wraps the ppp:large store write and the state set; setup switch, Settings switch and start handoff all go through it, and the Settings translation control shares setTranslation with setup
+- [Phase 07]: 07-10: BSB read-in-context links go to Bible Hub chapter pages (D-22); every read href comes from the closed READERS table, no esv key
+- [Phase 07]: 07-11: the inline NET quote's offline label goes after the closing parenthesis; only the NET label is an external anchor among the abbreviation labels
+- [Phase 07]: 07-12: data-esv-link sits on the ESV anchor; the credits button stays enabled while an update applies; setup credits sheet reuses the setup Sound button style as its dialog Sound control
+- [Phase 07]: 07-13: 1 Timothy 2:4 why sentence reworded to meet the grade 8 reading limit; goes to the D-13 sheet
+- [Phase 07]: 07-15: the offline whole-game e2e reads built byte lengths from the e2e server and re-toggles Playwright's offline emulation after a reload so navigator.onLine is false, as in a real offline browser
+- [Phase 07]: 07-14: D-13 wording sheet approved by the user on 2026-12-20 with no edits (reply: approve); Status: approved
+- [Phase 07]: 07-16: look approved as shown 2026-12-20; Q1-Q12 defaults stand, Q13 NET edition-drift refs accepted; pictures stay committed
 
 ### Pending Todos
 
@@ -469,6 +502,8 @@ None. (The Game-feel UI pass todo was folded into Phases 6 and 6.1 and is in `.p
 ### Roadmap Evolution
 
 - Phase 06.1 inserted after Phase 6: The Cinematic Road (URGENT)
+- Phase 8 added (2026-12-16): Move to pilgrims.519green.net (Home Hetzner server; static-host rule lifted at the user's request)
+- Phase 9 added (2026-12-16): Same Game on Separate Devices; online multiplayer removed from Out of Scope in PROJECT.md and REQUIREMENTS.md at the user's request
 
 ## Deferred Items
 
@@ -480,6 +515,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-15T02:34:11.541Z
-Stopped at: Phase 06.1 complete, ready to plan Phase 7
+Last session: 2026-12-20T11:35:00.719Z
+Stopped at: Completed 07-16-PLAN.md
 Resume file: None

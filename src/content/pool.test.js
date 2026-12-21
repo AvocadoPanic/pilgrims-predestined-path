@@ -2,11 +2,11 @@ import { describe, it, expect } from 'vitest';
 import { fileURLToPath } from 'node:url';
 import { createElement } from 'react';
 import { renderToString } from 'react-dom/server';
-import { QUESTIONS, CITES, POOL, POOL_CORE, SOURCES, citeLabel } from './questions.js';
+import { QUESTIONS, CITES, POOL, POOL_CORE, SOURCES } from './questions.js';
 import { SETUP, ANCHORS, QUIZ_UI } from './copy.js';
 import { reducer, initialState } from '../game/engine.js';
 import { NAMED_IDX, DOT_IDX, SHORTCUT_IDX, LANDMARK_IDX } from '../game/board.js';
-import { QuestionView } from '../QuestionCard.jsx';
+import { QuestionView, cardCiteLabel } from '../QuestionCard.jsx';
 import { normalize } from '../test-utils/bannedPhrases.js';
 import { POOL_SIZE_GATE } from '../test-utils/poolGate.js';
 import { loadSources } from '../test-utils/sources.js';
@@ -548,6 +548,7 @@ const poolView = (over) =>
         at: 5,
         card: POOL[0],
         kind: 'pool',
+        translation: 'bsb',
         again: false,
         shortcut: false,
         revealed: false,
@@ -616,7 +617,7 @@ describe('the fatalism tracer card (P01)', () => {
     for (const opt of [card.quiz.options[1], card.quiz.options[2]]) {
       const cites = opt.note.filter((x) => typeof x !== 'string');
       expect(cites.length).toBeGreaterThan(0);
-      for (const seg of cites) expect(html).toContain('(' + citeLabel(seg.cite) + ')');
+      for (const seg of cites) expect(html).toContain('(' + cardCiteLabel(seg.cite) + ')');
     }
     expect(html.split(QUIZ_UI.yourPick)).toHaveLength(2);
     expect(html).toContain(card.answer);

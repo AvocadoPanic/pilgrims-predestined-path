@@ -33,12 +33,18 @@
 // must reach 4.5:1 and at least the floor the walker's rule gives it (white or black behind it, whichever is worse), which
 // shows the rule is conservative.
 //
+// Phase 7 (plan 07-16, D-18): setup with the Bible translation picker, the Bible credits sheet from setup (top and scrolled to its
+// end), the offline note pill on setup, a Go deeper card with a verse block and a difference note, the Settings sheet with the
+// picker and the credits sheet stacked above it (top and end). Each is walked at Classic and High, on the phone and at 1920 by
+// 1080, with Large text off and on.
+//
 // CONTRAST_NOTES=1 prints the lowest ratio of every screen.
-import { dismissHandoff, unitPx, startGame, setQuizMode } from '../lib/harness.mjs';
+import { dismissHandoff, unitPx, startGame, setQuizMode, continueCard } from '../lib/harness.mjs';
 import { flatten, ratio, worstCase } from '../../src/ui/contrast.js';
 import { findScenario, mirror } from '../seeds.mjs';
 import { SETUP, PLAY, QUESTION_UI } from '../../src/content/copy.js';
 import { ORNAMENTS, BG, HALO } from '../../src/ui/tokens.js';
+import { findCardGame, deeperRefs, replay, openDeeper } from './bible-signoff.mjs';
 
 const MIN = 4.5;
 // The group fails when it measured fewer elements or walked fewer screens than this: an empty walk cannot pass.
@@ -47,6 +53,9 @@ const MIN = 4.5;
 const LEAST_ELEMENTS = 2082;
 const LEAST_SCREENS = 81;
 const LEAST_SCENE = 1000;
+// Phase 7 (plan 07-16): per variant, setup (1), credits from setup (2), the note (1), the card (1), Settings (1) and the credits above it (2).
+// Eight variants (two tiers, two devices, Large text off and on) make 64 walks.
+const LEAST_PHASE7 = 64;
 
 // Two frames, so what is read afterwards belongs to the screen that was just rendered.
 const settle = (page) => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
@@ -484,6 +493,109 @@ async function quiz(ctx, game, preset, large, tier, tally) {
   }
 }
 
+// ─── Phase 7 surfaces (plan 07-16, D-18) ───
+
+// Turns Large text on from the setup screen's switch and waits for the root to show it.
+async function largeOn(page, large) {
+  if (!large) return;
+  await page.getByRole('switch', { name: /large text/i }).click();
+  await page.waitForSelector('[data-screen][data-large-text="on"]', { timeout: 5000 });
+}
+
+// The credits sheet that is open: walked at its top, then at its end (the body taken to the bottom).
+async function walkCredits(ctx, page, label, tally) {
+  await page.waitForSelector('dialog[data-sheet="credits"][open]', { timeout: 5000 });
+  await walk(ctx, page, `${label} top`, tally, { quick: true });
+  await page.evaluate(() => {
+    const b = document.querySelector('dialog[data-sheet="credits"][open] [data-sheet-body]');
+    b.scrollTop = b.scrollHeight;
+  });
+  await walk(ctx, page, `${label} end`, tally, { quick: true });
+}
+
+// Setup with the translation block (the phone and the wide arrangement), then the credits sheet from setup.
+async function phase7Setup(ctx, preset, large, tier, tally) {
+  const label = `${tier} ${preset} large ${large ? 'on' : 'off'} phase 7`;
+  const { page, context, errors } = await ctx.openPage(ctx, preset, { graphics: tier, translation: 'default' });
+  try {
+    await page.waitForSelector('[data-translation-group]', { state: 'attached', timeout: 10000 });
+    await largeOn(page, large);
+    await settle(page);
+    const block = await page.evaluate(() => document.querySelector('[data-setup-block="translation"] [data-translation-group]') !== null && document.querySelector('#setup-credits-link') !== null);
+    ctx.check(`${label}: setup holds the picker and the Bible credits button`, block);
+    await walk(ctx, page, `${label} setup with the translation block`, tally);
+    await page.locator('#setup-credits-link').click();
+    await walkCredits(ctx, page, `${label} credits sheet from setup`, tally);
+    ctx.check(`${label} setup: no page error`, errors.length === 0, errors.join(' | '));
+  } finally {
+    await context.close();
+  }
+}
+
+// The offline note pill on setup: the worker script is held until the page stands, so the pill arrives on a settled screen and is
+// walked while it is there (it stays 8 seconds).
+async function phase7Note(ctx, preset, large, tier, tally) {
+  const label = `${tier} ${preset} large ${large ? 'on' : 'off'} phase 7`;
+  let release = () => {};
+  const gate = new Promise((done) => {
+    release = done;
+  });
+  const { page, context, errors } = await ctx.openPage(ctx, preset, {
+    graphics: tier,
+    translation: 'default',
+    serviceWorkers: 'allow',
+    offlineNote: 'unset',
+    beforeGoto: async (_p, c) => c.route('**/sw.js', async (route) => {
+      await gate;
+      await route.continue();
+    }),
+  });
+  try {
+    await page.waitForSelector('[data-translation-group]', { state: 'attached', timeout: 10000 });
+    await largeOn(page, large);
+    await settle(page);
+    release();
+    await page.locator('[data-offline-note]').waitFor({ state: 'attached', timeout: 30000 });
+    await walk(ctx, page, `${label} offline note on setup`, tally, { quick: true });
+    const still = await page.locator('[data-offline-note]').count();
+    ctx.check(`${label}: the offline note pill was on the page while it was walked`, still === 1, String(still));
+    ctx.check(`${label} offline note: no page error`, errors.length === 0, errors.join(' | '));
+  } finally {
+    release();
+    await context.close();
+  }
+}
+
+// A card with a verse block and a difference note (Go deeper open), then Settings with the picker, then the credits sheet above it.
+async function phase7Game(ctx, game, preset, large, tier, tally) {
+  const phone = preset === 'phone';
+  const label = `${tier} ${preset} large ${large ? 'on' : 'off'} phase 7`;
+  const { page, context, errors } = await ctx.openPage(ctx, preset, { seed: game.code, graphics: tier, translation: 'default' });
+  try {
+    const mm = mirror({ code: game.code, numP: game.numP, quiz: game.quiz });
+    await begin(ctx, page, game, { label, large, tally, walkSetup: false, phone, tier });
+    await replay(page, game, mm);
+    await openDeeper(page);
+    const shown = await page.evaluate(() => ({ verse: document.querySelectorAll('dialog[open] [data-verse-translation]').length, note: document.querySelectorAll('dialog[open] [data-diff-note]').length }));
+    ctx.check(`${label}: the card shows a verse block and a difference note`, shown.verse >= 1 && shown.note >= 1, JSON.stringify(shown));
+    await walk(ctx, page, `${label} Go deeper card with a verse block and a difference note`, tally);
+    await continueCard(page);
+    mm.cont();
+    await page.waitForSelector('#draw-card', { state: 'attached', timeout: 5000 });
+    await settle(page);
+    await page.locator('#settings-button').click();
+    await page.waitForSelector('dialog[data-sheet="settings"][open]', { timeout: 5000 });
+    const picker = await page.evaluate(() => document.querySelector('dialog[data-sheet="settings"][open] [data-translation-group]') !== null);
+    ctx.check(`${label}: the Settings sheet holds the picker`, picker);
+    await walk(ctx, page, `${label} Settings sheet with the translation group`, tally);
+    await page.locator('#settings-credits-link').click();
+    await walkCredits(ctx, page, `${label} credits sheet above Settings`, tally);
+    ctx.check(`${label} game: no page error`, errors.length === 0, errors.join(' | '));
+  } finally {
+    await context.close();
+  }
+}
+
 // The loading plate (plan 06.1-09, D-02): at High with the 3D chunk held back, the board area shows the storm backdrop
 // and, 800 ms after it, a plate saying the board is coming. The plate is walked while it is up.
 async function loadingPlate(ctx, preset, large, tally) {
@@ -808,6 +920,22 @@ export default async function contrast(base) {
       }
     }
   }
+  // Phase 7 (plan 07-16): a short seeded game that reaches the first card with a difference note.
+  const diffGame = findCardGame((c) => deeperRefs(c).has('Acts 13:48'), false);
+  if (!diffGame) throw new Error('no seeded game reaches a card with a difference note');
+  const before7 = tally.screens;
+  for (const tier of ['classic', 'high']) {
+    for (const preset of ['phone', 'projector']) {
+      for (const large of [false, true]) {
+        const at = `${tier} ${preset} large ${large ? 'on' : 'off'}`;
+        await inCase(`${at} phase7 setup`, () => phase7Setup(ctx, preset, large, tier, tally));
+        await inCase(`${at} phase7 note`, () => phase7Note(ctx, preset, large, tier, tally));
+        await inCase(`${at} phase7 game`, () => phase7Game(ctx, diffGame, preset, large, tier, tally));
+      }
+    }
+  }
+  const phase7Screens = tally.screens - before7;
+  ctx.check(`the Phase 7 walk covered at least ${LEAST_PHASE7} screens`, phase7Screens >= LEAST_PHASE7, `${phase7Screens} screens`);
   for (const preset of ['phone', 'projector']) {
     for (const large of [false, true]) await inCase(`${preset} loadingPlate large ${large ? 'on' : 'off'}`, () => loadingPlate(ctx, preset, large, tally));
     await inCase(`${preset} floater`, () => floater(ctx, bonus, preset, tally));

@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useCallback, useMemo, useReducer, useSyncExternalStore } from "react";
 import { updates, installs } from "./pwa/store.js";
-import { layoutStore, wake, soundStore, motionStore, presenter, graphicsStore, namesStore } from "./ui/store.js";
+import { layoutStore, wake, soundStore, motionStore, presenter, graphicsStore, translationStore, largeTextStore, namesStore, offlineNoteStore, onlineStore } from "./ui/store.js";
 import { uiCues } from "./ui/presenter.js";
 import { finishAnimations } from "./ui/motion.js";
 import { setupScreen } from "./layout/setupScreen.jsx";
@@ -42,8 +42,14 @@ export default function App(){
   const[numP,setNumP]=useState(2);
   /* Every question card is multiple choice unless the table turns the quiz off (D-14). */
   const[quiz,setQuiz]=useState(true);
-  /* Big type (LAY-03, D-15, D-16): view state outside the reducer, so switching it never touches the game. */
-  const[large,setLarge]=useState(false);
+  /* Big type (LAY-03, D-15, D-16): view state outside the reducer, so switching it never touches the game. It is read once from the device
+     before the first render (BIB-05, D-09), so a return visit paints the larger text on the first frame, and written by setLarge alone, the one
+     setter the setup switch, the Settings switch and the start handoff all go through, so the store and the view never disagree. */
+  const[large,setLargeState]=useState(()=>largeTextStore.readLarge());
+  const setLarge=(on)=>{largeTextStore.writeLarge(on);setLargeState(on);};
+  /* The translation the cards quote (D-09): view state like the big-type and Graphics settings, never seen by the reducer, the deck, the seed or the start handoff.
+     It is read once from the device before the first render, so a reload, Start and Play Again all keep the pick, and written only when the player picks one (setTranslation). */
+  const[translation,setTranslationChoice]=useState(()=>translationStore.readTranslation());
   /* Graphics (D-02, D-03): graphics is the stored choice, read once and written only when the player picks one (setGraphics), never by the game. tier is what this
      session draws: picked on each Start (pickSessionTier), lowered one step at a time by the board when frames stay slow
      (onSlowBoard) or to Classic when the 3D road cannot run (onLostBoard), and never raised inside a game. Before the
@@ -81,6 +87,11 @@ export default function App(){
   const lr=useRef(null);
   useEffect(()=>{if(lr.current)lr.current.scrollTop=lr.current.scrollHeight;},[game.log]);
   const updateWaiting=useSyncExternalStore(updates.subscribe,updates.getSnapshot,updates.getServerSnapshot);
+  /* True once the game is known to be cached for offline play: the service worker finished its first install, or this page
+     loads under a controlling worker (D-14). Always false in Node and the hook harness. */
+  const offlineReady=useSyncExternalStore(updates.subscribe,updates.getOfflineReady,updates.getServerOfflineReady);
+  /* Whether the browser reports a connection (D-15): an external link on a card is labeled while it does not. */
+  const online=useSyncExternalStore(onlineStore.subscribe,onlineStore.getSnapshot,onlineStore.getServerSnapshot);
   const installMode=useSyncExternalStore(installs.subscribe,installs.getSnapshot,installs.getServerSnapshot);
   const layout=useSyncExternalStore(layoutStore.subscribe,layoutStore.getSnapshot,layoutStore.getServerSnapshot);
   /* Sound (D-20, D-21): "on", "off", or "none" when the browser has no Web Audio (and always in Node). */
@@ -104,7 +115,10 @@ export default function App(){
   finaleNow.current=finale;
   const onFinaleDone=useCallback((info)=>setFinaleDone(info&&info.skipped===true?"skipped":"timeline"),[]);
   /* Motion never blocks play (see settleView): the finale is one more motion a tap finishes. */
-  const settleMotion=useCallback(()=>{settleView();if(finaleNow.current==="playing")setFinaleDone("skipped");},[]);
+  const[offlineNote,setOfflineNote]=useState(false);
+  const onOfflineNoteDone=useCallback(()=>setOfflineNote(false),[]);
+  /* Any tap that settles motion also removes the one-time offline note (UI-SPEC "Offline note"). */
+  const settleMotion=useCallback(()=>{settleView();if(finaleNow.current==="playing")setFinaleDone("skipped");setOfflineNote(false);},[]);
   /* The spaces the presenter last saw. In the one render between a new reducer state and the effect that presents
      it, the board keeps the tokens there, so no token shows at its destination before it sets out. */
   const seen=useRef(null);
@@ -117,7 +131,10 @@ export default function App(){
     for(let i=Math.min(pres.done,g.events.length)-1;i>=0&&mover===null;i--)if(g.events[i].type==="turn")mover=g.events[i].player;
     if(mover===null)mover=0;
   }
-  const ui={layout,large,sound,graphics,tier:phase==='setup'?setupTier:tier,reduced:motion!=="full",finale,finaleFade:finaleDone==="timeline",motion:{holding,shown,focus:holding?pres.focus:null,tokenMs:pres.tokenMs,lift:pres.lift,ride:pres.ride,flip:pres.flip,effects:pres.effects,endHold:pres.endHold,active:mover}};
+  /* The credits sheet for the translations (BIB-03, D-07): null, "setup" or "settings", naming the screen that opened it. It is its own piece of view state
+     beside the sheet below, never a third value of it, because opened from Settings it stacks above that sheet and leaves it open. */
+  const[credits,setCredits]=useState(null);
+  const ui={layout,large,translation,online,credits,sound,graphics,tier:phase==='setup'?setupTier:tier,reduced:motion!=="full",finale,finaleFade:finaleDone==="timeline",motion:{holding,shown,focus:holding?pres.focus:null,tokenMs:pres.tokenMs,lift:pres.lift,ride:pres.ride,flip:pres.flip,effects:pres.effects,endHold:pres.endHold,active:mover}};
   /* The open sheet on the play and end screens: null or "journal". The Journal sheet belongs to the phone and the
      short wide layouts, so a window that becomes wide at full density closes it. */
   const[sheet,setSheet]=useState(null);
@@ -158,14 +175,19 @@ export default function App(){
   /* One state for the setup switch and the Settings switch. During a game the new value also reaches the reducer, which
      applies it to the next card that opens and touches nothing else (D-14). */
   const toggleQuiz=()=>{settleMotion();const on=!quiz;setQuiz(on);if(phase==="play"||phase==="end")dispatch({type:"SET_QUIZ",on});};
-  const toggleLarge=()=>{settleMotion();setLarge(v=>!v);};
+  const toggleLarge=()=>{settleMotion();setLarge(!large);};
   const toggleSound=()=>{settleMotion();soundStore.toggle();};
   /* A Graphics pick (D-02) is stored and applies at once: on the setup screen it changes what the next Start draws; on a game
      on screen it sets the session tier now, from the same props, so nothing in the game changes. Only the four exact
      values are ever written; an unknown one leaves the stored choice as it was. */
   const setGraphics=(choice)=>{settleMotion();graphicsStore.writeGraphics(choice);const now=graphicsStore.readGraphics();setGraphicsChoice(now);if(phase==="play"||phase==="end")setTier(pickSessionTier(now));};
+  /* A translation pick (D-06, D-09) is stored and applies at once: only a re-render, so the next card speaks it. Only the three
+     exact ids are ever written; an unknown one leaves the stored pick as it was. */
+  const setTranslation=(id)=>{settleMotion();translationStore.writeTranslation(id);setTranslationChoice(translationStore.readTranslation());};
   const openSheet=(name)=>{settleMotion();setSheet(name);};
-  const closeSheet=()=>{settleMotion();setSheet(null);};
+  const closeSheet=()=>{settleMotion();setSheet(null);setCredits(null);};
+  const openCredits=(from)=>{settleMotion();setCredits(from==="settings"?"settings":"setup");};
+  const closeCredits=()=>setCredits(null);
 
   /* The handoff (D-11 to D-13) is view state: the turn key counts the reducer's deal and turn events, and the key of
      the last dismissed handoff is kept here, so the reducer and the deck stream never hear of it. Dismissing it also
@@ -179,6 +201,17 @@ export default function App(){
      draws past it. A tap on the deck while the view holds the move that ended the previous turn finishes that motion at
      once, and the handoff it was waiting for appears (the tap lands before it opens, so its tap guard still applies).
      Wide at full density has no handoff: there the tap draws at once. */
+  /* The one-time offline note (D-14, D-16): shown when the game is ready for offline play, the screen is at rest and the
+     flag is not set on this device. On setup nothing is ever open; on play and end a question card, a sheet, a handoff, a
+     move still playing or the road's finale is not at rest, and the note waits (and its clock pauses). The flag is written the moment the note
+     first shows, so a second visit, a reload or a second trigger never shows it again. */
+  const atRest=credits===null&&(phase==="setup"||(game.question===null&&sheet===null&&!handoff&&!holding&&finale!=="playing"));
+  useEffect(()=>{
+    if(!offlineReady||!atRest||offlineNote||offlineNoteStore.readShown())return;
+    offlineNoteStore.writeShown();
+    setOfflineNote(true);
+  },[offlineReady,atRest,offlineNote]);
+  const offlineUi={offlineNote,offlineNotePaused:!atRest};
   const onDraw=ts!=="draw"?undefined:holding&&handoffDue?settleMotion:draw;
   /* Wide at full density has no handoff, so every turn there counts as dismissed: a handoff showing when the window
      becomes wide goes away with the deck ready, and a window that turns back mid-turn shows none until the next turn. */
@@ -200,8 +233,8 @@ export default function App(){
      The setup root and the play and end root have different keys so a new screen mounts a fresh element and
      opens at its own start (one shared element would keep the scroll position of the screen before it). */
   /* ─── SETUP ─── */
-  if(phase==="setup")return setupScreen({ui,setup:{numP,names,quiz,large,applying,updateWaiting,installMode,replaySeed},actions:{setNumP,setName,toggleQuiz,toggleLarge,toggleSound,setGraphics,onStart,onSetupTap:()=>soundStore.unlock(),promptInstall:installs.promptInstall}});
+  if(phase==="setup")return setupScreen({ui:{...ui,...offlineUi},setup:{numP,names,quiz,large,applying,updateWaiting,installMode,replaySeed},actions:{setNumP,setName,toggleQuiz,toggleLarge,toggleSound,setGraphics,setTranslation,onOpenCredits:openCredits,onCloseCredits:closeCredits,onStart,onSetupTap:()=>soundStore.unlock(),promptInstall:installs.promptInstall,onOfflineNoteDone}});
 
   /* ─── PLAY/END ─── */
-  return playScreen({game,ui:{...ui,quiz,snapKey:snap+":"+cur,sheet,handoff},actions:{onDraw,onToggleQuiz:toggleQuiz,onNext:next,onContinue:settle,onAnswer:answer,onPlayAgain:playAgain,onOpenSheet:openSheet,onCloseSheet:closeSheet,onDismissHandoff:dismissHandoff,onToggleLarge:toggleLarge,onToggleSound:toggleSound,onSetGraphics:setGraphics,onSlowBoard,onLostBoard,onFinaleDone},refs:{journal:lr}});
+  return playScreen({game,ui:{...ui,...offlineUi,quiz,snapKey:snap+":"+cur,sheet,handoff},actions:{onDraw,onToggleQuiz:toggleQuiz,onNext:next,onContinue:settle,onAnswer:answer,onPlayAgain:playAgain,onOpenSheet:openSheet,onCloseSheet:closeSheet,onDismissHandoff:dismissHandoff,onToggleLarge:toggleLarge,onToggleSound:toggleSound,onSetGraphics:setGraphics,onSetTranslation:setTranslation,onOpenCredits:openCredits,onCloseCredits:closeCredits,onSlowBoard,onLostBoard,onFinaleDone,onOfflineNoteDone},refs:{journal:lr}});
 }

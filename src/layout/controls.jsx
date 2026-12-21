@@ -1,10 +1,12 @@
 import { SIZE, FONT, MOTION, RADIUS, u, TEXT, TEXT_MUTED, ACCENT } from "../ui/tokens.js";
-import { GRAPHICS } from "../content/copy.js";
+import { GRAPHICS, BIBLE } from "../content/copy.js";
+import { TRANSLATION_IDS, TRANSLATIONS, DEFAULT_TRANSLATION, isTranslation } from "../content/translations.js";
 
 /* ═══════════════════ SHARED CONTROLS ═══════════════════ */
 /* Plain functions that return elements, never components: the hook harness and the recorded screen baselines walk
    App's element tree, and a component would hide the switch and the count buttons from them.
-   The setup screen uses both; the settings sheet builds its switch rows from switchRow. */
+   The setup screen uses the switch rows, the count buttons, the Graphics choice and the translation choice; the settings
+   sheet builds its switch rows from switchRow. */
 
 /* A disabled control (while an update is being applied) keeps the 0.6 opacity of Phase 2; WCAG exempts it. */
 const DISABLED_OPACITY = 0.6;
@@ -95,5 +97,37 @@ export function graphicsControl({ value, tier, idPrefix, onPick, disabled = fals
     </div>,
     <p key="help" id={helpId} style={{margin:0,fontSize:SIZE.label,fontWeight:400,lineHeight:1.4,color:TEXT_MUTED,overflowWrap:"break-word"}}>{GRAPHICS.helper}</p>,
     <p key="status" aria-live="off" data-graphics-status="" style={{margin:0,fontSize:SIZE.label,fontWeight:400,lineHeight:1.4,color:TEXT_MUTED,overflowWrap:"break-word"}}>{GRAPHICS.nowShowing(GRAPHICS.options[shown])}</p>,
+  ];
+}
+
+/* The translation choice (UI-SPEC "Translation picker", D-05 as amended by D-21): a label, a role group named by it,
+   three buttons in the fixed order BSB, KJV, NET with aria-pressed, and a helper linked to the group by aria-describedby
+   that names the picked translation in full. The grid is always three equal columns (minmax 0, so a long name never widens
+   a column) with an 8u gap, at 320px and with big type too; the helper wraps and has no fixed height. Each button shows its
+   abbreviation and is named "ABBR, Full name", so the accessible name contains the visible text. The helper is not a live
+   region: the pressed state is what a screen reader announces. value is the picked id (anything else reads as the default).
+   idPrefix keeps the ids of the setup and Settings copies apart. The fourth element is the credits button (BIB-03, D-07):
+   outlined and muted like the Install button, never gold-filled, so the picked translation stays the one accent in the block;
+   it opens the credits sheet through onCredits, which the caller binds to its own source, and it stays enabled while an update
+   applies because reading the notices changes nothing. Returns an array: [label, group, helper, credits button]. */
+export function translationControl({ value, idPrefix, onPick, onCredits, disabled = false }) {
+  const picked = isTranslation(value) ? value : DEFAULT_TRANSLATION;
+  const labelId = `${idPrefix}-translation-label`;
+  const helpId = `${idPrefix}-translation-help`;
+  return [
+    <p key="label" id={labelId} style={{margin:0,fontSize:SIZE.body,fontWeight:400,lineHeight:1.5,color:TEXT,overflowWrap:"break-word"}}>{BIBLE.label}</p>,
+    <div key="group" role="group" aria-labelledby={labelId} aria-describedby={helpId} data-translation-group="" style={{display:"grid",gridTemplateColumns:"repeat(3, minmax(0, 1fr))",gap:u(8)}}>
+      {TRANSLATION_IDS.map((id) => {
+        const on = picked === id;
+        const t = TRANSLATIONS[id];
+        return (
+          <button key={id} type="button" data-translation-option={id} aria-label={`${t.abbr}, ${t.name}`} aria-pressed={on ? "true" : "false"} disabled={disabled} onClick={() => onPick(id)}
+            style={{minWidth:0,minHeight:u(44),boxSizing:"border-box",padding:`${u(4)} ${u(8)}`,borderRadius:RADIUS.button,background:on?GRAPHICS_TINT:"transparent",border:on?`2px solid ${ACCENT}`:`1px solid ${TEXT_MUTED}`,color:on?ACCENT:TEXT,fontFamily:FONT,fontSize:SIZE.body,fontWeight:700,lineHeight:1.2,overflowWrap:"break-word",cursor:disabled?"default":"pointer",opacity:disabled?DISABLED_OPACITY:1}}>{t.abbr}</button>
+        );
+      })}
+    </div>,
+    <p key="help" id={helpId} style={{margin:0,fontSize:SIZE.label,fontWeight:400,lineHeight:1.4,color:TEXT_MUTED,overflowWrap:"break-word"}}>{BIBLE.helper(TRANSLATIONS[picked].name)}</p>,
+    <button key="credits" type="button" id={`${idPrefix}-credits-link`} data-credits-link="" aria-haspopup="dialog" onClick={() => { if (typeof onCredits === "function") onCredits(); }}
+      style={{alignSelf:"flex-start",marginTop:u(4),minHeight:u(44),boxSizing:"border-box",padding:`${u(8)} ${u(16)}`,borderRadius:RADIUS.button,background:"transparent",border:`1px solid ${TEXT_MUTED}`,color:TEXT,fontFamily:FONT,fontSize:SIZE.label,fontWeight:400,lineHeight:1.4,textAlign:"left",whiteSpace:"normal",overflowWrap:"break-word",cursor:"pointer"}}>{BIBLE.credits.button}</button>,
   ];
 }

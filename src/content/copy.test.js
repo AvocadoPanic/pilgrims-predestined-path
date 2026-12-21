@@ -3,7 +3,7 @@ import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { COLORS, NAMED_IDX, DOT_IDX, SHORTCUT_IDX, LANDMARK_IDX, QUESTION_IDX, SPACES } from '../game/board.js';
 import * as copy from './copy.js';
-import { PLAYER_NAMES, SPACE_TEXT, FLAVORS, CARD, BOARD, SETUP, UPDATE, INSTALL, PLAY, SETTINGS, GRAPHICS, BOARD_LOADING, END, QUESTION_UI, QUIZ_UI, WAYSIDE, ANCHORS, narrate, cardLabel } from './copy.js';
+import { PLAYER_NAMES, SPACE_TEXT, FLAVORS, CARD, BOARD, SETUP, UPDATE, INSTALL, OFFLINE, PLAY, SETTINGS, GRAPHICS, BIBLE, DIFFERENCES, BOARD_LOADING, END, QUESTION_UI, QUIZ_UI, WAYSIDE, ANCHORS, narrate, cardLabel } from './copy.js';
 import { QUESTIONS } from './questions.js';
 import { TAGS } from './tags.js';
 import { BANNED_PHRASES, OLD_PLAYER_NAMES, STATUS_WORDS, normalize } from '../test-utils/bannedPhrases.js';
@@ -74,6 +74,22 @@ describe('copy module owns the words', () => {
     // Quick 261213-ht7: the pilgrim name fields on setup.
     'leave a box blank',
     'Pilgrim 1',
+    // Phase 7 (D-14, D-16): the one-time offline note.
+    'Ready to play offline',
+    'no longer depends on the Wi-Fi',
+    // Phase 7 (D-05): the translation choice on setup.
+    'Bible translation',
+    'Change it any time',
+    // Phase 7 (D-08): the read-in-context link.
+    'Read in context',
+    // Phase 7 (D-15): the offline label beside an external link.
+    'needs internet',
+    // Phase 7 (BIB-03, D-07, D-23): the credits panel and its ESV link-out line.
+    'Bible credits',
+    'Close credits',
+    'does not include the ESV',
+    // Phase 7 (BIB-06, D-10): the difference note heading.
+    'Where translations differ',
   ];
 
   it('reads App.jsx and every non-test file under src/layout and src/ui', () => {
@@ -268,6 +284,13 @@ const FUNCTION_SAMPLES = {
   floater: (f) => [f(1), f(2)],
   // Phase 6.1: the Graphics status line, for each tier name it can show.
   nowShowing: (f) => ['High', 'Low', 'Classic'].map((n) => f(n)),
+  // Phase 7: the translation helper, for each full name it can show.
+  helper: (f) => ['Berean Standard Bible', 'King James Version', 'NET Bible'].map((n) => f(n)),
+  // Phase 7: the accessible name of a read-in-context link, for each reader host.
+  readInContextName: (f) => [f('Romans 9:22', 'biblehub.com'), f('Psalm 23:4', 'ebible.org'), f('1 Timothy 2:4', 'netbible.org')],
+  // Phase 7: the difference-note phrase lines, for each shipped note.
+  parts: (f) => DIFFERENCES.notes.map((n) => f(n)),
+  line: (f) => DIFFERENCES.notes.map((n) => f(n)),
 };
 
 // Every string reachable from a copy export. Functions are called with sample arguments; a function with
@@ -643,6 +666,12 @@ describe('the play screen and the card type none of the card labels', () => {
     expect(card).toContain('QUESTION_UI.');
   });
 
+  it('QuestionCard.jsx draws the read-in-context words from BIBLE and holds no copy of them (D-08)', () => {
+    expect(card).toContain('BIBLE.readInContext');
+    expect(card).toContain('BIBLE.readInContextName(');
+    expect(card.includes('Read in context')).toBe(false);
+  });
+
   it('QuestionCard.jsx holds no question, quip or answer text from any card', () => {
     const cards = Object.values(QUESTIONS);
     expect(cards.length).toBeGreaterThan(0);
@@ -872,6 +901,103 @@ describe('the Graphics wording and the loading plate (Phase 6.1, D-02)', () => {
   });
 });
 
+describe('the Bible translation wording (Phase 7, D-05)', () => {
+  const NAMES = ['Berean Standard Bible', 'King James Version', 'NET Bible'];
+  const strings = () => [BIBLE.label, ...NAMES.map((n) => BIBLE.helper(n))];
+
+  it('holds the UI-SPEC wording', () => {
+    expect(BIBLE.label).toBe('Bible translation');
+    expect(BIBLE.helper('Berean Standard Bible')).toBe('Verses show in the Berean Standard Bible. Change it any time.');
+    expect(BIBLE.helper('King James Version')).toBe('Verses show in the King James Version. Change it any time.');
+    expect(BIBLE.helper('NET Bible')).toBe('Verses show in the NET Bible. Change it any time.');
+    expect(Object.keys(BIBLE)).toEqual(['label', 'helper', 'readInContext', 'readInContextName', 'credits']);
+  });
+
+  it('has no em-dash, en-dash, curly quote, ellipsis or exclamation mark, no retired phrase and no status word', () => {
+    const all = strings();
+    expect(all.filter((s) => /[\u2014\u2013\u2018\u2019\u201c\u201d\u2026!]/.test(s))).toEqual([]);
+    expect(offenders(all)).toEqual([]);
+    expect(all.filter((s) => STATUS_WORDS.test(s))).toEqual([]);
+  });
+
+  it('holds the helper to the reading level', () => {
+    NAMES.forEach((n) => expect(gradeRounded(BIBLE.helper(n))).toBeLessThanOrEqual(READABILITY_MAX));
+  });
+
+  describe('the read-in-context link wording (D-08, UI-SPEC)', () => {
+    const SAMPLES = [BIBLE.readInContextName('Romans 9:22', 'biblehub.com'), BIBLE.readInContextName('Psalm 23:4', 'ebible.org'), BIBLE.readInContextName('1 Timothy 2:4', 'netbible.org')];
+
+    it('holds the UI-SPEC strings, and the name holds the visible words', () => {
+      expect(BIBLE.readInContext).toBe('Read in context');
+      expect(BIBLE.readInContextName('Romans 9:22', 'biblehub.com')).toBe('Read in context: Romans 9:22, on biblehub.com');
+      expect(BIBLE.readInContextName('1 Timothy 2:4', 'netbible.org')).toBe('Read in context: 1 Timothy 2:4, on netbible.org');
+      SAMPLES.forEach((n) => expect(n.startsWith(BIBLE.readInContext)).toBe(true));
+    });
+
+    it('has no em-dash, en-dash, curly quote, ellipsis or exclamation mark, no retired phrase and no status word', () => {
+      const all = [BIBLE.readInContext, ...SAMPLES];
+      expect(all.filter((s) => /[\u2014\u2013\u2018\u2019\u201c\u201d\u2026!]/.test(s))).toEqual([]);
+      expect(offenders(all)).toEqual([]);
+      expect(all.filter((s) => STATUS_WORDS.test(s))).toEqual([]);
+    });
+
+    it('is part of what the copy-wide scan reads', () => {
+      expect(flattenCopy()).toContain(BIBLE.readInContext);
+      expect(flattenCopy()).toContain(SAMPLES[0]);
+    });
+  });
+
+  it('is part of what the copy-wide scan reads', () => {
+    expect(flattenCopy()).toContain(BIBLE.label);
+    expect(flattenCopy()).toContain(BIBLE.helper('King James Version'));
+  });
+});
+
+describe('the Bible credits wording (Phase 7, BIB-03, D-07, D-21, D-23)', () => {
+  const C = BIBLE.credits;
+  const strings = () => [C.button, C.title, C.intro, ...Object.values(C.headings), C.esvSentence, C.esvLink, C.close];
+
+  it('holds the UI-SPEC strings exactly', () => {
+    expect(C).toEqual({
+      button: 'Bible credits',
+      title: 'Bible credits',
+      intro: 'Notices for the three translations. This page works with no internet.',
+      headings: { bsb: 'Berean Standard Bible (BSB)', kjv: 'King James Version (KJV)', net: 'NET Bible (NET)' },
+      esvSentence: 'This game does not include the ESV.',
+      esvLink: 'Read the ESV on esv.org',
+      close: 'Close credits',
+    });
+  });
+
+  it('has one heading per translation, in picker order, and none for the ESV', () => {
+    expect(Object.keys(C.headings)).toEqual(['bsb', 'kjv', 'net']);
+    expect(JSON.stringify(C.headings)).not.toMatch(/ESV/);
+  });
+
+  it('has no em-dash, en-dash, curly quote, ellipsis or exclamation mark, no retired phrase and no status word', () => {
+    const all = strings();
+    expect(all.filter((s) => /[\u2014\u2013\u2018\u2019\u201c\u201d\u2026!]/.test(s))).toEqual([]);
+    expect(offenders(all)).toEqual([]);
+    expect(all.filter((s) => STATUS_WORDS.test(s))).toEqual([]);
+  });
+
+  it('makes the ESV line a plain statement and a link-out, with no ESV copyright claim (D-21)', () => {
+    expect(C.esvSentence).toMatch(/does not include the ESV/);
+    expect(strings().filter((s) => /Crossway|English Standard Version|Scripture quotations|\u00AE|\u00A9/.test(s))).toEqual([]);
+    expect(C.esvLink.startsWith('Read the ESV')).toBe(true);
+  });
+
+  it('holds the intro to the reading level', () => {
+    expect(gradeRounded(C.intro)).toBeLessThanOrEqual(READABILITY_MAX);
+  });
+
+  it('is part of what the copy-wide scan reads', () => {
+    expect(flattenCopy()).toContain(C.intro);
+    expect(flattenCopy()).toContain(C.esvSentence);
+    expect(flattenCopy()).toContain(C.close);
+  });
+});
+
 describe('the pilgrim name field wording (quick 261213-ht7)', () => {
   const strings = () => [SETUP.names, ...SETUP.nameLabels, SETUP.namesHelper];
 
@@ -894,5 +1020,92 @@ describe('the pilgrim name field wording (quick 261213-ht7)', () => {
   it('is part of what the copy-wide scan reads', () => {
     expect(flattenCopy()).toContain(SETUP.namesHelper);
     expect(flattenCopy()).toContain(SETUP.nameLabels[3]);
+  });
+});
+
+describe('the one-time offline note wording (Phase 7, D-14, D-16)', () => {
+  const strings = () => [OFFLINE.note];
+
+  it('holds the D-16 wording exactly', () => {
+    expect(OFFLINE.note).toBe('Ready to play offline. The road no longer depends on the Wi-Fi.');
+  });
+
+  it('has no em-dash, en-dash, curly quote, ellipsis or exclamation mark, no retired phrase and no status word', () => {
+    const all = strings();
+    expect(all.filter((s) => /[—–‘’“”…!]/.test(s))).toEqual([]);
+    expect(offenders(all)).toEqual([]);
+    expect(all.filter((s) => STATUS_WORDS.test(s))).toEqual([]);
+  });
+
+  it('labels no player and implies no fatalism (ACC-05, ACC-06)', () => {
+    expect(OFFLINE.note).not.toMatch(/\b(elect|elected|reprobate|reprobates|passed over|fated|doomed|destined|predestined)\b/i);
+  });
+
+  it('is plain: the fact comes first, then one joke, in sentence case', () => {
+    const sentences = OFFLINE.note.split(/(?<=\.)\s+/);
+    expect(sentences).toHaveLength(2);
+    expect(sentences[0]).toBe('Ready to play offline.');
+    expect(sentences.every((s) => /^[A-Z]/.test(s))).toBe(true);
+  });
+
+  it('holds the note to the reading level', () => {
+    expect(gradeRounded(OFFLINE.note)).toBeLessThanOrEqual(READABILITY_MAX);
+  });
+
+  it('is part of what the copy-wide scan reads', () => {
+    expect(flattenCopy()).toContain(OFFLINE.note);
+  });
+});
+
+describe('the offline link label wording (Phase 7, D-15, PWA-05)', () => {
+  it('holds the exact label: lower case, in parentheses, no trailing period', () => {
+    expect(OFFLINE.needsInternet).toBe('(needs internet)');
+  });
+
+  it('has no em-dash, en-dash, curly quote, ellipsis or exclamation mark, no retired phrase and no status word', () => {
+    const all = [OFFLINE.needsInternet];
+    expect(all.filter((s) => /[—–‘’“”…!]/.test(s))).toEqual([]);
+    expect(offenders(all)).toEqual([]);
+    expect(all.filter((s) => STATUS_WORDS.test(s))).toEqual([]);
+  });
+
+  it('is part of what the copy-wide scan reads', () => {
+    expect(flattenCopy()).toContain(OFFLINE.needsInternet);
+  });
+});
+
+describe('the "Where translations differ" wording (Phase 7, BIB-06, D-10, D-11, BIB-04)', () => {
+  const strings = () => [DIFFERENCES.heading, ...DIFFERENCES.notes.flatMap((n) => [DIFFERENCES.line(n), n.why])];
+
+  it('holds the UI-SPEC wording, with the designation after each NET group', () => {
+    expect(DIFFERENCES.heading).toBe('Where translations differ');
+    expect(Object.keys(DIFFERENCES)).toEqual(['heading', 'notes', 'parts', 'line']);
+    expect(DIFFERENCES.notes.map((n) => [DIFFERENCES.line(n), n.why])).toEqual([
+      ['Acts 13:48: "appointed" in BSB and NET (NET); "ordained" in KJV.', 'The old word sounds like a decree and the newer word like a schedule, so it pays to hear both.'],
+      ['Romans 9:22: "prepared for destruction" in BSB and NET (NET); "fitted to destruction" in KJV.', 'None of these wordings says who does the preparing, so read the verses around it before you decide.'],
+      ['1 Timothy 2:4: "everyone" in BSB; "all men" in KJV; "all people" in NET (NET).', 'Each word can mean every person or people of every kind, and that is what this card asks.'],
+    ]);
+  });
+
+  it('parts() writes the line as strings and { net: true } markers, and line() writes each marker "(NET)"', () => {
+    expect(DIFFERENCES.parts(DIFFERENCES.notes[0])).toEqual(['Acts 13:48: "appointed" in BSB and NET ', { net: true }, '; "ordained" in KJV.']);
+    expect(DIFFERENCES.parts(DIFFERENCES.notes[2])).toEqual(['1 Timothy 2:4: "everyone" in BSB; "all men" in KJV; "all people" in NET ', { net: true }, '.']);
+  });
+
+  it('has no em-dash, en-dash, curly quote, ellipsis or exclamation mark, no retired phrase and no status word on a why line', () => {
+    const all = strings();
+    expect(all.filter((s) => /[\u2014\u2013\u2018\u2019\u201c\u201d\u2026!]/.test(s))).toEqual([]);
+    expect(offenders(all)).toEqual([]);
+    expect(DIFFERENCES.notes.map((n) => n.why).filter((s) => STATUS_WORDS.test(s))).toEqual([]);
+  });
+
+  it('holds each why sentence to the reading level', () => {
+    DIFFERENCES.notes.forEach((n) => expect(gradeRounded(n.why), n.ref).toBeLessThanOrEqual(READABILITY_MAX));
+  });
+
+  it('is part of what the copy-wide scan reads', () => {
+    expect(flattenCopy()).toContain(DIFFERENCES.heading);
+    expect(flattenCopy()).toContain(DIFFERENCES.notes[1].why);
+    expect(flattenCopy()).toContain(DIFFERENCES.line(DIFFERENCES.notes[0]));
   });
 });
