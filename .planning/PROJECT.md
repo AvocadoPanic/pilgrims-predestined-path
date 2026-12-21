@@ -34,19 +34,17 @@ Every hard question the game raises gets an answer that is both funny and correc
 - ✓ Optional quiz mode, off by default at setup: pick one of 3 options or Pass, the reveal names each wrong option's misconception, and a right answer moves the pilgrim 2 plain spaces (capped at 132, never while trapped) (QUIZ-01 to QUIZ-05), Phase 5
 - ✓ Readable on one phone passed around a table and on a laptop or projector across a room: a camera board that follows the active pilgrim on phones, a side panel on wide screens, a Large text switch, AA contrast on every text pair, a "Pass to {name}" handoff between turns and a screen wake lock during play; plus the approved look, motion, celebrations and synthesized sound with a remembered mute (LAY-01 to LAY-06; look signed off by the user; live update check 42/42 after the release), Phase 6
 - ✓ A cinematic 3D road on the GPU (High and Low tiers, auto-picked with step-down and a remembered override, Classic SVG kept), dark with trial until daylight at Glorification, a High follow shot with drag pan and skippable shots, a storm that never flashes more than 3 times a second, 4.5:1 text over the scene, self-hosted display type; quiz mode now on by default with tagged, verified answers (GFX-01 to GFX-07, QUIZ-06, QUIZ-07; first 3D frame staged so no main-thread task tops 250 ms), Phase 6.1
+- ✓ Fully playable offline after the first visit, with a one-time "Ready to play offline" note and external links labeled as needing internet; players choose BSB, KJV or NET (default NET) at setup or from Settings, remembered between visits; quoted verses carry the translation label and a read-in-context link when online; a credits panel works offline and shows each notice plus a "Read the ESV on esv.org" link-out; plain answers stay neutral across translations and "Go deeper" notes where they differ (PWA-03, PWA-05, BIB-01 to BIB-06; ESV text dropped under D-21; live update check 44 ok after the release), Phase 7
 
 ### Active
 
 <!-- Current scope. Hypotheses until shipped. -->
 
 **Get it running**
-- [ ] The game is fully playable offline after the first visit (Bible text and content bundled) (PWA-03, Phase 7; install and safe updates shipped in Phase 2)
 - [ ] The game moves to https://pilgrims.519green.net on our own server (Phase 8)
 - [ ] Each player can join one shared game from their own device (Phase 9; requirements to be written at its discussion)
 
 **Hard questions**
-- [ ] Players can choose the Bible translation for quoted verses: BSB, ESV, KJV or NET, each shown with a link and the attribution its license requires
-
 **Accuracy and tone**
 - [ ] Satire is aimed mainly at Calvinists themselves, with some good-natured poking at Catholics; every tradition's actual position (Catholic, Arminian, Lutheran) is stated accurately, and the ribbing stays affectionate rather than hostile
 - [ ] Every quotation and citation (Scripture, Westminster Confession, Canons of Dort, Heidelberg Catechism, Calvin's Institutes, Augustine, Luther) is checked against a primary source, including the Calvin quote on the setup screen currently attributed to Institutes III.21.5
@@ -92,16 +90,16 @@ Every hard question the game raises gets an answer that is both funny and correc
 | Hybrid question mapping: 18 fixed themed spaces plus a pool for new spaces | Keeps thematic links (Slough = assurance) and gives replay variety | ✓ 18 fixed spaces shipped Phase 4; 40-card pool on 22 new spaces shipped Phase 5 |
 | Layered answers: quip, plain answer, "Go deeper" | One format serves kids, outsiders and seminary grads | ✓ Phase 4 (18 special-space cards) |
 | Optional quiz with small movement bonus | Adds real decisions to play, which also undercuts the old "no decisions" fatalism joke | ✓ Phase 5 (Quiz mode toggle at setup) |
-| Selectable translation: BSB, ESV, KJV, NET with link and attribution | User's choice | Pending |
+| Selectable translation with link and attribution: BSB, KJV, NET bundled; ESV as a link-out only (D-21) | Crossway's terms bar ESV text from AI systems and Claude does all testing, so no ESV text is fetched, stored or shipped | ✓ Phase 7 (three translations; ESV link in the credits panel) |
 | Verification by citation checking, no human theology reviewer | User's choice | ✓ Phase 4; source registry with edition, URL and date, exact-substring checks in `npm test`, user sign-off per card batch |
 | True 1-in-3 question density (~40-45 spaces), enforced by seeded simulation test | User's choice after research showed 33 spaces gives ~1 in 4 | ✓ Phase 5; 40 question spaces, seeded rate 0.324 to 0.329 enforced in `npm test` |
 | Core-first pool guarantees headline questions each game | "Why pray?" space alone is reached in only ~20% of 4-player games | ✓ Phase 5; the pool deals its core set first |
 | Quiz: active player only, 3 options, +2 quiet-walk bonus capped at 132, no penalty | User's choices during requirements | ✓ Phase 5 |
 | No family filter; heavy topics included with warm wording | User's choice | Pending |
-| Ship ESV on our reading of the "commentary" clause | User's choice; ESV notice and verse limits still enforced by tests | ⚠️ Revisit if Crossway objects |
+| Ship ESV on our reading of the "commentary" clause | User's choice; ESV notice and verse limits still enforced by tests | Superseded by D-21 in Phase 7: no ESV text ships, link-out only |
 | Quote the original 1646/1647 Westminster Confession | User's choice; research verified refs against the American text, so section numbers need re-checking | ✓ Phase 4; cited from the 1647 text in Schaff vol. III, American-altered sections refused |
 | Move hosting to pilgrims.519green.net on the Home Hetzner server | User decision 2026-12-16; lifts the static-host rule so shared games can have a server | Pending (Phase 8) |
-| Ship as a PWA (installable, offline) | User requirement added 2026-09-29; suits phones passed around in rooms with poor Wi-Fi | ◐ Install and safe updates shipped Phase 2; offline pending (Phase 7) |
+| Ship as a PWA (installable, offline) | User requirement added 2026-09-29; suits phones passed around in rooms with poor Wi-Fi | ✓ Install and safe updates Phase 2; offline play Phase 7 |
 | Switch GitHub Pages source from legacy branch to GitHub Actions | Legacy mode serves unbuilt source; repo setting change needs user go-ahead when executed | ✓ Switched 2026-09-30 on the user's "flip-now"; legacy build had kept serving raw source even after a green Actions deploy |
 | React 19 + Vite 8 instead of React 18 (D-01) | Current majors; pins vetted at a package-legitimacy gate before the first install | ✓ Phase 1; Windows lockfile works under Linux `npm ci` |
 | Self-host EB Garamond via @fontsource | Removes the per-visitor request to Google and suits offline play later | ✓ Phase 1 |
@@ -134,4 +132,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-12-15 after Phase 6.1*
+*Last updated: 2026-12-20 after Phase 7*

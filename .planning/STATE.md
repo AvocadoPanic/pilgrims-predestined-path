@@ -20,10 +20,10 @@ progress:
 
 ## Project Reference
 
-See: .planning/PROJECT.md (updated 2026-12-15)
+See: .planning/PROJECT.md (updated 2026-12-20)
 
 **Core value:** Every hard question the game raises gets an answer that is both funny and correct, with Scripture and confession citations anyone can check.
-**Current focus:** Phase 07 — Your Translation, Even Offline
+**Current focus:** Phase 8 — Move to pilgrims.519green.net
 
 ## Current Position
 
@@ -32,7 +32,7 @@ Plan: Not started
 Status: Ready to plan
 Last activity: 2026-12-20 — Phase 07 complete, transitioned to Phase 08
 
-Progress: [████████████████████] 129/129 plans ([███████░░░] 70% of phases)
+Progress: [████████████████████] 146/146 plans ([███████░░░] 70% of phases)
 
 ## Performance Metrics
 
@@ -488,13 +488,17 @@ None. (The Game-feel UI pass todo was folded into Phases 6 and 6.1 and is in `.p
 - [Phase 6]: Security T-06-03 (low, open): `e2e/checks/two-deploy.mjs` closes its server outside the try/finally and never removes its two temp build folders (06-SECURITY.md).
 - [Phase 6]: Accepted at sign-off: wide 1920x1080 Large text with four pilgrims shows no journal lines until the side panel scrolls (Q16); the compact 844x390 handoff Sound button covers "Last turn" (WINDOWS 12, Q19). UI review 19/24 also lists 8 copy lines with em-dashes in `src/content/copy.js`.
 - [Phase 6]: Real iPhones, the installed Home Screen app, a physical projector, screen-reader speech and sound on a real device were dropped (Claude cannot test them), not passed.
-- [Phase 6]: Local main is ahead of origin/main (7a0986d) with docs and e2e commits only (cc6d090 onward); a later push of d7b725c triggers a deploy because e2e/*.mjs is not in the deploy skip filter. Phase 6 planning files (PLANs, RESEARCH, PATTERNS, COVERAGE) and the 06-CONTEXT.md D-22 amendment are still uncommitted.
-- [Phase 6.1]: Release held (D-19): origin/main is b306d8e with the Phase 6.1 commits local and unpushed; the two-deploy and live-update proof waits on the user's go-ahead. Before that push, re-run `node e2e/run.mjs handoff --graphics high` on a quiet machine (verifier W-A: its two "late first frame" checks were red in 2 of 3 runs under host load).
-- [Phase 6.1]: Code review warnings open in 06.1-REVIEW-DISPOSITION.md: WR-01 (`src/board3d/Board3D.jsx:241` createWorld continuation has no `.catch`, so a throw leaves a static road with no Classic fallback; fix before release), WR-02 (context restore during warm-up stalls and skips the env map), WR-03 (harness `acted` promise unhandled). Carried: restored context leaves the env map blank; `release()` leaks the shadow map and context (VALIDATION GAP-5).
+- [Phase 6]: Phase 6 planning files (PLANs, RESEARCH, PATTERNS, COVERAGE) and the 06-CONTEXT.md D-22 amendment are still uncommitted. (The unpushed docs and e2e commits were released with Phases 6.1 and 7.)
+- [Phase 6.1]: Code review warnings open in 06.1-REVIEW-DISPOSITION.md: WR-02 (context restore during warm-up stalls and skips the env map), WR-03 (harness `acted` promise unhandled). Carried: restored context leaves the env map blank; `release()` leaks the shadow map and context (VALIDATION GAP-5).
 - [Phase 6.1]: Software-GL (SwiftShader) cinematic run is a user-accepted limit (W-1 deferred); cause is the setup screen's `ppp-rain` repaint (`src/app.css:100-101`).
 - [Phase 3]: Code review findings WR-01 and IN-01 to IN-03 still open (03-REVIEW-DISPOSITION.md); `docs/PWA.md:153` still says the progress-aware wait was never pushed, which is now false.
 - [Phase 3]: The phone and installed-app part of "Start with an update waiting" was dropped from UAT (Claude cannot test it), not passed.
-- [Phase 7]: ESV ships on our reading of Crossway's "commentary" clause; revisit if Crossway objects.
+- [Phase 7]: ROADMAP Phase 7 success criteria 1-3 still say four translations and a full ESV notice; D-21 replaced that with three translations (BSB, KJV, NET) and an ESV link-out. Recorded as an override in 07-VERIFICATION.md; update the ROADMAP wording (recommended follow-up). The earlier "ship ESV on the commentary clause" concern is gone because no ESV text ships.
+- [Phase 7]: Code review warnings open in 07-REVIEW-DISPOSITION.md (4 warnings, 7 info items, none fixed).
+- [Phase 7]: WR-01 (fix before the next release): `e2e/checks/live-update.mjs` asserts the live build A has no `data-translation`, so it fails on the next release run now that Phase 7 is live.
+- [Phase 7]: WR-04 (fix before `/gsd-cleanup`): `wordingSignoff.test.js` is a deploy-gating unit test that reads `07-WORDING-SIGNOFF.md` inside the phase directory; cleanup would move the file and fail the test and the deploy.
+- [Phase 7]: WR-02 and WR-03 (`scripts/fetch-verses.mjs`): the host allowlist is checked after the request and on only one of five fetch paths; a partial or failed fetch run rewrites `books.js` without the NET byte table. Matters only when verses are re-fetched.
+- [Phase 7]: Real-device offline play (phone, installed app) was not tested (D-20, no manual UAT; Claude cannot test it), not passed.
 
 ### Quick Tasks Completed
 
@@ -519,6 +523,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-21T02:28:53.546Z
+Last session: 2026-12-20
 Stopped at: Phase 07 complete, ready to plan Phase 08
 Resume file: None
