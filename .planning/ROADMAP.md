@@ -580,7 +580,7 @@ Plans:
 **Mode:** mvp
 **Depends on:** Phase 7
 **Requirements**: HOST-01, HOST-02, HOST-03, HOST-04, HOST-05
-**Plans:** 6/10 plans executed
+**Plans:** 7/10 plans executed
 
 Plans:
 **Wave 1**
@@ -598,7 +598,7 @@ Plans:
 - [x] 08-06-PLAN.md: Pull timer and scripts on broadside, then the full vhost in place
 
 **Wave 5** *(blocked on Wave 4 completion)*
-- [ ] 08-07-PLAN.md: Gate 2: release rehearsal, the first push, the game live at pilgrims.519green.net
+- [x] 08-07-PLAN.md: Gate 2: release rehearsal, the first push, the game live at pilgrims.519green.net
 
 **Wave 6** *(blocked on Wave 5 completion)*
 - [ ] 08-08-PLAN.md: Moved build for the old address (note and Go now link for about 4 s, then redirect with seed; custom stub worker that clears only this game's caches; 404), local e2e, dispatch-only workflow
@@ -652,5 +652,5 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 →
 | 5. A Question Every Third Draw | 28/28 | Complete    | 2026-12-05 |
 | 6. Phone and Projector Play | 29/29 | Complete    | 2026-12-07 |
 | 7. Your Translation, Even Offline | 17/17 | Complete    | 2026-12-20 |
-| 8. Move to pilgrims.519green.net | 6/10 | In Progress | - |
+| 8. Move to pilgrims.519green.net | 7/10 | In Progress | - |
 | 9. Same Game on Separate Devices | 0/TBD | Not started | - |

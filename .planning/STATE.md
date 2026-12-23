@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 08
 current_phase_name: Move to pilgrims.519green.net
 status: executing
-stopped_at: Completed 08-06-PLAN.md
-last_updated: "2026-12-23T09:49:58.817Z"
+stopped_at: Completed 08-07-PLAN.md
+last_updated: "2026-12-23T10:18:54.021Z"
 last_activity: 2026-12-22
 last_activity_desc: Phase 08 execution started
-state_head: ff1331d81e794e1e113f9c78a4760a52728e858d
+state_head: 4c449e0c207490f70e3c0d7bd68512fa639e5a3d
 progress:
   total_phases: 10
   completed_phases: 7
   total_plans: 156
-  completed_plans: 152
+  completed_plans: 153
   percent: 70
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-12-20)
 ## Current Position
 
 Phase: 08 (Move to pilgrims.519green.net) — EXECUTING
-Plan: 7 of 10
+Plan: 8 of 10
 Status: Ready to execute
 Last activity: 2026-12-22 — Phase 08 execution started
 
@@ -218,6 +218,7 @@ Progress: [████████████████████] 146/146
 | Phase 08 P04 | 8min | 2 tasks | 3 files |
 | Phase 08 P05 | 25min | 3 tasks | 1 files |
 | Phase 08 P06 | 30min | 2 tasks | 0 files |
+| Phase 08 P07 | 45min | 3 tasks | 0 files |
 
 ## Accumulated Context
 
@@ -483,6 +484,7 @@ Recent decisions affecting current work:
 - [Phase 08]: 08-04: release is created as a draft with all three assets then published and marked latest; deploy.yml has no Pages job so the old address keeps the Phase 7 build until the moved build is dispatched
 - [Phase 08]: 08-04: live-update --redeploy requires the run headSha to equal origin/main (no hard-coded commit); WR-01 fixed by asserting only data-graphics on build A
 - [Phase 08]: 08-05: HTTP-only pilgrims block appended in place to the shared nginx (inode unchanged, host and container hashes equal) and certificate issued by webroot, expires 2027-03-23; baseline of 9 other site names unchanged
+- [Phase 08]: 08-07: gate 2 reply 'push' (2026-12-23) published release A (b17.1-4c449e0); live groups pass on pilgrims.519green.net; the one B push is made in 08-09
 
 ### Pending Todos
 
@@ -536,6 +538,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-23T09:49:55.686Z
-Stopped at: Completed 08-06-PLAN.md
+Last session: 2026-12-23T10:18:50.839Z
+Stopped at: Completed 08-07-PLAN.md
 Resume file: None
