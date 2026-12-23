@@ -11,7 +11,7 @@ import { verses as bsbVerses } from './content/verses/bsb.js';
 import { verses as kjvVerses } from './content/verses/kjv.js';
 import { verses as netVerses } from './content/verses/net.js';
 
-const BASE = '/pilgrims-predestined-path/';
+const BASE = '/';
 const VITE_BIN = join(process.cwd(), 'node_modules', 'vite', 'bin', 'vite.js');
 let out;
 
@@ -41,7 +41,7 @@ const cssUrls = () =>
     .flatMap((f) =>
       [...readFileSync(f, 'utf8').matchAll(/url\(\s*["']?([^"')\s]+)["']?\s*\)/g)].map((m) => m[1]));
 
-const ORIGIN = 'https://avocadopanic.github.io';
+const ORIGIN = 'https://pilgrims.519green.net';
 const MANIFEST_URL = `${ORIGIN}${BASE}manifest.webmanifest`;
 const readManifest = () => JSON.parse(readFileSync(join(out, 'manifest.webmanifest'), 'utf8'));
 const underBase = (u) => u.origin === ORIGIN && u.pathname.startsWith(BASE);
@@ -57,36 +57,55 @@ const fileUnderBase = (url) => join(out, decodeURIComponent(new URL(url).pathnam
 const EXPECT_KILL_SWITCH = false;
 
 describe('production build output', () => {
-  it('index.html references only base-prefixed local URLs', () => {
+  // At the '/' base a plain startsWith(BASE) is true of every path, so the check names what must not happen: a protocol-relative
+  // '//host/x' URL, and any scheme ('http:', 'https:', 'data:').
+  it('index.html references only same-origin root-relative URLs', () => {
     const urls = htmlUrls();
     expect(urls.length).toBeGreaterThan(0);
-    for (const u of urls) expect(u.startsWith(BASE), u).toBe(true);
-  });
-
-  it('no built file mentions fonts.googleapis.com or a root-absolute asset URL', () => {
-    for (const f of walk(out).filter((p) => /\.(html|css|js)$/.test(p))) {
-      const t = readFileSync(f, 'utf8');
-      expect(t.includes('fonts.googleapis.com'), f).toBe(false);
-      expect(/url\(\s*["']?\/(?!pilgrims-predestined-path\/)/.test(t), f).toBe(false);
+    for (const u of urls) {
+      expect(u.startsWith('/'), `${u} starts with /`).toBe(true);
+      expect(u.startsWith('//'), `${u} is protocol-relative`).toBe(false);
+      expect(/^[A-Za-z][A-Za-z0-9+.-]*:/.test(u), `${u} carries a scheme`).toBe(false);
     }
   });
 
-  it('every base-prefixed URL in index.html and built CSS names a file in the build output', () => {
-    const urls = [...htmlUrls(), ...cssUrls()].filter((u) => u.startsWith(BASE));
+  it('no built file mentions fonts.googleapis.com, and no built CSS holds a protocol-relative url()', () => {
+    for (const f of walk(out).filter((p) => /\.(html|css|js)$/.test(p))) {
+      const t = readFileSync(f, 'utf8');
+      expect(t.includes('fonts.googleapis.com'), f).toBe(false);
+    }
+    for (const f of walk(out).filter((p) => p.endsWith('.css'))) {
+      expect(/url\(\s*["']?\/\//.test(readFileSync(f, 'utf8')), f).toBe(false);
+    }
+  });
+
+  it('no built html, css, js or webmanifest file names the old project-site base', () => {
+    const hits = [];
+    for (const f of walk(out).filter((p) => /\.(html|css|js|webmanifest)$/.test(p))) {
+      if (readFileSync(f, 'utf8').includes('/pilgrims-predestined-path/')) hits.push(f.slice(out.length));
+    }
+    expect(hits).toEqual([]);
+  });
+
+  it('every root-relative URL in index.html and built CSS names a file in the build output', () => {
+    const urls = [...htmlUrls(), ...cssUrls()].filter((u) => u.startsWith('/') && !u.startsWith('//'));
     expect(urls.length).toBeGreaterThan(0);
     for (const u of urls) expect(existsSync(join(out, u.slice(BASE.length))), u).toBe(true);
   });
 
   it('index.html loads its script and stylesheet from content-hashed names', () => {
     const urls = htmlUrls();
-    expect(urls.some((u) => /^\/pilgrims-predestined-path\/assets\/index-[A-Za-z0-9_-]+\.js$/.test(u))).toBe(true);
-    expect(urls.some((u) => /^\/pilgrims-predestined-path\/assets\/index-[A-Za-z0-9_-]+\.css$/.test(u))).toBe(true);
+    expect(urls.some((u) => /^\/assets\/index-[A-Za-z0-9_-]+\.js$/.test(u))).toBe(true);
+    expect(urls.some((u) => /^\/assets\/index-[A-Za-z0-9_-]+\.css$/.test(u))).toBe(true);
   });
 });
 
 describe('PWA build output', () => {
   it('manifest scope, start_url and id stay under the base path', () => {
     const m = readManifest();
+    expect(m.scope, 'scope').toBe('/');
+    expect(m.start_url, 'start_url').toBe('/');
+    expect(m.id, 'id').toBe('/');
     expect(underBase(new URL(m.scope, MANIFEST_URL)), 'scope').toBe(true);
     expect(underBase(new URL(m.start_url, MANIFEST_URL)), 'start_url').toBe(true);
     // id resolves against the origin, not the manifest URL (RESEARCH Pitfall 3)
@@ -156,8 +175,8 @@ describe('PWA build output', () => {
       .filter((f) => f.endsWith('.js'))
       .map((f) => readFileSync(f, 'utf8'))
       .join(' ');
-    expect(js).toContain(`${BASE}sw.js`);
-    expect(js).toMatch(/scope:["'\x60]\/pilgrims-predestined-path\/["'\x60]/);
+    expect(js, 'the bundle registers /sw.js').toMatch(/["'\x60]\/sw\.js["'\x60]/);
+    expect(js, 'the bundle registers with scope /').toMatch(/scope:["'\x60]\/["'\x60]/);
   });
 });
 
@@ -255,6 +274,7 @@ describe('self-hosted type and the precache', () => {
     const m = readManifest();
     expect(m.id).toBe(BASE);
     expect(m.scope).toBe(BASE);
+    expect(m.start_url).toBe(BASE);
     expect(m.theme_color).toBe('#0a0608');
     expect(m.background_color).toBe('#0a0608');
   });

@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { SETUP, PLAY, QUESTION_UI } from '../../src/content/copy.js';
 
 const ROOT = resolve(fileURLToPath(new URL('.', import.meta.url)), '..', '..');
-export const BASE = '/pilgrims-predestined-path/';
+export const BASE = '/';
 
 const TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -34,7 +34,7 @@ export function buildSite({ sha, outDir } = {}) {
   return dir;
 }
 
-// Serves one build folder on 127.0.0.1, only under BASE, and refuses any path that resolves outside the folder.
+// Serves one build folder on 127.0.0.1 at '/' (the base the build uses, BASE), and refuses any path that resolves outside the folder.
 // switchTo(dir) replaces the folder, so one origin can serve build A and then build B, as a deploy does.
 // sw.js and index.html are sent with Cache-Control no-cache (the browser must ask again each time, as it does for a
 // worker update check); everything else with no-store.

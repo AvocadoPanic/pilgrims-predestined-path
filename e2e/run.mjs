@@ -3,7 +3,7 @@
 //
 //   node e2e/run.mjs <group> [<group> ...] [--expect-fail] [--browser chrome|msedge] [--out <dir>] [--no-build]
 //                    [--push] [--redeploy --run <id>] [--gl swiftshader] [--graphics auto|high|low|classic]
-//                    [--translation bsb|kjv|net|default]
+//                    [--translation bsb|kjv|net|default] [--url <origin>]
 //
 // Prints one JSON line per group, then E2E OK or E2E FAIL. With --expect-fail the run exits 0 and prints
 // E2E EXPECTED-FAIL OK only when at least one check failed and no group threw (proof that a group can fail).
@@ -19,6 +19,7 @@
 // none (ctx.args.translation; bsb when the flag is absent, as the harness's own default is, so the existing groups keep
 // reading the BSB words they check; 'default' removes the stored key so the app shows its own default, the NET). A call that
 // passes its own translation keeps it.
+// --url <origin> skips the build and server and runs the groups against that origin, for example the live site.
 import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -28,7 +29,7 @@ import { PRESETS, openPage, buildSite, serveSwitchable } from './lib/harness.mjs
 const HERE = fileURLToPath(new URL('.', import.meta.url));
 
 function parseArgs(argv) {
-  const args = { groups: [], expectFail: false, browser: null, out: null, noBuild: false, push: false, redeploy: false, run: null, gl: null, graphics: 'classic', translation: 'bsb' };
+  const args = { groups: [], expectFail: false, browser: null, out: null, noBuild: false, push: false, redeploy: false, run: null, gl: null, graphics: 'classic', translation: 'bsb', url: null };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--expect-fail') args.expectFail = true;
@@ -42,6 +43,15 @@ function parseArgs(argv) {
     } else if (a === '--translation') {
       args.translation = argv[++i];
       if (!TRANSLATION_PINS.includes(args.translation)) throw new Error(`unknown --translation value: ${args.translation} (bsb, kjv, net or default)`);
+    } else if (a === '--url') {
+      args.url = argv[++i];
+      let u = null;
+      try {
+        u = new URL(args.url);
+      } catch {
+        u = null;
+      }
+      if (u === null || (u.protocol !== 'https:' && u.protocol !== 'http:')) throw new Error(`unknown --url value: ${args.url} (an http or https origin)`);
     } else if (a === '--out') args.out = argv[++i];
     else if (a === '--no-build') args.noBuild = true;
     else if (a === '--push') args.push = true;
@@ -80,7 +90,7 @@ async function main() {
     return 1;
   }
   if (args.groups.length === 0) {
-    console.log('usage: node e2e/run.mjs <group> [<group> ...] [--expect-fail] [--browser chrome|msedge] [--out <dir>] [--no-build] [--push] [--redeploy --run <id>] [--gl swiftshader] [--graphics auto|high|low|classic] [--translation bsb|kjv|net|default]');
+    console.log('usage: node e2e/run.mjs <group> [<group> ...] [--expect-fail] [--browser chrome|msedge] [--out <dir>] [--no-build] [--push] [--redeploy --run <id>] [--gl swiftshader] [--graphics auto|high|low|classic] [--translation bsb|kjv|net|default] [--url <origin>]');
     console.log('E2E FAIL');
     return 1;
   }
@@ -104,7 +114,9 @@ async function main() {
   let anyThrew = false;
   try {
     let baseUrl = null;
-    if (!args.noBuild) {
+    if (args.url) {
+      baseUrl = args.url.endsWith('/') ? args.url : `${args.url}/`;
+    } else if (!args.noBuild) {
       buildSite({ outDir: dist });
       server = await serveSwitchable(dist);
       baseUrl = server.baseUrl;

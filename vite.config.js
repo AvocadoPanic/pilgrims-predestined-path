@@ -6,6 +6,12 @@ import { execSync } from 'node:child_process';
 // Kill switch: see docs/PWA.md. Must stay false on main (the build test fails otherwise).
 const KILL_SWITCH = false;
 
+// The real build always uses '/'. PPP_BASE exists only so the e2e group can build a stand-in for an old installed copy (Phase 8, plan 08-08).
+const BASE = process.env.PPP_BASE ?? '/';
+if (!/^\/([A-Za-z0-9._-]+\/)*$/.test(BASE)) {
+  throw new Error(`PPP_BASE must start and end with a slash and hold only letters, digits, dot, underscore or hyphen between them, got: ${BASE}`);
+}
+
 function buildId(command) {
   if (command === 'serve') return 'dev';
   let sha = (process.env.GITHUB_SHA || '').slice(0, 7);
@@ -20,7 +26,7 @@ function buildId(command) {
 }
 
 export default defineConfig(({ command }) => ({
-  base: '/pilgrims-predestined-path/',
+  base: BASE,
   define: { __BUILD_ID__: JSON.stringify(buildId(command)) },
   plugins: [
     react(),
@@ -30,7 +36,7 @@ export default defineConfig(({ command }) => ({
       // PWA-03: the two icons index.html links join the precache, so the tab icon and the home-screen icon load with the network off. Only files are added; the globs and every standing rule in docs/PWA.md are unchanged.
       includeAssets: ['favicon.svg', 'apple-touch-icon-180x180.png'],
       manifest: {
-        id: '/pilgrims-predestined-path/',
+        id: BASE,
         name: "The Pilgrim's Predestined Path",
         short_name: "Pilgrim's Path",
         description: 'A board game of Reformed theology for 2 to 4 players on one screen',
