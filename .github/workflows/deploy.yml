@@ -1,4 +1,4 @@
-name: Deploy to GitHub Pages
+name: Build and release
 
 on:
   push:
@@ -12,21 +12,19 @@ on:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
-  group: pages
+  group: release
   cancel-in-progress: false
 
 jobs:
-  deploy:
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+  build:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version: 24
@@ -34,29 +32,54 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
-      - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
-      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+      - name: Package release
+        run: bash deploy/bin/package-release.sh "$GITHUB_SHA" dist release-out
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          path: ./dist
-      - id: deployment
-        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
-      - name: Smoke check live page
+          name: release
+          path: release-out/
+          if-no-files-found: error
+          retention-days: 7
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: release-out
+      - name: Publish release
         env:
-          PAGE_URL: ${{ steps.deployment.outputs.page_url }}
+          GH_TOKEN: ${{ github.token }}
         run: |
-          for i in 1 2 3 4 5 6; do
-            if curl -fsS "${PAGE_URL}?cb=${GITHUB_RUN_ID}" | grep -q '/pilgrims-predestined-path/assets/index-'; then
-              echo "live page references built assets"; exit 0
+          TAG="b${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}-${GITHUB_SHA::7}"
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "$TAG" --notes "Build of $GITHUB_SHA" --draft release-out/pilgrims-site.tar.gz release-out/pilgrims-site.tar.gz.sha256 release-out/release.txt
+          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false --latest
+
+  live:
+    needs: release
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Live check on pilgrims.519green.net
+        run: |
+          BASE_URL="https://pilgrims.519green.net/"
+          ok=0
+          for i in $(seq 1 60); do
+            if [ "$(curl -fsS "${BASE_URL}release.txt?cb=${GITHUB_RUN_ID}" 2>/dev/null | tr -d '[:space:]')" = "$GITHUB_SHA" ]; then
+              ok=1; break
             fi
             sleep 10
           done
-          echo "live page does not reference built assets"; exit 1
-      - name: Smoke check live PWA files
-        env:
-          PAGE_URL: ${{ steps.deployment.outputs.page_url }}
-        run: |
-          BASE_URL="${PAGE_URL%/}/"
-          for f in manifest.webmanifest sw.js pwa-192x192.png pwa-512x512.png maskable-icon-512x512.png apple-touch-icon-180x180.png; do
+          if [ "$ok" -ne 1 ]; then
+            echo "server never switched to $GITHUB_SHA (rejected, rolled back or timer stalled)"; exit 1
+          fi
+          echo "server serves $GITHUB_SHA"
+          for f in manifest.webmanifest sw.js pwa-192x192.png pwa-512x512.png maskable-icon-512x512.png apple-touch-icon-180x180.png favicon.svg; do
             ok=0
             for i in 1 2 3 4 5 6; do
               if curl -fsS -o /dev/null "${BASE_URL}${f}?cb=${GITHUB_RUN_ID}"; then
@@ -69,3 +92,9 @@ jobs:
             fi
             echo "live file ok: ${f}"
           done
+          curl -fsS "${BASE_URL}?cb=${GITHUB_RUN_ID}" | grep -q 'assets/index-' || { echo "live page does not reference built assets"; exit 1; }
+          echo "live page references built assets"
+          curl -fsSI "${BASE_URL}sw.js" | grep -qi '^cache-control: no-cache' || { echo "sw.js is not served no-cache"; exit 1; }
+          curl -fsSI "${BASE_URL}" | grep -qi "^content-security-policy: default-src 'self'" || { echo "content-security-policy header missing"; exit 1; }
+          curl -fsSI "${BASE_URL}" | grep -qi '^strict-transport-security: max-age=31536000' || { echo "strict-transport-security header missing"; exit 1; }
+          echo "live headers ok"
