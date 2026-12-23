@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 import { spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 
 // Runs deploy/test/pull-test.sh, which drives deploy/bin/pilgrims-pull.sh against local
 // fixture servers. The script needs real symlinks, flock and GNU tar, so it runs under bash
@@ -14,6 +15,22 @@ const CASES = [
   'happy-path',
   'relative-link',
   'no-op-same-release',
+  'bad-release-id',
+  'checksum-mismatch',
+  'sha256-file-names-other',
+  'tar-traversal',
+  'tar-absolute',
+  'tar-symlink',
+  'missing-required-file',
+  'embedded-id-mismatch',
+  'smoke-fail-rollback',
+  'failed-marker-holds',
+  'newer-release-after-failure',
+  'first-release-smoke-fail',
+  'prune-keeps-3',
+  'busy-lock',
+  'leftover-partial-cleaned',
+  'manual-rollback',
 ];
 
 function findRunner() {
@@ -63,5 +80,60 @@ describe('pull script harness (deploy/test/pull-test.sh)', () => {
 
   it.each(CASES)('case %s passes', (name) => {
     expect(result.stdout).toContain(`PASS ${name}\n`);
+  });
+});
+
+// The units are installed by hand on the server (plan 08-06), so a test pins their text.
+const read = (path) => readFileSync(path, 'utf8');
+const SERVICE = read('deploy/systemd/pilgrims-pull.service');
+const TIMER = read('deploy/systemd/pilgrims-pull.timer');
+const SCRIPTS = [
+  'deploy/bin/package-release.sh',
+  'deploy/bin/pilgrims-pull.sh',
+  'deploy/bin/pilgrims-rollback.sh',
+];
+
+describe('systemd units and deploy scripts', () => {
+  it('runs the pull script as a hardened oneshot as james', () => {
+    for (const line of [
+      'Type=oneshot',
+      'User=james',
+      'ExecStart=/opt/519green-site/bin/pilgrims-pull.sh',
+      'NoNewPrivileges=true',
+      'PrivateTmp=true',
+      'ProtectSystem=strict',
+    ]) {
+      expect(SERVICE.split('\n'), line).toContain(line);
+    }
+  });
+
+  it('has one ReadWritePaths entry and it is the script default PILGRIMS_ROOT', () => {
+    const lines = SERVICE.split('\n').filter((l) => l.startsWith('ReadWritePaths='));
+    expect(lines).toHaveLength(1);
+    const root = /PILGRIMS_ROOT:-([^}"]+)\}/.exec(read('deploy/bin/pilgrims-pull.sh'));
+    expect(root, 'PILGRIMS_ROOT default in the pull script').not.toBeNull();
+    expect(lines[0]).toBe(`ReadWritePaths=${root[1]}`);
+    const rollback = /PILGRIMS_ROOT:-([^}"]+)\}/.exec(read('deploy/bin/pilgrims-rollback.sh'));
+    expect(rollback[1]).toBe(root[1]);
+  });
+
+  it('polls every 2 minutes and survives a reboot', () => {
+    const lines = TIMER.split('\n');
+    expect(lines).toContain('OnUnitActiveSec=2min');
+    expect(lines).toContain('Persistent=true');
+    expect(lines).toContain('WantedBy=timers.target');
+  });
+
+  it.each(SCRIPTS)('%s stops on errors, has LF endings and no in-place sed', (path) => {
+    const text = read(path);
+    expect(text).toContain('set -euo pipefail');
+    expect(text).not.toContain('\r');
+    expect(text).not.toContain('sed -i');
+  });
+
+  it('keeps the harness LF and free of in-place sed', () => {
+    const text = read('deploy/test/pull-test.sh');
+    expect(text).not.toContain('\r');
+    expect(text).not.toContain('sed -i');
   });
 });

@@ -1,0 +1,16 @@
+[Unit]
+Description=Pull and switch the newest Pilgrim's Path release
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=james
+Group=james
+ExecStart=/opt/519green-site/bin/pilgrims-pull.sh
+TimeoutStartSec=5min
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/519green-site/html/pilgrims

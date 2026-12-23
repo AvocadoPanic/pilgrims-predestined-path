@@ -142,6 +142,48 @@ run_pull() { # extra VAR=value arguments override the defaults
 
 link_target() { readlink "$ROOT/current" 2> /dev/null || true; }
 
+run_rollback() { # optional sha argument
+  OUT="$(env PILGRIMS_ROOT="$ROOT" bash "$REPO/deploy/bin/pilgrims-rollback.sh" "$@" 2>&1)" && RC=0 || RC=$?
+}
+
+baseline() { # a first release A is live; most cases build on it
+  new_root
+  publish "$SHA_A"
+  run_pull
+  [ "$RC" = 0 ] || fail "baseline release A did not deploy: $OUT"
+}
+
+stage_inner() { # $1 sha written into the staged build's release.txt
+  make_dist "$TMP/inner"
+  printf '%s\n' "$1" > "$TMP/inner/release.txt"
+}
+
+publish_archive() { # $1 archive, $2 sha the outer release.txt announces
+  reset_srv
+  cp "$1" "$SRV/latest/download/pilgrims-site.tar.gz"
+  (cd "$SRV/latest/download" && sha256sum pilgrims-site.tar.gz > pilgrims-site.tar.gz.sha256)
+  printf '%s\n' "$2" > "$SRV/latest/download/release.txt"
+}
+
+hold_lock() { # holds the pull lock until killed; sets HOLDER
+  rm -f "$TMP/held"
+  python3 - "$ROOT/.lock" "$TMP/held" << 'PY' > /dev/null 2>&1 &
+import fcntl, sys, time
+f = open(sys.argv[1], "w")
+fcntl.flock(f, fcntl.LOCK_EX)
+open(sys.argv[2], "w").write("held")
+time.sleep(120)
+PY
+  HOLDER=$!
+  PIDS+=("$HOLDER")
+  local i
+  for i in $(seq 1 100); do
+    [ -e "$TMP/held" ] && return 0
+    sleep 0.1
+  done
+  fail "could not hold the lock"
+}
+
 FAIL_MSG=""
 fail() { FAIL_MSG="$FAIL_MSG$*; "; }
 expect_eq() { [ "$1" = "$2" ] || fail "$3: expected '$2', got '$1'"; }
@@ -209,12 +251,239 @@ case_real_dist() {
   expect_out "pilgrims-pull: switched to $(rep c 40)"
 }
 
+# ---- cases: task 2 -----------------------------------------------------------------
+case_bad_release_id() {
+  baseline
+  local bad
+  for bad in 'not-a-sha' '' 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA' "${SHA_B}0"; do
+    : > "$TMP/srv.log"
+    printf '%s\n' "$bad" > "$SRV/latest/download/release.txt"
+    run_pull
+    expect_rc 3
+    expect_out "pilgrims-pull: rejected "
+    if grep -q 'pilgrims-site' "$TMP/srv.log"; then fail "downloaded something for release id '$bad'"; fi
+    expect_eq "$(link_target)" "releases/$SHA_A" "readlink current after id '$bad'"
+  done
+}
+
+case_checksum_mismatch() {
+  baseline
+  publish "$SHA_B"
+  printf '%s  pilgrims-site.tar.gz\n' "$(rep 0 64)" > "$SRV/latest/download/pilgrims-site.tar.gz.sha256"
+  run_pull
+  expect_rc 3
+  expect_out "checksum does not match"
+  expect_out "rejected $SHA_B"
+  expect_absent "$ROOT/releases/$SHA_B"
+  expect_eq "$(link_target)" "releases/$SHA_A" "readlink current"
+}
+
+case_sha256_file_names_other() {
+  baseline
+  publish "$SHA_B"
+  local sum
+  sum="$(sha256sum "$SRV/latest/download/pilgrims-site.tar.gz" | cut -d' ' -f1)"
+  printf '%s  other.tar.gz\n' "$sum" > "$SRV/latest/download/pilgrims-site.tar.gz.sha256"
+  run_pull
+  expect_rc 3
+  expect_out "must be one line naming"
+  expect_absent "$ROOT/releases/$SHA_B"
+  expect_eq "$(link_target)" "releases/$SHA_A" "readlink current"
+}
+
+case_tar_traversal() {
+  baseline
+  stage_inner "$SHA_B"
+  printf 'pwn\n' > "$TMP/pwn.txt"
+  (cd "$TMP/inner" && tar -P -czf "$TMP/evil.tgz" . ../pwn.txt)
+  publish_archive "$TMP/evil.tgz" "$SHA_B"
+  run_pull
+  expect_rc 3
+  expect_out "'..' path component"
+  expect_out "rejected $SHA_B"
+  expect_absent "$ROOT/releases/$SHA_B"
+  expect_absent "$ROOT/releases/pwn.txt"
+  expect_eq "$(link_target)" "releases/$SHA_A" "readlink current"
+}
+
+case_tar_absolute() {
+  baseline
+  stage_inner "$SHA_B"
+  mkdir -p "$TMP/abs"
+  printf 'original\n' > "$TMP/abs/pwn2.txt"
+  tar -P -czf "$TMP/evil.tgz" -C "$TMP/inner" . "$TMP/abs/pwn2.txt"
+  publish_archive "$TMP/evil.tgz" "$SHA_B"
+  run_pull
+  expect_rc 3
+  expect_out "absolute path"
+  expect_out "rejected $SHA_B"
+  expect_absent "$ROOT/releases/$SHA_B"
+  expect_eq "$(cat "$TMP/abs/pwn2.txt")" "original" "absolute target file"
+  expect_eq "$(link_target)" "releases/$SHA_A" "readlink current"
+}
+
+case_tar_symlink() {
+  baseline
+  stage_inner "$SHA_B"
+  ln -s index.html "$TMP/inner/link.html"
+  tar -czf "$TMP/evil.tgz" -C "$TMP/inner" .
+  publish_archive "$TMP/evil.tgz" "$SHA_B"
+  run_pull
+  expect_rc 3
+  expect_out "not a plain file or folder"
+  expect_out "rejected $SHA_B"
+  expect_absent "$ROOT/releases/$SHA_B"
+  expect_eq "$(link_target)" "releases/$SHA_A" "readlink current"
+}
+
+case_missing_required_file() {
+  baseline
+  stage_inner "$SHA_B"
+  rm "$TMP/inner/sw.js"
+  tar -czf "$TMP/bad.tgz" -C "$TMP/inner" .
+  publish_archive "$TMP/bad.tgz" "$SHA_B"
+  run_pull
+  expect_rc 3
+  expect_out "has no sw.js"
+  expect_out "rejected $SHA_B"
+  expect_absent "$ROOT/releases/$SHA_B"
+  expect_absent "$ROOT/releases/$SHA_B.partial"
+  expect_eq "$(link_target)" "releases/$SHA_A" "readlink current"
+}
+
+case_embedded_id_mismatch() {
+  baseline
+  stage_inner "$SHA_C"
+  tar -czf "$TMP/bad.tgz" -C "$TMP/inner" .
+  publish_archive "$TMP/bad.tgz" "$SHA_B"
+  run_pull
+  expect_rc 3
+  expect_out "names another release"
+  expect_out "rejected $SHA_B"
+  expect_absent "$ROOT/releases/$SHA_B"
+  expect_eq "$(link_target)" "releases/$SHA_A" "readlink current"
+}
+
+case_smoke_fail_rollback() {
+  baseline
+  publish "$SHA_B"
+  run_pull PILGRIMS_SMOKE_URL="$SMOKE_BAD"
+  expect_rc 4
+  expect_out "pilgrims-pull: smoke failed for $SHA_B, rolled back to $SHA_A"
+  expect_eq "$(link_target)" "releases/$SHA_A" "readlink current"
+  expect_exists "$ROOT/failed/$SHA_B"
+}
+
+case_failed_marker_holds() {
+  run_pull
+  expect_rc 0
+  expect_out "pilgrims-pull: nothing new"
+  expect_eq "$(link_target)" "releases/$SHA_A" "readlink current"
+}
+
+case_newer_release_after_failure() {
+  publish "$SHA_C"
+  run_pull
+  expect_rc 0
+  expect_out "pilgrims-pull: switched to $SHA_C"
+  expect_eq "$(link_target)" "releases/$SHA_C" "readlink current"
+}
+
+case_first_release_smoke_fail() {
+  new_root
+  publish "$SHA_A"
+  run_pull PILGRIMS_SMOKE_URL="$SMOKE_BAD"
+  expect_rc 4
+  expect_out "pilgrims-pull: smoke failed for $SHA_A, no previous release to roll back to"
+  expect_eq "$(link_target)" "releases/$SHA_A" "readlink current"
+  expect_exists "$ROOT/failed/$SHA_A"
+}
+
+case_prune_keeps_3() {
+  new_root
+  local sha
+  for sha in "$SHA_A" "$SHA_B" "$SHA_C" "$SHA_D" "$SHA_E"; do
+    publish "$sha"
+    run_pull
+    expect_rc 0
+  done
+  expect_eq "$(ls -1 "$ROOT/releases" | wc -l | tr -d ' ')" "3" "release folders left"
+  expect_eq "$(link_target)" "releases/$SHA_E" "readlink current"
+  expect_exists "$ROOT/releases/$SHA_E"
+  expect_exists "$ROOT/releases/$SHA_D"
+}
+
+case_busy_lock() {
+  new_root
+  publish "$SHA_A"
+  hold_lock
+  run_pull
+  expect_rc 0
+  expect_out "pilgrims-pull: busy"
+  expect_absent "$ROOT/current"
+  kill "$HOLDER" 2> /dev/null
+  wait "$HOLDER" 2> /dev/null
+  run_pull
+  expect_rc 0
+  expect_out "pilgrims-pull: switched to $SHA_A"
+}
+
+case_leftover_partial_cleaned() {
+  new_root
+  mkdir -p "$ROOT/releases/$SHA_F.partial" "$ROOT/.incoming.stale"
+  printf 'x\n' > "$ROOT/releases/$SHA_F.partial/junk"
+  printf 'x\n' > "$ROOT/.incoming.stale/junk"
+  publish "$SHA_A"
+  run_pull
+  expect_rc 0
+  expect_absent "$ROOT/releases/$SHA_F.partial"
+  expect_absent "$ROOT/.incoming.stale"
+}
+
+case_manual_rollback() {
+  new_root
+  publish "$SHA_A"
+  run_pull
+  publish "$SHA_B"
+  run_pull
+  run_rollback
+  expect_rc 0
+  expect_out "pilgrims-rollback: rolled back from $SHA_B to $SHA_A"
+  expect_eq "$(link_target)" "releases/$SHA_A" "readlink current"
+  expect_exists "$ROOT/failed/$SHA_B"
+  # With one release only there is nothing to roll back to.
+  new_root
+  publish "$SHA_A"
+  run_pull
+  run_rollback
+  expect_rc 1
+  expect_out "pilgrims-rollback: no earlier release to roll back to"
+  expect_eq "$(link_target)" "releases/$SHA_A" "readlink current"
+  expect_absent "$ROOT/failed/$SHA_A"
+}
+
 # ---- run -----------------------------------------------------------------------------
 CASE_LIST=(
   no-release-yet
   happy-path
   relative-link
   no-op-same-release
+  bad-release-id
+  checksum-mismatch
+  sha256-file-names-other
+  tar-traversal
+  tar-absolute
+  tar-symlink
+  missing-required-file
+  embedded-id-mismatch
+  smoke-fail-rollback
+  failed-marker-holds
+  newer-release-after-failure
+  first-release-smoke-fail
+  prune-keeps-3
+  busy-lock
+  leftover-partial-cleaned
+  manual-rollback
 )
 
 if [ -n "$DIST_FOLDER" ]; then
