@@ -1,0 +1,112 @@
+// Moved group: the last version of the old address, https://avocadopanic.github.io/pilgrims-predestined-path/ (Phase 8, plan
+// 08-08, HOST-04, D-11 to D-14, D-23). Run it with its own builds and server:
+//
+//   node e2e/run.mjs moved --no-build
+//
+// The moved build M (vite.moved.config.js) is served at the old base /pilgrims-predestined-path/ on 127.0.0.1, with 404.html
+// answering a missing path as GitHub Pages does. The new address is never reached: every request to
+// https://pilgrims.519green.net/ is answered by a stand-in page, so the check needs no network.
+//   fresh visit: ?seed=226K78&a=1#top shows the "We moved" note, both sentences and a visible "Go now" link whose href already
+//     holds the full target, while the page is still on the old base; then the page lands on the new address with the query
+//     and hash unchanged, no sooner than 3 s and within 10 s of the page loading (D-23).
+//   bare base: lands on the new address.
+//   missing path: served by 404.html, lands on the new address with the seed.
+// Prints one JSON line with the usual group fields; ctx.detail.moved holds the measured facts.
+import { rmSync } from 'node:fs';
+import { dirname } from 'node:path';
+import { buildSite, serveSwitchable } from '../lib/harness.mjs';
+
+const OLD_BASE = '/pilgrims-predestined-path/';
+const NEW = 'https://pilgrims.519green.net/';
+const SEED = '226K78';
+const STAND_IN = '<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><title>stand-in for the new address</title></head><body>new address</body></html>';
+
+// Answers every request to the new address with the stand-in page, so no real network is used.
+async function standIn(context) {
+  await context.route('https://pilgrims.519green.net/**', (route) => route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: STAND_IN }));
+}
+
+const visible = (locator) => locator.first().isVisible().catch(() => false);
+const text = (locator) => locator.first().innerText().catch(() => '');
+
+export default async function moved(ctx) {
+  const detail = (ctx.detail.moved = {});
+  const folders = [];
+  let server = null;
+  try {
+    const M = buildSite({ config: 'vite.moved.config.js' });
+    folders.push(dirname(M));
+    server = await serveSwitchable(M, { base: OLD_BASE, notFoundPage: '404.html' });
+    const base = server.baseUrl;
+
+    // ─── fresh visit: the note and the link first, then the redirect with the seed (D-11, D-23) ───
+    {
+      const context = await ctx.browser.newContext({ serviceWorkers: 'block' });
+      try {
+        await standIn(context);
+        const page = await context.newPage();
+        const want = `${NEW}?seed=${SEED}&a=1#top`;
+        await page.goto(`${base}?seed=${SEED}&a=1#top`, { waitUntil: 'domcontentloaded' });
+        const t0 = Date.now();
+        const heading = await text(page.locator('h1'));
+        const body = await text(page.locator('body'));
+        const link = page.locator('#moved-link');
+        const linkVisible = await visible(link);
+        const linkText = await text(link);
+        const linkHref = await link.first().getAttribute('href').catch(() => null);
+        const wait = await text(page.locator('#moved-wait'));
+        const stillOld = page.url().startsWith(base);
+        ctx.check('fresh visit: the We moved heading is visible before the redirect', heading === 'We moved' && stillOld, `${heading} on ${page.url()}`);
+        ctx.check('fresh visit: the settings sentence is on screen before the redirect', body.includes('saved settings') && body.includes('stayed at the old address'), body);
+        ctx.check('fresh visit: the reinstall sentence is on screen before the redirect', body.includes('install it again'), body);
+        ctx.check('fresh visit: the Go now link is visible and already holds the full target', linkVisible && linkText === 'Go now' && linkHref === want, `${linkVisible} ${linkText} ${linkHref}`);
+        ctx.check('fresh visit: the waiting sentence is filled in', wait.length > 0, wait);
+        detail.noteVisibleBeforeRedirect = heading === 'We moved' && linkVisible && stillOld;
+        await page.waitForURL(want, { timeout: 15000 });
+        const delay = Date.now() - t0;
+        detail.redirectDelayMs = delay;
+        ctx.check('fresh visit: lands on the new address with the query and hash unchanged', page.url() === want, page.url());
+        ctx.check('fresh visit: the redirect comes no sooner than 3 s and within 10 s of the page loading', delay >= 3000 && delay <= 10000, `${delay} ms`);
+      } finally {
+        await context.close();
+      }
+    }
+
+    // ─── bare base ───
+    {
+      const context = await ctx.browser.newContext({ serviceWorkers: 'block' });
+      try {
+        await standIn(context);
+        const page = await context.newPage();
+        await page.goto(base, { waitUntil: 'domcontentloaded' });
+        await page.waitForURL(NEW, { timeout: 15000 });
+        ctx.check('bare base: lands on the new address', page.url() === NEW, page.url());
+        detail.bareBase = page.url();
+      } finally {
+        await context.close();
+      }
+    }
+
+    // ─── missing path: 404.html is the same page ───
+    {
+      const context = await ctx.browser.newContext({ serviceWorkers: 'block' });
+      try {
+        await standIn(context);
+        const page = await context.newPage();
+        const want = `${NEW}?seed=${SEED}`;
+        const response = await page.goto(`${base}no-such-page?seed=${SEED}`, { waitUntil: 'domcontentloaded' });
+        const status = response ? response.status() : null;
+        const heading = await text(page.locator('h1'));
+        await page.waitForURL(want, { timeout: 15000 });
+        ctx.check('missing path: answered by the moved page (404 status, We moved heading)', status === 404 && heading === 'We moved', `${status} ${heading}`);
+        ctx.check('missing path: lands on the new address with the seed', page.url() === want, page.url());
+        detail.missingPath = page.url();
+      } finally {
+        await context.close();
+      }
+    }
+  } finally {
+    if (server) await server.close();
+    for (const f of folders) rmSync(f, { recursive: true, force: true });
+  }
+}

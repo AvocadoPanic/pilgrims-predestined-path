@@ -31,24 +31,32 @@ const TYPES = {
 
 // A production build of the repository. Child process, not vite.build(): the dev React bundle must never be what gets
 // tested. sha (when given) becomes GITHUB_SHA, so the setup footer shows its first 7 characters, as on the live site.
-// outDir (when given) is the folder to build into; otherwise a fresh temporary folder. Returns the folder.
-export function buildSite({ sha, outDir } = {}) {
+// outDir (when given) is the folder to build into; otherwise a fresh temporary folder. env (when given) is merged into the
+// child's environment after NODE_ENV (the moved group passes PPP_BASE this way, never on a command line). config (when
+// given) is a Vite config file path, relative to the repository, built instead of vite.config.js. Returns the folder.
+export function buildSite({ sha, outDir, env: extraEnv, config } = {}) {
   const dir = outDir || join(mkdtempSync(join(tmpdir(), 'ppp-site-')), 'dist');
   const viteBin = join(ROOT, 'node_modules', 'vite', 'bin', 'vite.js');
   const env = { ...process.env, NODE_ENV: 'production' };
   if (sha !== undefined) env.GITHUB_SHA = sha;
-  execFileSync(process.execPath, [viteBin, 'build', '--outDir', dir, '--emptyOutDir', '--logLevel', 'silent'], { cwd: ROOT, env, stdio: 'pipe' });
+  if (extraEnv !== undefined) Object.assign(env, extraEnv);
+  const args = [viteBin, 'build'];
+  if (config !== undefined) args.push('--config', resolve(ROOT, config));
+  args.push('--outDir', dir, '--emptyOutDir', '--logLevel', 'silent');
+  execFileSync(process.execPath, args, { cwd: ROOT, env, stdio: 'pipe' });
   return dir;
 }
 
-// Serves one build folder on 127.0.0.1 at '/' (the base the build uses, BASE), and refuses any path that resolves outside the folder.
+// Serves one build folder on 127.0.0.1 at base (BASE, '/', unless the caller names another, as the moved group does for the old
+// address), and refuses any path that resolves outside the folder. notFoundPage (a file name in the current folder) is what a
+// missing file under base answers with, still status 404, as GitHub Pages does with 404.html; null keeps the plain 404.
 // switchTo(dir) replaces the folder, so one origin can serve build A and then build B, as a deploy does.
 // sw.js and index.html are sent with Cache-Control no-cache (the browser must ask again each time, as it does for a
 // worker update check); everything else with no-store. Every response, the misses included, carries the agreed
 // Content-Security-Policy and Permissions-Policy (CSP, PERMISSIONS_POLICY), so every e2e group runs under the policy the
 // new origin sends.
 // Returns { baseUrl, switchTo(dir), close() }.
-export async function serveSwitchable(dirA) {
+export async function serveSwitchable(dirA, { base = BASE, notFoundPage = null } = {}) {
   let root = resolve(dirA);
   const policy = { 'content-security-policy': CSP, 'permissions-policy': PERMISSIONS_POLICY };
   const server = createServer((req, res) => {
@@ -56,18 +64,24 @@ export async function serveSwitchable(dirA) {
       res.writeHead(code, { 'content-type': 'text/plain', ...policy });
       res.end(String(code));
     };
+    const missingFile = () => {
+      const page = notFoundPage === null ? null : resolve(root, notFoundPage);
+      if (page === null || !existsSync(page) || !statSync(page).isFile()) return miss(404);
+      res.writeHead(404, { 'content-type': TYPES['.html'], 'cache-control': 'no-store', ...policy });
+      res.end(readFileSync(page));
+    };
     let path;
     try {
       path = decodeURIComponent(new URL(req.url, 'http://127.0.0.1').pathname);
     } catch {
       return miss(400);
     }
-    if (!path.startsWith(BASE)) return miss(404);
+    if (!path.startsWith(base)) return miss(404);
     const here = root;
-    let file = resolve(here, path.slice(BASE.length));
+    let file = resolve(here, path.slice(base.length));
     if (file !== here && !file.startsWith(here + sep)) return miss(404);
     if (existsSync(file) && statSync(file).isDirectory()) file = join(file, 'index.html');
-    if (!existsSync(file) || !statSync(file).isFile()) return miss(404);
+    if (!existsSync(file) || !statSync(file).isFile()) return missingFile();
     const name = basename(file);
     const cache = name === 'sw.js' || name === 'index.html' ? 'no-cache' : 'no-store';
     res.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream', 'cache-control': cache, ...policy });
@@ -75,7 +89,7 @@ export async function serveSwitchable(dirA) {
   });
   await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
   return {
-    baseUrl: `http://127.0.0.1:${server.address().port}${BASE}`,
+    baseUrl: `http://127.0.0.1:${server.address().port}${base}`,
     switchTo(dir) {
       root = resolve(dir);
     },
