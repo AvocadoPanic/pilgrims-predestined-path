@@ -11,6 +11,8 @@
 //     and hash unchanged, no sooner than 3 s and within 10 s of the page loading (D-23).
 //   bare base: lands on the new address.
 //   missing path: served by 404.html, lands on the new address with the seed.
+//   no script (D-11, D-14, D-23): the note, the Go now link to the new address and the settings sentence are shown, the waiting
+//     sentence is empty, and after 6 s the page is still on the old address.
 //   installed copy (D-12): the real game built at the old base stands in for a copy installed from the old address. Its worker
 //     controls the page, three caches are seeded (a ppp: cache and two that belong to another project), the served folder is
 //     switched to M and the page asks for an update. The stub unregisters, deletes only the ppp: cache and the game's own Workbox
@@ -107,6 +109,31 @@ export default async function moved(ctx) {
         ctx.check('missing path: answered by the moved page (404 status, We moved heading)', status === 404 && heading === 'We moved', `${status} ${heading}`);
         ctx.check('missing path: lands on the new address with the seed', page.url() === want, page.url());
         detail.missingPath = page.url();
+      } finally {
+        await context.close();
+      }
+    }
+
+    // --- no script: the note and the link stay, and the page does not move on by itself (D-11, D-14, D-23) ---
+    {
+      const context = await ctx.browser.newContext({ serviceWorkers: 'block', javaScriptEnabled: false });
+      try {
+        await standIn(context);
+        const page = await context.newPage();
+        await page.goto(`${base}?seed=${SEED}`, { waitUntil: 'domcontentloaded' });
+        const heading = await text(page.locator('h1'));
+        const body = await text(page.locator('body'));
+        const link = page.locator('#moved-link');
+        const linkText = await text(link);
+        const linkHref = await link.first().getAttribute('href').catch(() => null);
+        const wait = await text(page.locator('#moved-wait'));
+        ctx.check('no script: the heading says We moved', heading === 'We moved', heading);
+        ctx.check('no script: the Go now link points at the new address', (await visible(link)) && linkText === 'Go now' && linkHref === NEW, `${linkText} ${linkHref}`);
+        ctx.check('no script: the page says nothing about moving on by itself', wait === '', wait);
+        ctx.check('no script: the settings and reinstall sentences are on screen', body.includes('saved settings') && body.includes('install it again'), body);
+        await page.waitForTimeout(6000);
+        ctx.check('no script: after 6 s the page is still on the old address', page.url().startsWith(base), page.url());
+        detail.noScript = { heading, linkHref, stayedOnOldAddress: page.url().startsWith(base) };
       } finally {
         await context.close();
       }
