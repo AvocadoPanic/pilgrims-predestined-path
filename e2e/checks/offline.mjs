@@ -281,7 +281,7 @@ function verseLocOf(mm) {
 
 // Plays the seeded game with the player's taps (draw, pass, Continue) until a draw opens a question card with a verse block,
 // leaving that card open and unanswered. Returns the reference of its verse.
-async function playToVerseCard(page, mm) {
+export async function playToVerseCard(page, mm) {
   for (let n = 0; n < 400; n++) {
     const s = mm.state;
     if (s.phase !== 'play') throw new Error('the seeded game ended before a card with a verse');
@@ -306,7 +306,7 @@ async function playToVerseCard(page, mm) {
 }
 
 // Opens the answer and Go deeper on the open card and reads its verse block: the translation hook, the words and the label line.
-async function openVerseBlock(page) {
+export async function openVerseBlock(page) {
   await page.locator('dialog[open]').getByRole('button', { name: QUESTION_UI.showAnswer }).click();
   await page.locator('dialog[open]').getByRole('button', { name: QUESTION_UI.goDeeper }).click();
   await page.locator('dialog[data-shell][data-card-state="deeper"]').waitFor({ state: 'attached', timeout: 5000 });

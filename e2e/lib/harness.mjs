@@ -11,6 +11,13 @@ import { SETUP, PLAY, QUESTION_UI } from '../../src/content/copy.js';
 const ROOT = resolve(fileURLToPath(new URL('.', import.meta.url)), '..', '..');
 export const BASE = '/';
 
+// The Content Security Policy and Permissions-Policy of https://pilgrims.519green.net (Phase 8, D-17, D-18). They live here
+// once: the local e2e server sends them, the headers group compares the live origin with them, and src/deploy.vhost.test.js
+// fails when deploy/nginx/pilgrims.vhost.conf carries a different byte. Never loosen the CSP to make a check pass: if the
+// app needs another source, add that exact source and no more. frame-ancestors only works as a header, which is how it is sent.
+export const CSP = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
+export const PERMISSIONS_POLICY = 'camera=(), microphone=(), geolocation=(), payment=(), usb=()';
+
 const TYPES = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
@@ -37,13 +44,16 @@ export function buildSite({ sha, outDir } = {}) {
 // Serves one build folder on 127.0.0.1 at '/' (the base the build uses, BASE), and refuses any path that resolves outside the folder.
 // switchTo(dir) replaces the folder, so one origin can serve build A and then build B, as a deploy does.
 // sw.js and index.html are sent with Cache-Control no-cache (the browser must ask again each time, as it does for a
-// worker update check); everything else with no-store.
+// worker update check); everything else with no-store. Every response, the misses included, carries the agreed
+// Content-Security-Policy and Permissions-Policy (CSP, PERMISSIONS_POLICY), so every e2e group runs under the policy the
+// new origin sends.
 // Returns { baseUrl, switchTo(dir), close() }.
 export async function serveSwitchable(dirA) {
   let root = resolve(dirA);
+  const policy = { 'content-security-policy': CSP, 'permissions-policy': PERMISSIONS_POLICY };
   const server = createServer((req, res) => {
     const miss = (code) => {
-      res.writeHead(code, { 'content-type': 'text/plain' });
+      res.writeHead(code, { 'content-type': 'text/plain', ...policy });
       res.end(String(code));
     };
     let path;
@@ -60,7 +70,7 @@ export async function serveSwitchable(dirA) {
     if (!existsSync(file) || !statSync(file).isFile()) return miss(404);
     const name = basename(file);
     const cache = name === 'sw.js' || name === 'index.html' ? 'no-cache' : 'no-store';
-    res.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream', 'cache-control': cache });
+    res.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream', 'cache-control': cache, ...policy });
     res.end(readFileSync(file));
   });
   await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
@@ -138,6 +148,16 @@ export async function openPage(ctx, presetName, { seed, motion = false, query = 
       // storage blocked: the app reads auto and shows the note once
     }
   }, { choice: graphics, note: offlineNote, bible: translation });
+  // Every page records Content Security Policy violations: window.__pppCsp holds "<violatedDirective> <blockedURI>" per event,
+  // and each one is also a console error ("CSP violation: ..."), so the errors collector of every group sees it (D-17).
+  await page.addInitScript(() => {
+    if (!Array.isArray(window.__pppCsp)) window.__pppCsp = [];
+    document.addEventListener('securitypolicyviolation', (e) => {
+      const text = `${e.violatedDirective} ${e.blockedURI}`;
+      window.__pppCsp.push(text);
+      console.error(`CSP violation: ${text}`);
+    });
+  });
   if (init !== undefined) await page.addInitScript(init);
   const errors = [];
   page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
