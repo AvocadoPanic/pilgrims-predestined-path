@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 08
 current_phase_name: Move to pilgrims.519green.net
 status: executing
-stopped_at: Completed 08-02-PLAN.md
-last_updated: "2026-12-23T04:55:29.631Z"
+stopped_at: Completed 08-03-PLAN.md
+last_updated: "2026-12-23T05:10:57.195Z"
 last_activity: 2026-12-22
 last_activity_desc: Phase 08 execution started
-state_head: ea5b2ad8b2752cdd895f83d2b3105f9c339ceb74
+state_head: a3f597f9604339452944a2d94012d87dabe32549
 progress:
   total_phases: 10
   completed_phases: 7
   total_plans: 156
-  completed_plans: 148
+  completed_plans: 149
   percent: 70
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-12-20)
 ## Current Position
 
 Phase: 08 (Move to pilgrims.519green.net) — EXECUTING
-Plan: 3 of 10
+Plan: 4 of 10
 Status: Ready to execute
 Last activity: 2026-12-22 — Phase 08 execution started
 
@@ -214,6 +214,7 @@ Progress: [████████████████████] 146/146
 | Phase 07 P17 | not measured | 3 tasks | 4 files |
 | Phase 08 P01 | 18 min | 3 tasks | 19 files |
 | Phase 08 P02 | 17 min | 3 tasks | 7 files |
+| Phase 08 P03 | 11 min | 2 tasks | 7 files |
 
 ## Accumulated Context
 
@@ -474,6 +475,8 @@ Recent decisions affecting current work:
 - [Phase 07]: 07-17: Phase 7 released with one push (662c1d7..3f3c84c) after the user's push reply; D-17 item b printed 1 only because of docs-only commit 364da6d, accepted by the user
 - [Phase 08]: Wording sheet lives at docs/WORDING-SIGNOFF.md (outside src, public, sources and .planning/phases) so archiving a phase folder cannot break the deploy-gating test; no skip-when-missing branch (D-26)
 - [Phase 08]: 08-02: asset names listed or carried must not start with a dot; WSL probe waits 60 s (cold VM ~30 s); tool probe chains one command -v per tool
+- [Phase 08]: 08-03: the agreed CSP needed no extra source; the game including the 3D road runs under it with no violation (D-17)
+- [Phase 08]: 08-03: CSP and PERMISSIONS_POLICY exist once in e2e/lib/harness.mjs; src/deploy.vhost.test.js pins the vhost byte-equal to them
 
 ### Pending Todos
 
@@ -527,6 +530,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-23T04:55:25.048Z
-Stopped at: Completed 08-02-PLAN.md
+Last session: 2026-12-23T05:10:52.334Z
+Stopped at: Completed 08-03-PLAN.md
 Resume file: None
