@@ -171,3 +171,33 @@ describe('deploy/nginx/pilgrims.vhost.conf', () => {
     expect(VHOST).not.toContain('proxy_');
   });
 });
+
+describe('deploy/nginx/pilgrims.http-only.conf (the HTTP-first step, D-04)', () => {
+  const HTTP_ONLY = readFileSync(new URL('../deploy/nginx/pilgrims.http-only.conf', import.meta.url), 'utf8');
+
+  it('has one BEGIN and one END marker, in that order, and is LF only', () => {
+    expect(HTTP_ONLY.split(BEGIN).length - 1).toBe(1);
+    expect(HTTP_ONLY.split(END).length - 1).toBe(1);
+    expect(HTTP_ONLY.indexOf(BEGIN)).toBeLessThan(HTTP_ONLY.indexOf(END));
+    expect(HTTP_ONLY.includes('\r')).toBe(false);
+  });
+
+  it('holds no TLS directive, no port-443 listener, no certificate line and no map block (an ssl block naming a missing certificate fails nginx -t)', () => {
+    expect(HTTP_ONLY).not.toMatch(/\bssl/);
+    expect(HTTP_ONLY).not.toContain('443');
+    expect(HTTP_ONLY).not.toContain('http2');
+    expect(HTTP_ONLY).not.toContain('letsencrypt');
+    expect(HTTP_ONLY).not.toMatch(/^\s*map\b/m);
+    expect(HTTP_ONLY).not.toContain('add_header');
+  });
+
+  it('has one server block, equal (whitespace collapsed) to the port-80 server block of the full vhost', () => {
+    const only = serverBlocks(HTTP_ONLY);
+    expect(only.length).toBe(1);
+    const port80 = serverBlocks(VHOST).filter((b) => /^\s*listen 80;\s*$/m.test(b));
+    expect(port80.length).toBe(1);
+    expect(collapse(only[0])).toBe(collapse(port80[0]));
+    // Byte for byte, not only after collapsing: the first step is the same text the full block later replaces it with.
+    expect(only[0]).toBe(port80[0]);
+  });
+});
