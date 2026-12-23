@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 08
 current_phase_name: Move to pilgrims.519green.net
 status: executing
-stopped_at: Phase 8 context gathered
-last_updated: "2026-12-23T03:58:59.363Z"
-last_activity: 2026-12-20
-last_activity_desc: Phase 07 complete, transitioned to Phase 08
-state_head: 48f11d79d7a63fff3ac164801d194fbd9b8d218b
+stopped_at: Completed 08-01-PLAN.md
+last_updated: "2026-12-23T04:29:28.295Z"
+last_activity: 2026-12-22
+last_activity_desc: Phase 08 execution started
+state_head: 2c52653562e04fcba54173179ecd89bc289be06e
 progress:
   total_phases: 10
   completed_phases: 7
   total_plans: 156
-  completed_plans: 146
+  completed_plans: 147
   percent: 70
 ---
 
@@ -23,14 +23,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-12-20)
 
 **Core value:** Every hard question the game raises gets an answer that is both funny and correct, with Scripture and confession citations anyone can check.
-**Current focus:** Phase 8 — Move to pilgrims.519green.net
+**Current focus:** Phase 08 — Move to pilgrims.519green.net
 
 ## Current Position
 
-Phase: 08 (Move to pilgrims.519green.net) — READY TO EXECUTE
-Plan: Not started
+Phase: 08 (Move to pilgrims.519green.net) — EXECUTING
+Plan: 2 of 10
 Status: Ready to execute
-Last activity: 2026-12-20 — Phase 07 complete, transitioned to Phase 08
+Last activity: 2026-12-22 — Phase 08 execution started
 
 Progress: [████████████████████] 146/146 plans ([███████░░░] 70% of phases)
 
@@ -212,6 +212,7 @@ Progress: [████████████████████] 146/146
 | Phase 07 P14 | 20min | 3 tasks | 2 files |
 | Phase 07 P16 | n/a | 3 tasks | 8 files |
 | Phase 07 P17 | not measured | 3 tasks | 4 files |
+| Phase 08 P01 | 18 min | 3 tasks | 19 files |
 
 ## Accumulated Context
 
@@ -470,6 +471,7 @@ Recent decisions affecting current work:
 - [Phase 07]: 07-14: D-13 wording sheet approved by the user on 2026-12-20 with no edits (reply: approve); Status: approved
 - [Phase 07]: 07-16: look approved as shown 2026-12-20; Q1-Q12 defaults stand, Q13 NET edition-drift refs accepted; pictures stay committed
 - [Phase 07]: 07-17: Phase 7 released with one push (662c1d7..3f3c84c) after the user's push reply; D-17 item b printed 1 only because of docs-only commit 364da6d, accepted by the user
+- [Phase 08]: Wording sheet lives at docs/WORDING-SIGNOFF.md (outside src, public, sources and .planning/phases) so archiving a phase folder cannot break the deploy-gating test; no skip-when-missing branch (D-26)
 
 ### Pending Todos
 
@@ -523,6 +525,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-22T02:07:54.937Z
-Stopped at: Phase 8 context gathered
-Resume file: .planning/phases/08-move-to-pilgrims-519green-net/08-CONTEXT.md
+Last session: 2026-12-23T04:29:25.215Z
+Stopped at: Completed 08-01-PLAN.md
+Resume file: None

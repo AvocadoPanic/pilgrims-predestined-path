@@ -580,11 +580,11 @@ Plans:
 **Mode:** mvp
 **Depends on:** Phase 7
 **Requirements**: HOST-01, HOST-02, HOST-03, HOST-04, HOST-05
-**Plans:** 10 plans
+**Plans:** 1/10 plans executed
 
 Plans:
 **Wave 1**
-- [ ] 08-01-PLAN.md: Build and serve at the / base; --url for live e2e runs; HOST-01 to HOST-05 in REQUIREMENTS.md; wording sign-off sheet moved to docs/ (D-26)
+- [x] 08-01-PLAN.md: Build and serve at the / base; --url for live e2e runs; HOST-01 to HOST-05 in REQUIREMENTS.md; wording sign-off sheet moved to docs/ (D-26)
 
 **Wave 2** *(blocked on Wave 1 completion)*
 - [ ] 08-02-PLAN.md: Release packager, broadside pull script with rollback, keep-3 and the previous release's assets carried over, timer units, WSL/CI harness
@@ -652,5 +652,5 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 →
 | 5. A Question Every Third Draw | 28/28 | Complete    | 2026-12-05 |
 | 6. Phone and Projector Play | 29/29 | Complete    | 2026-12-07 |
 | 7. Your Translation, Even Offline | 17/17 | Complete    | 2026-12-20 |
-| 8. Move to pilgrims.519green.net | 0/10 | Planned | - |
+| 8. Move to pilgrims.519green.net | 1/10 | In Progress | - |
 | 9. Same Game on Separate Devices | 0/TBD | Not started | - |
