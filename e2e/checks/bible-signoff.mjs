@@ -713,7 +713,7 @@ function sheet(dirName, m, games, totalBytes, tail, root) {
   const lines = [
     '# Phase 7 Look Sign-Off: your translation, even offline (D-18)',
     '',
-    `Printed ${date} by \`node e2e/run.mjs bible-signoff --out .planning/phases/07-your-translation-even-offline/${dirName}\` from the production build. Nothing has been pushed (D-18): the release is plan 07-17 and needs its own go-ahead. The wording was approved on the wording sheet (07-WORDING-SIGNOFF.md) on 2026-12-20; this sheet is about the look.`,
+    `Printed ${date} by \`node e2e/run.mjs bible-signoff --out .planning/phases/07-your-translation-even-offline/${dirName}\` from the production build. Nothing has been pushed (D-18): the release is plan 07-17 and needs its own go-ahead. The wording was approved on the wording sheet (docs/WORDING-SIGNOFF.md) on 2026-12-20; this sheet is about the look.`,
     '',
     '## How to look at this',
     '',

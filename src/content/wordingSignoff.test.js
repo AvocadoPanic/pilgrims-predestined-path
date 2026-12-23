@@ -5,13 +5,14 @@ import { QUESTIONS, POOL } from './questions.js';
 import * as copy from './copy.js';
 import { NOTICES } from './translations.js';
 
-/* The D-13 wording sheet (Phase 7, plan 07-14). What the user approves must be what ships (T-07-25).
+/* The D-13 wording sheet (Phase 7, plan 07-14). The sheet lives at docs/WORDING-SIGNOFF.md, outside .planning/phases/, so archiving a phase folder cannot
+   break this deploy-gating test (Phase 8 D-26). What the user approves must be what ships (T-07-25).
    The sheet's "After: " lines are checked against the strings the app ships: a line must equal a string from copy.js, a
    notice from translations.js or a difference-note line, or sit word for word inside one string of a question card. The
    sheet's "Before: " lines must no longer ship, so a rewrite that is undone is reported too. The sheet ends with one
    status line, and a status other than "awaiting sign-off" needs the user's reply with a date under "Reply". */
 
-const SHEET = fileURLToPath(new URL('../../.planning/phases/07-your-translation-even-offline/07-WORDING-SIGNOFF.md', import.meta.url));
+const SHEET = fileURLToPath(new URL('../../docs/WORDING-SIGNOFF.md', import.meta.url));
 const STATUSES = ['awaiting sign-off', 'approved', 'approved with edits'];
 
 function lines(text, label) {
@@ -119,5 +120,10 @@ describe('the D-13 wording sheet matches what ships (T-07-25)', () => {
 
   it('the sheet uses no em-dashes or curly quotes', () => {
     expect(sheet).not.toMatch(/[—‘’“”]/);
+  });
+
+  // Phase 8 D-26 (Phase 7 review WR-04): /gsd-cleanup archives phase folders, and this test gates every deploy, so it must not read inside one.
+  it('reads the sheet from outside .planning/ (Phase 8 D-26)', () => {
+    expect(SHEET.replaceAll('\\', '/')).not.toContain('/.planning/');
   });
 });
