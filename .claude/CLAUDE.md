@@ -10,7 +10,7 @@ A browser board game in the spirit of Candy Land, themed on Reformed (Calvinist)
 
 ### Constraints
 
-- **Hosting:** static site on GitHub Pages with no server, so no secret API keys, until Phase 8 moves the site to https://pilgrims.519green.net on our own (Home Hetzner) server. Any Bible API key shipped in client JavaScript is public; verse text likely has to be bundled.
+- **Hosting:** static site served from broadside (our Home Hetzner server) at https://pilgrims.519green.net since Phase 8, pulled from GitHub releases; the old GitHub Pages address is a redirect. It is still a static site, so no secret API keys. Any Bible API key shipped in client JavaScript is public; verse text likely has to be bundled.
 - **Licensing:** ESV and NET are copyrighted with quotation allowances and required notices; BSB and KJV are public domain (KJV has Crown patent status in the UK). Exact limits and notice wording must be verified during research, not assumed.
 - **Accuracy:** no quotation or citation ships unless checked against a primary source; where a translation of Calvin or Luther is quoted, use one that can be legally reproduced and name it.
 - **Audience:** content must work for children, outsiders and theologically literate adults at once, which is the reason for the layered format.
@@ -40,7 +40,7 @@ A browser board game in the spirit of Candy Land, themed on Reformed (Calvinist)
 - React-DOM `^19.3.0` - Renders React components to the browser DOM
 - Vite `^8.3.1` with `@vitejs/plugin-react` `^6.1.1` - Build tool, dev server, and production bundler with instant hot module replacement
 - Vitest `^5.0.2` - Test runner behind `npm test`
-- GitHub Actions (`.github/workflows/deploy.yml`, official configure-pages, upload-pages-artifact and deploy-pages actions pinned to commit SHAs) - tests, builds and deploys `dist/` to GitHub Pages on every push to `main`
+- GitHub Actions (`.github/workflows/deploy.yml`, actions pinned to commit SHAs) - tests, builds and publishes a release that broadside pulls on every push to `main`; GitHub Pages only gets the moved notice, through `.github/workflows/moved.yml`
 
 ## Key Dependencies
 
@@ -52,7 +52,7 @@ A browser board game in the spirit of Candy Land, themed on Reformed (Calvinist)
 
 - No environment variables currently used
 - Single configuration file: `vite.config.js`
-- `vite.config.js` - Configures base path for GitHub Pages deployment at `/pilgrims-predestined-path/`; also sets `plugins: [react()]` and `test.include: ['src/**/*.test.{js,jsx}']`
+- `vite.config.js` - Configures base path `/` (from `PPP_BASE`, default `/`); also sets `plugins: [react()]` and `test.include: ['src/**/*.test.{js,jsx}']`
 - Entry point: `index.html` references `/src/main.jsx`
 - Output directory: `dist/` (standard Vite output)
 
@@ -60,7 +60,7 @@ A browser board game in the spirit of Candy Land, themed on Reformed (Calvinist)
 
 - Node.js `>=22.12.0` (package.json engines); CI uses Node 24
 - npm 
-- GitHub Pages hosting
+- Hosting: broadside nginx at https://pilgrims.519green.net; GitHub Pages for the moved notice only
 - No server-side runtime required - static site deployment
 
 ## Build & Dev Scripts
@@ -74,7 +74,9 @@ A browser board game in the spirit of Candy Land, themed on Reformed (Calvinist)
 - `public/favicon.svg` - Gold-cross favicon
 - `src/App.smoke.test.jsx` - App smoke render test
 - `src/build-output.test.js` - Production build output check
-- `.github/workflows/deploy.yml` - Test, build and deploy workflow for GitHub Pages
+- `.github/workflows/deploy.yml` - Build and release workflow: tests, build, GitHub release, live check on the new address
+- `deploy/` - broadside side of the deploy: `deploy/bin/pilgrims-pull.sh` (pull, verify, switch, smoke check), `deploy/bin/pilgrims-rollback.sh`, `deploy/nginx/` (the vhost block) and `deploy/systemd/` (the pull service and timer); runbook in `deploy/README.md`
+- `moved/` with `vite.moved.config.js` - the notice, redirect and stub worker for the old Pages address
 - `vite.config.js` - Vite configuration
 
 ## Notes
