@@ -6,6 +6,7 @@ import { join } from 'node:path';
 // shape is checked as text. The same file also pins the names live-update.mjs uses to find the live step.
 const root = process.cwd();
 const yml = readFileSync(join(root, '.github', 'workflows', 'deploy.yml'), 'utf8');
+const liveUpdate = readFileSync(join(root, 'e2e', 'checks', 'live-update.mjs'), 'utf8');
 
 const lines = yml.split(/\r?\n/);
 const jobsAt = lines.findIndex((l) => l === 'jobs:');
@@ -126,5 +127,24 @@ describe('deploy workflow shape', () => {
   it('never sets PPP_BASE and never reads a repository secret', () => {
     expect(yml).not.toContain('PPP_BASE');
     expect(yml).not.toContain('secrets.');
+  });
+});
+
+describe('live-update.mjs and deploy.yml agree on the workflow and step names', () => {
+  const constant = (name) => {
+    const m = liveUpdate.match(new RegExp(`const ${name} = '([^']+)';`));
+    return m ? m[1] : null;
+  };
+  const stepNames = [...yml.matchAll(/^\s*-\s*name:\s*(.+?)\s*$/gm)].map((m) => m[1]);
+
+  it('DEPLOY_WORKFLOW equals the workflow name', () => {
+    const name = lines[0].replace(/^name:\s*/, '');
+    expect(constant('DEPLOY_WORKFLOW')).toBe(name);
+  });
+
+  it('SMOKE_STEP equals the name of the live step', () => {
+    expect(constant('SMOKE_STEP')).toBe('Live check on pilgrims.519green.net');
+    expect(stepNames).toContain(constant('SMOKE_STEP'));
+    expect(live).toContain(`- name: ${constant('SMOKE_STEP')}`);
   });
 });

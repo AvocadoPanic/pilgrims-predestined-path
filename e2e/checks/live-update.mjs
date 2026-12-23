@@ -1,4 +1,5 @@
-// Live update check around the one release push (D-25; docs/PWA.md "Two-deploy update check" on the real host).
+// Live update check around one release push, on https://pilgrims.519green.net/ (D-25; docs/PWA.md "Two-deploy update
+// check" on the real host).
 //
 //   node e2e/run.mjs live-update --no-build           dry run: holds the live build and stops at A-READY
 //   node e2e/run.mjs live-update --no-build --push    holds the live build, pushes once, checks the update on the host
@@ -7,11 +8,12 @@
 //                                                     live build, reruns deploy run <id> once, checks the update
 //
 // Guards, before step b and before any page opens: --push with --redeploy is an error; --redeploy needs --run <id>
-// (digits); with --redeploy, origin/main (after git fetch) must equal RELEASED and run <id> must be a "Deploy to
-// GitHub Pages" run on RELEASED that has completed, so the rerun builds what the sign-off gated.
+// (digits); with --redeploy, run <id> must be a completed "Build and release" run whose headSha equals origin/main
+// (after git fetch), so the rerun builds the newest commit (an older release would not become the latest one).
 //
-// a. Reads build A's SHA from the live setup footer (never assumed equal to origin/main: docs-only pushes do not
-//    deploy) and requires it to be an ancestor of origin/main, with local main ahead of origin/main.
+// a. Reads build A's SHA from the live setup footer. A is whatever the new origin serves when the run starts (never
+//    assumed equal to origin/main: docs-only pushes do not release); it must be an ancestor of origin/main, with
+//    local main ahead of origin/main.
 // b. Holds A: page 1 starts a 2-pilgrim game and draws twice, page 2 waits on setup (both in one browser context, one
 //    worker), page 3 waits on setup with ?seed=226K78 and 2 pilgrims chosen in its own context (its own worker, so
 //    page 2's Start does not reload it and it meets the update offer itself). Each page waits until a worker controls
@@ -19,17 +21,17 @@
 // c. Only with --push: runs `git push origin main` once, as a child process, and records its output. Only with
 //    --redeploy: runs `gh run rerun <id>` once instead (no push), records its output, then watches that run's new
 //    attempt in the background (gh run view, every 15 s, up to 20 minutes) while d to h run; its URL, conclusion and
-//    the "Smoke check live PWA files" step go in the JSON line as deploy. Without either flag the run ends here with
-//    a passing dry-run line and nothing is pushed or rerun.
-// d. Polls the live index.html with a cache-buster every 15 s for up to 9 minutes until it names a different main
-//    script than A's; prints B-LIVE with the seconds waited.
+//    the "Live check on pilgrims.519green.net" step go in the JSON line as deploy. Without either flag the run ends
+//    here with a passing dry-run line and nothing is pushed or rerun.
+// d. Polls the live index.html with a cache-buster every 15 s for up to 15 minutes (CI, the release, then the server's
+//    2-minute pull timer) until it names a different main script than A's; prints B-LIVE with the seconds waited.
 // e. Page 2 asks its registration for an update (up to 2 minutes for the offer), picks 3 pilgrims and presses Start:
 //    one reload, onto a root with data-translation (the Phase 7 marker) and B's main script.
 // f. Page 1 has not loaded again since step b and its game still answers a draw.
 // g. Page 3 asks for the update, presses Start on the offer and begins on B with two pilgrims; its first three cards
-//    are the mirror driver's for 226K78. Build A (6.1) has Quiz mode on by default already, and its handoff carries the
-//    quiz key, so B begins in Quiz mode: the mirror runs with Quiz mode on and a quiz card in those cards is answered Pass
-//    first (the deck order does not depend on Quiz mode).
+//    are the mirror driver's for 226K78. Build A has Quiz mode on by default, and its handoff carries the quiz key
+//    on every Start, so B begins in Quiz mode: the mirror runs with Quiz mode on and a quiz card in those cards is
+//    answered Pass first (the deck order does not depend on Quiz mode).
 // h. Fresh phone and 1080p contexts on the live URL pass layoutChecks (two-deploy.mjs): no page scroll, the handoff on
 //    the phone and none at 1080p, the side panel order, the Large text switch, a wake-lock request, sound controls and
 //    the contrast walker on the play screen. A fresh 1080p context with Graphics auto then records data-tier on the live
@@ -59,15 +61,14 @@ import {
   boardOnSite,
 } from './two-deploy.mjs';
 
-export const LIVE = 'https://avocadopanic.github.io/pilgrims-predestined-path/';
+export const LIVE = 'https://pilgrims.519green.net/';
 const ROOT = resolve(fileURLToPath(new URL('.', import.meta.url)), '..', '..');
 const POLL_MS = 15000;
-const LIVE_WAIT_MS = 9 * 60 * 1000;
+const LIVE_WAIT_MS = 15 * 60 * 1000;
 const OFFER_MS = 2 * 60 * 1000;
-// The commit the 06-29 release pushed (origin/main after the one push); --redeploy only reruns a deploy of this.
-const RELEASED = '7a0986d24af9871d040390826af8e1c91e3b5854';
-const DEPLOY_WORKFLOW = 'Deploy to GitHub Pages';
-const SMOKE_STEP = 'Smoke check live PWA files';
+// Both names are pinned equal to .github/workflows/deploy.yml by src/deploy.workflow.test.js.
+const DEPLOY_WORKFLOW = 'Build and release';
+const SMOKE_STEP = 'Live check on pilgrims.519green.net';
 const DEPLOY_WAIT_MS = 20 * 60 * 1000;
 
 const git = (...args) => execFileSync('git', args, { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
@@ -104,7 +105,7 @@ const runViewSync = (id) => {
   }
 };
 
-// The deploy record for one run state: the smoke step ran when it completed without being skipped.
+// The deploy record for one run state: the live step ran when it completed without being skipped.
 function deployRecord(runId, view) {
   const steps = (view.jobs || []).flatMap((j) => j.steps || []);
   const step = steps.find((s) => s.name === SMOKE_STEP);
@@ -139,7 +140,7 @@ async function liveScript() {
   return scriptInIndex(await res.text(), LIVE);
 }
 
-// Reads A's footer SHA on a fresh page (workers blocked), up to three tries 60 s apart for the Pages HTML cache.
+// Reads A's footer SHA on a fresh page (workers blocked), up to three tries 60 s apart.
 async function readLiveSha(ctx, site) {
   for (let i = 0; i < 3; i++) {
     const { page, context } = await openPage(site, 'laptop', { query: `?cb=${Date.now()}` });
@@ -196,11 +197,10 @@ export default async function liveUpdate(ctx) {
     const origin = git('rev-parse', 'origin/main');
     report.b7 = (redeploy ? origin : main).slice(0, 7);
     if (redeploy) {
-      // Guard 1: the deploy must build the released commit, and the run must be its completed Pages deploy.
-      check(`--redeploy: origin/main is the released commit ${RELEASED.slice(0, 7)}`, origin === RELEASED, `origin/main ${origin}`);
+      // Guard 1: origin/main (after the fetch above) is the commit to rerun, and the run must be its completed release run.
       const v = runViewSync(runId);
       report.deploy = v.error ? { runId, error: v.error } : deployRecord(runId, v);
-      check(`--redeploy: run ${runId} is a completed "${DEPLOY_WORKFLOW}" run on ${RELEASED.slice(0, 7)}`, !v.error && v.workflowName === DEPLOY_WORKFLOW && v.headSha === RELEASED && v.status === 'completed', v.error || `${v.workflowName}, ${v.headSha}, ${v.status}/${v.conclusion}, attempt ${v.attempt}`);
+      check(`--redeploy: run ${runId} is a completed "${DEPLOY_WORKFLOW}" run on origin/main ${origin.slice(0, 7)}`, !v.error && v.workflowName === DEPLOY_WORKFLOW && v.headSha === origin && v.status === 'completed', v.error || `${v.workflowName}, ${v.headSha}, ${v.status}/${v.conclusion}, attempt ${v.attempt}`);
       if (fail.length > 0) return;
     }
     check('local main is ahead of origin/main (there is something to release)', main !== origin && isAncestor(origin, main), `main ${main.slice(0, 7)}, origin/main ${origin.slice(0, 7)}`);
@@ -232,10 +232,11 @@ export default async function liveUpdate(ctx) {
     const loads2 = countLoads(page2);
     const foot2 = await footerSha(page2);
     check('page 2 holds the setup screen of A', foot2 === report.a7 && (await mainScript(page2)) === scriptA, `footer ${foot2}`);
-    // A is the 6.1 build: its root carries data-graphics and has no data-translation yet (the Phase 7 marker).
+    // A may be any earlier build, so both markers are only recorded; what A carries is not what this check is about
+    // (Phase 7 review WR-01). The B side is checked for data-translation after the reload (steps e and g).
     report.page2.graphicsOnA = await rootAttr(page2, 'data-graphics');
     report.page2.translationOnA = await rootAttr(page2, 'data-translation');
-    check('page 2: build A is the 6.1 build (data-graphics on the root, no data-translation)', report.page2.graphicsOnA !== null && report.page2.translationOnA === null, JSON.stringify({ graphics: report.page2.graphicsOnA, translation: report.page2.translationOnA }));
+    check("page 2: build A's root carries data-graphics (every build since 6.1)", report.page2.graphicsOnA !== null, JSON.stringify({ graphics: report.page2.graphicsOnA, translation: report.page2.translationOnA }));
 
     const p3 = await openPage(site, 'laptop', { serviceWorkers: 'allow', seed: SEED });
     contexts.push(p3.context);
@@ -289,7 +290,7 @@ export default async function liveUpdate(ctx) {
       await new Promise((ok) => setTimeout(ok, POLL_MS));
     }
     report.bLiveAfterSec = scriptB === null ? null : secs(Date.now() - tPush);
-    check('build B went live within 9 minutes', scriptB !== null, `after ${report.bLiveAfterSec} s`);
+    check('build B went live within 15 minutes', scriptB !== null, `after ${report.bLiveAfterSec} s`);
     if (scriptB === null) return;
     console.log(`B-LIVE after ${report.bLiveAfterSec}s`);
 
