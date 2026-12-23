@@ -113,12 +113,17 @@ reset_srv() {
   : > "$TMP/srv.log"
 }
 
-make_dist() { # $1 folder
-  local d="$1"
+make_dist() { # $1 folder, optional $2 tag, optional $3 extra file name under assets/ and $4 its body
+  local d="$1" tag="${2:-abc12345}"
   rm -rf "$d"
   mkdir -p "$d/assets"
-  printf '<!doctype html><title>fixture</title><script type="module" src="/assets/index-abc12345.js"></script>\n' > "$d/index.html"
-  printf 'console.log("index");\n' > "$d/assets/index-abc12345.js"
+  printf '<!doctype html><title>fixture</title><script type="module" src="/assets/index-%s.js"></script>\n' "$tag" > "$d/index.html"
+  printf 'console.log("index %s");\n' "$tag" > "$d/assets/index-$tag.js"
+  # Stands in for the lazy 3D board chunk a page loads after the first paint.
+  printf 'console.log("board3d %s");\n' "$tag" > "$d/assets/Board3D-$tag.js"
+  if [ -n "${3:-}" ]; then
+    printf '%s\n' "${4:-}" > "$d/assets/$3"
+  fi
   printf 'self.addEventListener("fetch",function(){});\n' > "$d/sw.js"
   printf '{"name":"fixture","start_url":"/"}\n' > "$d/manifest.webmanifest"
   local png
@@ -128,9 +133,9 @@ make_dist() { # $1 folder
   printf '<svg xmlns="http://www.w3.org/2000/svg"/>\n' > "$d/favicon.svg"
 }
 
-publish() { # $1 sha: package a fixture build the way CI does and publish it as the latest release
+publish() { # $1 sha, optional $2 tag, $3 $4 extra asset: package a fixture build the way CI does and publish it as the latest release
   reset_srv
-  make_dist "$TMP/dist-$1"
+  make_dist "$TMP/dist-$1" "${2:-}" "${3:-}" "${4:-}"
   bash "$PACKAGE" "$1" "$TMP/dist-$1" "$SRV/latest/download" > /dev/null
 }
 
@@ -462,6 +467,120 @@ case_manual_rollback() {
   expect_absent "$ROOT/failed/$SHA_A"
 }
 
+# ---- cases: task 3 (D-24, carry the previous release's own assets) ---------------------
+list_dir() { # sorted names directly under $1, space separated; empty when the folder is missing
+  [ -d "$1" ] || return 0
+  local out
+  out="$(cd "$1" && ls -1 | LC_ALL=C sort | tr '\n' ' ')"
+  printf '%s' "${out% }"
+}
+
+http_status() { curl -s -o /dev/null -w '%{http_code}' "$1"; }
+
+case_carry_first_release() {
+  new_root
+  publish "$SHA_A" aaaa1111
+  run_pull
+  expect_rc 0
+  expect_out "pilgrims-pull: switched to $SHA_A"
+  expect_eq "$(tr '\n' ' ' < "$ROOT/own-assets/$SHA_A" 2> /dev/null)" "Board3D-aaaa1111.js index-aaaa1111.js " "own-assets/A"
+  expect_eq "$(list_dir "$ROOT/releases/$SHA_A/assets")" "Board3D-aaaa1111.js index-aaaa1111.js" "releases/A/assets"
+  case "$OUT" in *"carried"*) fail "first release logged a carry" ;; esac
+}
+
+case_carry_previous_assets() {
+  publish "$SHA_B" bbbb2222
+  run_pull
+  expect_rc 0
+  expect_out "pilgrims-pull: switched to $SHA_B"
+  expect_out "pilgrims-pull: carried 2 assets from $SHA_A"
+  expect_eq "$(list_dir "$ROOT/releases/$SHA_B/assets")" \
+    "Board3D-aaaa1111.js Board3D-bbbb2222.js index-aaaa1111.js index-bbbb2222.js" "releases/B/assets"
+  cmp -s "$ROOT/releases/$SHA_A/assets/Board3D-aaaa1111.js" "$ROOT/releases/$SHA_B/assets/Board3D-aaaa1111.js" \
+    || fail "carried chunk differs from A's bytes"
+  expect_eq "$(tr '\n' ' ' < "$ROOT/own-assets/$SHA_B" 2> /dev/null)" "Board3D-bbbb2222.js index-bbbb2222.js " "own-assets/B"
+  expect_eq "$(list_dir "$ROOT/releases/$SHA_A/assets")" "Board3D-aaaa1111.js index-aaaa1111.js" "releases/A/assets after the carry"
+  expect_eq "$(http_status "$SMOKE_OK/assets/Board3D-aaaa1111.js")" "200" "old lazy chunk after the flip"
+}
+
+case_carry_no_chain() {
+  publish "$SHA_C" cccc3333
+  run_pull
+  expect_rc 0
+  expect_out "pilgrims-pull: carried 2 assets from $SHA_B"
+  expect_eq "$(list_dir "$ROOT/releases/$SHA_C/assets")" \
+    "Board3D-bbbb2222.js Board3D-cccc3333.js index-bbbb2222.js index-cccc3333.js" "releases/C/assets"
+  expect_eq "$(tr '\n' ' ' < "$ROOT/own-assets/$SHA_C" 2> /dev/null)" "Board3D-cccc3333.js index-cccc3333.js " "own-assets/C"
+}
+
+case_carry_never_overwrites() {
+  new_root
+  publish "$SHA_D" dddd4444 shared-12345678.js "from D"
+  run_pull
+  expect_rc 0
+  publish "$SHA_E" eeee5555 shared-12345678.js "from E"
+  run_pull
+  expect_rc 0
+  expect_out "pilgrims-pull: carried 2 assets from $SHA_D"
+  expect_eq "$(cat "$ROOT/releases/$SHA_E/assets/shared-12345678.js" 2> /dev/null)" "from E" "shared asset in E"
+  expect_eq "$(cat "$ROOT/releases/$SHA_D/assets/shared-12345678.js" 2> /dev/null)" "from D" "shared asset in D"
+}
+
+case_carry_rollback() {
+  # State from carry-no-chain: A, B and C deployed, C current.
+  run_rollback
+  expect_rc 0
+  expect_out "pilgrims-rollback: rolled back from $SHA_C to $SHA_B"
+  expect_eq "$(link_target)" "releases/$SHA_B" "readlink current"
+  local name
+  while IFS= read -r name; do
+    [ -f "$ROOT/current/assets/$name" ] || fail "current lacks its own asset $name"
+  done < "$ROOT/own-assets/$SHA_B"
+  expect_exists "$ROOT/failed/$SHA_C"
+  run_pull
+  expect_rc 0
+  expect_out "pilgrims-pull: nothing new"
+  expect_eq "$(link_target)" "releases/$SHA_B" "readlink current after the next run"
+}
+
+case_carry_missing_list() {
+  new_root
+  publish "$SHA_A" aaaa1111
+  run_pull
+  rm -f "$ROOT/own-assets/$SHA_A"
+  publish "$SHA_B" bbbb2222
+  run_pull
+  expect_rc 0
+  expect_out "pilgrims-pull: no asset list for $SHA_A, nothing carried"
+  expect_out "pilgrims-pull: switched to $SHA_B"
+  expect_eq "$(list_dir "$ROOT/releases/$SHA_B/assets")" "Board3D-bbbb2222.js index-bbbb2222.js" "releases/B/assets"
+}
+
+case_prune_own_assets() {
+  new_root
+  local sha tag n=0
+  for sha in "$SHA_A" "$SHA_B" "$SHA_C" "$SHA_D" "$SHA_E"; do
+    n=$((n + 1))
+    tag="${n}${n}${n}${n}aaaa"
+    publish "$sha" "$tag"
+    run_pull
+    expect_rc 0
+    if [ "$n" -eq 3 ]; then
+      # An orphan list and a leftover temp file must not outlive the next prune.
+      printf 'x\n' > "$ROOT/own-assets/$SHA_F"
+      printf 'x\n' > "$ROOT/own-assets/$SHA_F.tmp"
+    fi
+  done
+  expect_eq "$(ls -1 "$ROOT/releases" | wc -l | tr -d ' ')" "3" "release folders left"
+  expect_eq "$(ls -1 "$ROOT/own-assets" | wc -l | tr -d ' ')" "3" "own-assets lists left"
+  expect_eq "$(list_dir "$ROOT/own-assets")" "$(list_dir "$ROOT/releases")" "list names vs folder names"
+  local dir
+  for dir in "$ROOT"/releases/*/; do
+    n="$(ls -1 "$dir/assets" | wc -l | tr -d ' ')"
+    [ "$n" -le 4 ] || fail "$(basename "$dir") holds $n assets"
+  done
+}
+
 # ---- run -----------------------------------------------------------------------------
 CASE_LIST=(
   no-release-yet
@@ -484,6 +603,13 @@ CASE_LIST=(
   busy-lock
   leftover-partial-cleaned
   manual-rollback
+  carry-first-release
+  carry-previous-assets
+  carry-no-chain
+  carry-rollback
+  carry-never-overwrites
+  carry-missing-list
+  prune-own-assets
 )
 
 if [ -n "$DIST_FOLDER" ]; then

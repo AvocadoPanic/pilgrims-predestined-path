@@ -8,6 +8,7 @@ import { readFileSync } from 'node:fs';
 const TOOLS = ['python3', 'curl', 'tar', 'sha256sum', 'flock'];
 // `command -v a b c` answers 0 when only some names exist, so chain one check per name.
 // No quotes or $ in it: wsl.exe hands the string to a shell of its own first.
+// A cold WSL VM takes about 30 s to answer the first call, so the probe waits 60 s.
 const TOOL_CHECK = TOOLS.map((t) => `command -v ${t} > /dev/null`).join(' && ');
 
 const CASES = [
@@ -31,16 +32,23 @@ const CASES = [
   'busy-lock',
   'leftover-partial-cleaned',
   'manual-rollback',
+  'carry-first-release',
+  'carry-previous-assets',
+  'carry-no-chain',
+  'carry-rollback',
+  'carry-never-overwrites',
+  'carry-missing-list',
+  'prune-own-assets',
 ];
 
 function findRunner() {
   if (process.platform === 'linux' || process.platform === 'darwin') {
-    const r = spawnSync('bash', ['-c', TOOL_CHECK], { encoding: 'utf8', timeout: 30_000 });
+    const r = spawnSync('bash', ['-c', TOOL_CHECK], { encoding: 'utf8', timeout: 60_000 });
     if (r.status === 0) return { cmd: 'bash', args: [] };
     return { why: `bash with ${TOOLS.join(', ')} is not available` };
   }
   if (process.platform === 'win32') {
-    const r = spawnSync('wsl', ['bash', '-c', TOOL_CHECK], { encoding: 'utf8', timeout: 30_000 });
+    const r = spawnSync('wsl', ['bash', '-c', TOOL_CHECK], { encoding: 'utf8', timeout: 60_000 });
     if (r.status === 0) return { cmd: 'wsl', args: ['bash'] };
     return { why: `WSL with bash and ${TOOLS.join(', ')} is not available` };
   }
@@ -67,9 +75,9 @@ describe('pull script harness (deploy/test/pull-test.sh)', () => {
     result = spawnSync(runner.cmd, [...runner.args, 'deploy/test/pull-test.sh'], {
       cwd: process.cwd(),
       encoding: 'utf8',
-      timeout: 110_000,
+      timeout: 170_000,
     });
-  }, 120_000);
+  }, 180_000);
 
   it('exits 0 and prints PULL-TEST OK', () => {
     expect(result.error, String(result.error)).toBeUndefined();
