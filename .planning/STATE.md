@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 08
 current_phase_name: Move to pilgrims.519green.net
 status: executing
-stopped_at: Completed 08-03-PLAN.md
-last_updated: "2026-12-23T05:10:57.195Z"
+stopped_at: Completed 08-04-PLAN.md
+last_updated: "2026-12-23T05:19:14.559Z"
 last_activity: 2026-12-22
 last_activity_desc: Phase 08 execution started
-state_head: a3f597f9604339452944a2d94012d87dabe32549
+state_head: 146f77deb602d66211d31dc744280865a2c46cc5
 progress:
   total_phases: 10
   completed_phases: 7
   total_plans: 156
-  completed_plans: 149
+  completed_plans: 150
   percent: 70
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-12-20)
 ## Current Position
 
 Phase: 08 (Move to pilgrims.519green.net) — EXECUTING
-Plan: 4 of 10
+Plan: 5 of 10
 Status: Ready to execute
 Last activity: 2026-12-22 — Phase 08 execution started
 
@@ -215,6 +215,7 @@ Progress: [████████████████████] 146/146
 | Phase 08 P01 | 18 min | 3 tasks | 19 files |
 | Phase 08 P02 | 17 min | 3 tasks | 7 files |
 | Phase 08 P03 | 11 min | 2 tasks | 7 files |
+| Phase 08 P04 | 8min | 2 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -477,6 +478,8 @@ Recent decisions affecting current work:
 - [Phase 08]: 08-02: asset names listed or carried must not start with a dot; WSL probe waits 60 s (cold VM ~30 s); tool probe chains one command -v per tool
 - [Phase 08]: 08-03: the agreed CSP needed no extra source; the game including the 3D road runs under it with no violation (D-17)
 - [Phase 08]: 08-03: CSP and PERMISSIONS_POLICY exist once in e2e/lib/harness.mjs; src/deploy.vhost.test.js pins the vhost byte-equal to them
+- [Phase 08]: 08-04: release is created as a draft with all three assets then published and marked latest; deploy.yml has no Pages job so the old address keeps the Phase 7 build until the moved build is dispatched
+- [Phase 08]: 08-04: live-update --redeploy requires the run headSha to equal origin/main (no hard-coded commit); WR-01 fixed by asserting only data-graphics on build A
 
 ### Pending Todos
 
@@ -530,6 +533,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-23T05:10:52.334Z
-Stopped at: Completed 08-03-PLAN.md
+Last session: 2026-12-23T05:19:10.695Z
+Stopped at: Completed 08-04-PLAN.md
 Resume file: None
