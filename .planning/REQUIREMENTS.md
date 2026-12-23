@@ -10,8 +10,8 @@ Requirements for the initial release. Each maps to a roadmap phase.
 ### Deploy
 
 - [x] **DEPL-01**: Player can open the game locally from `npm run dev` and a production build (`npm run build` then `npm run preview`) with no console errors
-- [x] **DEPL-02**: Player can open the live game at https://avocadopanic.github.io/pilgrims-predestined-path/; every push to `main` runs tests, builds and deploys through GitHub Actions (Pages source switched to Actions only with the user's go-ahead)
-- [x] **DEPL-03**: Every asset the page references (scripts, icons, fonts, manifest) loads under the `/pilgrims-predestined-path/` base path with no 404s
+- [x] **DEPL-02**: Player can open the live game at https://avocadopanic.github.io/pilgrims-predestined-path/; every push to `main` runs tests, builds and deploys through GitHub Actions (Pages source switched to Actions only with the user's go-ahead) (superseded 2026-12-21 by HOST-01 to HOST-03, Phase 8 D-19)
+- [x] **DEPL-03**: Every asset the page references (scripts, icons, fonts, manifest) loads under the `/pilgrims-predestined-path/` base path with no 404s (superseded 2026-12-21 by HOST-01 to HOST-03, Phase 8 D-19)
 
 ### Engine
 
@@ -90,6 +90,14 @@ No plan in this phase pins an executor model (D-20).
 - [x] **ACC-07**: Quips and plain answers are readable by children (about grade 6 to 8); heavy topics (reprobation, infants who die, people who never hear) use warm, non-graphic wording; quips on doubt and suffering spaces are warm rather than satirical
 - [x] **ACC-08**: Satire is aimed mainly at Calvinists; ribbing of Catholics stays good-natured and at the level of culture, never the Mass, Mary or the pope as a person, and never misstates Catholic teaching
 
+### Hosting
+
+- [ ] **HOST-01**: Player can open the game at https://pilgrims.519green.net with every asset, the manifest and the service worker loading under the `/` base path and no 404s.
+- [ ] **HOST-02**: Every push to `main` runs the tests, builds and deploys to broadside; a failed smoke check rolls back automatically and the last 3 releases are kept.
+- [ ] **HOST-03**: The new origin sends the agreed cache, compression and security headers, and the app runs with no Content Security Policy violations.
+- [ ] **HOST-04**: Anyone who opens the old avocadopanic.github.io address, including an installed copy or a shared `?seed=` link, ends up at the new address, with a note that settings did not carry over.
+- [ ] **HOST-05**: The offline check and the two-deploy update check pass on the new address.
+
 ## v2 Requirements
 
 Deferred. Tracked but not in the current roadmap.
@@ -120,8 +128,8 @@ Which phases cover which requirements. Updated during roadmap creation.
 | Requirement | Phase | Status |
 |-------------|-------|--------|
 | DEPL-01 | Phase 1 | Complete |
-| DEPL-02 | Phase 1 | Complete |
-| DEPL-03 | Phase 1 | Complete |
+| DEPL-02 | Phase 1 | Complete (superseded by HOST-01 to HOST-03) |
+| DEPL-03 | Phase 1 | Complete (superseded by HOST-01 to HOST-03) |
 | ENG-01 | Phase 3 | Complete |
 | ENG-02 | Phase 3 | Complete |
 | PWA-01 | Phase 2 | Complete |
@@ -173,13 +181,18 @@ Which phases cover which requirements. Updated during roadmap creation.
 | ACC-06 | Phase 3 | Complete |
 | ACC-07 | Phase 4 | Complete |
 | ACC-08 | Phase 4 | Complete |
+| HOST-01 | Phase 8 | Pending |
+| HOST-02 | Phase 8 | Pending |
+| HOST-03 | Phase 8 | Pending |
+| HOST-04 | Phase 8 | Pending |
+| HOST-05 | Phase 8 | Pending |
 
 **Coverage:**
 
-- v1 requirements: 54 total
-- Mapped to phases: 54
+- v1 requirements: 59 total
+- Mapped to phases: 59
 - Unmapped: 0
 
 ---
 *Requirements defined: 2026-09-29*
-*Last updated: 2026-12-10 after Phase 06.1 planning (QUIZ-01 amended to on by default; GFX-01 to GFX-07, QUIZ-06 and QUIZ-07 added; no plan in this phase pins an executor model, D-20)*
+*Last updated: 2026-12-21 after Phase 8 planning (HOST-01 to HOST-05 added from 08-CONTEXT.md D-19; DEPL-02 and DEPL-03 superseded)*
