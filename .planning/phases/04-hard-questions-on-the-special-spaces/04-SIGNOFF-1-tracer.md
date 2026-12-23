@@ -111,7 +111,7 @@ Defaults if you reply `approve`: keep all three card decisions (Q1 to Q3); keep 
 Of the games with seeds 1 to 5000 for 2, 3 and 4 pilgrims, this one reaches Sea of Providence (space 103) in the fewest draws. It is fixed, so it is the same each time this sheet is printed.
 
 1. In the project folder run `npm run dev`.
-2. Open http://localhost:5173/pilgrims-predestined-path/?seed=2222JC
+2. Open http://localhost:5173/?seed=2222JC
 3. Choose 2 pilgrims and tap "Submit to Providence". The setup screen says "Replaying deck 2222JC".
 4. Tap "Draw Card" 7 times, tapping "Next Pilgrim →" after each draw that does not open a card. Draw number 7 (Christian) lands on Sea of Providence and opens this card. A card that opens before then closes with "Continue", which also passes the turn; until the other cards are written, those spaces open only their name and "Continue".
 5. Deck code 2222JC, 2 pilgrims, draw 7.

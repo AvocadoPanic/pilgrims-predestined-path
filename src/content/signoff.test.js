@@ -171,7 +171,7 @@ describe('a Phase 5 sheet is built from a batch that names pool ids or quiz spac
     expect(body).toContain('The three quiz options');
     expect(body).toContain('## Preview locally');
     expect(body).toContain('Keep "Quiz mode" off');
-    expect(body).toMatch(/Open http:\/\/localhost:5173\/pilgrims-predestined-path\/\?seed=[2-9A-Z]{6}/);
+    expect(body).toMatch(/Open http:\/\/localhost:5173\/\?seed=[2-9A-Z]{6}/);
   });
 
   it('a pool batch that names an id that is not in the pool is refused', () => {

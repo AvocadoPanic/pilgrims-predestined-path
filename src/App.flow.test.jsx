@@ -17,8 +17,8 @@ import { QUESTION_IDX, SPACES } from './game/board.js';
 // Flow tests for the seed link UI. The real seeded engine deals the decks (no shuffle mock), and the
 // location, history and sessionStorage globals are stubbed per test and restored afterwards.
 
-const ORIGIN = 'https://avocadopanic.github.io';
-const PATH = '/pilgrims-predestined-path/';
+const ORIGIN = 'https://pilgrims.519green.net';
+const PATH = '/';
 const MAX_ACTIONS = 3000;
 
 const savedGlobals = new Map();

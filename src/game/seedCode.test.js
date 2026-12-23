@@ -116,21 +116,21 @@ describe('readSeedParam', () => {
 });
 
 describe('withoutSeedParam', () => {
-  const base = 'https://avocadopanic.github.io/pilgrims-predestined-path/';
+  const base = 'https://pilgrims.519green.net/';
 
   it('keeps other parameters and the hash', () => {
-    expect(withoutSeedParam(base + '?a=1&seed=4F2A9K#top')).toBe('/pilgrims-predestined-path/?a=1#top');
+    expect(withoutSeedParam(base + '?a=1&seed=4F2A9K#top')).toBe('/?a=1#top');
   });
 
   it('leaves a bare path when the seed was the only parameter', () => {
-    expect(withoutSeedParam(base + '?seed=226K78')).toBe('/pilgrims-predestined-path/');
+    expect(withoutSeedParam(base + '?seed=226K78')).toBe('/');
   });
 
   it('removes every seed parameter', () => {
-    expect(withoutSeedParam(base + '?seed=226K78&b=2&seed=4F2A9K')).toBe('/pilgrims-predestined-path/?b=2');
+    expect(withoutSeedParam(base + '?seed=226K78&b=2&seed=4F2A9K')).toBe('/?b=2');
   });
 
   it('leaves a link without a seed unchanged', () => {
-    expect(withoutSeedParam(base + '?a=1#top')).toBe('/pilgrims-predestined-path/?a=1#top');
+    expect(withoutSeedParam(base + '?a=1#top')).toBe('/?a=1#top');
   });
 });

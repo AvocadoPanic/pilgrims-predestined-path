@@ -926,7 +926,7 @@ Defaults if you reply `approve`: no wording change on any option, label or note 
 Of the games with seeds 1 to 5000 for 2, 3 and 4 pilgrims, this one reaches Martin Luther (space 42) in the fewest draws. It is fixed, so it is the same each time this sheet is printed.
 
 1. In the project folder run `npm run dev`.
-2. Open http://localhost:5173/pilgrims-predestined-path/?seed=22222H
+2. Open http://localhost:5173/?seed=22222H
 3. Choose 2 pilgrims and tap "Submit to Providence". The setup screen says "Replaying deck 22222H".
 4. Tap "Draw Card" 1 time, tapping "Next Pilgrim →" after each draw that does not open a card. Draw number 1 (Christian) lands on Martin Luther and opens this card. Switch "Quiz mode" On on the setup screen before you tap "Submit to Providence", so the card opens in the pick view, and tap "Pass and show the answer" and then "Continue" on every earlier card, so your path matches this one (a right answer moves the pilgrim, so the path would differ).
 5. Deck code 22222H, 2 pilgrims, draw 1.

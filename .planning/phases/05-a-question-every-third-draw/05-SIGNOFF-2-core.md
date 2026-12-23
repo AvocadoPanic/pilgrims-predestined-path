@@ -446,7 +446,7 @@ Defaults if you reply `approve`: no wording change on the three cards or their o
 Of the games with seeds 1 to 5000 for 2, 3 and 4 pilgrims, this one first lands on a gold ? space that deals pool.pray-for-others in the fewest draws. It is fixed, so it is the same each time this sheet is printed.
 
 1. In the project folder run `npm run dev`.
-2. Open http://localhost:5173/pilgrims-predestined-path/?seed=22223G
+2. Open http://localhost:5173/?seed=22223G
 3. Choose 2 pilgrims and tap "Submit to Providence". The setup screen says "Replaying deck 22223G".
 4. Tap "Draw Card" 2 times, tapping "Next Pilgrim →" after each draw that does not open a card. Draw number 2 (Faithful) lands on space 5, a gold ? space, and opens the card for pool.pray-for-others. Keep "Quiz mode" off (its starting position), or tap "Pass and show the answer" on every earlier card, so your path matches this one. Any card that opens before then closes with "Continue", which also passes the turn.
 5. Deck code 22223G, 2 pilgrims, draw 2.
@@ -456,7 +456,7 @@ Of the games with seeds 1 to 5000 for 2, 3 and 4 pilgrims, this one first lands 
 Of the games with seeds 1 to 5000 for 2, 3 and 4 pilgrims, this one first lands on a gold ? space that deals pool.share-the-gospel in the fewest draws. It is fixed, so it is the same each time this sheet is printed.
 
 1. In the project folder run `npm run dev`.
-2. Open http://localhost:5173/pilgrims-predestined-path/?seed=22226R
+2. Open http://localhost:5173/?seed=22226R
 3. Choose 2 pilgrims and tap "Submit to Providence". The setup screen says "Replaying deck 22226R".
 4. Tap "Draw Card" 2 times, tapping "Next Pilgrim →" after each draw that does not open a card. Draw number 2 (Faithful) lands on space 11, a gold ? space, and opens the card for pool.share-the-gospel. Keep "Quiz mode" off (its starting position), or tap "Pass and show the answer" on every earlier card, so your path matches this one. Any card that opens before then closes with "Continue", which also passes the turn.
 5. Deck code 22226R, 2 pilgrims, draw 2.
@@ -466,7 +466,7 @@ Of the games with seeds 1 to 5000 for 2, 3 and 4 pilgrims, this one first lands 
 Of the games with seeds 1 to 5000 for 2, 3 and 4 pilgrims, this one first lands on a gold ? space that deals pool.know-chosen in the fewest draws. It is fixed, so it is the same each time this sheet is printed.
 
 1. In the project folder run `npm run dev`.
-2. Open http://localhost:5173/pilgrims-predestined-path/?seed=22227R
+2. Open http://localhost:5173/?seed=22227R
 3. Choose 2 pilgrims and tap "Submit to Providence". The setup screen says "Replaying deck 22227R".
 4. Tap "Draw Card" 2 times, tapping "Next Pilgrim →" after each draw that does not open a card. Draw number 2 (Faithful) lands on space 5, a gold ? space, and opens the card for pool.know-chosen. Keep "Quiz mode" off (its starting position), or tap "Pass and show the answer" on every earlier card, so your path matches this one. Any card that opens before then closes with "Continue", which also passes the turn.
 5. Deck code 22227R, 2 pilgrims, draw 2.

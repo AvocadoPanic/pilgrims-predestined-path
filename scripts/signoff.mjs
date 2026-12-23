@@ -50,7 +50,7 @@ export const P5_DIR = join(ROOT, '.planning', 'phases', '05-a-question-every-thi
 export const MARK_START = '<!-- signoff:generated:start -->';
 export const MARK_END = '<!-- signoff:generated:end -->';
 
-const PREVIEW_URL = 'http://localhost:5173/pilgrims-predestined-path/';
+const PREVIEW_URL = 'http://localhost:5173/';
 const PREVIEW_SEEDS = 5000;
 // Every special space now opens its own card, so any other one landed on first opens a card too.
 const CURRENT_PREVIEW_TAIL = `Any other special space landed on before then opens its own card; close it with "${QUESTION_UI.continue}", which also passes the turn.`;

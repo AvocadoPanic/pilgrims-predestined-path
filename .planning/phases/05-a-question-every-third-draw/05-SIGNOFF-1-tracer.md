@@ -183,7 +183,7 @@ Defaults if you reply `approve`: keep every UI default (Q1 to Q9) and make no wo
 Of the games with seeds 1 to 5000 for 2, 3 and 4 pilgrims, this one first lands on a gold ? space that deals pool.fatalism in the fewest draws. It is fixed, so it is the same each time this sheet is printed.
 
 1. In the project folder run `npm run dev`.
-2. Open http://localhost:5173/pilgrims-predestined-path/?seed=222224
+2. Open http://localhost:5173/?seed=222224
 3. Choose 2 pilgrims and tap "Submit to Providence". The setup screen says "Replaying deck 222224".
 4. Tap "Draw Card" 1 time, tapping "Next Pilgrim →" after each draw that does not open a card. Draw number 1 (Christian) lands on space 14, a gold ? space, and opens the card for pool.fatalism. Keep "Quiz mode" off (its starting position), or tap "Pass and show the answer" on every earlier card, so your path matches this one. Any card that opens before then closes with "Continue", which also passes the turn.
 5. Deck code 222224, 2 pilgrims, draw 1.

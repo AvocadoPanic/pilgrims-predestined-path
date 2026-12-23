@@ -715,7 +715,7 @@ Defaults if you reply `approve`: yes, the Catechism sentence states paragraph 10
 Of the games with seeds 1 to 5000 for 2, 3 and 4 pilgrims, this one reaches Forest of Scripture (space 17) in the fewest draws. It is fixed, so it is the same each time this sheet is printed.
 
 1. In the project folder run `npm run dev`.
-2. Open http://localhost:5173/pilgrims-predestined-path/?seed=22223Y
+2. Open http://localhost:5173/?seed=22223Y
 3. Choose 2 pilgrims and tap "Submit to Providence". The setup screen says "Replaying deck 22223Y".
 4. Tap "Draw Card" 3 times, tapping "Next Pilgrim →" after each draw that does not open a card. Draw number 3 (Christian) lands on Forest of Scripture and opens this card. Any other special space landed on before then opens its own card; close it with "Continue", which also passes the turn.
 5. Deck code 22223Y, 2 pilgrims, draw 3.
