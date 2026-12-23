@@ -93,10 +93,10 @@ No plan in this phase pins an executor model (D-20).
 ### Hosting
 
 - [x] **HOST-01**: Player can open the game at https://pilgrims.519green.net with every asset, the manifest and the service worker loading under the `/` base path and no 404s.
-- [ ] **HOST-02**: Every push to `main` runs the tests, builds and deploys to broadside; a failed smoke check rolls back automatically and the last 3 releases are kept.
+- [x] **HOST-02**: Every push to `main` runs the tests, builds and deploys to broadside; a failed smoke check rolls back automatically and the last 3 releases are kept.
 - [x] **HOST-03**: The new origin sends the agreed cache, compression and security headers, and the app runs with no Content Security Policy violations.
 - [ ] **HOST-04**: Anyone who opens the old avocadopanic.github.io address, including an installed copy or a shared `?seed=` link, ends up at the new address, with a note that settings did not carry over.
-- [ ] **HOST-05**: The offline check and the two-deploy update check pass on the new address.
+- [x] **HOST-05**: The offline check and the two-deploy update check pass on the new address.
 
 ## v2 Requirements
 
@@ -182,10 +182,10 @@ Which phases cover which requirements. Updated during roadmap creation.
 | ACC-07 | Phase 4 | Complete |
 | ACC-08 | Phase 4 | Complete |
 | HOST-01 | Phase 8 | Complete |
-| HOST-02 | Phase 8 | Pending |
+| HOST-02 | Phase 8 | Complete |
 | HOST-03 | Phase 8 | Complete |
 | HOST-04 | Phase 8 | Pending |
-| HOST-05 | Phase 8 | Pending |
+| HOST-05 | Phase 8 | Complete |
 
 **Coverage:**
 

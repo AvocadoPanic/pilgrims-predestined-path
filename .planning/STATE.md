@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 08
 current_phase_name: Move to pilgrims.519green.net
 status: executing
-stopped_at: Completed 08-08-PLAN.md
-last_updated: "2026-12-23T10:47:51.906Z"
+stopped_at: Completed 08-09-PLAN.md
+last_updated: "2026-12-23T11:01:14.647Z"
 last_activity: 2026-12-22
 last_activity_desc: Phase 08 execution started
-state_head: 8fd3cb8f3e1022f682fe67a8629c8bef157c01db
+state_head: db8c1f3cf6d359df3fe9a9bf5b32c43d933b2625
 progress:
   total_phases: 10
   completed_phases: 7
   total_plans: 156
-  completed_plans: 154
+  completed_plans: 155
   percent: 70
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-12-20)
 ## Current Position
 
 Phase: 08 (Move to pilgrims.519green.net) — EXECUTING
-Plan: 9 of 10
+Plan: 10 of 10
 Status: Ready to execute
 Last activity: 2026-12-22 — Phase 08 execution started
 
@@ -220,6 +220,7 @@ Progress: [████████████████████] 146/146
 | Phase 08 P06 | 30min | 2 tasks | 0 files |
 | Phase 08 P07 | 45min | 3 tasks | 0 files |
 | Phase 08 P08 | 25min | 3 tasks | 8 files |
+| Phase 08 P09 | 70min | 3 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -487,6 +488,7 @@ Recent decisions affecting current work:
 - [Phase 08]: 08-05: HTTP-only pilgrims block appended in place to the shared nginx (inode unchanged, host and container hashes equal) and certificate issued by webroot, expires 2027-03-23; baseline of 9 other site names unchanged
 - [Phase 08]: 08-07: gate 2 reply 'push' (2026-12-23) published release A (b17.1-4c449e0); live groups pass on pilgrims.519green.net; the one B push is made in 08-09
 - [Phase 08]: 08-08: the moved stub names the game's Workbox precache ('workbox-precache-v2-' + scope) besides the ppp: prefix, since vite.config.js sets no cacheId
+- [Phase 08]: 08-09: live-update is the two-deploy update check on the new address (amended D-10); B (db8c1f3) live in 105.8s, A's assets carried, HOST-02 and HOST-05 complete
 
 ### Pending Todos
 
@@ -540,6 +542,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-23T10:47:48.680Z
-Stopped at: Completed 08-08-PLAN.md
+Last session: 2026-12-23T11:01:11.417Z
+Stopped at: Completed 08-09-PLAN.md
 Resume file: None
