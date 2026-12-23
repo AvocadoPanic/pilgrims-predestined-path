@@ -579,11 +579,35 @@ Plans:
 **Goal:** As a player, I want to open the game at https://pilgrims.519green.net, so that it runs on our own server and can later host shared games.
 **Mode:** mvp
 **Depends on:** Phase 7
-**Requirements**: TBD (to be written at /gsd-discuss-phase 8)
-**Plans:** 0 plans
+**Requirements**: HOST-01, HOST-02, HOST-03, HOST-04, HOST-05
+**Plans:** 10 plans
 
 Plans:
-- [ ] TBD (run /gsd-plan-phase 8 to break down)
+**Wave 1**
+- [ ] 08-01-PLAN.md: Build and serve at the / base; --url for live e2e runs; HOST-01 to HOST-05 in REQUIREMENTS.md; wording sign-off sheet moved to docs/ (D-26)
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [ ] 08-02-PLAN.md: Release packager, broadside pull script with rollback, keep-3 and the previous release's assets carried over, timer units, WSL/CI harness
+- [ ] 08-03-PLAN.md: One CSP string enforced in every e2e run; pilgrims nginx vhost and HTTP-first step; csp and headers groups
+
+**Wave 3** *(blocked on Wave 2 completion)*
+- [ ] 08-04-PLAN.md: Build, release and live-check workflow (no Pages job); live-update on the new origin with WR-01 fixed
+- [ ] 08-05-PLAN.md: Gate 1: read-only preflight, go-ahead, HTTP-only block and certificate on broadside
+
+**Wave 4** *(blocked on Wave 3 completion)*
+- [ ] 08-06-PLAN.md: Pull timer and scripts on broadside, then the full vhost in place
+
+**Wave 5** *(blocked on Wave 4 completion)*
+- [ ] 08-07-PLAN.md: Gate 2: release rehearsal, the first push, the game live at pilgrims.519green.net
+
+**Wave 6** *(blocked on Wave 5 completion)*
+- [ ] 08-08-PLAN.md: Moved build for the old address (note and Go now link for about 4 s, then redirect with seed; custom stub worker that clears only this game's caches; 404), local e2e, dispatch-only workflow
+
+**Wave 7** *(blocked on Wave 6 completion)*
+- [ ] 08-09-PLAN.md: Docs for the new hosting, then the B push and the two-deploy update check on the new address
+
+**Wave 8** *(blocked on Wave 7 completion)*
+- [ ] 08-10-PLAN.md: Gate 3: dispatch the moved notice once and prove the old address redirects, installed copies included; then push the live-moved check as one more release
 
 **UI hint**: no
 
@@ -628,5 +652,5 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 →
 | 5. A Question Every Third Draw | 28/28 | Complete    | 2026-12-05 |
 | 6. Phone and Projector Play | 29/29 | Complete    | 2026-12-07 |
 | 7. Your Translation, Even Offline | 17/17 | Complete    | 2026-12-20 |
-| 8. Move to pilgrims.519green.net | 0/TBD | Not started | - |
+| 8. Move to pilgrims.519green.net | 0/10 | Planned | - |
 | 9. Same Game on Separate Devices | 0/TBD | Not started | - |

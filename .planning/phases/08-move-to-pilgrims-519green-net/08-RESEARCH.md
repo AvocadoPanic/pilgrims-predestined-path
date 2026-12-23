@@ -642,17 +642,23 @@ docker exec 519green-web nginx -t && docker exec 519green-web nginx -s reload
 | A7 | Chrome and Safari re-fetch the worker script on navigation so an installed copy meets the stub within a visit (plus the app's 30-minute `registration.update()`) | Pattern 4 | long-idle installed copies stay old until opened; stub is kept up forever (D-13) |
 | A8 | The first-release flow has no previous release, so a failed first smoke cannot flip back | Pattern 3 step 6 | handled by "leave it, mark failed, fail the run" |
 
-## Open Questions
+## Open Questions (RESOLVED)
 
 1. **D-01 path variant (needs the user at gate 1).**
    - Known: `/opt/pilgrims-site` is not mounted in `519green-web`; fourmothers uses `html/<name>`.
    - Unclear: whether the user prefers recreating the container with an extra mount.
    - Recommendation: serve from `/opt/519green-site/html/pilgrims`; state the deviation in the gate-1 request. The release layout (`releases/<sha>`, `current`) is as D-08 describes, just under that parent.
+   - Resolution: the user chose `/opt/519green-site/html/pilgrims` ("html/pilgrims", 2026-12-21) and D-01 is amended in 08-CONTEXT.md. Gate 1 no longer asks it (plan 08-05 Task 2 asks only for the D-20 go-ahead). Implemented by plan 08-02 (the `PILGRIMS_ROOT` default and `ReadWritePaths`), plan 08-03 (the vhost root `/usr/share/nginx/html/pilgrims/current`) and plan 08-06 (the folders and units on broadside).
 2. **Moved-build trigger.** Recommendation: `workflow_dispatch` (gate 3 = dispatch). If the user wants a literal push, add a path filter on `moved/**` instead.
+   - Resolution: `workflow_dispatch` only, as recommended. Plan 08-08 writes `.github/workflows/moved.yml` with no push trigger (pinned by `src/moved.test.js`); plan 08-10 makes the one dispatch at gate 3 through `node e2e/run.mjs live-moved --no-build --dispatch`.
 3. **First release with nothing to roll back to.** Recommendation as in Pattern 3 step 6; confirm the user is fine with a failed first smoke leaving the new build in place.
+   - Resolution: adopted as recommended. A failed first smoke check leaves the new release in place, writes `failed/<sha>` and exits 4, and the CI live job turns the run red. Plan 08-02 implements and tests it (case `first-release-smoke-fail`), plan 08-04 adds the live job, and the gate-2 checkpoint in plan 08-07 Task 2 states this behaviour to the user before the first release.
 4. **Timer interval.** 2 minutes recommended (CI is about 1 minute, so deploys land in about 3 to 4); 5 minutes matches questboard.
+   - Resolution: 2 minutes (D-08 discretion). Plan 08-02 writes `pilgrims-pull.timer` with `OnUnitActiveSec=2min`, pinned by `src/deploy.script.test.js`.
 5. **AAAA record.** IPv6 exists on the host (see table). Remains deferred; adding it needs the user and a v6 firewall check.
+   - Resolution: stays deferred (08-CONTEXT.md Deferred Ideas). No plan adds it; the gate-1 checkpoint (plan 08-05 Task 2) says no DNS record changes.
 6. **`syb.519green.net` renewal has no `renew_hook`.** Unrelated; report to the user.
+   - Resolution: reported, not fixed. Plan 08-05 Task 2 states it in the gate-1 checkpoint; nothing in this phase touches the syb certificate.
 
 ## Environment Availability
 
