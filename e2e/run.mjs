@@ -2,14 +2,15 @@
 // and runs named check groups from e2e/checks/<group>.mjs.
 //
 //   node e2e/run.mjs <group> [<group> ...] [--expect-fail] [--browser chrome|msedge] [--out <dir>] [--no-build]
-//                    [--push] [--redeploy --run <id>] [--gl swiftshader] [--graphics auto|high|low|classic]
+//                    [--push] [--redeploy --run <id>] [--dispatch] [--gl swiftshader] [--graphics auto|high|low|classic]
 //                    [--translation bsb|kjv|net|default] [--url <origin>]
 //
 // Prints one JSON line per group, then E2E OK or E2E FAIL. With --expect-fail the run exits 0 and prints
 // E2E EXPECTED-FAIL OK only when at least one check failed and no group threw (proof that a group can fail).
 // --no-build skips the default build and server (ctx.baseUrl is then null): for groups that build and serve their own
 // sites (two-deploy) or open the live site (live-update). --push, --redeploy and --run <id> are only read by
-// live-update (ctx.args.push, ctx.args.redeploy, ctx.args.run).
+// live-update (ctx.args.push, ctx.args.redeploy, ctx.args.run). --dispatch is only read by live-moved: it dispatches the
+// moved workflow once (ctx.args.dispatch).
 // --gl swiftshader launches Chrome with software GL (--use-angle=swiftshader --enable-unsafe-swiftshader) for a
 // rendering that does not depend on this machine's GPU (ctx.args.gl); without it Chrome uses the hardware GL.
 // --graphics auto|high|low|classic is the Graphics choice every ctx.openPage call opens with when the caller gives none
@@ -29,7 +30,7 @@ import { PRESETS, openPage, buildSite, serveSwitchable } from './lib/harness.mjs
 const HERE = fileURLToPath(new URL('.', import.meta.url));
 
 function parseArgs(argv) {
-  const args = { groups: [], expectFail: false, browser: null, out: null, noBuild: false, push: false, redeploy: false, run: null, gl: null, graphics: 'classic', translation: 'bsb', url: null };
+  const args = { groups: [], expectFail: false, browser: null, out: null, noBuild: false, push: false, redeploy: false, run: null, dispatch: false, gl: null, graphics: 'classic', translation: 'bsb', url: null };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--expect-fail') args.expectFail = true;
@@ -57,6 +58,7 @@ function parseArgs(argv) {
     else if (a === '--push') args.push = true;
     else if (a === '--redeploy') args.redeploy = true;
     else if (a === '--run') args.run = argv[++i] ?? null;
+    else if (a === '--dispatch') args.dispatch = true;
     else if (a.startsWith('--')) throw new Error(`unknown flag: ${a}`);
     else args.groups.push(a);
   }
@@ -90,7 +92,7 @@ async function main() {
     return 1;
   }
   if (args.groups.length === 0) {
-    console.log('usage: node e2e/run.mjs <group> [<group> ...] [--expect-fail] [--browser chrome|msedge] [--out <dir>] [--no-build] [--push] [--redeploy --run <id>] [--gl swiftshader] [--graphics auto|high|low|classic] [--translation bsb|kjv|net|default] [--url <origin>]');
+    console.log('usage: node e2e/run.mjs <group> [<group> ...] [--expect-fail] [--browser chrome|msedge] [--out <dir>] [--no-build] [--push] [--redeploy --run <id>] [--dispatch] [--gl swiftshader] [--graphics auto|high|low|classic] [--translation bsb|kjv|net|default] [--url <origin>]');
     console.log('E2E FAIL');
     return 1;
   }
